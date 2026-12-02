@@ -131,8 +131,8 @@ sections:
     # page-tables, page-faults, resident-memory, allocators
     lessons:
       - operating-systems-runtime-internals/page-tables
+      - operating-systems-runtime-internals/page-faults
     planned:
-      - Page faults, copy-on-write and overcommit
       - Resident memory and the page cache
       - 'Allocators: Why freed memory stays'
   - id: os-concurrency

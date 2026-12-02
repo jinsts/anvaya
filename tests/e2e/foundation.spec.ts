@@ -299,7 +299,9 @@ test('full-text search, quiz feedback, and mobile navigation', async ({
   await page.goto('/concepts/');
   const search = page.getByRole('main').getByRole('searchbox');
   const results = page.locator('#results');
-  await search.fill('memory');
+  // A query only one lesson's title matches: broad words such as "memory"
+  // now rank more than the twenty results shown above it.
+  await search.fill('arrays');
   await expect(
     results.getByRole('link', { name: 'Arrays: Think in indices' }),
   ).toBeVisible();

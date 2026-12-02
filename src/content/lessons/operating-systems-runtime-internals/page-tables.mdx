@@ -160,8 +160,9 @@ low 21 bits, not 12, are the offset.
 A page fault is not an error yet. The kernel looks at what the process mapped
 and, if the access is allowed, fills in the missing entry and restarts the
 instruction; only an access to an address the process never mapped, or one
-its mapping forbids, becomes a segmentation fault. The next page of this
-chapter follows those faults.
+its mapping forbids, becomes a segmentation fault. The
+[page-faults lesson](/learn/operating-systems-runtime-internals/page-faults/)
+counts those faults.
 
 ## Why the tables are sparse
 

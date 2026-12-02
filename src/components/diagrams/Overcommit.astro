@@ -1,0 +1,94 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import raw from '../../../labs/operating-systems-runtime-internals/page-faults/overcommit.json?raw';
+// What overcommit.c was granted, against the machine's RAM and the memory
+// it actually used.
+const run = JSON.parse(raw) as {
+  date: string;
+  kernel: string;
+  environment: string | null;
+  command: string;
+  result: {
+    mode: number;
+    ramBytes: number;
+    twiceRam: string;
+    granted: number;
+    reservedBytes: number;
+    residentBytes: number;
+  };
+};
+const r = run.result;
+const gib = (b: number) => `${(b / 2 ** 30).toFixed(1)} GiB`;
+const mib = (b: number) => `${(b / 2 ** 20).toFixed(1)} MiB`;
+const top = Math.max(r.reservedBytes, r.ramBytes);
+const bars = [
+  { label: 'RAM', value: gib(r.ramBytes), bytes: r.ramBytes, tone: 'ram' },
+  {
+    label: `Granted: ${r.granted} regions of ¾ RAM`,
+    value: gib(r.reservedBytes),
+    bytes: r.reservedBytes,
+    tone: 'granted',
+  },
+  {
+    label: 'Resident: memory actually used',
+    value: mib(r.residentBytes),
+    bytes: r.residentBytes,
+    tone: 'resident',
+  },
+];
+const caption = `What overcommit.c was given with vm.overcommit_memory = ${r.mode}: one request for twice the RAM was ${r.twiceRam}; ${r.granted} of 4 requests for three quarters of the RAM each were granted. It touched none of them. ${run.command}; Linux ${run.kernel}, recorded ${run.date.slice(0, 10)} in ${run.environment ?? 'an unnamed environment'}.`;
+---
+
+<DiagramFrame caption={caption}>
+  <div class="bars">
+    {bars.map((b) => (
+      <div class="row">
+        <p>
+          <strong>{b.label}</strong> <span>{b.value}</span>
+        </p>
+        <div class="track" aria-hidden="true">
+          <span
+            class={b.tone}
+            style={`width: ${Math.max((b.bytes / top) * 100, 0.4)}%`}
+          />
+        </div>
+      </div>
+    ))}
+  </div>
+</DiagramFrame>
+<style>
+  .bars {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .row p {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-2);
+    margin: 0 0 var(--space-1);
+    font-size: var(--text-sm);
+  }
+  .row p span {
+    color: var(--muted);
+  }
+  .track {
+    height: 0.9rem;
+    border-radius: var(--radius-sm);
+    background: var(--subtle);
+  }
+  .track span {
+    display: block;
+    min-width: 3px;
+    height: 100%;
+    border-radius: var(--radius-sm);
+  }
+  .ram {
+    background: var(--tone-teal);
+  }
+  .granted {
+    background: var(--tone-amber);
+  }
+  .resident {
+    background: var(--tone-blue);
+  }
+</style>

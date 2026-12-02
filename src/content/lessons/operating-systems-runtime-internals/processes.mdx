@@ -95,7 +95,9 @@ Think of a cell that divides in two, after which one of the copies becomes a
 different kind of cell. The analogy stops at copying: a dividing cell
 duplicates its contents, but Linux implements `fork` with copy-on-write pages,
 so parent and child share the same memory until one of them writes
-(fork(2)); the memory chapter shows what that saves.
+(fork(2)); the
+[page-faults lesson](/learn/operating-systems-runtime-internals/page-faults/)
+shows what that saves.
 
 ## fork, exec, exit and wait
 

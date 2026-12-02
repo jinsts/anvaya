@@ -3345,3 +3345,80 @@ a fault on an allowed access is filled in and retried, and that others
 become segmentation faults, is stated at OSTEP's level of detail and
 previews the next page; the recording is from a VM whose kernel differs from
 WSL2's.
+
+## Page faults lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/page-faults`, the second page of
+Chapter 2, with the draft-lesson skill. The learner sorts faults on private
+memory into demand zero, copy-on-write and file pages, counts minor and major
+faults for a sequence of reads, writes and forks, follows copy-on-write
+through a fork in a figure of page-to-frame snapshots from the model, and sees
+why overcommit lets an allocation succeed and the OOM killer fail the process
+later. The page-tables lesson now links here for the faults it previews, and
+the processes lesson links here where its hook promised copy-on-write.
+
+Evidence: `faults.c` runs the model's steps on 64 pages for three rounds and
+counts its own faults with getrusage: reading new pages, writing them,
+writing other new pages twice, a child reading and writing inherited pages,
+the parent writing after the child exits, and reading a 64-page file after
+dropping its cached pages with `POSIX_FADV_DONTNEED`, readahead off with
+`MADV_RANDOM`. Every step reads the counters through one function, twice,
+before it starts. `overcommit.c` asks for one region of twice the RAM and four
+of three quarters each and touches none. Both read counters and time nothing.
+Recorded through the shared runner as `faults.json` and `overcommit.json` on
+2026-12-02 at 05:55 UTC in the cloud container (Linux 6.18.44-fc-v1098, KVM,
+4 vCPUs, 15.7 GiB RAM, no swap, `vm.overcommit_memory` 0, ext4), not on the
+owner's WSL2 machine, after waiting for the load average to fall below 0.5
+(an earlier recording made just after a gate was replaced). Every round: 64,
+64, 64, 0, 0, 64 and 64 minor faults and 64 major faults for the file;
+overcommit refused twice the RAM, granted all four regions (47.1 GiB, three
+times the RAM) with 1.6 MiB resident.
+
+Model and tests: `faults.ts` models the zero page, new frames, copies and
+reuse after fork, fork's write-protection of both processes, exit, and file
+pages from the page cache, and records each event's page-to-frame snapshot for
+the figure. Seventeen model tests pass, including card 01's and card 02's
+answers, that every recorded step of every round took exactly the model's
+counts (the independent check against the kernel), and the overcommit
+recording's refused and granted requests, its threefold reservation and its
+resident size under 2 MiB. Eleven hidden contract cases pass; `pnpm lab
+operating-systems-runtime-internals/page-faults` fails all eleven against the
+starter. A separate Python implementation that tracks each frame's holders
+instead of a count agreed with all eleven.
+
+Sources opened on 2026-12-02 before citing: OSTEP chapters 21 and 23; the
+kernel's memory concepts, Overcommit Accounting and vm sysctl pages; fork(2),
+getrusage(2), proc_pid_stat(5), ps(1), proc_sys_vm(5), posix_fadvise(2) and
+madvise(2) on man7.org. No problem in the registered bank applies copy-on-write
+or fault counting; none is linked.
+
+Same command as the previous entry. Results are in the next paragraph.
+
+Results: zero type errors, warnings or hints; formatting and lint passed; 666
+tests passed and 1 skipped in 90 files (the Docker test); 50 pages; 190
+browser tests. `pnpm subject:report
+operating-systems-runtime-internals/page-faults`: no flags.
+
+First-run failures and fixes: the first trial of `faults.c` counted one extra
+fault after each fork, from the copy-on-write stack and counters; reading the
+counters through one shared function twice before each step removed it, and
+child output needed `fflush` before `_exit`. The first gate failed two search
+tests (desktop and mobile each): "memory" now matches more than the twenty
+results the search page shows, so the Arrays lesson fell off the list. Both
+tests now search for "arrays", which still proves that search reaches an
+indexed lesson. The copy-on-write figure first picked P1's write from before
+the fork.
+
+Visual review: `pnpm shots` captured the copy-on-write figure at 1280 and 390
+px in both themes and the page at 390 px without JavaScript; a scratch script
+captured the fault-count table and the overcommit bars with their disclosures
+open at the same widths and themes, with no overflow or page errors. Review
+widened the fault table's row headers, which wrapped to one word per line on
+phones; the table scrolls in its labelled region.
+
+For the owner: the recipe-binder analogy; the statement that fork copies no
+file-page entries is what the model assumes and what an exploratory run
+showed (a child faulted cached file pages in again), not a cited claim; the
+lesson notes, without measuring, that readahead would lower the major count;
+the ConceptCheck's outcome (the OOM killer, not an error) follows the cited
+documentation and was not run, to avoid exhausting the machine.

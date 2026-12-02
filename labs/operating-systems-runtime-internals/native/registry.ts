@@ -191,6 +191,53 @@ function tableRecords(csv: string) {
   return records;
 }
 
+/** step,round,minor,major lines from page-faults/faults.c. */
+function faultRecords(csv: string) {
+  const records = csv
+    .trim()
+    .split('\n')
+    .map((line) => {
+      const [step, round, minor, major] = line.split(',');
+      return {
+        step: step!,
+        round: Number(round),
+        minor: Number(minor),
+        major: Number(major),
+      };
+    });
+  if (
+    records.some(
+      (r) =>
+        !/^[a-z-]+$/.test(r.step) ||
+        ![r.round, r.minor, r.major].every(
+          (n) => Number.isInteger(n) && n >= 0,
+        ),
+    )
+  )
+    throw new Error('Invalid page-fault measurement');
+  return records;
+}
+
+/** The one line of page-faults/overcommit.c. */
+function overcommitRecord(csv: string) {
+  const [mode, ram, twice, granted, reserved, resident] = csv.trim().split(',');
+  const result = {
+    mode: Number(mode),
+    ramBytes: Number(ram),
+    twiceRam: twice!,
+    granted: Number(granted),
+    reservedBytes: Number(reserved),
+    residentBytes: Number(resident),
+  };
+  if (
+    !['granted', 'refused'].includes(result.twiceRam) ||
+    !(result.ramBytes > 0) ||
+    !(result.residentBytes > 0)
+  )
+    throw new Error('Invalid overcommit measurement');
+  return result;
+}
+
 export const MEASUREMENTS: Measurement[] = [
   // system-calls: serve's whole run, with strace's own summary of it.
   {
@@ -259,6 +306,23 @@ export const MEASUREMENTS: Measurement[] = [
     args: { quick: ['1'], full: ['5'] },
     file: 'page-tables/tables.json',
     parse: (csv) => ({ records: tableRecords(csv) }),
+  },
+  // page-faults: faults.c counts its own minor and major faults with
+  // getrusage for the model's steps; overcommit.c reserves more than the RAM
+  // without touching it. Both read counters and time nothing.
+  {
+    source: 'page-faults/faults.c',
+    flags: C17,
+    args: { quick: ['1'], full: ['3'] },
+    file: 'page-faults/faults.json',
+    parse: (csv) => ({ records: faultRecords(csv) }),
+  },
+  {
+    source: 'page-faults/overcommit.c',
+    flags: C17,
+    args: { quick: [], full: [] },
+    file: 'page-faults/overcommit.json',
+    parse: (csv) => ({ result: overcommitRecord(csv) }),
   },
 ];
 
