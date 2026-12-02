@@ -102,6 +102,14 @@ export const ARTIFACTS: Artifact[] = [
     flags: [...C17, '-pthread'],
     file: 'threads/share-output.txt',
   },
+  // deadlock: two JVM threads take two locks in opposite orders, and the
+  // program prints the deadlock section of jcmd Thread.print on itself.
+  {
+    kind: 'java-output',
+    sources: ['deadlock/Transfer.java'],
+    mainClass: 'Transfer',
+    file: 'deadlock/transfer-output.txt',
+  },
 ];
 
 /** share and wake lines from scheduling/fair.c. */

@@ -143,8 +143,7 @@ sections:
       - operating-systems-runtime-internals/mutexes
       - operating-systems-runtime-internals/condition-variables
       - operating-systems-runtime-internals/semaphores
-    planned:
-      - Deadlock and lock ordering
+      - operating-systems-runtime-internals/deadlock
   - id: os-files-io
     title: Files and I/O for services
     subject: operating-systems-runtime-internals

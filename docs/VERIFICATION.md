@@ -3865,3 +3865,60 @@ For the owner: the club-wristband analogy; the in-order wake-up is the
 model's assumption (POSIX leaves it to the scheduling policy); the recording
 shows readers passing a waiting writer, not indefinite starvation; Building
 H2O is an unchecked candidate.
+
+## Deadlock lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/deadlock`, the last page of
+Chapter 3, with the draft-lesson skill. The learner names the four conditions
+for deadlock, builds wait-for graphs (two transfers, visible; four workers,
+behind a prediction), reads the JVM's own deadlock report from a thread dump,
+and removes the cycle with a global lock order. The semaphores recap now
+links here.
+
+Evidence: `Transfer.java` starts two daemon threads that lock two accounts in
+opposite orders, with a latch so they always deadlock, waits until both are
+BLOCKED, runs `jcmd <its own pid> Thread.print` and prints the dump's deadlock
+section with addresses replaced by `0xADDR`. It is registered as a
+`java-output` artifact, so the shared runner rebuilds and reruns it with
+OpenJDK 21 (javac 21.0.13.1) and fails on any change. Six runs before
+recording gave identical output. `--record` with every toolchain set rewrote
+only the new file; it also added a `cc-arm64` entry to this subject's
+`toolchain.json`, which no artifact here uses, and that change was reverted.
+The first attempt printed "0x…" as "0x?" under the JVM's default output
+encoding, so the placeholder is now ASCII.
+
+Model and tests: `waitfor.ts` builds wait-for edges from holds and waits,
+finds the cycle (canonical rotation, smallest when several), and checks lock
+sequences against an order. Six model tests pass, including card 01's answer,
+no cycle once both transfers take A first, and that the JVM report's two
+threads each wait for the other exactly as the model's cycle says. Ten hidden
+contract cases pass; `pnpm lab operating-systems-runtime-internals/deadlock`
+fails all ten against the starter. A separate Python implementation written
+from the contract's wording agreed with all ten.
+
+Sources opened on 2026-12-02 before citing: OSTEP chapter 32 and the Java SE
+21 jcmd page on docs.oracle.com. Problems: the proposal named The Dining
+Philosophers on LeetCode, to be checked; leetcode.com is refused by this
+container's network policy, so it was not checked or linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 804 tests passed and 1 skipped in 107
+files (the Docker test); 57 pages; 224 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/deadlock`: no flags.
+
+First-run failures and fixes: the test first read the recording through a
+file URL, which the test environment refused; it now reads the repository
+path like the other labs. The style lint required font-size tokens in the
+graph's SVG.
+
+Visual review: `pnpm shots` captured the transfers graph at 1280 and 390 px in
+both themes and the page at 390 px without JavaScript; a scratch script
+captured the workers' graph inside its disclosure at the same widths and
+themes, with no overflow or page errors. Review narrowed both SVGs' viewBoxes,
+whose labels were too small on phones, and bent the W1–W2 arrows further
+apart.
+
+For the owner: the single-lane street analogy; line 38 in the dump is the
+statement inside the inner synchronized block, as the lesson says; the
+interview answer on avoidance ("rare outside special systems") is a judgment;
+The Dining Philosophers is an unchecked candidate.

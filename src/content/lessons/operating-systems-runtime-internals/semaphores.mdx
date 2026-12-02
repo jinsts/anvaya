@@ -261,3 +261,5 @@ it has no owner: A posts a permit B takes.
 - A reader–writer lock lets readers share and a writer hold it alone.
 - Preferring readers can starve writers, as glibc's default documents;
   preferring writers bounds a writer's wait at the cost of some readers.
+- Waiting forever has a second cause, threads waiting for each other in a
+  cycle: the [deadlock lesson](/learn/operating-systems-runtime-internals/deadlock/).
