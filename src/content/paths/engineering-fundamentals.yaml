@@ -184,8 +184,7 @@ sections:
     lessons:
       - operating-systems-runtime-internals/event-loop
       - operating-systems-runtime-internals/microtasks
-    planned:
-      - "Blocking the loop and V8's garbage collector"
+      - operating-systems-runtime-internals/blocking-the-loop
   - id: os-jvm
     title: The JVM
     subject: operating-systems-runtime-internals

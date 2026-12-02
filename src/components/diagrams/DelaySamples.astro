@@ -1,0 +1,52 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  inlineBlocks,
+  monitor,
+} from '../../../labs/operating-systems-runtime-internals/blocking-the-loop/delay';
+// The monitor's samples over 400 ms with a 30 ms block every 100 ms, from the
+// tested model.
+const blocks = inlineBlocks().filter((b) => b.at < 400);
+const run = monitor(10, 400, blocks);
+const max = Math.max(...run.samples);
+---
+
+<DiagramFrame
+  caption={`A 10 ms monitor over 400 ms of a loop that runs 30 ms of work every 100 ms, from the tested model: one bar per sample, its height the time since the previous sample. Most samples are the resolution, ${run.p50} ms; the one that waits for a block is ${max} ms.`}
+>
+  <div class="bars" aria-hidden="true">
+    {run.samples.map((s) => (
+      <span
+        class={`bar ${s > 10 ? 'late' : ''}`}
+        style={`height: ${(s / max) * 100}%`}
+      />
+    ))}
+  </div>
+  <p class="values">Samples: {run.samples.join(', ')} ms.</p>
+</DiagramFrame>
+<style>
+  .bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 3px;
+    height: 7rem;
+    padding: var(--space-1);
+    border-bottom: 1px solid var(--border);
+  }
+  .bar {
+    flex: 1;
+    min-width: 3px;
+    border-radius: 2px 2px 0 0;
+    background: var(--tone-teal);
+  }
+  .bar.late {
+    background: var(--tone-rose);
+  }
+  .values {
+    margin: var(--space-2) 0 0;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    overflow-wrap: anywhere;
+  }
+</style>

@@ -161,6 +161,9 @@ immediate, which passes in tests and fails under load. Another is to assume
 that "asynchronous" file or crypto calls are free: they queue for a pool of a
 few threads, and a burst of them delays every other file read in the
 process.
+A long synchronous callback stalls every phase; the
+[blocking-the-loop lesson](/learn/operating-systems-runtime-internals/blocking-the-loop/)
+measures by how much.
 
 <details>
 <summary>Inspect the tested model and expected output</summary>

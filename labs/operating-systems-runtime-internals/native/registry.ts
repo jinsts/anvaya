@@ -782,6 +782,60 @@ function loopRecords(stdout: string) {
   };
 }
 
+function blockingRecords(stdout: string) {
+  const lines = stdout.trim().split('\n');
+  const phases: {
+    phase: string;
+    p50Ms: number;
+    p99Ms: number;
+    maxMs: number;
+    gc: { isolate: string; kind: string; pauseMs: number }[];
+  }[] = [];
+  let current: (typeof phases)[number] | null = null;
+  for (const line of lines) {
+    const start = /^start,(\w+)$/.exec(line);
+    const done = /^(\w+),([\d.]+),([\d.]+),([\d.]+)$/.exec(line);
+    const gc =
+      /^\[\d+:(0x[0-9a-f]+)\]\s+\d+ ms: (Scavenge|Mark-Compact|Mark-Sweep)\S* .*?MB, (?:pooled: [\d.]+ MB, )?([\d.]+) \//.exec(
+        line,
+      );
+    if (start) {
+      current = { phase: start[1]!, p50Ms: 0, p99Ms: 0, maxMs: 0, gc: [] };
+      phases.push(current);
+    } else if (done && current && done[1] === current.phase) {
+      current.p50Ms = Number(done[2]);
+      current.p99Ms = Number(done[3]);
+      current.maxMs = Number(done[4]);
+    } else if (gc && current)
+      current.gc.push({
+        isolate: gc[1]!,
+        kind: gc[2]!,
+        pauseMs: Number(gc[3]),
+      });
+  }
+  if (phases.map((p) => p.phase).join() !== 'idle,inline,worker')
+    throw new Error('Invalid blocking output');
+  // The main thread's isolate is the one collecting during the inline phase.
+  const counts = new Map<string, number>();
+  for (const g of phases[1]!.gc)
+    counts.set(g.isolate, (counts.get(g.isolate) ?? 0) + 1);
+  const main = [...counts].sort((a, b) => b[1] - a[1])[0]?.[0];
+  return {
+    phases: phases.map((p) => ({
+      phase: p.phase,
+      p50Ms: p.p50Ms,
+      p99Ms: p.p99Ms,
+      maxMs: p.maxMs,
+      mainCollections: p.gc.filter((g) => g.isolate === main).length,
+      workerCollections: p.gc.filter((g) => g.isolate !== main).length,
+      longestMainPauseMs: Math.max(
+        0,
+        ...p.gc.filter((g) => g.isolate === main).map((g) => g.pauseMs),
+      ),
+    })),
+  };
+}
+
 export const MEASUREMENTS: Measurement[] = [
   // system-calls: serve's whole run, with strace's own summary of it.
   {
@@ -1072,6 +1126,16 @@ export const MEASUREMENTS: Measurement[] = [
     args: { quick: ['3', '20000'], full: ['50', '400000'] },
     file: 'event-loop/loop.json',
     parse: ({ stdout }) => loopRecords(stdout),
+  },
+  // blocking-the-loop: event-loop delay idle, with 30 ms of work every
+  // 100 ms on the main thread, and with it on a worker, under --trace-gc.
+  {
+    kind: 'node',
+    source: 'blocking-the-loop/blocking.mjs',
+    options: ['--trace-gc'],
+    args: { quick: ['0.3', '5'], full: ['2', '30'] },
+    file: 'blocking-the-loop/blocking.json',
+    parse: ({ stdout }) => blockingRecords(stdout),
   },
 ];
 

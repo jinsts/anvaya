@@ -4859,3 +4859,54 @@ captured the order figure. No overflow.
 For the owner: the editor's sticky-notes analogy; await's extra steps and
 rejections are left out of the model; ECMA-262 is not cited because it could
 not be opened here.
+
+## blocking-the-loop lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/blocking-the-loop`, Chapter 8's
+last page, with the draft-lesson skill. The learner reads what an event-loop
+delay monitor records (the model's samples visible), predicts the
+percentiles and collector activity of three recorded runs (behind a
+disclosure), and learns to offload CPU work. The event-loop lesson now links
+here. Chapter 8's path section has no planned topics left.
+
+Evidence: `blocking.mjs` measures `monitorEventLoopDelay` (10 ms resolution)
+for two seconds idle, with 30 ms of CPU work and short-lived allocations
+every 100 ms on the main thread, and with the same work on a worker, under
+`node --trace-gc`; it prints a marker as each phase starts so the parser
+attributes collections to phases and threads. Recorded as `blocking.json` on
+2026-12-02 at 18:18 UTC in the cloud container (Node v24.14.0, Linux
+6.18.44-fc-v1098, KVM, 4 vCPUs), not on the owner's WSL2 machine, after the
+load average fell below 0.5: idle p99 10.5 ms; inline p50 10.2, p99 39.5,
+max 40.5 ms, 148 main-thread collections (longest 3.98 ms); worker p99 10.9
+ms, 0 main-thread and 119 worker collections. Two trial runs gave the same
+picture.
+
+Model and tests: `delay.ts` is the monitor's timer, set again from when it
+fires, with nearest-rank percentiles; it predicts 40 ms for the inline run's
+p99 and maximum. Model tests pass for the expected output, card 01's answer
+and the recording's relationships the lesson states. Nine hidden contract
+cases pass; `pnpm lab operating-systems-runtime-internals/blocking-the-loop`
+fails all nine against the starter. A separate Python simulation in 1 ms
+steps, written from the contract, agreed with the eight value cases and three
+refusals. My first hand answer for card 01 was wrong (nine samples instead of
+ten); the model test caught it.
+
+Sources opened on 2026-12-02 before citing: Node.js's `perf_hooks` and
+`worker_threads` pages, the "Don't Block the Event Loop" guide, and the V8
+blog's "Trash talk". "Each worker has its own heap" was removed while
+drafting because no opened page states it; the page says what the recording
+showed instead. No problem in the registered bank applies; none is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 1,051 tests passed and 1 skipped in 141
+files (the Docker test); 73 pages; 290 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/blocking-the-loop`: no flags.
+
+Visual review: `pnpm shots` captured the model's samples at 1280 and 390 px
+in both themes and the page at 390 px without JavaScript; a scratch script
+captured the recording table. No overflow. The analogy was changed before
+committing because the SIMD lesson uses a cashier.
+
+For the owner: the level-crossing analogy; the monitor model leaves out timer
+jitter and histogram rounding; the GC attribution to threads relies on V8's
+isolate addresses in `--trace-gc` lines.

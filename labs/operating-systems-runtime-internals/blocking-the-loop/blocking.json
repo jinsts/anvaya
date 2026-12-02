@@ -1,0 +1,47 @@
+{
+  "date": "2026-12-02T18:18:45.074Z",
+  "runtime": "node v24.14.0",
+  "platform": "linux",
+  "arch": "x64",
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+  "caches": "NAME ONE-SIZE ALL-SIZE WAYS TYPE        LEVEL   SETS PHY-LINE COHERENCY-SIZE\nL1d       48K     192K   12 Data            1     64        1             64\nL1i       32K     128K    8 Instruction     1     64        1             64\nL2         2M       8M   16 Unified         2   2048        1             64\nL3       260M     260M   20 Unified         3 212992        1             64\n",
+  "flags": ["--trace-gc"],
+  "kernel": "6.18.44-fc-v1098",
+  "os": "Ubuntu 24.04.5 LTS",
+  "hypervisor": "KVM",
+  "wsl": false,
+  "cpus": 4,
+  "root": true,
+  "environment": "Claude Code cloud container: a Firecracker microVM under KVM, 4 vCPUs, not the owner's WSL2 machine",
+  "command": "node --trace-gc blocking.mjs 2 30",
+  "tools": {},
+  "phases": [
+    {
+      "phase": "idle",
+      "p50Ms": 10.2,
+      "p99Ms": 10.5,
+      "maxMs": 10.6,
+      "mainCollections": 0,
+      "workerCollections": 0,
+      "longestMainPauseMs": 0
+    },
+    {
+      "phase": "inline",
+      "p50Ms": 10.2,
+      "p99Ms": 39.5,
+      "maxMs": 40.5,
+      "mainCollections": 148,
+      "workerCollections": 0,
+      "longestMainPauseMs": 3.98
+    },
+    {
+      "phase": "worker",
+      "p50Ms": 10.2,
+      "p99Ms": 10.9,
+      "maxMs": 11,
+      "mainCollections": 0,
+      "workerCollections": 119,
+      "longestMainPauseMs": 0
+    }
+  ]
+}
