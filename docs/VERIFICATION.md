@@ -4049,3 +4049,62 @@ For the owner: the waiter analogy; the proposal suggested a stepper for this
 page, and a static tick-by-tick timeline was used instead, because the loop
 has four ticks and a stepper would add clicks without showing more state; the
 two-connection byte counts are illustrative (said in the caption).
+
+## io_uring lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/io-uring`, the third page of
+Chapter 4, with the draft-lesson skill. The learner sees io_uring's shared
+submission and completion rings, a recorded raw io_uring program that submits
+five operations in one system call, and a timeline of four reads as blocking
+calls and as one batch behind a prediction, and contrasts readiness with
+completion. The epoll recap now links here. The proposal asked to check
+io_uring's availability first: `/proc/sys/kernel/io_uring_disabled` is 0 in
+this container, so the lesson has real evidence rather than being model-only.
+
+Evidence: `ring.c` calls `io_uring_setup`, maps the rings and calls
+`io_uring_enter` directly (no liburing is installed). It sets up 8 submission
+entries, writes a 16 KiB file, queues four reads and a no-op, submits all five
+with one call waiting for five completions, checks the bytes read, and then
+fills the submission queue. On a kernel that refuses io_uring it prints one
+`unavailable` line. It is a measurement, recorded with kernel provenance as
+`ring.json` on 2026-12-02 in the cloud container (Linux 6.18.44-fc-v1098,
+KVM, 4 vCPUs), not on the owner's WSL2 machine, so the owner's kernel cannot
+make a drift check fail. Recorded: 8 submission and 16 completion entries,
+one `io_uring_enter` submitting 5, completions 4,096, 4,096, 4,096, 100 and 0
+in submission order, and a full submission queue at 8.
+
+Model and tests: `ring.ts` models batches on a submission queue of fixed
+size, completion by time with ties in submission order, peak operations in
+flight, and the same operations as blocking calls. Six model tests pass,
+including card 01's answer and what the lesson says about the recording (CQ
+twice the SQ, one call for five operations, each result, a full SQ at its
+size). Nine hidden contract cases pass; `pnpm lab
+operating-systems-runtime-internals/io-uring` fails all nine against the
+starter. A separate Python implementation that simulates tick by tick agreed
+with all nine.
+
+Sources opened on 2026-12-02 before citing: io_uring(7), io_uring_setup(2),
+io_uring_enter(2) and epoll_ctl(2) on man7.org. No problem in the registered
+bank applies io_uring; none is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 850 tests passed and 1 skipped in 113
+files (the Docker test); 60 pages; 236 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/io-uring`: no flags.
+
+First-run failures and fixes: the first `ring.c` used a GNU statement
+expression for queuing entries, which needed `-std=gnu17`; it is now a plain
+function and builds with the runner's `-std=c17`. Two claims were replaced
+before review: that some systems disable io_uring (no opened source; the
+lesson now says only what the program does on a refusing kernel) and that
+regular files are always "ready" (replaced by epoll_ctl(2)'s `EPERM` for
+regular files).
+
+Visual review: `pnpm shots` captured the ring figure at 1280 and 390 px in
+both themes and the page at 390 px without JavaScript; a scratch script
+captured the timeline in its disclosure. No overflow; nothing needed changing.
+
+For the owner: the print-shop analogy; the CQ size of twice the SQ is what
+this kernel reported, not a documented default the lesson claims; the
+recorded completions came in order, and the lesson says that is not
+promised; ticks in the model are illustrative.

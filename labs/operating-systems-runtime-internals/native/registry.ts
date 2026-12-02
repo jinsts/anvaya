@@ -475,6 +475,42 @@ function permitRecords(csv: string) {
   return { semaphore, rwlock };
 }
 
+/** The lines of io-uring/ring.c, or its "unavailable" line. */
+function ringRecords(csv: string) {
+  const lines = csv
+    .trim()
+    .split('\n')
+    .map((l) => l.split(','));
+  if (lines[0]?.[0] === 'unavailable')
+    return { available: false, error: lines[0][1] };
+  const one = (tag: string) =>
+    lines
+      .find((l) => l[0] === tag)!
+      .slice(1)
+      .map(Number);
+  const [sqEntries, cqEntries] = one('setup');
+  const [calls, submitted] = one('enter');
+  const completions = lines
+    .filter((l) => l[0] === 'completion')
+    .map(([, position, userData, result]) => ({
+      position: Number(position),
+      userData: Number(userData),
+      result: Number(result),
+    }));
+  const [sqFull] = one('sq-full');
+  if (![sqEntries, cqEntries, calls, submitted, sqFull].every(Number.isInteger))
+    throw new Error('Invalid io_uring output');
+  return {
+    available: true,
+    sqEntries,
+    cqEntries,
+    calls,
+    submitted,
+    completions,
+    sqFull,
+  };
+}
+
 export const MEASUREMENTS: Measurement[] = [
   // system-calls: serve's whole run, with strace's own summary of it.
   {
@@ -643,6 +679,15 @@ export const MEASUREMENTS: Measurement[] = [
     args: { quick: ['1'], full: ['5'] },
     file: 'semaphores/permits.json',
     parse: (csv) => permitRecords(csv),
+  },
+  // io-uring: one io_uring_enter submits four reads and a no-op; the order
+  // of completions is whatever this kernel produced.
+  {
+    source: 'io-uring/ring.c',
+    flags: C17,
+    args: { quick: [], full: [] },
+    file: 'io-uring/ring.json',
+    parse: (csv) => ringRecords(csv),
   },
 ];
 

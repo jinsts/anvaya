@@ -1,0 +1,247 @@
+---
+title: Completion-based I/O with io_uring
+shortTitle: io_uring
+summary: Hand the kernel a batch of operations through a shared submission ring, collect their results from a completion ring, and see how completion-based I/O differs from readiness, with a raw io_uring program that submits five operations in one system call.
+subject: operating-systems-runtime-internals
+path: engineering-fundamentals
+difficulty: advanced
+estimatedMinutes: 20
+learningObjectives:
+  - Explain how io_uring's submission and completion queues let one system call carry many operations
+  - Trace a set of batched operations to their completion order, system calls and peak in flight
+  - Contrast readiness-based I/O (epoll) with completion-based I/O (io_uring), and say what each asks of the program
+prerequisites:
+  - operating-systems-runtime-internals/epoll
+tags: [io, kernel, performance]
+skills: [trade-off-analysis, implementation]
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: How does io_uring differ from epoll?
+    answer: >-
+      epoll is readiness-based: it tells the program which descriptors can be
+      read or written without blocking, and the program then makes the read
+      or write itself, one system call each. io_uring is completion-based: the
+      program describes the operation, the kernel performs it and posts the
+      result, bytes read or an error, to a completion queue. With io_uring the
+      program owns the buffer until the completion arrives, and many
+      operations can go in with one system call.
+  - prompt: What are io_uring's submission and completion queues?
+    answer: >-
+      Two ring buffers shared between the program and the kernel, set up with
+      `io_uring_setup` and mapped with `mmap`. The program writes submission
+      queue entries, each describing one operation such as a read, and calls
+      `io_uring_enter` to have the kernel take them; the kernel writes one
+      completion queue entry per operation with its result and the program's
+      tag. Because the rings are shared memory, a batch of operations costs
+      one system call instead of one each.
+    followUps:
+      - What does submission queue polling remove, and what does it cost?
+  - prompt: Do io_uring operations complete in the order they were submitted?
+    answer: >-
+      No. io_uring(7) says requests can complete in any order, so each entry
+      carries user data, a tag the program sets, which comes back in its
+      completion to say which request finished. A program that needs order
+      has to link requests explicitly or wait for one before submitting the
+      next. In this lesson's recording five fast operations happened to
+      complete in order, which is not a promise.
+sources:
+  - label: 'io_uring(7) — submission and completion queues, batching, completion in any order, and SQ polling'
+    url: https://man7.org/linux/man-pages/man7/io_uring.7.html
+  - label: 'io_uring_setup(2) — creating the rings and their sizes'
+    url: https://man7.org/linux/man-pages/man2/io_uring_setup.2.html
+  - label: 'io_uring_enter(2) — submitting entries and waiting for completions'
+    url: https://man7.org/linux/man-pages/man2/io_uring_enter.2.html
+  - label: 'epoll_ctl(2) — EPERM for a regular file, which epoll does not support'
+    url: https://man7.org/linux/man-pages/man2/epoll_ctl.2.html
+---
+
+import RingQueues from '../../../components/diagrams/RingQueues.astro';
+import RingTimeline from '../../../components/diagrams/RingTimeline.astro';
+
+import ringSource from '../../../../labs/operating-systems-runtime-internals/io-uring/ring.c?raw';
+import model from '../../../../labs/operating-systems-runtime-internals/io-uring/ring.ts?raw';
+
+## Readiness is not the whole story
+
+The [epoll lesson](/learn/operating-systems-runtime-internals/epoll/) made one
+thread wait for many connections, but every byte still costs the program a
+`read` or `write` of its own once epoll says the descriptor is ready. A server
+that reads four files per request makes four system calls, each waiting in
+turn. Could it hand the kernel all four at once and collect the results when
+they are done?
+
+Think of a print shop with an order tray and a pickup shelf: you drop in
+several orders at once and later take finished jobs off the shelf, each
+labelled with your order number, in whatever order they were finished. The
+analogy stops at the counter: no clerk carries your orders across, the tray
+and shelf are shared with the shop, and you only ring the bell, one system
+call, to say new orders are waiting.
+
+## Two shared rings
+
+io_uring uses "ring buffers … as the main mode of communication" between the
+program and the kernel (io_uring(7)). `io_uring_setup` creates two, mapped
+into the program with `mmap`:
+
+- the **submission queue** (SQ): the program writes **submission queue
+  entries**, each describing one operation, such as a read of so many bytes at
+  an offset into a buffer, and a tag of its choice, the **user data**;
+- the **completion queue** (CQ): for each operation, "the kernel places a
+  completion queue event", with the operation's result and its user data.
+
+`io_uring_enter` tells the kernel to take the queued entries and can wait for
+some number of completions. Where other interfaces need "at least one system
+call … in the submission of each request", io_uring can "batch several
+requests in one go" with a single `io_uring_enter` (io_uring(7)).
+
+This is **completion-based** I/O: the program asks for the operation itself
+and is told when it is done, instead of being told when it may try. The buffer
+belongs to the kernel until the completion arrives.
+
+<RingQueues />
+
+`ring.c` shows it on Linux with the raw system calls: it set up a submission
+queue of 8 entries, which came with a completion queue of 16, queued four
+reads and a no-op, and one `io_uring_enter` call returned with all five
+completions. It then filled the submission queue, which took exactly 8 entries.
+The recording comes from the cloud container, not the owner's WSL2 machine;
+on a kernel that refuses io_uring the program prints one "unavailable" line
+instead.
+
+<details>
+<summary>Inspect ring.c</summary>
+
+<CodeExample title="ring.c" code={ringSource} language="c" />
+
+</details>
+
+## Completion order is not submission order
+
+"I/O requests submitted to the kernel can complete in any order", and
+"when more than one request is in flight, it is not possible to determine
+which one will execute or complete first" (io_uring(7)). That is what the
+user data is for.
+
+Four reads take 5, 1, 3 and 2 ticks: log, cache, config and index. Predict
+before opening: done one after another as blocking calls, when does the last
+finish; submitted as one batch, when does it finish, and in which order do the
+completions arrive?
+
+<details>
+<summary>Check after predicting: both timelines</summary>
+
+<RingTimeline />
+
+One after another they take 5 + 1 + 3 + 2 = 11 ticks and four system calls.
+As one batch all four are in flight together, the slowest decides when the
+batch is done, at tick 5, and the completions arrive cache, index, config,
+log: the order they finish, not the order they were queued. The model breaks
+ties by submission order; io_uring does not promise even that.
+
+</details>
+
+The recording's five operations completed in the order they were queued, but
+they were quick reads from the page cache; the lesson does not claim the order
+would hold under load or on another machine.
+
+A common mistake is to treat completions as arriving in submission order, or
+to reuse a buffer before its completion has come back. Match each completion
+to its request by user data, and only then touch the buffer.
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample
+  title="Batches on a submission ring, against blocking calls"
+  code={model}
+  verified
+  output={
+    'ring: 1 system call, completions cache, index, config, log, all done at tick 5, 4 in flight at once\nblocking: 4 system calls, done at tick 11\nqueue of 8: completion queue of 16'
+  }
+/>
+
+</details>
+
+The tests check this output exactly, that a batch finishes when its slowest
+operation does, card 01's answer, and what the lesson says about the
+recording: an 8-entry submission queue with a 16-entry completion queue, one
+`io_uring_enter` submitting all five operations, each read returning its
+length and the no-op 0, and the submission queue full at 8. A separate Python
+implementation that simulates tick by tick agreed with all nine hidden cases.
+
+## Practice
+
+<LabCard
+  title="01 / Run the ring"
+  command="pnpm lab operating-systems-runtime-internals/io-uring"
+>
+  Implement `solve(batches, entries)` in `starter.ts`: return the completion
+  order, system calls, peak in flight and finishing tick, following the lab's
+  README. Before running the tests, predict the result for a queue of 2 when x
+  (6 ticks) and y (2 ticks) are submitted at tick 0 and z (1 tick) at tick 3.
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+y completes at 2, z at 4 and x at 6, so the order is y, z, x. Two batches,
+two `io_uring_enter` calls. At most two operations are in flight together:
+x and y at the start, then x and z. The last completes at tick 6.
+
+</details>
+
+<LabCard title="02 / Readiness or completion?">
+  A service reads many small files from local disk and serves many long-lived,
+  mostly idle network connections. For each half of the workload, say what epoll
+  and what io_uring would ask of the program, and which you would start with.
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+For idle connections, epoll fits: one thread waits for readiness and reads
+only the connections that have data, and nothing is held for idle ones. For
+file reads, epoll does not help: `epoll_ctl` refuses a regular file with
+`EPERM` (epoll_ctl(2)), so each read is a blocking call of its own, which
+io_uring replaces with batched reads and reported completions. io_uring can serve both, but it
+asks the program to keep each buffer alive until its completion arrives and
+to match completions by user data.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="io-uring-order"
+  question="A program submits reads A, B and C in one batch and processes completions as they come. Which is right?"
+  options={[
+    {
+      label:
+        'Completions may come in any order; each carries the user data of its request.',
+      correct: true,
+      explanation:
+        'io_uring(7) says requests can complete in any order. The user data a program sets on each entry comes back in its completion and identifies it.',
+    },
+    {
+      label: 'Completions come in A, B, C order, because the ring is a queue.',
+      explanation:
+        'The ring orders submissions, not execution. A short read can finish before a long one queued earlier.',
+    },
+    {
+      label:
+        'The program must call io_uring_enter once per read to learn its result.',
+      explanation:
+        'One io_uring_enter can submit all three and wait for their completions; the results are read from the shared completion queue.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- io_uring shares two rings with the kernel: the program writes submissions,
+  the kernel writes completions.
+- One `io_uring_enter` can submit a whole batch and wait for its completions.
+- It is completion-based: the kernel does the operation and reports the
+  result; the buffer is the kernel's until then.
+- Completions come in any order; match them by user data.

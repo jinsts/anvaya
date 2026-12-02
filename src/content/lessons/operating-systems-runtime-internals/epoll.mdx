@@ -257,3 +257,6 @@ to `epoll_wait` for new events in between; epoll(7) describes this ready list.
   reports it only when new data arrives.
 - With edge-triggered epoll, read until `EAGAIN`; bound each turn and keep a
   ready list so one busy client cannot starve the others.
+- Readiness still leaves one system call per read; the
+  [io_uring lesson](/learn/operating-systems-runtime-internals/io-uring/)
+  batches the operations themselves.
