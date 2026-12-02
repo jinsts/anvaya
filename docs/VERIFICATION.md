@@ -4161,3 +4161,23 @@ so durability claims rest on fsync(2), rename(2) and OSTEP and the model
 reports what a program can count on, not what a particular crash leaves; the
 fsync cost is from a virtual disk with unknown caching and only the ratio is
 claimed; torn writes are named as out of the model.
+
+## Chapter 4 audit — 2026-12-02
+
+Audits Chapter 4 of Operating Systems & Runtime Internals (`os-files-io`) at
+51df0e3 with the audit-subject skill and records the result in
+`docs/reviews/operating-systems-runtime-internals-chapter-4-audit-2026-12-02.md`;
+adds the chapter's entry to `IMPLEMENTATION.md`. No lesson changes.
+
+Inventory: `pnpm subject:report operating-systems-runtime-internals#os-files-io`
+at 51df0e3: four lessons, 95 minutes, 38 hidden contract cases, no flags.
+Scores: P0 0, P1 0, P2 0, P3 4 (a static timeline where the proposal planned
+a stepper, crash outcomes from the model rather than an observed crash,
+io_uring completions recorded only in order, a thinner running thread in the
+io_uring page). With no P0 or P1 findings, nothing else was fixed.
+
+Same command as the previous entry. Results are in the next paragraph.
+
+Results: zero type errors, warnings or hints; formatting and lint passed; 866
+tests passed and 1 skipped in 115 files (the Docker test); 61 pages; 240
+browser tests.

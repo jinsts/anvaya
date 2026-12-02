@@ -182,7 +182,8 @@ Owner request, from the approved
 - [x] Chapter 2, "Memory": page tables, page faults, resident memory and
       allocators drafted, one lesson per commit (see the next section).
 - [x] Chapter 3, "Concurrency and synchronization", drafted (see below).
-- [ ] Chapters 4–10.
+- [x] Chapter 4, "Files and I/O for services", drafted (see below).
+- [ ] Chapters 5–10.
 
 ## Operating Systems & Runtime Internals, Chapter 2 — 2026-12-02
 
@@ -218,3 +219,17 @@ Chapter 2's branch while its pull request is open.
 - [ ] Check and link the proposal's four LeetCode concurrency problems;
       leetcode.com is not reachable from the agent's container.
 - [ ] Owner review and promotion of the five drafts, and owner-run recordings.
+
+## Operating Systems & Runtime Internals, Chapter 4 — 2026-12-02
+
+Owner request, from the approved
+[proposal](docs/proposals/operating-systems-runtime-internals.md). Built on
+Chapter 3's branch while its pull request is open.
+
+- [x] Chapter 4, "Files and I/O for services": file descriptors, epoll,
+      io_uring and fsync drafted, one lesson per commit, each with an attempt
+      lab and evidence (three drift-checked artifacts, two recordings).
+- [x] Chapter audit:
+      [docs/reviews](docs/reviews/operating-systems-runtime-internals-chapter-4-audit-2026-12-02.md),
+      P0 0, P1 0, P2 0, P3 4.
+- [ ] Owner review and promotion of the four drafts, and owner-run recordings.
