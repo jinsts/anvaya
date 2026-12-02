@@ -4420,3 +4420,22 @@ SIGKILL after ten seconds is Docker behaviour stated as an assumption, to be
 checked by `docker-stop.sh`; the shell-script-as-PID-1 mistake follows from
 the model (a shell without a trap drops SIGTERM) and was not recorded; card
 02's timings are hypothetical.
+
+## Chapter 5 audit — 2026-12-02
+
+Audits Chapter 5 of Operating Systems & Runtime Internals (`os-containers`) at
+221207e with the audit-subject skill and records the result in
+`docs/reviews/operating-systems-runtime-internals-chapter-5-audit-2026-12-02.md`;
+adds the chapter's entry to `IMPLEMENTATION.md` and aligns the overview's
+container experiment with what was recorded (cgroups and a PID namespace, not
+a container runtime). No lesson changes.
+
+Inventory: `pnpm subject:report operating-systems-runtime-internals#os-containers`
+at 221207e: four lessons, 100 minutes, 36 hidden contract cases, no flags.
+Scores: P0 0, P1 0, P2 0, P3 4 (Docker evidence awaits the owner, recordings
+on cgroup v1, Docker behaviour stated as assumptions, two recordings needing
+root). With no P0 or P1 findings, nothing else was fixed.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 932 tests passed and 1 skipped in 123
+files (the Docker test); 65 pages; 256 browser tests.

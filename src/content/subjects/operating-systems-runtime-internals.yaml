@@ -131,8 +131,9 @@ overview:
     - Count a program's own page faults through a fork with `getrusage`, and
       watch a large file read move memory into the page cache in
       `/proc/meminfo`.
-    - Run a process in a container under a CPU quota and a memory limit, and
-      read its throttling and out-of-memory records.
+    - Run processes in cgroups under a CPU quota and a memory limit, read
+      their throttling and out-of-memory records, and send SIGTERM to the
+      first process of a PID namespace with and without a handler.
     - Block the Node.js event loop with a CPU-heavy function and measure the
       delay it adds to timers.
     - Allocate heavily in a JVM program, enable garbage-collection logging, and
