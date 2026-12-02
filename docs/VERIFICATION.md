@@ -5042,3 +5042,51 @@ For the owner: the restaurant-kitchen analogy; `Work.java` stands in for the
 planned `work` service's handler (no network); the 64 MB heap is chosen to
 show whole cycles quickly; that the collector did not set request p99 is an
 inference from the pause lengths, not a correlation of pauses with requests.
+
+## jvm-zgc lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/jvm-zgc`, Chapter 9's third page,
+with the draft-lesson skill. The learner reads generational ZGC's pauses and
+concurrent phases (an illustrative log, read by the model, visible) and
+predicts how the same recorded workload compares under G1 and ZGC (behind a
+disclosure). The G1 lesson now links here.
+
+Evidence: the G1 lesson's `Work.java` again, six seconds in a 64 MB heap,
+with `-XX:+UseZGC -XX:+ZGenerational -Xlog:gc,gc+phases`, through the `java`
+kind as `work-zgc.json`. The first recording kept no collection lines: the
+registry's filter matched `[gc]` and `[gc,…]` but not ZGC's padded
+`[gc       ]`; the filter now also accepts whitespace, and the run was
+recorded again on 2026-12-02 at 19:06 UTC in the cloud container (OpenJDK
+21.0.13.1, Linux 6.18.44-fc-v1098, KVM, 4 vCPUs), not on the owner's WSL2
+machine, after the load average fell below 0.5: 41,694 requests (p99 1.5
+ms); 20 major and 151 minor collections, 559 pauses, longest 0.072 ms, 7.6 ms
+paused in all, 1,239 ms of concurrent phases logged. The G1 recording was not
+re-recorded; the wider filter selects the same lines from G1's log.
+
+Model and tests: `zgclog.ts` parses pauses by generation (`y:`, `Y:`, `O:`)
+and kind, counts collections on their closing lines, and sums concurrent
+phases. A first version knew only `Y:` and `O:`; the real log's `y:` (minor
+collections) made it throw, and the parser and contract now cover it. Model
+tests pass for the expected output, card 01's answer and the comparisons the
+lesson states between the two recordings. Nine hidden contract cases pass;
+`pnpm lab operating-systems-runtime-internals/jvm-zgc` fails all nine against
+the starter. A separate Python implementation written from the contract
+agreed with the eight value cases and the refusal.
+
+Sources opened on 2026-12-02 before citing: JEP 439 and the JDK 21 GC tuning
+guide's available-collectors and G1 pages. The guide's JDK 21 ZGC page now
+redirects to another release's documentation, so it is not cited. No
+problem in the registered bank applies; none is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 1,093 tests passed and 1 skipped in 147
+files (the Docker test); 76 pages; 302 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/jvm-zgc`: no flags.
+
+Visual review: `pnpm shots` captured the phase figure at 1280 and 390 px in
+both themes and the page at 390 px without JavaScript; a scratch script
+captured the comparison table. No overflow.
+
+For the owner: the road-crew analogy; G1's concurrent marking time is not
+summed for comparison (its log line was not parsed); the small heap
+exaggerates both collectors' activity, deliberately.

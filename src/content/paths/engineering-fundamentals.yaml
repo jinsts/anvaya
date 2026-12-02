@@ -192,8 +192,8 @@ sections:
     lessons:
       - operating-systems-runtime-internals/jvm-execution
       - operating-systems-runtime-internals/jvm-g1
+      - operating-systems-runtime-internals/jvm-zgc
     planned:
-      - Low-latency collection with ZGC
       - Platform threads, virtual threads and thread dumps
   - id: os-go-runtime
     title: Go and choosing a runtime

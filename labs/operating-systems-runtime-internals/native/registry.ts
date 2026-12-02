@@ -880,7 +880,7 @@ function workRecords(stdout: string) {
       p99: Number(latency[2]),
       max: Number(latency[3]),
     },
-    gc: lines.filter((l) => /\]\[gc[\],]/.test(l)),
+    gc: lines.filter((l) => /\]\[gc[\],\s]/.test(l)),
   };
 }
 
@@ -1208,6 +1208,22 @@ export const MEASUREMENTS: Measurement[] = [
     options: ['-Xmx64m', '-Xlog:gc'],
     args: { quick: ['1'], full: ['6'] },
     file: 'jvm-g1/work-g1.json',
+    parse: ({ stdout }) => workRecords(stdout),
+  },
+  // jvm-zgc: the same work service run, under generational ZGC, with its
+  // phase log.
+  {
+    kind: 'java',
+    sources: ['jvm-g1/Work.java'],
+    mainClass: 'Work',
+    options: [
+      '-Xmx64m',
+      '-XX:+UseZGC',
+      '-XX:+ZGenerational',
+      '-Xlog:gc,gc+phases',
+    ],
+    args: { quick: ['1'], full: ['6'] },
+    file: 'jvm-zgc/work-zgc.json',
     parse: ({ stdout }) => workRecords(stdout),
   },
 ];

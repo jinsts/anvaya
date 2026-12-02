@@ -136,7 +136,9 @@ the collector is not the problem. The signs that it is: Full GCs, which mean
 marking could not finish before memory ran out, so the heap is too small or
 marking starts too late; and heap use after each pause that keeps rising,
 which is live data growing, a leak or an unbounded cache, which no setting
-fixes.
+fixes. When pauses themselves are the problem, the
+[ZGC lesson](/learn/operating-systems-runtime-internals/jvm-zgc/) shows the
+low-pause alternative and its cost.
 
 <details>
 <summary>Inspect the tested model and expected output</summary>
