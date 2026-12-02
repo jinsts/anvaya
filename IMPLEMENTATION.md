@@ -181,7 +181,8 @@ Owner request, from the approved
       comes from a cloud VM.
 - [x] Chapter 2, "Memory": page tables, page faults, resident memory and
       allocators drafted, one lesson per commit (see the next section).
-- [ ] Chapters 3–10, one chapter per run.
+- [x] Chapter 3, "Concurrency and synchronization", drafted (see below).
+- [ ] Chapters 4–10.
 
 ## Operating Systems & Runtime Internals, Chapter 2 — 2026-12-02
 
@@ -198,3 +199,22 @@ Owner request, from the approved
       what the lessons recorded.
 - [ ] Owner review and promotion of the four drafts.
 - [ ] Owner-run recordings on the owner's WSL2 machine.
+
+## Operating Systems & Runtime Internals, Chapter 3 — 2026-12-02
+
+Owner request, from the approved
+[proposal](docs/proposals/operating-systems-runtime-internals.md). Built on
+Chapter 2's branch while its pull request is open.
+
+- [x] Chapter 3, "Concurrency and synchronization": race conditions, mutexes
+      and futexes, condition variables, semaphores and reader–writer locks,
+      and deadlock drafted, one lesson per commit, each with an attempt lab
+      and recorded evidence (four C recordings, one drift-checked JVM thread
+      dump).
+- [x] Chapter audit:
+      [docs/reviews](docs/reviews/operating-systems-runtime-internals-chapter-3-audit-2026-12-02.md),
+      P0 0, P1 0, P2 0, P3 5; the overview's concurrency experiments aligned
+      with what the lessons recorded.
+- [ ] Check and link the proposal's four LeetCode concurrency problems;
+      leetcode.com is not reachable from the agent's container.
+- [ ] Owner review and promotion of the five drafts, and owner-run recordings.

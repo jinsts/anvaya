@@ -3922,3 +3922,26 @@ For the owner: the single-lane street analogy; line 38 in the dump is the
 statement inside the inner synchronized block, as the lesson says; the
 interview answer on avoidance ("rare outside special systems") is a judgment;
 The Dining Philosophers is an unchecked candidate.
+
+## Chapter 3 audit — 2026-12-02
+
+Audits Chapter 3 of Operating Systems & Runtime Internals (`os-concurrency`)
+at aac0d69 with the audit-subject skill and records the result in
+`docs/reviews/operating-systems-runtime-internals-chapter-3-audit-2026-12-02.md`;
+adds the chapter's entry to `IMPLEMENTATION.md` and aligns the subject
+overview's concurrency experiments with what the lessons recorded (C7). No
+lesson changes.
+
+Inventory: `pnpm subject:report
+operating-systems-runtime-internals#os-concurrency` at aac0d69: five lessons,
+125 minutes, 48 hidden contract cases, no flags. Scores: P0 0, P1 0, P2 0, P3
+5 (unchecked proposal problems because leetcode.com is unreachable, the
+semaphores recording shows passing rather than starvation, one rare race
+recording, a scripted Mesa figure, owner-machine recordings). With no P0 or
+P1 findings, nothing else was fixed.
+
+Same command as the previous entry. Results are in the next paragraph.
+
+Results: zero type errors, warnings or hints; formatting and lint passed; 804
+tests passed and 1 skipped in 107 files (the Docker test); 57 pages; 224
+browser tests.

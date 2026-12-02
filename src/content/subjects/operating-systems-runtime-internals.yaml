@@ -123,10 +123,11 @@ overview:
       what they share through `/proc`.
     - Measure a context switch with a pipe ping-pong between two processes and
       between two threads.
-    - Increment a shared counter from several threads without synchronization,
-      observe lost updates, then fix it with a mutex and with an atomic.
+    - Race two threads for the last seat with check-then-act, count how often
+      both book it, then fix it with a mutex; measure what the mutex costs as
+      threads compete.
     - Construct a deadlock between two locks, inspect it in a JVM thread dump,
-      and remove it with a lock ordering.
+      and explain how a lock ordering removes it.
     - Count a program's own page faults through a fork with `getrusage`, and
       watch a large file read move memory into the page cache in
       `/proc/meminfo`.
