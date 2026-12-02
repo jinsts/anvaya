@@ -711,6 +711,22 @@ function foldProfile(files: Record<string, string>, script: string) {
   };
 }
 
+function modelRecords(stdout: string) {
+  const lines = stdout
+    .trim()
+    .split('\n')
+    .map((l) => l.split(','));
+  if (lines.some((l) => l.length !== 3))
+    throw new Error('Invalid models output');
+  const models = [...new Set(lines.map((l) => l[0]!))];
+  return {
+    models: models.map((model) => ({
+      model,
+      finishes: lines.filter((l) => l[0] === model).map((l) => Number(l[2])),
+    })),
+  };
+}
+
 export const MEASUREMENTS: Measurement[] = [
   // system-calls: serve's whole run, with strace's own summary of it.
   {
@@ -971,6 +987,16 @@ export const MEASUREMENTS: Measurement[] = [
       ...foldProfile(files, 'work.mjs'),
     }),
   })),
+  // concurrency-models: eight requests (CPU, then a wait) on one event loop
+  // with timer waits, with blocking waits, and on four worker threads.
+  {
+    kind: 'node',
+    source: 'concurrency-models/models.mjs',
+    options: [],
+    args: { quick: ['1', '5'], full: ['5', '50'] },
+    file: 'concurrency-models/models.json',
+    parse: ({ stdout }) => modelRecords(stdout),
+  },
 ];
 
 export const REGISTRY: Registry = {

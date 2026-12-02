@@ -162,7 +162,9 @@ A common mistake is to switch to edge-triggered for speed and keep a handler
 written for level-triggered, reading one buffer per event. It works in tests
 where each message fits in one read and loses data under load. The opposite
 mistake is draining one busy descriptor forever: epoll(7) warns this can
-starve the others and suggests a ready list visited round robin.
+starve the others and suggests a ready list visited round robin. The
+[concurrency-models lesson](/learn/operating-systems-runtime-internals/concurrency-models/)
+compares a readiness loop with threads and goroutines under the same load.
 
 <details>
 <summary>Inspect the tested model and expected output</summary>

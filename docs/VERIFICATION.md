@@ -4635,3 +4635,55 @@ Same command as the previous entry. Results are in the next paragraph.
 Results: zero type errors, warnings or hints; formatting and lint passed; 973
 tests passed and 1 skipped in 129 files (the Docker test); 68 pages; 268
 browser tests.
+
+## concurrency-models lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/concurrency-models`, the first
+page of Chapter 7, with the draft-lesson skill, on branch
+`claude/focused-thompson-44w0t5-chapter-7`, which starts from Chapter 6's
+branch because that chapter's pull request (jinsts/anvaya#26) has not
+merged. The learner sees what a waiting request holds under an event loop, a
+thread pool and goroutines, predicts finish times for one load under four
+runtimes (the event loop visible, the rest with the recording behind a
+disclosure), and sizes a thread pool. The epoll lesson now links here; the
+catalog sidebar test lists the new chapter.
+
+Evidence: `models.mjs` serves eight requests that arrive together (5 ms of
+CPU, then a 50 ms wait) on one event loop with a timer wait, on the same loop
+with `Atomics.wait` blocking the thread, and on four worker threads that each
+block during the wait. Recorded through the runner's `node` kind as
+`models.json` on 2026-12-02 at 17:16 UTC in the cloud container (Node
+v24.14.0, Linux 6.18.44-fc-v1098, KVM, 4 vCPUs), not on the owner's WSL2
+machine, after the load average fell below 0.5: last finishes 91, 443 and
+115 ms against the model's 90, 440 and 110. Two trial runs gave the same
+shapes. Goroutines are modelled only; the Go chapter records them.
+
+Model and tests: `serve.ts` simulates cores, slots and whether a wait holds a
+core, first come first served. Model tests pass for the expected output, card
+01's answer, every recorded finish within 5% below and 15% above the model,
+and the blocked loop's last finish four to six times the free loop's. Nine
+hidden contract cases pass; `pnpm lab operating-systems-runtime-internals/concurrency-models`
+fails all nine against the starter. A separate Python simulation in 1 ms
+steps, written from the contract, agreed with the seven value cases and five
+refusals.
+
+Sources opened on 2026-12-02 before citing: Node.js's "Don't Block the Event
+Loop" and "The Node.js Event Loop" guides (their `/en/learn/` addresses
+redirect to `/learn/`), the `worker_threads` API page, and Effective Go. No
+problem in the registered bank applies; none is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 986 tests passed and 1 skipped in 131
+files (the Docker test); 69 pages; 272 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/concurrency-models`: no flags. The first
+lint caught an unregistered skill (`estimation`), replaced. Two analogies were
+replaced before committing because the epoll lesson uses a waiter and the
+architecture pipelining lesson uses laundry.
+
+Visual review: `pnpm shots` captured the event-loop chart at 1280 and 390 px
+in both themes and the page at 390 px without JavaScript; a scratch script
+captured the four-model chart with the recording. No overflow.
+
+For the owner: the call-centre analogy; the pool-sizing formula is derived
+from the model, not cited; the `work` service the hook mentions is planned in
+the proposal and not built yet; goroutines are not recorded here.
