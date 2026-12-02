@@ -1,0 +1,68 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  SEM_EXAMPLE,
+  semaphore,
+} from '../../../labs/operating-systems-runtime-internals/semaphores/semaphore';
+// Three workers share a pool of two connections guarded by a semaphore of
+// two permits: the state after each event, from the tested model.
+const PERMITS = 2;
+const rows = SEM_EXAMPLE.map((e, i) => {
+  const before = semaphore(SEM_EXAMPLE.slice(0, i), PERMITS);
+  const after = semaphore(SEM_EXAMPLE.slice(0, i + 1), PERMITS);
+  const went = after.proceeded.slice(before.proceeded.length);
+  return {
+    event: `${e.thread} ${e.op}s`,
+    result: went.length
+      ? `${went.join(', ')} proceeds`
+      : e.op === 'wait'
+        ? `${e.thread} blocks`
+        : 'a permit returns to the count',
+    value: after.value,
+    waiting: after.waiting.join(', ') || 'none',
+  };
+});
+---
+
+<DiagramFrame
+  caption={`A semaphore of ${PERMITS} permits guarding a pool of ${PERMITS} database connections, shared by workers A, B and C: what each wait and post does, the permits left and the blocked workers, from the tested model.`}
+>
+  <ol class="pool">
+    {rows.map((r) => (
+      <li>
+        <strong>{r.event}</strong>
+        <span>{r.result}</span>
+        <span class="state">
+          {r.value} permit{r.value === 1 ? '' : 's'} left · blocked {r.waiting}
+        </span>
+      </li>
+    ))}
+  </ol>
+</DiagramFrame>
+<style>
+  ol.pool {
+    display: grid;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .pool li {
+    display: grid;
+    grid-template-columns: 6rem minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--space-1) var(--space-2);
+    margin: 0;
+    padding: var(--space-1) var(--space-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: var(--text-sm);
+  }
+  .state {
+    color: var(--muted);
+  }
+  @media (max-width: 600px) {
+    .pool li {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

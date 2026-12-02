@@ -3802,3 +3802,66 @@ longest waiter is a simplification the lesson names; the empty-wakeup count
 cannot tell stolen wakeups from spurious ones, and the lesson says so; card
 02's three-sleepers scenario is OSTEP's, described and not run; the two
 LeetCode problems are unchecked candidates.
+
+## Semaphores lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/semaphores`, the fourth page of
+Chapter 3, with the draft-lesson skill. The learner traces waits and posts on
+a two-permit semaphore guarding a connection pool, sees the three uses its
+starting value gives (lock, bound, ordering), compares a reader–writer lock
+that prefers readers with one that prefers writers step by step, and reads a
+glibc recording of both kinds. The condition-variables recap now links here.
+
+Evidence: `permits.c` has six threads enter a section guarded by a semaphore
+of two permits 2,000 times each, recording the most ever inside; then three
+readers keep a pthread read-write lock busy while a writer asks for it 20 ms
+after they start, with glibc's default kind and with
+`PTHREAD_RWLOCK_PREFER_WRITER_NONRECURSIVE_NP`, alternating each round, and
+counts the reads that finished while the writer waited. Readers stop after
+300 ms. Recorded through the shared runner as `permits.json` (five rounds) on
+2026-12-02 at 07:15 UTC in the cloud container (Linux 6.18.44-fc-v1098, KVM,
+4 vCPUs), not on the owner's WSL2 machine, after the load average fell below
+0.5. Most inside: 2 in every round. Reads past the waiting writer: default 2,
+304, 6,931, 83 and 2,703; writer-preferring 2, 2, 2, 2 and 3. In every
+recorded round the writer got the lock before the readers stopped; a trial
+during a gate run had shown the default writer waiting until they stopped in
+two of three rounds, so the lesson claims starvation only as glibc documents
+it, not from the recording. The session's worker restarted after the
+recording; the files, toolchains and branch were intact and work resumed.
+
+Model and tests: `semaphore.ts` models a POSIX counting semaphore with
+waiters woken in order, and a reader–writer lock under both policies with
+per-event grants. Ten model tests pass, including card 01's answer, the
+writer never granted in the reader-preferring example, and what the lesson
+says about the recording: never more than two threads inside, at most three
+reads past the writer with writer preference, over a thousand in some round
+and over a hundred times as many in all with the default. Nine hidden
+contract cases pass; `pnpm lab operating-systems-runtime-internals/semaphores`
+fails all nine against the starter. A separate Python implementation written
+from the contract's wording agreed with all nine.
+
+Sources opened on 2026-12-02 before citing: OSTEP chapter 31;
+sem_overview(7), sem_wait(3), sem_post(3) and
+pthread_rwlockattr_setkind_np(3) on man7.org. Problems: the proposal named
+Building H2O on LeetCode, to be checked; leetcode.com is refused by this
+container's network policy, so it was not checked or linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 788 tests passed and 1 skipped in 105
+files (the Docker test); 56 pages; 220 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/semaphores`: no flags.
+
+First-run failures and fixes: the first reader–writer example released R3,
+which under writer preference was still queued, and the model refused it; the
+example now ends after R1 and R2 release. An unsourced claim that a plain
+mutex is often as fast as a reader–writer lock became advice to measure.
+
+Visual review: `pnpm shots` captured the semaphore figure at 1280 and 390 px
+in both themes and the page at 390 px without JavaScript; a scratch script
+captured both disclosure figures at the same widths and themes, with no
+overflow or page errors. Nothing needed changing.
+
+For the owner: the club-wristband analogy; the in-order wake-up is the
+model's assumption (POSIX leaves it to the scheduling policy); the recording
+shows readers passing a waiting writer, not indefinite starvation; Building
+H2O is an unchecked candidate.

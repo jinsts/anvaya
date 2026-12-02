@@ -410,6 +410,47 @@ function bufferRecords(csv: string) {
     });
 }
 
+/** semaphore and rwlock lines of semaphores/permits.c. */
+function permitRecords(csv: string) {
+  const semaphore: {
+    round: number;
+    permits: number;
+    threads: number;
+    entries: number;
+    maxInside: number;
+  }[] = [];
+  const rwlock: {
+    round: number;
+    kind: string;
+    readsWhileWriterWaited: number;
+    writerAfterReadersStopped: boolean;
+  }[] = [];
+  for (const line of csv.trim().split('\n')) {
+    const [tag, ...f] = line.split(',');
+    if (tag === 'semaphore') {
+      const [round, permits, threads, entries, maxInside] = f.map(Number);
+      semaphore.push({
+        round: round!,
+        permits: permits!,
+        threads: threads!,
+        entries: entries!,
+        maxInside: maxInside!,
+      });
+    } else if (tag === 'rwlock') {
+      const [round, kind, reads, after] = f;
+      if (!['prefer-reader', 'prefer-writer'].includes(kind!))
+        throw new Error(`Invalid rwlock kind in ${line}`);
+      rwlock.push({
+        round: Number(round),
+        kind: kind!,
+        readsWhileWriterWaited: Number(reads),
+        writerAfterReadersStopped: after === '1',
+      });
+    } else throw new Error(`Invalid permits line ${line}`);
+  }
+  return { semaphore, rwlock };
+}
+
 export const MEASUREMENTS: Measurement[] = [
   // system-calls: serve's whole run, with strace's own summary of it.
   {
@@ -568,6 +609,16 @@ export const MEASUREMENTS: Measurement[] = [
     args: { quick: ['1000', '1'], full: ['200000', '5'] },
     file: 'condition-variables/buffer.json',
     parse: (csv) => ({ records: bufferRecords(csv) }),
+  },
+  // semaphores: six threads share a semaphore of two permits; three readers
+  // keep a reader-writer lock busy while one writer asks for it, under
+  // glibc's default (prefer readers) and prefer-writer kinds.
+  {
+    source: 'semaphores/permits.c',
+    flags: [...C17, '-pthread'],
+    args: { quick: ['1'], full: ['5'] },
+    file: 'semaphores/permits.json',
+    parse: (csv) => permitRecords(csv),
   },
 ];
 

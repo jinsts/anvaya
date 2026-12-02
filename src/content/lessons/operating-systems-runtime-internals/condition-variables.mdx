@@ -268,4 +268,5 @@ broadcast, prevent it: a consumer's signal then always reaches a producer.
 - A bounded queue uses one mutex and two condition variables, not full and not
   empty.
 - The bound gives back-pressure: producers wait instead of letting work pile
-  up.
+  up; the [semaphores lesson](/learn/operating-systems-runtime-internals/semaphores/)
+  bounds concurrency the same way with a count of permits.

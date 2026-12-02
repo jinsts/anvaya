@@ -142,8 +142,8 @@ sections:
       - operating-systems-runtime-internals/race-conditions
       - operating-systems-runtime-internals/mutexes
       - operating-systems-runtime-internals/condition-variables
+      - operating-systems-runtime-internals/semaphores
     planned:
-      - Semaphores and reader–writer locks
       - Deadlock and lock ordering
   - id: os-files-io
     title: Files and I/O for services

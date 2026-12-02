@@ -1,0 +1,78 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  RW_EXAMPLE,
+  rwlock,
+  type Policy,
+} from '../../../labs/operating-systems-runtime-internals/semaphores/semaphore';
+// The same events under both reader-writer policies, from the tested model.
+const policies: Policy[] = ['prefer readers', 'prefer writers'];
+const columns = policies.map((policy) => ({
+  policy,
+  steps: rwlock(RW_EXAMPLE, policy).map((s) => ({
+    event: `${s.event.thread} ${s.event.op === 'release' ? 'releases' : s.event.op + 's'}`,
+    granted: s.granted.join(', '),
+    holders: s.writer
+      ? `${s.writer} writing`
+      : s.readers.length
+        ? `${s.readers.join(', ')} reading`
+        : 'free',
+    queued: s.queued.join(', ') || 'none',
+  })),
+}));
+---
+
+<DiagramFrame caption="Readers R1 and R2 hold the lock when writer W asks for it, and then reader R3 arrives, under each policy, from the tested model: who each event lets in, who holds the lock, and who waits.">
+  <div class="cols">
+    {columns.map((c) => (
+      <ol aria-label={c.policy}>
+        <li class="head">{c.policy}</li>
+        {c.steps.map((s) => (
+          <li>
+            <strong>{s.event}</strong>
+            {s.granted && <span class="granted">lets in {s.granted}</span>}
+            <span class="state">
+              {s.holders} · waiting {s.queued}
+            </span>
+          </li>
+        ))}
+      </ol>
+    ))}
+  </div>
+</DiagramFrame>
+<style>
+  .cols {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+    gap: var(--space-3);
+  }
+  .cols ol {
+    display: grid;
+    align-content: start;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .cols li {
+    display: grid;
+    gap: 2px;
+    margin: 0;
+    padding: var(--space-1) var(--space-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: var(--text-sm);
+  }
+  .cols li.head {
+    border: 0;
+    font-weight: 700;
+  }
+  .granted {
+    color: var(--tone-green);
+    font-weight: 600;
+  }
+  .state {
+    color: var(--muted);
+    font-size: var(--text-xs);
+  }
+</style>
