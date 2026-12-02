@@ -1,0 +1,273 @@
+---
+title: Garbage collection designs
+shortTitle: GC designs
+summary: See how a tracing collector marks live objects with three colours, why marking while the program runs needs a write barrier, why collectors split the heap into generations, and read a recorded V8 trace of many short young collections and one marked partly in steps.
+subject: operating-systems-runtime-internals
+path: engineering-fundamentals
+difficulty: intermediate
+estimatedMinutes: 30
+learningObjectives:
+  - Explain tracing collection with tricolor marking, and when white objects can be reclaimed
+  - Show how a pointer write during concurrent or incremental marking can hide a live object, and how a write barrier prevents it
+  - Explain the generational hypothesis and why young-generation collections are frequent and short
+prerequisites:
+  - computer-architecture-execution/stack-and-heap
+  - operating-systems-runtime-internals/allocators
+  - operating-systems-runtime-internals/concurrency-models
+tags: [memory, runtime, performance]
+skills: [trade-off-analysis, debugging]
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: How does a tracing garbage collector decide what to free?
+    answer: >-
+      It starts from the roots, the stacks, globals and registers, and marks
+      every object it can reach by following pointers. Objects left unmarked
+      are unreachable and their memory can be reclaimed, cycles included.
+      With tricolor marking, white objects are not yet found, grey ones are
+      found but their pointers not yet followed, and black ones are done;
+      marking ends when nothing is grey.
+  - prompt: Why does concurrent marking need a write barrier?
+    answer: >-
+      While the collector marks, the program keeps moving pointers. If it
+      stores a pointer to a white object into an object already scanned
+      (black) and removes the only other path to it, the collector never
+      visits it, and frees a live object. A write barrier runs on every
+      pointer store during marking; a Dijkstra-style barrier shades the
+      stored object grey when the holder is black, so no black object points
+      to a white one.
+    followUps:
+      - What does the barrier cost the program?
+  - prompt: What is the generational hypothesis, and how do collectors use it?
+    answer: >-
+      Most objects die young. Collectors therefore split the heap: a small
+      young generation collected often and quickly, where few objects
+      survive and are copied out, and an old generation collected rarely by
+      a whole-heap mark. Write barriers record old-to-young pointers so a
+      young collection need not trace the old generation. This assumes a
+      workload like most services', where request-scoped objects die quickly.
+sources:
+  - label: 'V8 blog: Concurrent marking in V8 — three colours, the worklist, and a Dijkstra-style write barrier'
+    url: https://v8.dev/blog/concurrent-marking
+  - label: 'V8 blog: Trash talk — the generational hypothesis, Scavenger and Mark-Compact, concurrent and incremental work'
+    url: https://v8.dev/blog/trash-talk
+  - label: 'Node.js command-line options — node takes V8 options, such as --trace-gc, before the program'
+    url: https://nodejs.org/api/cli.html
+---
+
+import MarkStepper from '../../../components/interactive/MarkStepper';
+import MarkSteps from '../../../components/diagrams/MarkSteps.astro';
+import MarkHeap from '../../../components/diagrams/MarkHeap.astro';
+import GcRecorded from '../../../components/diagrams/GcRecorded.astro';
+
+import gcSource from '../../../../labs/operating-systems-runtime-internals/gc-designs/gc.mjs?raw';
+import model from '../../../../labs/operating-systems-runtime-internals/gc-designs/mark.ts?raw';
+
+## Paused for the collector
+
+`work`'s Node.js, Java and Go versions all free memory automatically, and all
+three sometimes stop to do it. How long, and how often, depends on how the
+collector finds what is still in use while the program keeps changing it.
+The [stack-and-heap lesson](/learn/computer-architecture-execution/stack-and-heap/)
+said a tracing collector starts from roots and follows references; the
+[allocators lesson](/learn/operating-systems-runtime-internals/allocators/)
+showed what a heap without one must do by hand.
+
+Think of an inventory check in a busy warehouse. Auditors start at the
+loading dock, follow every shelf label to the next aisle, and tick each box
+they reach; anything unticked at the end is thrown out. The analogy stops at
+the staff: they keep moving boxes during the audit, and one moved from an
+unvisited aisle to an already ticked one would be thrown out by mistake
+unless someone tells the auditors.
+
+## Three colours
+
+V8's concurrent-marking post describes the scheme. "Initially all objects
+are white", not yet discovered. "A white object becomes grey when the
+collector discovers it and pushes it onto the marking worklist." "A grey
+object becomes black when the collector pops it from the marking worklist
+and visits all its fields." "Marking finishes when there are no more grey
+objects. All the remaining white objects are unreachable and can be safely
+reclaimed" (V8 blog: Concurrent marking). Unreachable cycles stay white and
+go too.
+
+A collector that stops the program for the whole mark pauses it in
+proportion to the live heap. To shorten pauses, collectors mark in steps
+between pieces of the program (incremental) or on other threads while it
+runs (concurrent). Then the program writes pointers during marking.
+
+## A pointer moves during marking
+
+The program below has root A, which points to B, which points to C; D is
+garbage. After the collector has scanned A, the program copies the pointer to
+C into A and clears it from B. Step through with the barrier off first.
+Before you start, predict: is C kept or freed?
+
+<MarkHeap />
+
+<MarkStepper client:visible />
+
+<details>
+<summary>Check after stepping: both runs without JavaScript</summary>
+
+<MarkSteps barrier={false} />
+
+Without the barrier, A was already black when it gained the pointer, and B
+lost its pointer before being scanned, so nobody visits C: it stays white and
+is freed although A points to it. A program would later read freed memory.
+
+<MarkSteps barrier={true} />
+
+With the barrier, storing a white object's address into a black object shades
+it grey, so C is scanned and kept. V8 "implements the notification using a
+Dijkstra-style write-barrier", which "enforces the invariant that no black
+object points to a white object" (V8 blog: Concurrent marking).
+
+</details>
+
+The barrier runs on every pointer store while marking is on, which is part of
+the price of short pauses. Objects that become garbage during marking, such
+as one unlinked after it turned grey, survive until the next cycle: floating
+garbage, the other part of the price.
+
+## Most objects die young
+
+"Only a very small percentage of objects actually survive a garbage
+collection, according to the generational hypothesis" (V8 blog: Trash talk).
+V8 therefore has a young generation collected by the Scavenger, which copies
+the few survivors out, and an old generation collected by Mark-Compact; "we
+use write barriers to maintain a list of old-to-new references" so a
+scavenge need not trace the old generation. Major collection "starts with
+concurrent marking" while JavaScript runs.
+
+`gc.mjs` allocates two million short-lived objects and keeps one in twenty,
+run with `node --trace-gc`, which prints one line per collection. Predict:
+how many young collections for each whole-heap one, and which pauses longer?
+
+<details>
+<summary>Check after predicting: what V8 reported</summary>
+
+<GcRecorded />
+
+Thirty scavenges and one Mark-Compact. Most scavenge pauses were under a
+millisecond, the longest about 4 ms; the Mark-Compact's final pause was
+longer than the typical scavenge, after V8 had already
+done part of its marking incrementally, in 40 steps between pieces of the
+program. The recording ran in the cloud container, not on the owner's WSL2
+machine; the counts and pauses depend on the heap sizes V8 chose here, and
+only their relationship is claimed.
+
+</details>
+
+<details>
+<summary>Inspect gc.mjs</summary>
+
+<CodeExample title="gc.mjs" code={gcSource} language="js" />
+
+</details>
+
+A common mistake is to treat a pause as the collector's whole cost. Barriers
+slow every pointer store during marking, concurrent marking uses CPU the
+program could have used, and floating garbage raises the heap's peak. The
+other is to assume a generational collector makes long-lived caches free:
+every object promoted to the old generation is traced by every major
+collection, so a large cache lengthens them.
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample
+  title="Tricolor marking with and without a write barrier"
+  code={model}
+  verified
+  output={
+    'without barrier: kept A B; lost C\nwith barrier: kept A B C; lost none'
+  }
+/>
+
+</details>
+
+The tests check this output exactly, that the barrier shades C grey at the
+write, card 01's answer, the stepper's steps with and without the barrier,
+and what the lesson says about the recording: at least ten scavenges and over
+ten for every Mark-Compact, a median scavenge pause shorter than every
+Mark-Compact pause, and Mark-Compact marking done partly in steps. A separate
+Python implementation written from the contract agreed with all nine hidden
+cases.
+
+## Practice
+
+<LabCard
+  title="01 / Mark while the program writes"
+  command="pnpm lab operating-systems-runtime-internals/gc-designs"
+>
+  Implement `solve(heap, roots, writes, barrier)` in `starter.ts`: return the
+  survivors and the lost objects, following the lab's README. Before running the
+  tests, predict for root R pointing to P, P to Q, when after R is scanned the
+  program stores Q into R's empty slot but leaves P's pointer alone: is Q lost
+  without the barrier?
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+No. Q is still reachable through P, which is grey and will be scanned, so Q is
+found either way; all three survive with or without the barrier. A lost
+object needs both conditions: a pointer stored into a black object, and the
+other paths to it removed before they are scanned.
+
+</details>
+
+<LabCard title="02 / Pauses or throughput?">
+  A latency-sensitive API keeps a 4 GiB in-process cache and sees occasional
+  long collection pauses. Name three changes, and what each costs.
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+Shrink or move the cache (to another process or service): shorter major
+collections, at the cost of a network hop or lower hit rates. Use a
+collector designed for short pauses, one that marks and compacts
+concurrently: shorter pauses for more CPU and barrier overhead. Give the
+heap more room so major collections run less often: fewer pauses for more
+memory. Measure the pause distribution before and after each, as the JVM and
+Go chapters do.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="gc-designs-barrier"
+  question="During incremental marking, the program stores a pointer to object X into object Y. When must a Dijkstra-style barrier act?"
+  options={[
+    {
+      label: 'When Y is black and X is white: it shades X grey.',
+      correct: true,
+      explanation:
+        'That store would create a black-to-white pointer, the one thing marking cannot recover from; shading X keeps the invariant.',
+    },
+    {
+      label: 'On every store, by re-scanning Y.',
+      explanation:
+        'Only a black holder and a white target break the invariant; other stores need nothing.',
+    },
+    {
+      label: 'Only when X is unreachable.',
+      explanation:
+        'The collector cannot know that during marking; and X is reachable, through Y, right after the store.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- A tracing collector marks from the roots; white objects at the end are
+  garbage, cycles included.
+- Marking while the program runs needs a write barrier, or a moved pointer
+  can hide a live object.
+- Barriers, concurrent work and floating garbage are the price of short
+  pauses.
+- Most objects die young: frequent, short young collections and rare,
+  longer whole-heap ones.

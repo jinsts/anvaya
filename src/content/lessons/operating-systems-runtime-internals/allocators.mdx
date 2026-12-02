@@ -191,6 +191,9 @@ A common mistake is to call a plateau a leak. A leak grows with work done;
 allocator retention stays flat and is reused by the next burst. Fixes for
 retention are different too: fewer long-lived objects mixed with short-lived
 ones, allocator settings, or an explicit trim, not a hunt for missing frees.
+Runtimes with a collector free and sometimes move objects themselves; the
+[GC designs lesson](/learn/operating-systems-runtime-internals/gc-designs/)
+shows how they find what is still in use.
 
 <details>
 <summary>Inspect the tested model and expected output</summary>

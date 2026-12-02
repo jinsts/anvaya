@@ -4687,3 +4687,57 @@ captured the four-model chart with the recording. No overflow.
 For the owner: the call-centre analogy; the pool-sizing formula is derived
 from the model, not cited; the `work` service the hook mentions is planned in
 the proposal and not built yet; goroutines are not recorded here.
+
+## gc-designs lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/gc-designs`, Chapter 7's second
+and last page, with the draft-lesson skill. The learner reads tricolor
+marking, steps through a pointer moving during marking with the write
+barrier off and on (an interactive stepper with a prediction, and both runs
+as lists behind a disclosure), and reads a recorded V8 trace of young and
+whole-heap collections. The allocators lesson now links here. Chapter 7's
+path section has no planned topics left.
+
+Evidence: `gc.mjs` allocates two million short-lived objects and keeps one in
+twenty, run with `node --trace-gc` through the runner's `node` kind; the
+parser keeps each collection's kind, heap sizes, pause and, where V8 reports
+it, incremental marking steps. Recorded as `gc.json` on 2026-12-02 at 17:28
+UTC in the cloud container (Node v24.14.0, Linux 6.18.44-fc-v1098, KVM, 4
+vCPUs), not on the owner's WSL2 machine, after the load average fell below
+0.5: 30 scavenges (median pause 0.55 ms, longest 3.79 ms) and one
+Mark-Compact (6.24 ms final pause after 2.4 ms of marking in 40 steps). Three
+trial runs gave 30 scavenges and one Mark-Compact each.
+
+Model and tests: `mark.ts` marks with three colours from a first-in,
+first-out worklist, applies the program's writes between scans, and
+optionally runs a Dijkstra-style barrier. Model tests pass for the expected
+output, the barrier shading C at the write, card 01's answer and the
+recording's relationships (at least ten scavenges, more than ten per
+Mark-Compact, median scavenge pause below every Mark-Compact pause, marking
+partly in steps). The stepper has unit tests for both runs and a browser test
+that toggles the barrier, predicts and steps by keyboard. Nine hidden
+contract cases pass; `pnpm lab operating-systems-runtime-internals/gc-designs`
+fails all nine against the starter. A separate Python implementation written
+from the contract agreed with the seven value cases and four refusals.
+
+Sources opened on 2026-12-02 before citing: the V8 blog's "Concurrent
+marking in V8" and "Trash talk", and Node.js's command-line options page. No
+problem in the registered bank applies; none is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 1,001 tests passed and 1 skipped in 134
+files (the Docker test); 70 pages; 278 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/gc-designs`: no flags. The first gate
+failed four browser tests (two pages, two viewports) because the page had no
+figure visible outside a disclosure; a static figure of the example heap now
+sits above the stepper.
+
+Visual review: `pnpm shots` captured the heap figure and, with `--select`, the
+stepper at 1280 and 390 px in both themes, and the page at 390 px without
+JavaScript; a scratch script captured both step lists and the GC table. The
+barrier checkbox rendered oversized above its label and the table wrapped its
+units at 390 px; both fixed and recaptured.
+
+For the owner: the warehouse-audit analogy; the model's worklist order and
+step granularity are simplifications; the recorded counts depend on the heap
+sizes V8 chose here.

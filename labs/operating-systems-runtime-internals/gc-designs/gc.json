@@ -1,0 +1,209 @@
+{
+  "date": "2026-12-02T17:28:24.314Z",
+  "runtime": "node v24.14.0",
+  "platform": "linux",
+  "arch": "x64",
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+  "caches": "NAME ONE-SIZE ALL-SIZE WAYS TYPE        LEVEL   SETS PHY-LINE COHERENCY-SIZE\nL1d       48K     192K   12 Data            1     64        1             64\nL1i       32K     128K    8 Instruction     1     64        1             64\nL2         2M       8M   16 Unified         2   2048        1             64\nL3       260M     260M   20 Unified         3 212992        1             64\n",
+  "flags": ["--trace-gc"],
+  "kernel": "6.18.44-fc-v1098",
+  "os": "Ubuntu 24.04.5 LTS",
+  "hypervisor": "KVM",
+  "wsl": false,
+  "cpus": 4,
+  "root": true,
+  "environment": "Claude Code cloud container: a Firecracker microVM under KVM, 4 vCPUs, not the owner's WSL2 machine",
+  "command": "node --trace-gc gc.mjs 2000000",
+  "tools": {},
+  "output": "kept 100000 of 2000000 (32000000 characters seen)",
+  "collections": [
+    {
+      "kind": "Scavenge",
+      "beforeMb": 4.6,
+      "afterMb": 3.7,
+      "pauseMs": 3.79
+    },
+    {
+      "kind": "Scavenge",
+      "beforeMb": 4.6,
+      "afterMb": 3.8,
+      "pauseMs": 0.54
+    },
+    {
+      "kind": "Scavenge",
+      "beforeMb": 4.7,
+      "afterMb": 3.9,
+      "pauseMs": 0.31
+    },
+    {
+      "kind": "Scavenge",
+      "beforeMb": 4.8,
+      "afterMb": 4,
+      "pauseMs": 0.21
+    },
+    {
+      "kind": "Scavenge",
+      "beforeMb": 4.9,
+      "afterMb": 4.1,
+      "pauseMs": 0.28
+    },
+    {
+      "kind": "Scavenge",
+      "beforeMb": 5,
+      "afterMb": 4.2,
+      "pauseMs": 0.3
+    },
+    {
+      "kind": "Scavenge",
+      "beforeMb": 6.1,
+      "afterMb": 4.4,
+      "pauseMs": 0.26
+    },
+    {
+      "kind": "Scavenge",
+      "beforeMb": 6.2,
+      "afterMb": 4.6,
+      "pauseMs": 0.35
+    },
+    {
+      "kind": "Scavenge",
+      "beforeMb": 6.3,
+      "afterMb": 4.8,
+      "pauseMs": 0.47
+    },
+    {
+      "kind": "Scavenge",
+      "beforeMb": 6.6,
+      "afterMb": 5.1,
+      "pauseMs": 0.55
+    },
+    {
+      "kind": "Scavenge",
+      "beforeMb": 6.8,
+      "afterMb": 5.3,
+      "pauseMs": 0.59
+    },
+    {
+      "kind": "Scavenge",
+      "beforeMb": 9.1,
+      "afterMb": 5.8,
+      "pauseMs": 0.61
+    },
+    {
+      "kind": "Scavenge",
+      "beforeMb": 9.3,
+      "afterMb": 6.3,
+      "pauseMs": 0.84
+    },
+    {
+      "kind": "Scavenge",
+      "beforeMb": 9.8,
+      "afterMb": 6.7,
+      "pauseMs": 0.62
+    },
+    {
+      "kind": "Scavenge",
+      "beforeMb": 10.3,
+      "afterMb": 7.3,
+      "pauseMs": 0.51
+    },
+    {
+      "kind": "Scavenge",
+      "beforeMb": 10.7,
+      "afterMb": 7.8,
+      "pauseMs": 1.1
+    },
+    {
+      "kind": "Scavenge",
+      "beforeMb": 15.4,
+      "afterMb": 8.9,
+      "pauseMs": 0.98
+    },
+    {
+      "kind": "Scavenge",
+      "beforeMb": 15.9,
+      "afterMb": 9.7,
+      "pauseMs": 0.8
+    },
+    {
+      "kind": "Scavenge",
+      "beforeMb": 16.8,
+      "afterMb": 10.7,
+      "pauseMs": 1.02
+    },
+    {
+      "kind": "Scavenge",
+      "beforeMb": 18,
+      "afterMb": 11.8,
+      "pauseMs": 1.29
+    },
+    {
+      "kind": "Scavenge",
+      "beforeMb": 18.9,
+      "afterMb": 12.7,
+      "pauseMs": 1.61
+    },
+    {
+      "kind": "Mark-Compact",
+      "beforeMb": 16.8,
+      "afterMb": 13.4,
+      "pauseMs": 6.24,
+      "incrementalMs": 2.4,
+      "incrementalSteps": 40
+    },
+    {
+      "kind": "Scavenge",
+      "beforeMb": 31.3,
+      "afterMb": 15.8,
+      "pauseMs": 0.58
+    },
+    {
+      "kind": "Scavenge",
+      "beforeMb": 33.6,
+      "afterMb": 18,
+      "pauseMs": 0.72
+    },
+    {
+      "kind": "Scavenge",
+      "beforeMb": 37,
+      "afterMb": 21,
+      "pauseMs": 0.65
+    },
+    {
+      "kind": "Scavenge",
+      "beforeMb": 39.3,
+      "afterMb": 23.3,
+      "pauseMs": 0.18
+    },
+    {
+      "kind": "Scavenge",
+      "beforeMb": 41.6,
+      "afterMb": 25.6,
+      "pauseMs": 0.19
+    },
+    {
+      "kind": "Scavenge",
+      "beforeMb": 44.9,
+      "afterMb": 28.9,
+      "pauseMs": 0.43
+    },
+    {
+      "kind": "Scavenge",
+      "beforeMb": 47.2,
+      "afterMb": 31.2,
+      "pauseMs": 0.16
+    },
+    {
+      "kind": "Scavenge",
+      "beforeMb": 49.5,
+      "afterMb": 33.5,
+      "pauseMs": 0.15
+    },
+    {
+      "kind": "Scavenge",
+      "beforeMb": 49.7,
+      "afterMb": 36,
+      "pauseMs": 0.29
+    }
+  ]
+}

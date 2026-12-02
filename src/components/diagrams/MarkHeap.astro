@@ -1,0 +1,66 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import { EXAMPLE } from '../../../labs/operating-systems-runtime-internals/gc-designs/mark';
+// The example heap before marking, and the program's two writes, from the
+// tested model's data.
+const ids = Object.keys(EXAMPLE.heap).sort();
+const caption = `The example from the tested model: ${EXAMPLE.roots.join(', ')} is the root; arrows are pointers before marking starts. After the collector scans ${EXAMPLE.writes[0]!.after} object, the program makes the two writes listed.`;
+---
+
+<DiagramFrame caption={caption}>
+  <ul class="objects">
+    {ids.map((id) => (
+      <li class={EXAMPLE.roots.includes(id) ? 'root' : ''}>
+        <strong>{id}</strong>
+        {EXAMPLE.roots.includes(id) && <span class="tag">root</span>}
+        <span class="refs">
+          → {EXAMPLE.heap[id]!.filter(Boolean).join(', ') || 'nothing'}
+        </span>
+      </li>
+    ))}
+  </ul>
+  <ol class="writes">
+    {EXAMPLE.writes.map((w) => (
+      <li>
+        program writes {w.object}[{w.slot}] = {w.value ?? 'null'}
+      </li>
+    ))}
+  </ol>
+</DiagramFrame>
+<style>
+  .objects {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .objects li {
+    padding: var(--space-2);
+    border: 2px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: var(--text-sm);
+  }
+  .objects li.root {
+    border-color: var(--tone-blue);
+  }
+  .tag {
+    margin-left: var(--space-1);
+    color: var(--tone-blue);
+    font-size: var(--text-xs);
+    font-weight: 700;
+  }
+  .refs {
+    display: block;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+  }
+  .writes {
+    margin: var(--space-3) 0 0;
+    padding-left: var(--space-5);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+  }
+</style>

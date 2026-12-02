@@ -176,8 +176,7 @@ sections:
     # concurrency-models, gc-designs
     lessons:
       - operating-systems-runtime-internals/concurrency-models
-    planned:
-      - Garbage collection designs
+      - operating-systems-runtime-internals/gc-designs
   - id: os-nodejs
     title: Node.js and V8
     subject: operating-systems-runtime-internals

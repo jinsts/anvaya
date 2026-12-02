@@ -727,6 +727,29 @@ function modelRecords(stdout: string) {
   };
 }
 
+function gcRecords(stdout: string) {
+  const lines = stdout.trim().split('\n');
+  const output = lines.filter((l) => !l.startsWith('[')).join('\n');
+  const collections = lines
+    .map((l) =>
+      /\d+ ms: (Scavenge|Mark-Compact|Mark-Sweep)\S* ([\d.]+) \(([\d.]+)\) -> ([\d.]+) \(([\d.]+)\) MB, (?:pooled: [\d.]+ MB, )?([\d.]+) \/ [\d.]+ ms(?: +\(\+ ([\d.]+) ms in (\d+) steps)?/.exec(
+        l,
+      ),
+    )
+    .filter((m) => m !== null)
+    .map((m) => ({
+      kind: m[1]!,
+      beforeMb: Number(m[2]),
+      afterMb: Number(m[4]),
+      pauseMs: Number(m[6]),
+      ...(m[7]
+        ? { incrementalMs: Number(m[7]), incrementalSteps: Number(m[8]) }
+        : {}),
+    }));
+  if (!collections.length) throw new Error('No collections in the GC trace');
+  return { output, collections };
+}
+
 export const MEASUREMENTS: Measurement[] = [
   // system-calls: serve's whole run, with strace's own summary of it.
   {
@@ -996,6 +1019,16 @@ export const MEASUREMENTS: Measurement[] = [
     args: { quick: ['1', '5'], full: ['5', '50'] },
     file: 'concurrency-models/models.json',
     parse: ({ stdout }) => modelRecords(stdout),
+  },
+  // gc-designs: many short-lived allocations and a few kept, under
+  // --trace-gc: young-generation scavenges and whole-heap mark-compacts.
+  {
+    kind: 'node',
+    source: 'gc-designs/gc.mjs',
+    options: ['--trace-gc'],
+    args: { quick: ['200000'], full: ['2000000'] },
+    file: 'gc-designs/gc.json',
+    parse: ({ stdout }) => gcRecords(stdout),
   },
 ];
 

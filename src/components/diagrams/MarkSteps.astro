@@ -1,0 +1,49 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  EXAMPLE,
+  exampleSteps,
+  mark,
+} from '../../../labs/operating-systems-runtime-internals/gc-designs/mark';
+// The marking stepper's steps as a list, for reading without JavaScript.
+interface Props {
+  barrier: boolean;
+}
+const { barrier } = Astro.props;
+const steps = exampleSteps(barrier);
+const out = mark(EXAMPLE.heap, EXAMPLE.roots, EXAMPLE.writes, barrier);
+const ids = Object.keys(EXAMPLE.heap).sort();
+const caption = `The example ${barrier ? 'with' : 'without'} the write barrier, from the tested model: each step's event, then every object's colour and the worklist. Kept: ${out.survivors.join(', ')}; lost: ${out.lost.join(', ') || 'none'}.`;
+---
+
+<DiagramFrame caption={caption}>
+  <ol class="steps">
+    {steps.map((s) => (
+      <li>
+        <span class="event">{s.event}</span>
+        <span class="colors">
+          {ids.map((id) => `${id} ${s.colors[id]}`).join(' · ')}; worklist{' '}
+          {s.worklist.join(', ') || 'empty'}
+        </span>
+      </li>
+    ))}
+  </ol>
+</DiagramFrame>
+<style>
+  .steps {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding-left: var(--space-5);
+    font-size: var(--text-sm);
+  }
+  .event {
+    display: block;
+    font-weight: 700;
+  }
+  .colors {
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+  }
+</style>
