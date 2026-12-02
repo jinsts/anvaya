@@ -4614,3 +4614,24 @@ hypothesis; the proposal said "a recorded Node `--cpu-prof` profile of
 `work`", and `work` (the Node service of later chapters) does not exist yet,
 so `work.mjs` stands in for its request handler; the source-prefix and
 runner changes need your review.
+
+## Chapter 6 audit — 2026-12-02
+
+Audits Chapter 6 of Operating Systems & Runtime Internals (`os-diagnostics`)
+at f3937d7 with the audit-subject skill and records the result in
+`docs/reviews/operating-systems-runtime-internals-chapter-6-audit-2026-12-02.md`;
+adds the chapter's entry to `IMPLEMENTATION.md`. No lesson changes; the
+overview lists no experiment for this chapter, so it needed no alignment.
+
+Inventory: `pnpm subject:report operating-systems-runtime-internals#os-diagnostics`
+at f3937d7: three lessons, 70 minutes, 27 hidden contract cases, no flags.
+Scores: P0 0, P1 0, P2 0, P3 5 (evidence adapted from the proposal, the
+inlining explanation as a hypothesis, a CPU-only USE recording, runner and
+source changes to review, interpreter-only proportions). With no P0 or P1
+findings, nothing else was fixed.
+
+Same command as the previous entry. Results are in the next paragraph.
+
+Results: zero type errors, warnings or hints; formatting and lint passed; 973
+tests passed and 1 skipped in 129 files (the Docker test); 68 pages; 268
+browser tests.
