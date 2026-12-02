@@ -614,6 +614,18 @@ function oomRecords(csv: string) {
   };
 }
 
+function stopRecords(csv: string) {
+  const lines = csv
+    .trim()
+    .split('\n')
+    .map((l) => l.split(','));
+  if (lines.some((l) => l.length !== 3)) throw new Error('Invalid stop output');
+  return {
+    unavailable: lines.filter((l) => l[1] === 'unavailable').map((l) => l[0]!),
+    seen: lines.map(([name, what, value]) => ({ name, what, value })),
+  };
+}
+
 export const MEASUREMENTS: Measurement[] = [
   // system-calls: serve's whole run, with strace's own summary of it.
   {
@@ -826,6 +838,16 @@ export const MEASUREMENTS: Measurement[] = [
     args: { quick: [], full: [] },
     file: 'memory-limits/oom.json',
     parse: (csv) => oomRecords(csv),
+  },
+  // signals: SIGTERM to an ordinary process and to a PID namespace's first
+  // process with and without a handler (user namespace, no root), and
+  // writes to a pipe with no reader.
+  {
+    source: 'signals/stop.c',
+    flags: C17,
+    args: { quick: [], full: [] },
+    file: 'signals/stop.json',
+    parse: (csv) => stopRecords(csv),
   },
 ];
 

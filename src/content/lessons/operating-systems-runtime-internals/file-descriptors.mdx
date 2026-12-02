@@ -156,7 +156,9 @@ Claude Code cloud container, but nothing in it depends on the machine.
 can be opened", and attempts to go past it fail with `EMFILE` (getrlimit(2)),
 which programs report as "Too many open files". The limit covers every call
 that makes a descriptor, `open`, `pipe` and `dup` among them, so sockets and
-pipes use it up as files do. A process that opens on every
+pipes use it up as files do (the
+[signals lesson](/learn/operating-systems-runtime-internals/signals/) shows
+what a pipe does when one end is closed). A process that opens on every
 request and forgets to close on an error path leaks one descriptor at a time
 until it hits the limit. `/proc/<pid>/fd` has one entry per open descriptor,
 each a link to what it refers to (proc_pid_fd(5)), so counting its entries

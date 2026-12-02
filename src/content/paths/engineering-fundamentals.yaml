@@ -161,8 +161,7 @@ sections:
       - operating-systems-runtime-internals/namespaces
       - operating-systems-runtime-internals/cgroups-cpu
       - operating-systems-runtime-internals/memory-limits
-    planned:
-      - Signals, pipes and graceful shutdown
+      - operating-systems-runtime-internals/signals
   - id: os-diagnostics
     title: Linux diagnostics
     subject: operating-systems-runtime-internals

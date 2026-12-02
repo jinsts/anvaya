@@ -87,7 +87,8 @@ appear to the processes within the namespace that they have their own isolated
 instance" (namespaces(7)). Each type wraps one kind of name:
 
 - **PID**: process IDs. The first process in a new PID namespace "has the
-  PID 1" and is its init. Namespaces nest, and a process "can see … only
+  PID 1" and is its init, which changes the signals it receives, as the
+  [signals lesson](/learn/operating-systems-runtime-internals/signals/) shows. Namespaces nest, and a process "can see … only
   processes contained in its own PID namespace and in descendants of that
   namespace", each under the number that namespace gave it
   (pid_namespaces(7)).

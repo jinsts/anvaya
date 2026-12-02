@@ -4363,3 +4363,60 @@ it is reclaimed is stated in an interview answer but not modelled; the
 recording is cgroup v1, which has no `memory.high`, so throttling rests on
 the cgroup v2 documentation and the model; card 02's worker is hypothetical;
 Docker's report of an OOM kill awaits `docker-oom.sh` on your machine.
+
+## signals lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/signals`, Chapter 5's last page,
+with the draft-lesson skill. The learner reads dispositions, default actions
+and the 128 + n status (signal table visible), predicts what a stop's
+SIGTERM-then-SIGKILL does to an ordinary process and two kinds of PID 1
+(behind a disclosure), predicts the recording, and designs a graceful
+shutdown. The processes, namespaces and file-descriptors lessons now link
+here. Chapter 5's path section has no planned topics left.
+
+Evidence: `stop.c` sends SIGTERM to an ordinary child; makes a user and a PID
+namespace (no root) and sends SIGTERM from the parent namespace to the new
+namespace's first process with no handler, then SIGKILL, and with a handler
+that cleans up and exits 0; and writes to a pipe with no reader, with
+SIGPIPE's default action and ignored. Children report readiness through
+pipes so no signal races its handler. It prints relations only, and is a
+measurement so a kernel that refuses unprivileged user namespaces records
+"unavailable" lines instead of failing the gate. Recorded as `stop.json` on
+2026-12-02 at 13:39 UTC in the cloud container (Linux 6.18.44-fc-v1098, KVM,
+4 vCPUs), not on the owner's WSL2 machine, after the load average fell below
+0.5, as root; run as `nobody` with `setpriv`, the output was byte-identical
+(same MD5). Results: ordinary child, signal 15, status 143; PID 1 without a
+handler still running 200 ms after SIGTERM, no cleanup, then signal 9,
+status 137; PID 1 with a handler, cleanup ran, exit 0; pipe, signal 13,
+status 141; ignored, `write` failed with EPIPE. The owner-run
+`docker-stop.sh` stops two real containers with `docker stop -t 3`; only its
+refusal is tested and no output is shown.
+
+Model and tests: `signals.ts` applies dispositions, default actions and
+pid_namespaces(7)'s rule for init to a sequence of signals. Model tests pass
+for the expected output, SIGPIPE's status and the ignored case, card 01's
+answer, every recorded case against the model and the lesson's statements,
+and the Docker script's refusal. Nine hidden contract cases pass;
+`pnpm lab operating-systems-runtime-internals/signals` fails all nine
+against the starter. A separate Python implementation written from the
+contract agreed with the eight value cases and four refusals.
+
+Sources opened on 2026-12-02 before citing: signal(7), sigaction(2),
+pid_namespaces(7), pipe(7) and bash(1) on man7.org. No problem in the
+registered bank applies; none is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 932 tests passed and 1 skipped in 123
+files (the Docker test); 65 pages; 256 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/signals`: no flags.
+
+Visual review: `pnpm shots` captured the signal table at 1280 and 390 px in
+both themes and the page at 390 px without JavaScript; a scratch script
+captured the three stop outcomes and the recording. No overflow; nothing
+needed changing.
+
+For the owner: the fire-alarm analogy; that a stop sends SIGTERM and then
+SIGKILL after ten seconds is Docker behaviour stated as an assumption, to be
+checked by `docker-stop.sh`; the shell-script-as-PID-1 mistake follows from
+the model (a shell without a trap drops SIGTERM) and was not recorded; card
+02's timings are hypothetical.
