@@ -314,6 +314,32 @@ function heapRecords(csv: string) {
   return { glibc, records };
 }
 
+/** variant,round,trials,oversold,single lines of race-conditions/booking.c. */
+function bookingRecords(csv: string) {
+  return csv
+    .trim()
+    .split('\n')
+    .map((line) => {
+      const [variant, round, trials, oversold, single] = line.split(',');
+      const r = {
+        variant: variant!,
+        round: Number(round),
+        trials: Number(trials),
+        oversold: Number(oversold),
+        single: Number(single),
+      };
+      if (
+        !['adjacent', 'work', 'locked'].includes(r.variant) ||
+        ![r.round, r.trials, r.oversold, r.single].every(
+          (n) => Number.isInteger(n) && n >= 0,
+        ) ||
+        r.oversold + r.single !== r.trials
+      )
+        throw new Error(`Invalid booking line ${line}`);
+      return r;
+    });
+}
+
 export const MEASUREMENTS: Measurement[] = [
   // system-calls: serve's whole run, with strace's own summary of it.
   {
@@ -426,6 +452,16 @@ export const MEASUREMENTS: Measurement[] = [
     args: { quick: ['1'], full: ['5'] },
     file: 'allocators/heap.json',
     parse: (csv) => heapRecords(csv),
+  },
+  // race-conditions: two threads pinned to two CPUs book one seat with
+  // check-then-act, with no work, some work or a mutex between check and
+  // act, in rotating blocks. It counts outcomes and times nothing.
+  {
+    source: 'race-conditions/booking.c',
+    flags: [...C17, '-pthread'],
+    args: { quick: ['1000', '1'], full: ['20000', '5'] },
+    file: 'race-conditions/booking.json',
+    parse: (csv) => ({ records: bookingRecords(csv) }),
   },
 ];
 

@@ -297,6 +297,7 @@ test('a subject with several chapters is grouped on path, subject and lesson pag
     'Performance on real hardware',
     'The kernel boundary and processes',
     'Memory',
+    'Concurrency and synchronization',
   ]);
 });
 

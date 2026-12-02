@@ -138,8 +138,9 @@ sections:
     title: Concurrency and synchronization
     subject: operating-systems-runtime-internals
     # race-conditions, mutexes, condition-variables, semaphores, deadlock
+    lessons:
+      - operating-systems-runtime-internals/race-conditions
     planned:
-      - Race conditions and critical sections
       - Mutexes, futexes and contention
       - Condition variables and bounded queues
       - Semaphores and reader–writer locks

@@ -3599,3 +3599,73 @@ Same command as the previous entry. Results are in the next paragraph.
 Results: zero type errors, warnings or hints; formatting and lint passed; 709
 tests passed and 1 skipped in 95 files (the Docker test); 52 pages; 200
 browser tests.
+
+## Race conditions lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/race-conditions`, the first page of
+Chapter 3 (Concurrency and synchronization), on a branch built on Chapter 2's.
+The learner sees two server workers book the last seat with check-then-act,
+schedules them step by step in an interleaving explorer (unlocked and
+locked), finds the critical section, and reads a real recording in which the
+race is rare. The lost `counter++` stays with architecture's multicore lesson,
+which now links here instead of to the subject overview; the threads lesson
+links here where it says threads share memory. The catalog test's sidebar
+list includes the new chapter.
+
+Evidence: `booking.c` runs two threads pinned to two CPUs, released together
+by a barrier each trial, that book one seat with relaxed C atomic loads and
+stores, so the program has no data race in C's sense. Three variants rotate
+in blocks of 1,000 trials: acting right after the check, spinning 2,000 empty
+iterations between check and act, and doing that under a mutex. Every trial
+is checked to end with one or two bookings and zero seats. It counts outcomes
+and times nothing. Recorded through the shared runner as `booking.json`
+(five rounds of 20,000 trials per variant) on 2026-12-02 at 06:41 UTC in the
+cloud container (Linux 6.18.44-fc-v1098, KVM, 4 vCPUs), not on the owner's
+WSL2 machine, after the load average fell below 0.5. Oversold: adjacent 13 in
+100,000 (2, 1, 2, 5, 3 by round); with work 353 (51, 66, 47, 115, 74); locked 0.
+
+Model and tests: `race.ts` enumerates every schedule of threads made of
+indivisible load, store, write, add, conditional-skip, lock and unlock steps,
+with outcomes grouped and one example schedule each. For the booking, 240 of
+246 unlocked schedules oversell and the two locked schedules never do. Eleven
+model tests pass, including replaying the oversold example schedule, card 01's
+answer, and what the lesson states about the recording: no oversold trial
+under the lock, more with work than without in every round, under 1% either
+way, and about 1 in 8,000 when acting at once (between 1 in 10,000 and 1 in
+6,500). Eleven hidden contract cases pass; `pnpm lab
+operating-systems-runtime-internals/race-conditions` fails all eleven against
+the starter. A separate Python implementation that searches states
+breadth-first agreed with all eleven.
+
+Sources opened on 2026-12-02 before citing: OSTEP chapters 26, 28 and 32;
+pthread_setaffinity_np(3) on man7.org. OSTEP treats "race condition" and
+"data race" as one term, so the lesson does not draw a sharper line between
+them than "no data race in C's sense", which the architecture lesson
+introduced. No problem in the registered bank applies check-then-act; none is
+linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or hints; formatting and lint passed;
+733 tests passed and 1 skipped in 98 files (the Docker test); 53 pages; 206
+browser tests. `pnpm subject:report
+operating-systems-runtime-internals/race-conditions`: no flags.
+
+First-run failures and fixes: `correctness-reasoning` is not a registered
+skill and was replaced. A type check found a destructured pair that could be
+undefined in a test. The explorer first showed "found N of 3", which hinted at
+the number of outcomes before the prediction; it now shows the count found
+and says when all are found. Its version radios rendered oversized under the
+global input styles and became a select. The booking program first counted
+only adjacent check and act, which oversold 6 times in 60,000 trials with one
+round at zero, so a variant with work between check and act was added.
+
+Visual review: `pnpm shots` captured the critical-section figure and the
+explorer at 1280 and 390 px in both themes and the page at 390 px without
+JavaScript; a scratch script captured the explorer mid-schedule, after an
+oversell and in the locked version holding the lock, and both disclosure
+figures, at the same widths and themes, with no overflow or page errors.
+Review turned the outcomes table, which cut off on phones, into a list.
+
+For the owner: the ticket-agents analogy; the model counts possible
+schedules, not likely ones, and the lesson says so; how often the race shows
+depends on the machine, and only "never under the lock" is claimed to carry
+over; card 02's single-flight fix is described, not tested.
