@@ -141,8 +141,8 @@ sections:
     lessons:
       - operating-systems-runtime-internals/race-conditions
       - operating-systems-runtime-internals/mutexes
+      - operating-systems-runtime-internals/condition-variables
     planned:
-      - Condition variables and bounded queues
       - Semaphores and reader–writer locks
       - Deadlock and lock ordering
   - id: os-files-io

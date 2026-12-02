@@ -384,6 +384,32 @@ function futexRow(summary: string) {
   };
 }
 
+/** round,items,capacity,emptyWakeups,consumerWaits,producerWaits lines. */
+function bufferRecords(csv: string) {
+  return csv
+    .trim()
+    .split('\n')
+    .map((line) => {
+      const [round, items, capacity, empty, consumer, producer] = line
+        .split(',')
+        .map(Number);
+      const r = {
+        round: round!,
+        items: items!,
+        capacity: capacity!,
+        emptyWakeups: empty!,
+        consumerWaits: consumer!,
+        producerWaits: producer!,
+      };
+      if (
+        !Object.values(r).every((n) => Number.isInteger(n) && n >= 0) ||
+        r.emptyWakeups > r.consumerWaits
+      )
+        throw new Error(`Invalid buffer line ${line}`);
+      return r;
+    });
+}
+
 export const MEASUREMENTS: Measurement[] = [
   // system-calls: serve's whole run, with strace's own summary of it.
   {
@@ -534,6 +560,15 @@ export const MEASUREMENTS: Measurement[] = [
       summary: summary.trimEnd().split('\n'),
     }),
   })),
+  // condition-variables: one producer and three consumers share a bounded
+  // queue of four; consumers count wakeups that found the queue empty.
+  {
+    source: 'condition-variables/buffer.c',
+    flags: [...C17, '-pthread'],
+    args: { quick: ['1000', '1'], full: ['200000', '5'] },
+    file: 'condition-variables/buffer.json',
+    parse: (csv) => ({ records: bufferRecords(csv) }),
+  },
 ];
 
 export const REGISTRY: Registry = {

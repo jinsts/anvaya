@@ -289,3 +289,6 @@ for different users stop competing.
 - Contention makes every lock use slower and serializes the work behind it;
   adding threads does not help.
 - Shorten the critical section, split the lock, or stop sharing the data.
+- To wait for a condition rather than a lock, the
+  [condition-variables lesson](/learn/operating-systems-runtime-internals/condition-variables/)
+  adds a wait that releases the mutex.

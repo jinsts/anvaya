@@ -3738,3 +3738,67 @@ model's encoding, not glibc's, as the model says; two hypotheses are labelled
 in the lesson (why competing threads rarely slept, and why two threads slowed
 about as much as eight); the timings are from an unpinned VM without
 frequency control.
+
+## Condition variables lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/condition-variables`, the third
+page of Chapter 3, with the draft-lesson skill. The learner sees a wait that
+releases the mutex, steps producers and consumers through a one-slot bounded
+queue in a stepper (static list behind "Check after stepping"), compares a
+wait guarded by `if` with one in a while loop under Mesa semantics, and reads
+a recording of how often a woken consumer found the queue empty. The mutexes
+lesson's recap now links here.
+
+Evidence: `buffer.c` moves 200,000 numbers from one producer to three
+consumers through a pthread queue of four slots, with one mutex, two
+condition variables and every wait in a while loop. Consumers count wakeups
+that found the queue still empty, and the program checks that every number
+was taken exactly once. It counts events and times nothing. Recorded through
+the shared runner as `buffer.json` (five rounds) on 2026-12-02 at 07:05 UTC in
+the cloud container (Linux 6.18.44-fc-v1098, KVM, 4 vCPUs), not on the owner's
+WSL2 machine, after the load average fell below 0.5. Empty wakeups per round:
+2,956, 3,006, 2,916, 3,956 and 3,391, 2.0–3.0% of 115,484–143,629 consumer
+waits. A first attempt to record did nothing, because the registry edit had
+not matched after formatting; the entry was added and the recording made.
+
+Model and tests: `queue.ts` models a bounded blocking queue in which blocked
+threads wait in order and items are handed to the longest waiter, plus a
+scripted Mesa-semantics scenario (`mesa`) whose last step computes the
+underflow from the queue. Seven model tests pass, including card 01's answer
+and that in every round 2,500–4,500 wakeups found the queue empty, 2–3.5% of
+consumer waits. Nine hidden contract cases pass; `pnpm lab
+operating-systems-runtime-internals/condition-variables` fails all nine
+against the starter. A separate Python implementation written from the
+contract's wording, with one list of blocked threads, agreed with all nine.
+
+Sources opened on 2026-12-02 before citing: OSTEP chapter 30;
+pthread_cond_wait(3p) and pthread_cond_broadcast(3p) on man7.org
+(pthread_cond_signal(3p) only refers to the latter, so the latter is cited).
+Problems: the proposal named Print FooBar Alternately and Print Zero Even Odd
+on LeetCode, to be checked when drafting. This container's network policy
+refuses leetcode.com (HTTP 403 from the egress proxy), so their titles,
+difficulty and paid-only status could not be checked, and add-problem.md says
+not to guess; none is linked, and they are listed for the owner.
+
+Same command as the previous entry. Results: zero type errors, warnings or hints; formatting and lint passed;
+769 tests passed and 1 skipped in 103 files (the Docker test); 55 pages; 216
+browser tests. `pnpm subject:report
+operating-systems-runtime-internals/condition-variables`: no flags.
+
+First-run failures and fixes: my hand answer for card 01 in the test was
+wrong (it left the third producer blocked); the model showed that the
+consumer's take lets the blocked item in, and the test and the lesson now
+match it. A rounded "120,000 consumer waits" in an interview answer was
+replaced with the recorded range.
+
+Visual review: `pnpm shots` captured the stepper and the Mesa figure at 1280
+and 390 px in both themes and the page at 390 px without JavaScript; a scratch
+script captured the stepper after two and after five events and both
+disclosure figures at the same widths and themes, with no overflow or page
+errors. Nothing needed changing.
+
+For the owner: the pickup-counter analogy; the model's hand-off to the
+longest waiter is a simplification the lesson names; the empty-wakeup count
+cannot tell stolen wakeups from spurious ones, and the lesson says so; card
+02's three-sleepers scenario is OSTEP's, described and not run; the two
+LeetCode problems are unchecked candidates.

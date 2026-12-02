@@ -1,0 +1,58 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import { mesa } from '../../../labs/operating-systems-runtime-internals/condition-variables/queue';
+// One wake-up under Mesa semantics, checked once with if and in a loop with
+// while, from the tested model.
+const columns = [
+  { name: 'Wait with if', steps: mesa('if'), bad: true },
+  { name: 'Wait in a while loop', steps: mesa('while'), bad: false },
+];
+---
+
+<DiagramFrame caption="A signal makes the waiting consumer C1 runnable, but consumer C2 gets the lock first and takes the item. When C1 runs, the queue is empty again: a thread that checked once with if takes from an empty queue; one that checks in a while loop waits again. From the tested model.">
+  <div class="cols">
+    {columns.map((c) => (
+      <ol class:list={['col', { bad: c.bad }]} aria-label={c.name}>
+        <li class="head">{c.name}</li>
+        {c.steps.map((s, i) => (
+          <li class:list={[{ last: i === c.steps.length - 1 }]}>{s}</li>
+        ))}
+      </ol>
+    ))}
+  </div>
+</DiagramFrame>
+<style>
+  .cols {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+    gap: var(--space-3);
+  }
+  ol.col {
+    display: grid;
+    align-content: start;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .col li {
+    margin: 0;
+    padding: var(--space-1) var(--space-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: var(--text-sm);
+  }
+  .col li.head {
+    border: 0;
+    font-weight: 700;
+  }
+  .col li.last {
+    border-width: 2px;
+    border-color: var(--tone-green);
+    background: var(--tone-green-soft);
+  }
+  .col.bad li.last {
+    border-color: var(--tone-rose);
+    background: var(--tone-rose-soft);
+  }
+</style>
