@@ -89,6 +89,11 @@ something else is waiting (libuv: Design overview).
 
 <LoopPhases />
 
+`process.nextTick` and promise callbacks are not a phase: they run between
+callbacks, as the
+[microtasks lesson](/learn/operating-systems-runtime-internals/microtasks/)
+shows.
+
 ## Timeout or immediate?
 
 A `readFile` callback sets a timeout of 0 and an immediate; separately, the

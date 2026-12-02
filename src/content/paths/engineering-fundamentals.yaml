@@ -183,8 +183,8 @@ sections:
     # event-loop, microtasks, blocking-the-loop
     lessons:
       - operating-systems-runtime-internals/event-loop
+      - operating-systems-runtime-internals/microtasks
     planned:
-      - Microtasks, promises and nextTick
       - "Blocking the loop and V8's garbage collector"
   - id: os-jvm
     title: The JVM

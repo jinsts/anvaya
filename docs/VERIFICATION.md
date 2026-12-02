@@ -4813,3 +4813,49 @@ captured the ordering and pool figures. No overflow; nothing needed changing.
 For the owner: the museum-guard analogy; the model leaves out the pending and
 idle phases and the pool's limit; the main-module race's split depends on the
 machine.
+
+## microtasks lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/microtasks`, Chapter 8's second
+page, with the draft-lesson skill. The learner sees what the example's main
+body leaves in each queue (visible), predicts its order as CommonJS and as an
+ES module (behind a disclosure), and learns how the nextTick and promise
+queues alternate and can starve the loop. The event-loop lesson now links
+here.
+
+Evidence: as the proposal planned, the hidden cases are checked against real
+Node in the gate rather than recorded. `cases.ts` holds the nine ordering
+cases; `node.test.ts` renders each with `toJavaScript`, runs it as `.cjs` or
+`.mjs` under the gate's Node (v24.14.0 here) and checks the printed order, as
+it does for the card's program and the example (`example.cjs`, shown on the
+page, is checked to equal the rendered example). A first trial compared the
+model with real Node on ten programs in both module types: all matched.
+
+Model and tests: `queues.ts` runs the main body, empties nextTick then
+promise queues until both are empty (promises first once after an ES module's
+body), then runs immediates in order with the same emptying after each.
+Model tests pass for the expected output, card 01's answer (also run in real
+Node) and the rendering. Ten hidden contract cases pass (nine orders and the
+refusals); `pnpm lab operating-systems-runtime-internals/microtasks` fails all
+ten against the starter. The real-Node runs are the independent cross-check.
+
+Sources opened on 2026-12-02 before citing: Node.js's `process` API page
+(nextTick, queueMicrotask and the CommonJS and ES module difference) and the
+event-loop guide. The proposal also named ECMA-262's job queues; tc39.es was
+refused by this environment's network policy, so it is not cited. No problem
+in the registered bank applies; none is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 1,038 tests passed and 1 skipped in 139
+files (the Docker test); 72 pages; 286 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/microtasks`: no flags, after the contract
+titles were written out literally (the report counts them; a loop had hidden
+them).
+
+Visual review: `pnpm shots` captured the queue snapshot at 1280 and 390 px in
+both themes and the page at 390 px without JavaScript; a scratch script
+captured the order figure. No overflow.
+
+For the owner: the editor's sticky-notes analogy; await's extra steps and
+rejections are left out of the model; ECMA-262 is not cited because it could
+not be opened here.

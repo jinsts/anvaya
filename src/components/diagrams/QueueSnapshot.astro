@@ -1,0 +1,61 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  EXAMPLE,
+  afterMain,
+} from '../../../labs/operating-systems-runtime-internals/microtasks/queues';
+// What the example's main body logs and queues, from the tested model.
+const q = afterMain(EXAMPLE);
+const rows = [
+  { name: 'Logged already', items: q.logged },
+  { name: 'nextTick queue', items: q.ticks },
+  { name: 'Promise (microtask) queue', items: q.promises },
+  { name: 'Immediate queue (check phase)', items: q.immediates },
+];
+---
+
+<DiagramFrame caption="The example's main body has run: two lines are logged, and each queue holds one callback, shown by what it will log. From the tested model; which queue empties first is the question.">
+  <dl class="queues">
+    {rows.map((r) => (
+      <div>
+        <dt>{r.name}</dt>
+        <dd>
+          {r.items.length
+            ? r.items.map((i) => <span class="item">{i}</span>)
+            : 'empty'}
+        </dd>
+      </div>
+    ))}
+  </dl>
+</DiagramFrame>
+<style>
+  .queues {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+  }
+  .queues div {
+    display: grid;
+    grid-template-columns: minmax(8rem, 14rem) minmax(0, 1fr);
+    gap: var(--space-2);
+    align-items: center;
+    font-size: var(--text-sm);
+  }
+  dt {
+    font-weight: 700;
+  }
+  dd {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+    margin: 0;
+  }
+  .item {
+    padding: 2px var(--space-2);
+    border: 1px solid var(--tone-violet);
+    border-radius: var(--radius-sm);
+    background: var(--tone-violet-soft);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+  }
+</style>

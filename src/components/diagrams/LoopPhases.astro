@@ -4,7 +4,7 @@ import { PHASES } from '../../../labs/operating-systems-runtime-internals/event-
 // One iteration of the event loop, as the tested model runs it.
 ---
 
-<DiagramFrame caption="One iteration of Node's event loop as the tested model runs it, after the main module has finished. The loop repeats while anything is scheduled; process.nextTick and promise callbacks run between callbacks, as the microtasks lesson shows.">
+<DiagramFrame caption="One iteration of Node's event loop as the tested model runs it, after the main module has finished. The loop repeats while anything is scheduled; process.nextTick and promise callbacks run between callbacks.">
   <ol class="phases">
     {PHASES.map((p) => (
       <li>
