@@ -1,0 +1,103 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import raw from '../../../labs/operating-systems-runtime-internals/cgroups-cpu/throttle.json?raw';
+import { throttle } from '../../../labs/operating-systems-runtime-internals/cgroups-cpu/quota';
+// throttle.c's recorded cases beside the tested model's finish times.
+interface Row {
+  name: string;
+  threads: number;
+  quotaMs: number | null;
+  periodMs: number;
+  workMs: number;
+  wallUs: number;
+  periods: number;
+  throttled: number;
+}
+const run = JSON.parse(raw) as {
+  date: string;
+  kernel: string;
+  environment: string | null;
+  root: boolean;
+  available: boolean;
+  records?: Row[];
+};
+const records = run.records ?? [];
+const median = (xs: number[]) => {
+  const s = [...xs].sort((a, b) => a - b);
+  return s[Math.floor(s.length / 2)]!;
+};
+const names = [...new Set(records.map((r) => r.name))];
+const rows = names.map((name) => {
+  const mine = records.filter((r) => r.name === name);
+  const k = mine[0]!;
+  const model = throttle({
+    quota: k.quotaMs,
+    period: k.periodMs,
+    threads: k.threads,
+    work: k.workMs,
+  });
+  return {
+    label: `${k.threads} thread${k.threads > 1 ? 's' : ''}, ${k.quotaMs === null ? 'no limit' : `${k.quotaMs}/${k.periodMs} ms`}`,
+    model: model.finish,
+    wall: Math.round(median(mine.map((r) => r.wallUs)) / 1000),
+    throttled: (() => {
+      const counts = mine.map((r) => r.throttled);
+      const [lo, hi] = [Math.min(...counts), Math.max(...counts)];
+      return lo === hi ? `${lo}` : `${lo}–${hi}`;
+    })(),
+    rounds: mine.length,
+  };
+});
+const caption = `throttle.c: ${records[0]?.workMs ?? 0} ms of CPU-bound work in a cgroup v1 cpu controller, ${rows[0]?.rounds ?? 0} rounds per case; the case is threads and quota per period; recorded is the median wall time, throttled periods the range across rounds (from cpu.stat), and the model column the tested model's finish. Run as ${run.root ? 'root, which making a cgroup needs' : 'an unprivileged user'}. Linux ${run.kernel}, recorded ${run.date.slice(0, 10)} in ${run.environment ?? 'an unnamed environment'}.`;
+---
+
+<DiagramFrame caption={caption}>
+  {run.available ? (
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Case</th>
+          <th scope="col">Model finish (ms)</th>
+          <th scope="col">Recorded (ms)</th>
+          <th scope="col">Throttled periods</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr>
+            <th scope="row">{r.label}</th>
+            <td>{r.model}</td>
+            <td>{r.wall}</td>
+            <td>{r.throttled}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  ) : (
+    <p>This machine refused to make a cgroup, so there is no recording.</p>
+  )}
+</DiagramFrame>
+<style>
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--text-sm);
+  }
+  th,
+  td {
+    padding: var(--space-1) var(--space-2);
+    border-bottom: 1px solid var(--border);
+    text-align: right;
+  }
+  th:first-child {
+    text-align: left;
+  }
+  thead th {
+    font-size: var(--text-xs);
+    color: var(--muted);
+  }
+  td {
+    font-family: var(--font-mono);
+    white-space: nowrap;
+  }
+</style>

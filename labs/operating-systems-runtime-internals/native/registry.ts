@@ -560,6 +560,35 @@ function namespaceRecords(csv: string) {
   };
 }
 
+function throttleRecords(csv: string) {
+  const lines = csv
+    .trim()
+    .split('\n')
+    .map((l) => l.split(','));
+  const refused = lines.find((l) => l[0] === 'unavailable');
+  if (refused) return { available: false, step: refused[1], error: refused[2] };
+  if (lines.some((l) => l[0] !== 'case' || l.length !== 11))
+    throw new Error('Invalid throttle output');
+  return {
+    available: true,
+    records: lines.map((l) => {
+      const n = l.slice(2).map(Number);
+      return {
+        name: l[1]!,
+        threads: n[0]!,
+        quotaMs: n[1]! < 0 ? null : n[1]!,
+        periodMs: n[2]!,
+        workMs: n[3]!,
+        round: n[4]!,
+        wallUs: n[5]!,
+        periods: n[6]!,
+        throttled: n[7]!,
+        throttledUs: n[8]!,
+      };
+    }),
+  };
+}
+
 export const MEASUREMENTS: Measurement[] = [
   // system-calls: serve's whole run, with strace's own summary of it.
   {
@@ -754,6 +783,15 @@ export const MEASUREMENTS: Measurement[] = [
     args: { quick: [], full: [] },
     file: 'namespaces/ns.json',
     parse: (csv) => namespaceRecords(csv),
+  },
+  // cgroups-cpu: CPU-bound threads under cgroup v1 CFS quotas, with the
+  // change in cpu.stat; needs root to make a cgroup, else "unavailable".
+  {
+    source: 'cgroups-cpu/throttle.c',
+    flags: [...C17, '-pthread'],
+    args: { quick: ['1'], full: ['5'] },
+    file: 'cgroups-cpu/throttle.json',
+    parse: (csv) => throttleRecords(csv),
   },
 ];
 

@@ -4240,3 +4240,66 @@ For the owner: the one-way-glass office analogy; the claim that a container is
 not a security boundary like a virtual machine's is stated without a cited
 incident; the Docker view awaits `docker-view.sh` on your machine; whether
 your WSL2 kernel allows unprivileged user namespaces is unknown.
+
+## cgroups-cpu lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/cgroups-cpu`, Chapter 5's second
+page, with the draft-lesson skill. The learner sees a CPU quota per period
+and throttling for one thread (visible), predicts when four threads under one
+CPU finish (answer behind a disclosure), and compares the model with recorded
+throttling. The scheduling lesson's paper answer now links here.
+
+Evidence: `throttle.c` makes a child of its cgroup in the cgroup v1 `cpu`
+controller (this container mounts v1 for `cpu`; its v2 hierarchy has only
+`hugetlb`), moves itself in, and for each of four cases (one thread and four
+threads, each with no limit and with a quota of 50 or 100 ms per 100 ms)
+spins until each thread has used its share of 200 ms of CPU, printing wall
+time and the change in `cpu.stat`. It needs root to make a cgroup, which is
+why it ran as root; run as `nobody` with `setpriv` it printed
+`unavailable,mkdir cgroup,Permission denied`. It removes its cgroup (checked:
+no `anvaya-throttle-*` directory left after the recording or the gate). It is
+a measurement, so a machine without a v1 `cpu` controller or root records
+"unavailable" instead of failing the gate. Recorded as `throttle.json` on
+2026-12-02 at 13:15 UTC in the cloud container (Linux 6.18.44-fc-v1098, KVM,
+4 vCPUs), not on the owner's WSL2 machine, after the load average fell below
+0.5, five rounds. Medians: 205 ms with no limit and 395 ms at half a CPU for
+one thread (model 200 and 350); 52 ms and 145 ms for four threads (model 50
+and 125). Throttled periods: 3–4 and 2 per round; none without a limit. The
+owner-run `docker-cpus.sh` records Docker's quota for `--cpus 0.5`; only its
+refusal is tested and no output is shown.
+
+Model and tests: `quota.ts` runs threads, each on its own CPU, through
+periods, spending quota at one millisecond per running thread per
+millisecond. Model tests pass for the expected output, finish times of 350,
+125 and 50 ms, card 01's answer (215 ms), the recording's relationships the
+lesson states (limited rounds throttled at least as often as the model,
+unlimited never, every limited case slower than its unlimited one in every
+round, medians between the model's finish and 25% above it) and the Docker
+script's refusal. Nine hidden contract cases pass;
+`pnpm lab operating-systems-runtime-internals/cgroups-cpu` fails all nine
+against the starter. A separate Python simulation in half-millisecond steps,
+written from the contract, agreed with the seven value cases and refused the
+five invalid inputs of cases 8 and 9.
+
+Sources opened on 2026-12-02 before citing: the kernel's CFS bandwidth
+control and Control Group v2 pages on docs.kernel.org, and cgroups(7) on
+man7.org. No problem in the registered bank applies; none is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 897 tests passed and 1 skipped in 119
+files (the Docker test); 63 pages; 248 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/cgroups-cpu`: no flags. The first build
+failed on an unregistered skill (`estimation`); replaced with
+`profiling-measurement`.
+
+Visual review: `pnpm shots` captured the one-thread periods figure at 1280
+and 390 px in both themes and the page at 390 px without JavaScript; a
+scratch script captured the four-thread figure and the recording table. The
+table wrapped every cell at 390 px; units moved to the headers and labels
+shortened, recaptured without overflow.
+
+For the owner: the data-allowance analogy; the claim that runtimes with many
+threads (collectors, pools sized to the machine) spend quota in bursts is
+reasoning from the model, not a recording of such a runtime; card 02's Java
+service is hypothetical; the recording is cgroup v1, and how Docker sets
+`cpu.max` on your machine awaits `docker-cpus.sh`.

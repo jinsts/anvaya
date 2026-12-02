@@ -159,8 +159,8 @@ sections:
     # namespaces, cgroups-cpu, memory-limits, signals
     lessons:
       - operating-systems-runtime-internals/namespaces
+      - operating-systems-runtime-internals/cgroups-cpu
     planned:
-      - 'cgroups: CPU quotas and throttling'
       - Memory limits and OOM kills
       - Signals, pipes and graceful shutdown
   - id: os-diagnostics
