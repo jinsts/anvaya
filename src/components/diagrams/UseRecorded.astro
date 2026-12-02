@@ -1,0 +1,80 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import raw from '../../../labs/operating-systems-runtime-internals/use-method/use.json?raw';
+import {
+  recordedReadings,
+  use,
+} from '../../../labs/operating-systems-runtime-internals/use-method/use';
+// use.c's three phases with the checklist's verdict for each.
+const run = JSON.parse(raw) as {
+  date: string;
+  kernel: string;
+  environment: string | null;
+  cpus: number;
+  phases: {
+    busyThreads: number;
+    utilizationPct: number;
+    runnable: number;
+    pressurePct: number | null;
+  }[];
+};
+const checks = use(recordedReadings(run)).checks;
+const caption = `use.c on ${run.cpus} CPUs, two seconds per phase with 0, half and twice as many spinning threads as CPUs: utilization from /proc/stat, runnable threads from procs_running (including the sampler), and the share of time some task waited for a CPU from /proc/pressure/cpu; the verdict is the tested model's, with saturation as runnable threads beyond ${run.cpus}. Linux ${run.kernel}, recorded ${run.date.slice(0, 10)} in ${run.environment ?? 'an unnamed environment'}.`;
+---
+
+<DiagramFrame caption={caption}>
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">Threads</th>
+        <th scope="col">Util.</th>
+        <th scope="col">Runnable</th>
+        <th scope="col">Pressure</th>
+        <th scope="col">Verdict</th>
+      </tr>
+    </thead>
+    <tbody>
+      {run.phases.map((p, i) => (
+        <tr>
+          <th scope="row">{p.busyThreads}</th>
+          <td>{p.utilizationPct}%</td>
+          <td>{p.runnable.toFixed(1)}</td>
+          <td>{p.pressurePct === null ? 'n/a' : `${p.pressurePct}%`}</td>
+          <td class="verdict">{checks[i]!.verdict}</td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</DiagramFrame>
+<style>
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--text-sm);
+  }
+  th,
+  td {
+    padding: var(--space-1) var(--space-2);
+    border-bottom: 1px solid var(--border);
+    text-align: right;
+    font-family: var(--font-mono);
+  }
+  thead th {
+    color: var(--muted);
+    font-family: inherit;
+    font-size: var(--text-xs);
+  }
+  .verdict {
+    font-family: inherit;
+    font-weight: 700;
+  }
+  @media (max-width: 30rem) {
+    table {
+      font-size: var(--text-xs);
+    }
+    th,
+    td {
+      padding: var(--space-1);
+    }
+  }
+</style>

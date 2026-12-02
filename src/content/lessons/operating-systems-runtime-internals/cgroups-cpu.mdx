@@ -159,7 +159,9 @@ none of its output until the owner has run it.
 
 A common mistake is to size a CPU limit from average use. Throttling depends
 on how fast a group spends quota within a period, so a service with many busy
-threads can be throttled at a modest average. The fixes trade differently: a
+threads can be throttled at a modest average; the
+[USE method lesson](/learn/operating-systems-runtime-internals/use-method/)
+treats throttling as the quota's saturation reading. The fixes trade differently: a
 larger quota gives up predictability; fewer threads, matched to the limit,
 give up parallelism; a shorter period gives "a consistent latency response at
 the expense of burst capacity" (kernel: CFS bandwidth control); and a weight

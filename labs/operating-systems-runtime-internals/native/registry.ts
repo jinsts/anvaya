@@ -626,6 +626,26 @@ function stopRecords(csv: string) {
   };
 }
 
+function useRecords(csv: string) {
+  const lines = csv
+    .trim()
+    .split('\n')
+    .map((l) => l.split(','));
+  const cpus = Number(lines.find((l) => l[0] === 'cpus')?.[1]);
+  const phases = lines.filter((l) => l[0] === 'phase');
+  if (!(cpus > 0) || phases.length === 0 || phases.some((l) => l.length !== 5))
+    throw new Error('Invalid use output');
+  return {
+    cpus,
+    phases: phases.map((l) => ({
+      busyThreads: Number(l[1]),
+      utilizationPct: Number(l[2]),
+      runnable: Number(l[3]) / 100,
+      pressurePct: Number(l[4]) < 0 ? null : Number(l[4]),
+    })),
+  };
+}
+
 export const MEASUREMENTS: Measurement[] = [
   // system-calls: serve's whole run, with strace's own summary of it.
   {
@@ -848,6 +868,15 @@ export const MEASUREMENTS: Measurement[] = [
     args: { quick: [], full: [] },
     file: 'signals/stop.json',
     parse: (csv) => stopRecords(csv),
+  },
+  // use-method: CPU utilization, run queue and CPU pressure at idle, with
+  // half as many spinning threads as CPUs, and with twice as many.
+  {
+    source: 'use-method/use.c',
+    flags: [...C17, '-pthread'],
+    args: { quick: ['100'], full: ['2000'] },
+    file: 'use-method/use.json',
+    parse: (csv) => useRecords(csv),
   },
 ];
 

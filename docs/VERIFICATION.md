@@ -4439,3 +4439,52 @@ root). With no P0 or P1 findings, nothing else was fixed.
 Same command as the previous entry. Results: zero type errors, warnings or
 hints; formatting and lint passed; 932 tests passed and 1 skipped in 123
 files (the Docker test); 65 pages; 256 browser tests.
+
+## use-method lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/use-method`, the first page of
+Chapter 6, with the draft-lesson skill, on branch
+`claude/focused-thompson-44w0t5-chapter-6`, which starts from Chapter 5's
+branch because that chapter's pull request (jinsts/anvaya#25) has not
+merged. The learner reads utilization, saturation and errors, walks a host's
+checklist (readings visible, verdicts behind a prediction), and tells a busy
+CPU from a saturated one in a recording. The cgroups-cpu lesson now links
+here; the catalog sidebar test lists the new chapter.
+
+Evidence: `use.c` spins 0, 2 and 8 threads on this 4-CPU host and over a
+window reads utilization from `/proc/stat`'s `cpu` line, the average of
+`procs_running` sampled every 20 ms (which counts its own sampler), and the
+share of time in `/proc/pressure/cpu`'s `some` total, clamped to 100%. It
+needs no root. Recorded as `use.json` on 2026-12-02 at 13:57 UTC in the
+cloud container (Linux 6.18.44-fc-v1098, KVM, 4 vCPUs), not on the owner's
+WSL2 machine, after the load average fell below 0.5, two seconds per phase:
+0% / 1.0 runnable / 0%; 51% / 3.0 / 0%; 100% / 9.0 / 99%. Two trial runs
+(1 s and 2 s windows) gave the same picture.
+
+Model and tests: `use.ts` checks each resource's average and peak and gives
+the first verdict of errors, saturated, busy (peak 100%), high (peak 70%) or
+ok, and the first problem in checklist order. Model tests pass for the
+expected output, card 01's answer and the recording (half the CPUs busy: ok;
+twice as many threads: saturated, with the bounds the lesson states). Nine
+hidden contract cases pass; `pnpm lab operating-systems-runtime-internals/use-method`
+fails all nine against the starter. A separate Python implementation written
+from the contract agreed with the seven value cases and six refusals.
+
+Sources opened on 2026-12-02 before citing: Brendan Gregg's USE Method page
+and Linux checklist; the kernel's PSI page; proc_stat(5) and proc_loadavg(5)
+on man7.org (the last not cited). No problem in the registered bank applies;
+none is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 944 tests passed and 1 skipped in 125
+files (the Docker test); 66 pages; 260 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/use-method`: no flags.
+
+Visual review: `pnpm shots` flagged the checklist table as wide at 390 px; it
+became a list, and the recording's table got shorter headers and tighter
+cells at narrow widths. Recaptured at 1280 and 390 px in both themes and
+without JavaScript, with both disclosures open: no overflow.
+
+For the owner: the inspection-sheet analogy; the example host's readings are
+illustrative; CPU errors are not measured; the verdict thresholds (70%, 100%,
+any saturation) follow Gregg's suggested interpretations, not a hard rule.
