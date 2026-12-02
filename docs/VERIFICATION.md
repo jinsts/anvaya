@@ -4741,3 +4741,24 @@ units at 390 px; both fixed and recaptured.
 For the owner: the warehouse-audit analogy; the model's worklist order and
 step granularity are simplifications; the recorded counts depend on the heap
 sizes V8 chose here.
+
+## Chapter 7 audit — 2026-12-02
+
+Audits Chapter 7 of Operating Systems & Runtime Internals
+(`os-runtime-models`) at a148d5c with the audit-subject skill and records the
+result in
+`docs/reviews/operating-systems-runtime-internals-chapter-7-audit-2026-12-02.md`;
+adds the chapter's entry to `IMPLEMENTATION.md`. The report raised one L6
+flag on gc-designs: the prediction before the stepper was followed by the
+heap figure. The figure now comes before the prediction; the report then
+showed no flags. No other lesson change.
+
+Inventory: two lessons, 60 minutes, 18 hidden contract cases. Scores: P0 0,
+P1 0, P2 0, P3 4 (goroutines modelled not recorded, threads recorded with
+Node workers, pool sizing derived, one barrier design).
+
+Same command as the previous entry. Results are in the next paragraph.
+
+Results: zero type errors, warnings or hints; formatting and lint passed;
+1,001 tests passed and 1 skipped in 134 files (the Docker test); 70 pages;
+278 browser tests.

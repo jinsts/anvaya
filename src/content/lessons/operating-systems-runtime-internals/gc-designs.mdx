@@ -100,10 +100,12 @@ runs (concurrent). Then the program writes pointers during marking.
 
 The program below has root A, which points to B, which points to C; D is
 garbage. After the collector has scanned A, the program copies the pointer to
-C into A and clears it from B. Step through with the barrier off first.
-Before you start, predict: is C kept or freed?
+C into A and clears it from B.
 
 <MarkHeap />
+
+Step through with the barrier off first. Before you start, predict: is C kept
+or freed?
 
 <MarkStepper client:visible />
 
