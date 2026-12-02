@@ -1,0 +1,269 @@
+---
+title: 'Durability: What fsync promises'
+shortTitle: fsync and durability
+summary: Tell what a write puts in memory from what fsync puts on storage, work out what a crash at each step leaves behind, and replace a file so that a crash leaves either the old or the new version, with a traced save and a measurement of what fsync costs.
+subject: operating-systems-runtime-internals
+path: engineering-fundamentals
+difficulty: intermediate
+estimatedMinutes: 25
+learningObjectives:
+  - Say what write, fsync and an fsync of the directory each make durable
+  - Work out which files and contents survive a crash after each step of a sequence
+  - Replace a file atomically with a temporary file, fsync, rename and a directory fsync, and explain what breaks if a step is skipped
+prerequisites:
+  - operating-systems-runtime-internals/resident-memory
+  - operating-systems-runtime-internals/file-descriptors
+tags: [io, kernel, correctness]
+skills: [implementation, debugging, trade-off-analysis]
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: When `write` returns successfully, is the data on disk?
+    answer: >-
+      Not necessarily. On Linux a successful `write` has copied the data into
+      the page cache, the kernel's memory, and the kernel writes it to storage
+      later; if the machine crashes first, it is lost. `fsync` on the file
+      descriptor forces the file's modified data and metadata to the device and
+      returns only when the device says the transfer completed. Until then a
+      program cannot count on the data surviving a crash.
+  - prompt: How do you update a configuration file so that a crash never leaves it half-written or empty?
+    answer: >-
+      Write the new contents to a temporary file in the same directory,
+      `fsync` it, `rename` it over the old name, then `fsync` the directory.
+      The rename replaces the name atomically, so a reader sees either the old
+      or the new file; the first fsync makes sure the new file's contents are
+      durable before the name points at it; the directory fsync makes the
+      rename itself durable. Skipping the first fsync can leave the new name
+      pointing at an empty file after a crash.
+    followUps:
+      - Why must the temporary file be in the same directory, or at least the same filesystem?
+  - prompt: What is the difference between `fsync` and `fdatasync`?
+    answer: >-
+      `fsync` flushes the file's data and all of its metadata, such as its
+      modification time. `fdatasync` flushes the data and only the metadata
+      needed to read it back, such as a changed size, so it can skip a
+      metadata write when only timestamps changed. Neither makes the directory
+      entry durable; that needs an fsync of the directory.
+  - prompt: Why can't a database simply call fsync after every write?
+    answer: >-
+      It can, but each fsync waits for the device. In this lesson's
+      measurement on a cloud VM, a 4 KiB write took about 2 µs into the page
+      cache and about a hundred times as long with an fsync after it. That is
+      why databases write a sequential log, group the commits that arrive
+      together under one fsync, and offer settings that trade durability for
+      speed; the storage subject covers how.
+sources:
+  - label: 'fsync(2) — flushes data and metadata, blocks until the device reports completion, not the directory entry'
+    url: https://man7.org/linux/man-pages/man2/fsync.2.html
+  - label: 'rename(2) — an existing target is replaced atomically'
+    url: https://man7.org/linux/man-pages/man2/rename.2.html
+  - label: 'OSTEP, chapter 39 — writes are buffered, fsync forces them, fsync the directory, and atomic update with rename'
+    url: https://pages.cs.wisc.edu/~remzi/OSTEP/file-intro.pdf
+  - label: 'OSTEP, chapter 42 — the crash-consistency problem'
+    url: https://pages.cs.wisc.edu/~remzi/OSTEP/file-journaling.pdf
+  - label: 'Linux kernel: memory concepts — written pages stay dirty in the page cache until written back'
+    url: https://docs.kernel.org/admin-guide/mm/concepts.html
+---
+
+import CrashPoints from '../../../components/diagrams/CrashPoints.astro';
+import FsyncCost from '../../../components/diagrams/FsyncCost.astro';
+
+import saveSource from '../../../../labs/operating-systems-runtime-internals/fsync/save.c?raw';
+import saveTrace from '../../../../labs/operating-systems-runtime-internals/fsync/save-trace.txt?raw';
+import model from '../../../../labs/operating-systems-runtime-internals/fsync/durability.ts?raw';
+
+## A config file that came back empty
+
+The server rewrites its configuration file when an operator changes a setting.
+After a power cut one night it fails to start: the file exists, but it is
+empty. Every `write` had returned success. The
+[resident-memory lesson](/learn/operating-systems-runtime-internals/resident-memory/)
+showed that file data lives in the page cache; what does it take for it to
+survive a crash?
+
+Think of notes taken on a whiteboard and copied into a bound notebook at the
+end of the day. A fire before the copy loses the whiteboard, however neatly it
+was written. The analogy stops at the index: a file's contents and the entry
+in its directory that names it are copied separately, so the notebook can
+end up with a page title that points at a blank page.
+
+## Memory first, storage later
+
+A `write` puts data in the page cache and marks the pages **dirty**; the
+kernel writes them back to storage later (kernel: memory concepts). OSTEP
+chapter 39 puts it plainly: writes are buffered "for some time (say 5 seconds,
+or 30)", and a crash in between loses them. A crash in the middle of an update
+that touches several structures is OSTEP chapter 42's **crash-consistency
+problem**.
+
+**fsync** flushes a file's modified data and metadata to the device and
+"blocks until the device reports that the transfer has completed"; it "does
+not necessarily ensure that the entry in the directory containing the file has
+also reached disk. For that an explicit fsync() on a file descriptor for the
+directory is also needed" (fsync(2)). **rename** replaces an existing target
+"atomically" (rename(2)): there is no moment when the name points at neither
+file.
+
+Together they make the safe replacement OSTEP describes: write a temporary
+file, fsync it, rename it over the old name, and fsync the directory. Crash
+after any step and the name holds either the old contents or the new:
+
+<CrashPoints which="safe" />
+
+## Skip one fsync
+
+A common shortcut leaves out the fsync of the temporary file: write it, rename
+it, fsync the directory. Predict before opening: after which step can a crash
+leave config.txt empty?
+
+<details>
+<summary>Check after predicting: the shortcut, step by step</summary>
+
+<CrashPoints which="unsafe" />
+
+Once the directory fsync makes the rename durable, the name points at the new
+file, but its contents were never made durable, so a crash leaves it empty: the
+night's empty config file. Before that step a crash still finds the old file.
+The model shows the state the program can count on; the kernel may happen to
+have written the data back on its own, which is why the bug is rare and easy
+to miss.
+
+</details>
+
+## The safe save, traced
+
+`save.c` does the safe replacement. Traced with strace from its first
+`openat`, its system calls are the four steps and nothing else, and the
+shared native runner fails if the trace changes:
+
+<CodeExample
+  title="save.c's system calls (save-trace.txt)"
+  code={saveTrace}
+  language="text"
+/>
+
+<details>
+<summary>Inspect save.c</summary>
+
+<CodeExample title="save.c" code={saveSource} language="c" />
+
+</details>
+
+Durability costs time, because fsync waits for the device. `save.c --cost`
+writes 4 KiB 200 times with and without an fsync after each write, alternating
+over 15 rounds. Predict: how much longer does each write take with fsync, a
+few percent, a few times, or a hundred times?
+
+<details>
+<summary>Check after predicting: the recorded cost</summary>
+
+<FsyncCost />
+
+About a hundred times: a write to the page cache took about 2 µs and a write
+followed by fsync about two hundred, slower by far more than thirty times in
+every round. Calling fsync after every small write is what makes naive
+durable logging slow, and why databases batch commits under one fsync.
+
+</details>
+
+These timings come from a virtual disk in a cloud virtual machine, not from
+the owner's WSL2 machine, with no control over the device's own cache; only the
+ratio is claimed, and other storage can differ by orders of magnitude. The
+model does not show torn writes, half-written data after a crash during one
+write, which the temporary file also guards against.
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample
+  title="What a crash leaves: page cache against durable state"
+  code={model}
+  verified
+  output={
+    'safe: 0 config.txt="port=80" | 1 config.txt="port=80" | 2 config.txt="port=80" | 3 config.txt="port=80" | 4 config.txt="port=80" | 5 config.txt="port=8080"\nno fsync before rename: 0 config.txt="port=80" | 1 config.txt="port=80" | 2 config.txt="port=80" | 3 config.txt="port=80" | 4 config.txt=""'
+  }
+/>
+
+</details>
+
+The tests check this output exactly, that every crash point of the safe
+sequence leaves the old or the new contents, that the shortcut can leave the
+file empty, card 01's answer, that `save.c`'s trace makes the safe sequence's
+calls in order, and what the lesson says about the cost: a median ratio
+between 50 and 200, and fsync more than thirty times slower in every round. A
+separate Python implementation that keeps durable and volatile copies agreed
+with all ten hidden cases.
+
+## Practice
+
+<LabCard
+  title="01 / Survive the crash"
+  command="pnpm lab operating-systems-runtime-internals/fsync"
+>
+  Implement `solve(files, ops, crashAfter)` in `starter.ts`: return the files a
+  program can count on after the crash, following the lab's README. Before
+  running the tests, predict what survives of a file "log", durably "a b", after
+  writing "a b c", fsyncing it, writing "a b c d", and crashing.
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+"a b c". The fsync made that version durable; the later write was only in the
+page cache when the machine crashed.
+
+</details>
+
+<LabCard title="02 / Durable enough?">
+  A service appends one line per request to an audit log and calls fsync after
+  each line. At 2,000 requests a second the disk cannot keep up. What can you
+  change, and what does each option give up?
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+Group the lines: write those that arrive within a few milliseconds and fsync
+once for all of them, answering each request only after the fsync that covers
+it; this keeps every acknowledged line durable at the cost of a little latency.
+Or fsync on a timer without waiting, which is faster but can lose the lines of
+the last interval in a crash. Or use faster durable storage. Dropping fsync
+altogether loses up to the kernel's write-back delay of data on any crash.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="fsync-directory"
+  question="A program creates new.json, writes it, calls fsync on it and returns success. The machine then loses power. What can the program count on?"
+  options={[
+    {
+      label:
+        'Nothing about the name: the file’s data is durable, but its directory entry may not be, so new.json may be missing.',
+      correct: true,
+      explanation:
+        'fsync(2) says it does not necessarily make the directory entry durable; that needs an fsync of the directory as well.',
+    },
+    {
+      label: 'new.json with its full contents, because fsync returned.',
+      explanation:
+        'fsync made the contents durable, not the entry that names the file. Without a directory fsync the name can be lost.',
+    },
+    {
+      label: 'Nothing at all, because only close makes data durable.',
+      explanation:
+        'close does not flush to storage. fsync does, for the file’s data and metadata.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- `write` puts data in the page cache; a crash before write-back loses it.
+- `fsync` makes a file's data and metadata durable; the directory entry needs
+  an fsync of the directory.
+- Replace a file with: write a temporary file, fsync it, rename over the old
+  name, fsync the directory.
+- Durability costs a wait for the device on every fsync; batch writes under
+  one fsync where you can.

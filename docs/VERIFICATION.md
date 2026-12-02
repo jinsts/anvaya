@@ -4108,3 +4108,56 @@ For the owner: the print-shop analogy; the CQ size of twice the SQ is what
 this kernel reported, not a documented default the lesson claims; the
 recorded completions came in order, and the lesson says that is not
 promised; ticks in the model are illustrative.
+
+## fsync lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/fsync`, the last page of Chapter
+4, with the draft-lesson skill. The learner separates what `write`, `fsync`
+and a directory fsync each make durable, works out what a crash after each
+step of a file replacement leaves (the safe sequence visible, the shortcut
+without fsync behind a prediction), reads a traced durable save, and reads a
+measurement of what fsync costs. The resident-memory lesson's page-cache
+section now links here.
+
+Evidence: `save.c` writes `config.txt.tmp`, fsyncs it, renames it over
+`config.txt` and fsyncs the directory, printing with one plain `write` so its
+trace contains only its own calls. It is registered as an `strace` artifact
+from its first `openat` (`save-trace.txt`), drift-checked with strace 6.19.
+`save.c --cost` writes 4 KiB 200 times with and without fsync after each,
+alternating, 15 rounds; recorded as `cost.json` on 2026-12-02 at 12:45 UTC in
+the cloud container (Linux 6.18.44-fc-v1098, KVM, 4 vCPUs, ext4 on a virtual
+disk), not on the owner's WSL2 machine, after the load average fell below 0.5.
+Medians: 2.1 µs per write, 226.1 µs per write with fsync, a ratio of about 110. `--record` again added the unused `cc-arm64` toolchain entry, reverted.
+A trial printed through stdio, which added C-library calls to the trace; the
+program now writes its one line with `write`.
+
+Model and tests: `durability.ts` keeps a durable and an in-memory copy of the
+directory and file contents, with fsync of a file, of the directory, atomic
+rename and crash at any point. Six model tests pass, including that every
+crash point of the safe sequence leaves the old or new contents, that the
+shortcut can leave the file empty, card 01's answer, the traced order of
+calls, and the cost relationships the lesson states (median ratio between 50
+and 200, fsync more than 30 times slower in every round). Ten hidden contract
+cases pass; `pnpm lab operating-systems-runtime-internals/fsync` fails all ten
+against the starter. A separate Python implementation that keeps durable and
+volatile copies agreed with all ten.
+
+Sources opened on 2026-12-02 before citing: fsync(2) and rename(2) on
+man7.org; OSTEP chapters 39 and 42; the kernel's memory concepts page. No
+problem in the registered bank applies durability; none is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 866 tests passed and 1 skipped in 115
+files (the Docker test); 61 pages; 240 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/fsync`: no flags.
+
+Visual review: `pnpm shots` captured the safe crash-point figure at 1280 and
+390 px in both themes and the page at 390 px without JavaScript; a scratch
+script captured the shortcut's crash points and the cost chart in their
+disclosures. No overflow; nothing needed changing.
+
+For the owner: the whiteboard-and-notebook analogy; no crash was performed,
+so durability claims rest on fsync(2), rename(2) and OSTEP and the model
+reports what a program can count on, not what a particular crash leaves; the
+fsync cost is from a virtual disk with unknown caching and only the ratio is
+claimed; torn writes are named as out of the model.

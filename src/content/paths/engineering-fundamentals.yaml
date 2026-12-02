@@ -152,8 +152,7 @@ sections:
       - operating-systems-runtime-internals/file-descriptors
       - operating-systems-runtime-internals/epoll
       - operating-systems-runtime-internals/io-uring
-    planned:
-      - 'Durability: What fsync promises'
+      - operating-systems-runtime-internals/fsync
   - id: os-containers
     title: Containers and process control
     subject: operating-systems-runtime-internals

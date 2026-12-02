@@ -1,0 +1,11 @@
+P1 openat(AT_FDCWD, "config.txt.tmp", O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC, 0644) = 3
+P1 write(3, "port=8080\n", 10)       = 10
+P1 fsync(3)                          = 0
+P1 close(3)                          = 0
+P1 rename("config.txt.tmp", "config.txt") = 0
+P1 openat(AT_FDCWD, ".", O_RDONLY|O_CLOEXEC|O_DIRECTORY) = 3
+P1 fsync(3)                          = 0
+P1 close(3)                          = 0
+P1 write(1, "saved config.txt\n", 17) = 17
+P1 exit_group(0)                     = ?
+P1 +++ exited with 0 +++

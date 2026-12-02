@@ -126,6 +126,14 @@ export const ARTIFACTS: Artifact[] = [
     flags: C17,
     file: 'epoll/ready-output.txt',
   },
+  // fsync: save.c's durable replacement, traced from its first openat.
+  {
+    kind: 'strace',
+    program: { sources: ['fsync/save.c'], flags: C17 },
+    options: ['-s', '64'],
+    from: 'openat(AT_FDCWD, "config.txt.tmp"',
+    file: 'fsync/save-trace.txt',
+  },
 ];
 
 /** share and wake lines from scheduling/fair.c. */
@@ -511,6 +519,29 @@ function ringRecords(csv: string) {
   };
 }
 
+/** round,kind,writes,ns lines of fsync/save.c --cost. */
+function saveCostRecords(csv: string) {
+  return csv
+    .trim()
+    .split('\n')
+    .map((line) => {
+      const [round, kind, writes, ns] = line.split(',');
+      const r = {
+        round: Number(round),
+        kind: kind!,
+        writes: Number(writes),
+        nsPerWrite: Number(ns),
+      };
+      if (
+        !['write', 'write+fsync'].includes(r.kind) ||
+        !(r.nsPerWrite > 0) ||
+        !Number.isInteger(r.writes)
+      )
+        throw new Error(`Invalid fsync cost line ${line}`);
+      return r;
+    });
+}
+
 export const MEASUREMENTS: Measurement[] = [
   // system-calls: serve's whole run, with strace's own summary of it.
   {
@@ -688,6 +719,14 @@ export const MEASUREMENTS: Measurement[] = [
     args: { quick: [], full: [] },
     file: 'io-uring/ring.json',
     parse: (csv) => ringRecords(csv),
+  },
+  // fsync: 4 KiB writes with and without fsync after each, alternating.
+  {
+    source: 'fsync/save.c',
+    flags: C17,
+    args: { quick: ['--cost', '5', '1'], full: ['--cost', '200', '15'] },
+    file: 'fsync/cost.json',
+    parse: (csv) => ({ records: saveCostRecords(csv) }),
   },
 ];
 

@@ -1,0 +1,76 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  OLD,
+  SAFE,
+  UNSAFE,
+  describeOp,
+  everyCrash,
+} from '../../../labs/operating-systems-runtime-internals/fsync/durability';
+// What a crash after each step leaves of config.txt, from the tested
+// durability model.
+interface Props {
+  which: 'safe' | 'unsafe';
+}
+const { which } = Astro.props;
+const ops = which === 'safe' ? SAFE : UNSAFE;
+const crashes = everyCrash(OLD, ops);
+const rows = crashes.map((c) => ({
+  step: c.after === 0 ? 'before the first step' : describeOp(ops[c.after - 1]!),
+  value: c.files['config.txt'],
+}));
+const caption =
+  which === 'safe'
+    ? 'Replacing config.txt (old contents "port=80") the durable way, from the tested model: after each step, what a crash leaves under the name config.txt, assuming the kernel wrote nothing back on its own.'
+    : 'The same replacement without fsync before the rename, from the tested model: what a crash after each step leaves under config.txt.';
+---
+
+<DiagramFrame caption={caption}>
+  <ol class="crash">
+    {rows.map((r) => (
+      <li
+        class:list={[{ empty: r.value === '', fresh: r.value === 'port=8080' }]}
+      >
+        <span class="step">crash after: {r.step}</span>
+        <strong>
+          {r.value === undefined
+            ? 'no config.txt'
+            : r.value === ''
+              ? 'config.txt is empty'
+              : `config.txt = "${r.value}"`}
+        </strong>
+      </li>
+    ))}
+  </ol>
+</DiagramFrame>
+<style>
+  ol.crash {
+    display: grid;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .crash li {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 var(--space-3);
+    margin: 0;
+    padding: var(--space-1) var(--space-2);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--tone-blue);
+    border-radius: var(--radius-sm);
+    font-size: var(--text-sm);
+  }
+  .crash li.fresh {
+    border-left-color: var(--tone-green);
+  }
+  .crash li.empty {
+    border-left-color: var(--tone-rose);
+    background: var(--tone-rose-soft);
+  }
+  .step {
+    color: var(--muted);
+  }
+</style>
