@@ -1,0 +1,262 @@
+---
+title: 'Namespaces: What a container sees'
+shortTitle: Namespaces
+summary: See a container as an ordinary process whose namespaces give it its own process IDs, hostname, mounts, network and user IDs, predict the PIDs a host and a container each see, and make namespaces yourself without root.
+subject: operating-systems-runtime-internals
+path: engineering-fundamentals
+difficulty: intermediate
+estimatedMinutes: 25
+learningObjectives:
+  - Explain a container as a process in its own namespaces, and name what each namespace type isolates
+  - Work out which processes, and with which PIDs, a process sees from its PID namespace and from the host's
+  - Explain how a user namespace lets an unprivileged user be root inside a container without being root outside
+prerequisites:
+  - operating-systems-runtime-internals/processes
+  - operating-systems-runtime-internals/file-descriptors
+tags: [kernel, isolation, debugging]
+skills: [debugging, trade-off-analysis]
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: What is a container, from the kernel's point of view?
+    answer: >-
+      An ordinary process, or group of processes, that the kernel shows a
+      different view of the system. Namespaces give it its own process IDs,
+      hostname, mount table, network interfaces and user IDs; cgroups limit
+      the CPU and memory it can use. There is no "container" object in the
+      kernel: the host can see the container's processes with `ps`, under host
+      PIDs. This describes Linux containers such as Docker's.
+    followUps:
+      - Why does that make container isolation weaker than a virtual machine's?
+  - prompt: Why is a container's main process PID 1, and why does that matter?
+    answer: >-
+      The runtime starts it as the first process of a new PID namespace, and
+      the first process in a namespace gets PID 1 there and acts as its init.
+      It must then reap orphaned children, as init does, and the kernel
+      treats it specially for signals: a signal it has no handler for, such as
+      a plain `SIGTERM`, does not kill it. A service that is not written to be
+      PID 1 can leave zombies or ignore `docker stop` until it is killed.
+  - prompt: How can a container run as root without being root on the host?
+    answer: >-
+      With a user namespace, a user ID inside is mapped to a different one
+      outside; user ID 0 inside can be an ordinary user ID on the host.
+      Inside, the process holds capabilities over resources its namespaces
+      own, such as setting its own hostname or mounting `/proc` for its own PID
+      namespace, but nothing over the host's resources. Rootless containers
+      rely on this; this lesson's recording made namespaces this way without
+      root.
+sources:
+  - label: 'namespaces(7) — a namespace wraps a global resource; the namespace types'
+    url: https://man7.org/linux/man-pages/man7/namespaces.7.html
+  - label: 'pid_namespaces(7) — nested PID namespaces, PID 1 and what each namespace can see'
+    url: https://man7.org/linux/man-pages/man7/pid_namespaces.7.html
+  - label: 'user_namespaces(7) — user ID 0 inside, an unprivileged ID outside'
+    url: https://man7.org/linux/man-pages/man7/user_namespaces.7.html
+  - label: 'uts_namespaces(7) and network_namespaces(7) — hostname and network devices per namespace'
+    url: https://man7.org/linux/man-pages/man7/network_namespaces.7.html
+  - label: 'unshare(2) — CLONE_NEWPID moves the caller’s next child, not the caller'
+    url: https://man7.org/linux/man-pages/man2/unshare.2.html
+---
+
+import NsBoxes from '../../../components/diagrams/NsBoxes.astro';
+import NsRecorded from '../../../components/diagrams/NsRecorded.astro';
+
+import nsSource from '../../../../labs/operating-systems-runtime-internals/namespaces/ns.c?raw';
+import model from '../../../../labs/operating-systems-runtime-internals/namespaces/view.ts?raw';
+
+## A process that thinks it is alone
+
+Run `serve` in a container and `ps` inside shows two or three processes, the
+first with PID 1, a hostname that is the container's, and a network with no
+interfaces but its own. On the host, `ps` shows the same `serve` among
+hundreds of processes, with a PID in the thousands. Both are right. The
+[processes lesson](/learn/operating-systems-runtime-internals/processes/)
+said a container's PID 1 has to reap children; why is it PID 1 at all?
+
+Think of an open-plan office fitted with one-way glass: the team in the
+glass box sees only its own desks and gives them its own numbers, while
+people outside can look in and see the box's desks among all the others. The
+analogy stops at the walls: there are no walls, only different lists; the
+processes share one kernel, one scheduler and, unless limits are set, the same
+memory and CPU.
+
+## Namespaces wrap global names
+
+"A namespace wraps a global system resource in an abstraction that makes it
+appear to the processes within the namespace that they have their own isolated
+instance" (namespaces(7)). Each type wraps one kind of name:
+
+- **PID**: process IDs. The first process in a new PID namespace "has the
+  PID 1" and is its init. Namespaces nest, and a process "can see … only
+  processes contained in its own PID namespace and in descendants of that
+  namespace", each under the number that namespace gave it
+  (pid_namespaces(7)).
+- **UTS**: the hostname. **Network**: interfaces, addresses and ports.
+  **Mount**: the mount table, so a container can mount its own `/proc`.
+- **User**: user and group IDs. A process "can have a normal unprivileged
+  user ID outside a user namespace while at the same time having a user ID of
+  0 inside" (user_namespaces(7)).
+
+A container runtime starts the container's first process in a fresh set of
+these, and adds cgroups to limit its resources, the next lesson's subject.
+
+<NsBoxes />
+
+## Who has which PID?
+
+The host runs init and a shell; then the container's entrypoint starts and
+forks a worker. Predict before opening: what PIDs do the entrypoint and the
+worker have inside the container, and what PIDs does the host's shell see for
+them?
+
+<details>
+<summary>Check after predicting: both views</summary>
+
+<NsBoxes numbers />
+
+Inside, the entrypoint is 1 and the worker 2: the container's namespace
+numbers its own processes from 1. The host's namespace numbers every process
+it can see, in the order they were created, so it sees them as 3 and 4. The
+worker cannot see init or the shell at all: they are in an ancestor
+namespace.
+
+</details>
+
+## Make namespaces without root
+
+`ns.c` does what a container runtime does, without the runtime and without
+root. It creates a user namespace, in which its user ID maps to root, then
+PID, UTS, mount and network namespaces, and forks the first process of the
+new PID namespace (unshare(2): the caller is "not moved into the new
+namespace", its first child is). That process sets a hostname, mounts a fresh
+`/proc` and reports what it sees; the original process reports what it still
+sees. Predict before opening: what is the first process's PID and its
+parent's PID, how many processes does its `/proc` list, and which network
+interfaces does it have?
+
+<details>
+<summary>Check after predicting: what ns.c saw</summary>
+
+<NsRecorded />
+
+The first process was PID 1 with parent 0, as pid_namespaces(7) says, and
+root in its user namespace. Its fresh `/proc` listed one process, itself, and
+its network namespace held only the loopback interface. Outside, the hostname
+was unchanged and `/proc` still listed every process. The recording ran as
+root in the cloud container, not on the owner's WSL2 machine; the program
+gave the same report run as the unprivileged user `nobody`. Some systems
+forbid unprivileged user namespaces by policy; there the program prints
+"unavailable".
+
+</details>
+
+<details>
+<summary>Inspect ns.c</summary>
+
+<CodeExample title="ns.c" code={nsSource} language="c" />
+
+</details>
+
+The subject's owner-run script `docker-view.sh` records the same view from a
+real Docker container, inside and from the host; the lesson shows none of its
+output until the owner has run it.
+
+A common mistake is to treat a container as a security boundary like a
+virtual machine's. Namespaces change what a process can name; it still runs
+on the host's kernel, and a kernel bug or a mistake in the settings, such as
+running privileged, can reach the host.
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample
+  title="What a process sees through its namespaces"
+  code={model}
+  verified
+  output={
+    'shell sees init=1 shell=2 entrypoint=3 worker=4; hostname build-01; interfaces lo eth0 docker0\nworker sees entrypoint=1 worker=2; hostname web; interfaces lo eth0'
+  }
+/>
+
+</details>
+
+The tests check this output exactly, that the entrypoint is 1 inside and 3 on
+the host, card 01's answer, every line of the recording the lesson describes,
+and that `docker-view.sh` refuses with a message when Docker is missing. A
+separate Python implementation written from the contract's wording agreed
+with all nine hidden cases.
+
+## Practice
+
+<LabCard
+  title="01 / Number the processes"
+  command="pnpm lab operating-systems-runtime-internals/namespaces"
+>
+  Implement `solve(world, viewer)` in `starter.ts`: return the processes, PIDs,
+  hostname and interfaces a process sees, following the lab's README. Before
+  running the tests, predict what a2 sees, and what init sees, when the host
+  starts init, then container A starts a1, container B starts b1, and A starts
+  a2.
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+a2 sees a1 as 1 and itself as 2; b1 is in a sibling namespace and invisible.
+init sees all four, numbered 1 to 4 in creation order: init, a1, b1, a2.
+
+</details>
+
+<LabCard title="02 / Kill from the host">
+  A container's process is stuck, and you want to send it a signal from the
+  host. Inside the container it is PID 7. Which PID do you use on the host, how
+  do you find it, and why does `kill 7` on the host not do what you want?
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+PID 7 is that process's number in the container's namespace; on the host it
+has a different PID, and `kill 7` signals whatever host process is 7, or
+fails if there is none. Use the host's own numbering: ask the runtime for
+the container's main process (`docker-view.sh` does this with
+`docker inspect`) and find its children from there, or signal from inside
+the container, where 7 means the process you want.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="namespaces-visibility"
+  question="Inside a container, `ps` lists only the container's own processes. What does `ps` on the host list?"
+  options={[
+    {
+      label: 'Every process, including the container’s, under the host’s PIDs.',
+      correct: true,
+      explanation:
+        'A process is visible in its own PID namespace and in every ancestor. The host namespace is an ancestor of the container’s, so it sees the container’s processes, numbered its own way.',
+    },
+    {
+      label: 'Only host processes; the container’s are hidden from the host.',
+      explanation:
+        'Visibility goes downward: an ancestor namespace sees into its descendants. Only the container is kept from seeing up.',
+    },
+    {
+      label:
+        'The container’s processes under the same PIDs as inside, 1 and 2.',
+      explanation:
+        'Each namespace numbers the processes it sees. The host’s numbering already has its own PID 1, so the container’s processes get other numbers there.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- A container is ordinary processes in their own namespaces, plus cgroup
+  limits; the kernel is shared.
+- PID namespaces nest: a process sees its own namespace and those below,
+  each process under the number its namespace gave it.
+- The first process of a new PID namespace is its PID 1 and its init.
+- A user namespace maps root inside to an ordinary user outside, which is how
+  namespaces can be made without root.

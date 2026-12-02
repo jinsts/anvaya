@@ -542,6 +542,24 @@ function saveCostRecords(csv: string) {
     });
 }
 
+/** side,what,value lines of namespaces/ns.c, or its "unavailable" line. */
+function namespaceRecords(csv: string) {
+  const lines = csv
+    .trim()
+    .split('\n')
+    .map((l) => l.split(','));
+  const refused = lines.find((l) => l[0] === 'unavailable');
+  if (refused) return { available: false, call: refused[1], error: refused[2] };
+  if (
+    lines.some((l) => !['inside', 'outside'].includes(l[0]!) || l.length !== 3)
+  )
+    throw new Error('Invalid namespaces output');
+  return {
+    available: true,
+    seen: lines.map(([side, what, value]) => ({ side, what, value })),
+  };
+}
+
 export const MEASUREMENTS: Measurement[] = [
   // system-calls: serve's whole run, with strace's own summary of it.
   {
@@ -727,6 +745,15 @@ export const MEASUREMENTS: Measurement[] = [
     args: { quick: ['--cost', '5', '1'], full: ['--cost', '200', '15'] },
     file: 'fsync/cost.json',
     parse: (csv) => ({ records: saveCostRecords(csv) }),
+  },
+  // namespaces: a user namespace (no root needed) with PID, UTS, mount and
+  // network namespaces; what the first process inside sees, and outside.
+  {
+    source: 'namespaces/ns.c',
+    flags: C17,
+    args: { quick: [], full: [] },
+    file: 'namespaces/ns.json',
+    parse: (csv) => namespaceRecords(csv),
   },
 ];
 

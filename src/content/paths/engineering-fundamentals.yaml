@@ -157,8 +157,9 @@ sections:
     title: Containers and process control
     subject: operating-systems-runtime-internals
     # namespaces, cgroups-cpu, memory-limits, signals
+    lessons:
+      - operating-systems-runtime-internals/namespaces
     planned:
-      - 'Namespaces: What a container sees'
       - 'cgroups: CPU quotas and throttling'
       - Memory limits and OOM kills
       - Signals, pipes and graceful shutdown

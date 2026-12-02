@@ -299,6 +299,7 @@ test('a subject with several chapters is grouped on path, subject and lesson pag
     'Memory',
     'Concurrency and synchronization',
     'Files and I/O for services',
+    'Containers and process control',
   ]);
 });
 

@@ -290,4 +290,6 @@ wait(2) says stops children from becoming zombies at all.
 - Every child that exits is a zombie, holding its PID and status, until its
   parent waits for it.
 - A child whose parent exits first is adopted by init, or by the nearest
-  subreaper, which waits for it. In a container, PID 1 inherits that job.
+  subreaper, which waits for it. In a container, PID 1 inherits that job;
+  the [namespaces lesson](/learn/operating-systems-runtime-internals/namespaces/)
+  shows why the container's first process is PID 1.

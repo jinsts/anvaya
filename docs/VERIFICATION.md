@@ -4181,3 +4181,62 @@ Same command as the previous entry. Results are in the next paragraph.
 Results: zero type errors, warnings or hints; formatting and lint passed; 866
 tests passed and 1 skipped in 115 files (the Docker test); 61 pages; 240
 browser tests.
+
+## namespaces lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/namespaces`, the first page of
+Chapter 5, with the draft-lesson skill, on branch
+`claude/focused-thompson-44w0t5-chapter-5`, which starts from Chapter 4's
+branch because that chapter's pull request has not merged. The learner sees a
+container as processes in their own namespaces, predicts the PIDs a host and a
+container each see (answer behind a disclosure), and reads what a program saw
+after making namespaces itself. The processes lesson's recap now links here.
+
+Evidence: `ns.c` forks a helper that unshares a user namespace (mapping its
+user ID to 0, setgroups denied), then PID, UTS, mount and network namespaces,
+and forks the new PID namespace's first process, which sets a hostname,
+mounts a fresh `/proc` and reports; the original process reports what it
+still sees. It is a measurement in the shared native runner, not a drift-
+checked artifact, so a kernel that forbids unprivileged user namespaces
+prints "unavailable" instead of failing the gate. Recorded as `ns.json` on
+2026-12-02 at 13:02 UTC in the cloud container (Linux 6.18.44-fc-v1098, KVM,
+4 vCPUs), not on the owner's WSL2 machine, after the load average fell below
+0.5, as root. Run again as `nobody` with `setpriv`, it printed the same nine
+lines; root is not needed. The first trial let the original process unshare
+itself; it now forks a helper so the original stays outside. The owner-run
+`docker-view.sh` records a real Docker container's view; Docker has no daemon
+here, so only its refusal (exit 2 with a message when `docker` is missing) is
+tested and no output is shown.
+
+Model and tests: `view.ts` numbers each process in its own PID namespace and
+every ancestor, in creation order, and reports the viewer's hostname and
+interfaces. Model tests pass for the expected output, the entrypoint's PIDs
+(1 inside, 3 on the host), card 01's answer, every recorded line the lesson
+describes and the Docker script's refusal. Nine hidden contract cases pass;
+`pnpm lab operating-systems-runtime-internals/namespaces` fails all nine
+against the starter. A separate Python implementation written from the
+contract agreed with all nine.
+
+Sources opened on 2026-12-02 before citing: namespaces(7),
+pid_namespaces(7), user_namespaces(7), unshare(2), network_namespaces(7) and
+uts_namespaces(7) on man7.org. No problem in the registered bank applies; none
+is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 880 tests passed and 1 skipped in 117
+files (the Docker test); 62 pages; 244 browser tests. `pnpm subject:report
+operating-systems-runtime-internals#os-containers`: one lesson, no flags. A
+first gate run failed type checking (the recording figure read `root`
+without declaring it); fixed and rerun.
+
+Visual review: `pnpm shots` captured the namespace boxes at 1280 and 390 px in
+both themes and the page at 390 px without JavaScript; a scratch script
+captured the numbered boxes and the recording in their disclosures. No
+overflow. The recording's caption said "made without root" although this run
+was root; it now says the program needs no root and which user the recording
+ran as.
+
+For the owner: the one-way-glass office analogy; the claim that a container is
+not a security boundary like a virtual machine's is stated without a cited
+incident; the Docker view awaits `docker-view.sh` on your machine; whether
+your WSL2 kernel allows unprivileged user namespaces is unknown.
