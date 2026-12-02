@@ -149,7 +149,9 @@ The cheap pointer update is only one part of the operation.
 A general allocator manages free regions, size classes and metadata. Small
 requests may use an efficient local path; other requests can need coalescing,
 synchronization or operating-system page allocation. One application allocation
-does not necessarily require one system call.
+does not necessarily require one system call. The operating systems subject's
+[allocators lesson](/learn/operating-systems-runtime-internals/allocators/)
+builds a size-class allocator and shows why freed memory stays resident.
 
 **Internal fragmentation** is unused space inside an allocated block, such as
 rounding a request to a larger size class. **External fragmentation** is free

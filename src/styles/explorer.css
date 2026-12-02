@@ -1535,3 +1535,77 @@
 .walk-pending {
   color: var(--muted);
 }
+/* Allocator stepper. */
+.heap-stepper .operation-controls label {
+  flex: 1 1 16rem;
+}
+.heap-stepper ol.heap-ops {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.heap-stepper .heap-ops li {
+  margin: 0;
+  padding: 2px var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: var(--text-xs);
+}
+.heap-stepper .heap-ops li.done {
+  background: var(--subtle);
+}
+.heap-stepper .heap-ops li.next {
+  border: 2px solid var(--accent);
+}
+.heap-stepper ul.heap-pages {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-3) 0;
+  padding: 0;
+  list-style: none;
+}
+.heap-page,
+.heap-empty {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+}
+.heap-page.large {
+  border-style: dashed;
+  background: var(--tone-violet-soft);
+}
+.heap-empty {
+  color: var(--muted);
+}
+.heap-slots {
+  display: grid;
+  grid-template-columns: repeat(16, minmax(0, 1fr));
+  gap: 2px;
+  max-width: 24rem;
+}
+.heap-slots span {
+  display: grid;
+  height: 1.4rem;
+  place-items: center;
+  line-height: 1;
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+.heap-slots span.used {
+  border-color: var(--tone-blue);
+  background: var(--tone-blue-soft);
+}
+@media (max-width: 520px) {
+  .heap-slots {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+}

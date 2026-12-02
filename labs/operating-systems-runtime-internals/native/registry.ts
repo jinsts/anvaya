@@ -294,6 +294,26 @@ function cacheRecords(csv: string) {
     });
 }
 
+/** The glibc line and step,round,KiB lines of allocators/heap.c. */
+function heapRecords(csv: string) {
+  const [first, ...lines] = csv.trim().split('\n');
+  const [tag, glibc] = first!.split(',');
+  if (tag !== 'glibc' || !glibc)
+    throw new Error(`Invalid heap header ${first}`);
+  const records = lines.map((line) => {
+    const [step, round, kib] = line.split(',');
+    const r = { step: step!, round: Number(round), residentKiB: Number(kib) };
+    if (
+      !/^[a-z-0-9]+$/.test(r.step) ||
+      !Number.isInteger(r.round) ||
+      !(r.residentKiB > 0)
+    )
+      throw new Error(`Invalid heap line ${line}`);
+    return r;
+  });
+  return { glibc, records };
+}
+
 export const MEASUREMENTS: Measurement[] = [
   // system-calls: serve's whole run, with strace's own summary of it.
   {
@@ -396,6 +416,16 @@ export const MEASUREMENTS: Measurement[] = [
     args: { quick: ['1'], full: ['5'] },
     file: 'resident-memory/cache.json',
     parse: (csv) => ({ records: cacheRecords(csv) }),
+  },
+  // allocators: heap.c reads its resident size around glibc malloc and free
+  // of many small blocks and one large one. It reads counters and times
+  // nothing; the C library's version is part of the result.
+  {
+    source: 'allocators/heap.c',
+    flags: C17,
+    args: { quick: ['1'], full: ['5'] },
+    file: 'allocators/heap.json',
+    parse: (csv) => heapRecords(csv),
   },
 ];
 

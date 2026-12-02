@@ -3486,3 +3486,75 @@ For the owner: the shared-flat analogy; "USS" is a common name, not a kernel
 field (the lesson says so); the launcher-and-workers figure is illustrative;
 MemAvailable's behaviour is shown on an idle VM with no swap, and the
 ConceptCheck's server is described, not measured.
+
+## Allocators lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/allocators`, the last page of
+Chapter 2, with the draft-lesson skill. The learner traces malloc and free
+through a toy size-class allocator in a stepper (static table behind "Check
+after stepping"), sees one live block keep its page, and reads a glibc
+recording in which freeing nearly every block leaves the resident size
+unchanged until `malloc_trim`. Fragmentation's definitions stay with
+architecture's stack-and-heap lesson, which now links here; the page-faults
+lesson's forward reference to this page is now a link.
+
+Evidence: `heap.c` measures glibc's own `malloc`, not the model. In each of
+five fresh child processes it writes 200,000 blocks of 64 bytes, frees all but
+every 64th, calls `malloc_trim(0)`, frees the rest, trims again, then writes
+and frees one 8 MiB block, reading its resident size from `/proc/self/statm`
+after each step. It reads counters and times nothing; the C library's version
+(2.39, the host's) is part of the recording. Recorded through the shared
+runner as `heap.json` on 2026-12-02 at 06:17 UTC in the cloud container
+(Linux 6.18.44-fc-v1098, KVM, 4 vCPUs), not on the owner's WSL2 machine, after
+the load average fell below 0.5. Every round: 0.9 MiB at the start, 18.1 MiB
+after the allocations and after freeing 63 of 64, 15.0 MiB after the first
+trim and after freeing the rest, 2.8 MiB after the second trim, 10.9 MiB with
+the 8 MiB block and 2.9 MiB after freeing it.
+
+Model and tests: `heap.ts` rounds requests to power-of-two classes, carves
+4 KiB pages in address order, reuses the newest freed slot, returns an
+emptied page (dropping its slots from the free list) and reuses the lowest
+returned address, maps large requests on their own pages, and fails requests
+past a page limit with null. Thirteen model tests pass, including card 01's
+answer and the glibc relationships the lesson states: the resident size
+unchanged after freeing 63 of 64 blocks and after freeing the rest, over 75%
+of the growth kept until the second trim and under 25% after it, and the
+8 MiB block's pages added within 5% and returned within 5%, every round. Ten
+hidden contract cases pass; `pnpm lab
+operating-systems-runtime-internals/allocators` fails all ten against the
+starter. A separate Python implementation written from the contract's
+wording agreed with all ten.
+
+Sources opened on 2026-12-02 before citing: OSTEP chapter 17; malloc(3),
+mallopt(3), malloc_trim(3) and brk(2) on man7.org. No problem in the
+registered bank applies a size-class allocator; none is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or hints; formatting and lint passed;
+709 tests passed and 1 skipped in 95 files (the Docker test); 52 pages; 200
+browser tests. `pnpm subject:report
+operating-systems-runtime-internals/allocators`: no flags.
+
+First-run failures and fixes: the first gate failed the per-lesson browser
+checks for this page (four tests, desktop and mobile, with and without
+JavaScript), because both of its figures sat inside disclosures and none was
+visible; a size-class figure computed with the model's `classFor` now sits in
+the mechanism section, with request sizes that card 01 does not use. The
+model's first example labelled the reused
+slot r126; it was r127's, and the label is now computed. A parameter property
+in the model's class was not erasable syntax for Node's type stripping. Two
+interview and code-comment mentions of named production allocators had no
+opened source and were removed.
+
+Visual review: `pnpm shots` captured the size-class figure and the stepper at 1280 and 390 px in both
+themes and the page at 390 px without JavaScript; a scratch script captured
+the stepper after eight calls and at the end, and the call table and glibc
+chart with their disclosures open, at the same widths and themes, with no
+overflow or page errors. Review gave the slot grid eight columns on phones and
+taller cells, so slot letters no longer crowd, and made the size-class
+figure say "1 byte".
+
+For the owner: the car-park analogy; the toy allocator's rules are chosen for
+teaching and say so; why glibc returned nothing after every block was freed
+is labelled a hypothesis (small freed blocks held in caches not yet merged
+into the top of the heap); the glibc recording is from glibc 2.39 on a VM, and
+other versions or allocators may return memory at different steps.

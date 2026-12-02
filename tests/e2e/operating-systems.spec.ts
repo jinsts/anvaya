@@ -89,3 +89,30 @@ test('the page-walk stepper takes a prediction and steps by keyboard', async ({
   await expect(status).toContainText('not present at level 1');
   await expect(status).toContainText('Your prediction was correct.');
 });
+
+test('the allocator stepper takes a prediction and steps by keyboard', async ({
+  page,
+}) => {
+  await page.goto(`/learn/${subject}/allocators/`);
+  const stepper = page.getByRole('region', {
+    name: 'Interactive allocator stepper',
+  });
+  await stepper.scrollIntoViewIfNeeded();
+  await expect(page.locator('astro-island').first()).not.toHaveAttribute(
+    'ssr',
+    '',
+  );
+  const status = stepper.getByRole('status');
+  const prediction = stepper.getByRole('combobox', {
+    name: 'Predict: after the last free, how many bytes does the allocator hold?',
+  });
+  await prediction.focus();
+  await prediction.selectOption('0');
+  await stepper.getByRole('button', { name: 'Next call' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(status).toContainText('malloc A, 64 bytes: at 0x10000.');
+  // Focus stays on the button, so Enter keeps stepping.
+  for (let i = 0; i < 10; i++) await page.keyboard.press('Enter');
+  await expect(status).toContainText('Program finished');
+  await expect(status).toContainText('You predicted 0 bytes.');
+});

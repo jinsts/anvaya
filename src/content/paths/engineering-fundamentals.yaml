@@ -133,8 +133,7 @@ sections:
       - operating-systems-runtime-internals/page-tables
       - operating-systems-runtime-internals/page-faults
       - operating-systems-runtime-internals/resident-memory
-    planned:
-      - 'Allocators: Why freed memory stays'
+      - operating-systems-runtime-internals/allocators
   - id: os-concurrency
     title: Concurrency and synchronization
     subject: operating-systems-runtime-internals
