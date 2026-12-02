@@ -1507,3 +1507,31 @@
   font-family: var(--font-mono);
   font-size: var(--text-xs);
 }
+/* Page-walk stepper. */
+.walk-stepper .operation-controls label {
+  flex: 1 1 14rem;
+}
+.walk-stepper ol.walk-levels {
+  display: grid;
+  gap: var(--space-1);
+  margin: var(--space-3) 0;
+  padding: 0;
+  list-style: none;
+}
+.walk-stepper .walk-levels li {
+  margin: 0;
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+.walk-stepper .walk-levels li.done {
+  background: var(--subtle);
+}
+.walk-stepper .walk-levels li.next {
+  border: 2px solid var(--accent);
+}
+.walk-pending {
+  color: var(--muted);
+}

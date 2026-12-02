@@ -1,0 +1,92 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import { tablesFor } from '../../../labs/operating-systems-runtime-internals/page-tables/paging';
+import raw from '../../../labs/operating-systems-runtime-internals/page-tables/tables.json?raw';
+// The page-table memory each layout added in the recording, beside the
+// tables the tested model counts for the same 512 pages.
+const run = JSON.parse(raw) as {
+  date: string;
+  kernel: string;
+  cpu: string;
+  environment: string | null;
+  command: string;
+  records: {
+    spacing: number;
+    pages: number;
+    pteKbBefore: number;
+    pteKbAfter: number;
+  }[];
+};
+const AT = 2 ** 44;
+const NAME: Record<number, string> = {
+  4096: '4 KiB apart',
+  2097152: '2 MiB apart',
+  1073741824: '1 GiB apart',
+};
+const rows = [4096, 2 ** 21, 2 ** 30].map((spacing) => {
+  const records = run.records.filter((r) => r.spacing === spacing);
+  const added = [...new Set(records.map((r) => r.pteKbAfter - r.pteKbBefore))];
+  const t = tablesFor(Array.from({ length: 512 }, (_, i) => AT + i * spacing));
+  return {
+    name: NAME[spacing],
+    added,
+    rounds: records.length,
+    tables: t,
+    modelKb: (t[3] + t[2] + t[1]) * 4,
+  };
+});
+const top = Math.max(...rows.flatMap((r) => r.added));
+const kb = (n: number) => n.toLocaleString('en-US');
+const caption = `Page-table memory (the VmPTE line of /proc/self/status) added by writing one byte in each of 512 pages, by how far apart the pages are, in every one of ${rows[0]?.rounds ?? 0} rounds, beside the tables the tested model counts below the top table. ${run.command}; Linux ${run.kernel}, ${run.cpu}, recorded ${run.date.slice(0, 10)} in ${run.environment ?? 'an unnamed environment'}.`;
+---
+
+<DiagramFrame caption={caption}>
+  <div class="cost">
+    {rows.map((r) => (
+      <div class="row">
+        <p class="name">
+          <strong>512 pages {r.name}</strong>
+          <span>
+            recorded {r.added.map(kb).join(' or ')} KiB · model {r.tables[3]} +{' '}
+            {r.tables[2]} + {r.tables[1]} tables × 4 KiB = {kb(r.modelKb)} KiB
+          </span>
+        </p>
+        <div class="bar" aria-hidden="true">
+          <span style={`width: ${(Math.max(...r.added) / top) * 100}%`} />
+        </div>
+      </div>
+    ))}
+  </div>
+</DiagramFrame>
+<style>
+  .cost {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .row {
+    display: grid;
+    gap: var(--space-1);
+  }
+  .name {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-2);
+    margin: 0;
+    font-size: var(--text-sm);
+  }
+  .name span {
+    color: var(--muted);
+  }
+  .bar {
+    height: 0.9rem;
+    border-radius: var(--radius-sm);
+    background: var(--subtle);
+  }
+  .bar span {
+    display: block;
+    min-width: 3px;
+    height: 100%;
+    border-radius: var(--radius-sm);
+    background: var(--tone-blue);
+  }
+</style>

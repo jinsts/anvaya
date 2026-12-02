@@ -3264,3 +3264,84 @@ passed and 1 skipped in 85 files; 48 pages; 180 browser tests. The skipped test
 is the Operating Systems native lab's Docker check: this container has no
 Docker daemon, so `ANVAYA_DOCKER` is unset and the runner skipped the artifacts
 that need Docker. No drift comparison was skipped.
+
+## Page tables lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/page-tables`, the first page of
+Chapter 2 (Memory), with the draft-lesson skill; it moves from the chapter's
+planned list to its lessons. The learner splits an x86-64 address into four
+9-bit indices and an offset, steps a four-level walk to a physical address or
+a fault, and counts the tables a set of pages needs, to see why a sparse
+128 TiB address space costs kilobytes of tables. The page owns the
+multi-level walk; the TLB and its cost stay with architecture's
+access-time-and-translation lesson, which now links here instead of to the
+subject overview, and the context-switches lesson links here where it says
+the page tables change. The catalog test's sidebar list includes the Memory
+chapter.
+
+Evidence: `tables.c` maps a fresh region at 16 TiB with
+`MAP_FIXED_NOREPLACE`, far from every other mapping, sets `MADV_NOHUGEPAGE`,
+writes one byte in each of 512 pages spaced 4 KiB, 2 MiB and 1 GiB apart,
+checks every byte, and reads `VmPTE` from `/proc/self/status` before and
+after, rotating the order each round. It reads counters and times nothing.
+Recorded through the shared runner as `tables.json` (five rounds) on
+2026-12-02 in the cloud container (Linux 6.18.44-fc-v1098, "Intel(R) Xeon(R)
+Processor @ 2.30GHz", KVM, 4 vCPUs, no five-level paging, transparent huge
+pages in `madvise` mode, run as root although nothing in it needs root), not
+on the owner's WSL2 machine. Every round added 12, 2,056 and 4,100 KiB, from
+48 KiB before. A first trial without a fixed address added 4 KiB for the
+packed layout, because its region shared a page directory with nearby
+libraries; the fixed address removed that.
+
+Model and tests: `paging.ts` splits addresses, walks tables with rights
+combined across levels (user checked before write), maps 2 MiB and 1 GiB
+pages at levels 2 and 3, refuses malformed tables, and counts the tables a
+set of pages needs (`tablesFor`). Fifteen model tests pass, including the
+split of 0x7fffffffe010 worked by hand, practice card 02's answer (eleven
+tables), and that every recorded round added exactly `tablesFor`'s count
+× 4 KiB (the independent check against the kernel). Ten hidden contract cases
+pass; `pnpm lab operating-systems-runtime-internals/page-tables` fails all
+ten against the starter. A separate Python implementation written from the
+contract's wording, indexing with bit masks rather than division, agreed with
+all ten.
+
+Sources opened on 2026-12-02 before citing: OSTEP chapters 18, 19 and 20;
+the kernel's Page Tables, memory concepts and x86-64 memory map pages;
+proc_pid_status(5), mmap(2) and madvise(2) on man7.org. No problem in the
+registered bank applies a page walk; none is linked.
+
+Command: `pnpm verify` with `PLAYWRIGHT_PORT=4371`, `ANVAYA_CC`,
+`ANVAYA_BINUTILS`, `ANVAYA_CC_ARM64`, `ANVAYA_STRACE`, `ANVAYA_JAVA_HOME` and
+`ANVAYA_GO` set (toolchains extracted with the setup scripts; Chromium needed
+no extra libraries here). `ANVAYA_DOCKER` is unset: the Docker client is
+installed but no daemon runs in this container, so the Docker test is
+skipped. Results are in the next paragraph.
+
+Results: zero type errors, warnings or hints; formatting and lint passed; 643
+tests passed and 1 skipped in 88 files (the Docker test); 49 pages; 186
+browser tests, including the per-lesson checks with and without JavaScript
+for this page and the stepper's keyboard test. `pnpm subject:report
+operating-systems-runtime-internals/page-tables`: no flags.
+
+First-run failures and fixes: the first gate failed formatting on lesson 7
+files in progress, which were moved out of the tree for this commit. The
+stepper first listed only the levels a walk would read, which gave away
+where a fault would stop; it now always shows four levels and marks unread
+ones after the walk. The prose first credited the context-switches lesson
+with changing CR3, which it never named; it now says what that lesson found.
+
+Visual review: `pnpm shots` captured the address-split figure and the
+stepper at 1280 and 390 px in both themes and the page at 390 px without
+JavaScript; a scratch script captured both disclosure figures and three
+finished walks (a write to read-only code, a huge page, a missing level) at
+the same widths and themes, with no overflow or page errors. Review kept
+each bit range on one line in the split figure and stopped the walk table's
+cells wrapping into fragments on phones, so the labelled region scrolls
+instead.
+
+For the owner: the company-desk analogy; the address space in the stepper
+and its frame numbers are illustrative (said in the caption); the claim that
+a fault on an allowed access is filled in and retried, and that others
+become segmentation faults, is stated at OSTEP's level of detail and
+previews the next page; the recording is from a VM whose kernel differs from
+WSL2's.

@@ -59,3 +59,33 @@ test('the scheduler stepper takes predictions and steps by keyboard', async ({
   await page.keyboard.press('Enter');
   await expect(status).toContainText('At 6 ms (slice ended), C');
 });
+
+test('the page-walk stepper takes a prediction and steps by keyboard', async ({
+  page,
+}) => {
+  await page.goto(`/learn/${subject}/page-tables/`);
+  const stepper = page.getByRole('region', {
+    name: 'Interactive page-walk stepper',
+  });
+  await stepper.scrollIntoViewIfNeeded();
+  await expect(page.locator('astro-island').first()).not.toHaveAttribute(
+    'ssr',
+    '',
+  );
+  const status = stepper.getByRole('status');
+  await stepper
+    .getByRole('combobox', { name: 'Access to translate' })
+    .selectOption({ label: 'read 0x500000' });
+  const prediction = stepper.getByRole('combobox', {
+    name: 'Predict: this access ends in…',
+  });
+  await prediction.focus();
+  await prediction.selectOption('not-present');
+  await stepper.getByRole('button', { name: 'Read next level' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(status).toContainText('Level 4: index 0 in table L4');
+  // Focus stays on the button, so Enter keeps stepping.
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Enter');
+  await expect(status).toContainText('not present at level 1');
+  await expect(status).toContainText('Your prediction was correct.');
+});

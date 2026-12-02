@@ -283,7 +283,7 @@ test('a subject with several chapters is grouped on path, subject and lesson pag
     '[data-path-sidebar="engineering-fundamentals"]',
   );
   // Each subject with several chapters gets its label; a chapter appears once
-  // it has a lesson, so Operating Systems shows only its first chapter so far.
+  // it has a lesson, so Operating Systems shows only its drafted chapters.
   await expect(sidebar.locator('.path-subject')).toHaveText([
     subject,
     'Operating Systems & Runtime Internals',
@@ -296,6 +296,7 @@ test('a subject with several chapters is grouped on path, subject and lesson pag
     'Devices and the hardware–software boundary',
     'Performance on real hardware',
     'The kernel boundary and processes',
+    'Memory',
   ]);
 });
 

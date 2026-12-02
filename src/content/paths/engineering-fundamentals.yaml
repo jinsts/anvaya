@@ -129,8 +129,9 @@ sections:
     title: Memory
     subject: operating-systems-runtime-internals
     # page-tables, page-faults, resident-memory, allocators
+    lessons:
+      - operating-systems-runtime-internals/page-tables
     planned:
-      - 'Page tables: Translating an address'
       - Page faults, copy-on-write and overcommit
       - Resident memory and the page cache
       - 'Allocators: Why freed memory stays'

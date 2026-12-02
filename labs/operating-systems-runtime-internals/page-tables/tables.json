@@ -1,0 +1,132 @@
+{
+  "date": "2026-12-02T05:38:09.204Z",
+  "compiler": "gcc-15 (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+  "target": "x86_64-linux-gnu",
+  "platform": "linux",
+  "arch": "x64",
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "caches": "NAME ONE-SIZE ALL-SIZE WAYS TYPE        LEVEL   SETS PHY-LINE COHERENCY-SIZE\nL1d       48K     192K   12 Data            1     64        1             64\nL1i       64K     256K   16 Instruction     1     64        1             64\nL2         2M       8M   16 Unified         2   2048        1             64\nL3       504M     504M   16 Unified         3 516096        1             64\n",
+  "flags": ["-std=c17", "-O2"],
+  "kernel": "6.18.44-fc-v1098",
+  "os": "Ubuntu 24.04.5 LTS",
+  "hypervisor": "KVM",
+  "wsl": false,
+  "cpus": 4,
+  "root": true,
+  "environment": "Claude Code cloud container: a Firecracker microVM under KVM, 4 vCPUs, not the owner's WSL2 machine",
+  "command": "./tables 5",
+  "tools": {
+    "cc": {
+      "version": "(Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+      "target": "x86_64-linux-gnu",
+      "binutils": "GNU objdump (GNU Binutils for Ubuntu) 2.46"
+    }
+  },
+  "records": [
+    {
+      "spacing": 4096,
+      "round": 0,
+      "pages": 512,
+      "pteKbBefore": 48,
+      "pteKbAfter": 60
+    },
+    {
+      "spacing": 2097152,
+      "round": 0,
+      "pages": 512,
+      "pteKbBefore": 48,
+      "pteKbAfter": 2104
+    },
+    {
+      "spacing": 1073741824,
+      "round": 0,
+      "pages": 512,
+      "pteKbBefore": 48,
+      "pteKbAfter": 4148
+    },
+    {
+      "spacing": 2097152,
+      "round": 1,
+      "pages": 512,
+      "pteKbBefore": 48,
+      "pteKbAfter": 2104
+    },
+    {
+      "spacing": 1073741824,
+      "round": 1,
+      "pages": 512,
+      "pteKbBefore": 48,
+      "pteKbAfter": 4148
+    },
+    {
+      "spacing": 4096,
+      "round": 1,
+      "pages": 512,
+      "pteKbBefore": 48,
+      "pteKbAfter": 60
+    },
+    {
+      "spacing": 1073741824,
+      "round": 2,
+      "pages": 512,
+      "pteKbBefore": 48,
+      "pteKbAfter": 4148
+    },
+    {
+      "spacing": 4096,
+      "round": 2,
+      "pages": 512,
+      "pteKbBefore": 48,
+      "pteKbAfter": 60
+    },
+    {
+      "spacing": 2097152,
+      "round": 2,
+      "pages": 512,
+      "pteKbBefore": 48,
+      "pteKbAfter": 2104
+    },
+    {
+      "spacing": 4096,
+      "round": 3,
+      "pages": 512,
+      "pteKbBefore": 48,
+      "pteKbAfter": 60
+    },
+    {
+      "spacing": 2097152,
+      "round": 3,
+      "pages": 512,
+      "pteKbBefore": 48,
+      "pteKbAfter": 2104
+    },
+    {
+      "spacing": 1073741824,
+      "round": 3,
+      "pages": 512,
+      "pteKbBefore": 48,
+      "pteKbAfter": 4148
+    },
+    {
+      "spacing": 2097152,
+      "round": 4,
+      "pages": 512,
+      "pteKbBefore": 48,
+      "pteKbAfter": 2104
+    },
+    {
+      "spacing": 1073741824,
+      "round": 4,
+      "pages": 512,
+      "pteKbBefore": 48,
+      "pteKbAfter": 4148
+    },
+    {
+      "spacing": 4096,
+      "round": 4,
+      "pages": 512,
+      "pteKbBefore": 48,
+      "pteKbAfter": 60
+    }
+  ]
+}

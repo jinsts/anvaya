@@ -161,6 +161,36 @@ function switchRecords(csv: string) {
   return records;
 }
 
+/** spacing,round,pages,before,after lines from page-tables/tables.c. */
+function tableRecords(csv: string) {
+  const records = csv
+    .trim()
+    .split('\n')
+    .map((line) => {
+      const [spacing, round, pages, before, after] = line
+        .split(',')
+        .map(Number);
+      return {
+        spacing: spacing!,
+        round: round!,
+        pages: pages!,
+        pteKbBefore: before!,
+        pteKbAfter: after!,
+      };
+    });
+  if (
+    records.some(
+      (r) =>
+        ![4096, 2 ** 21, 2 ** 30].includes(r.spacing) ||
+        r.pages !== 512 ||
+        !Number.isInteger(r.pteKbBefore) ||
+        !(r.pteKbAfter >= r.pteKbBefore),
+    )
+  )
+    throw new Error('Invalid page-table measurement');
+  return records;
+}
+
 export const MEASUREMENTS: Measurement[] = [
   // system-calls: serve's whole run, with strace's own summary of it.
   {
@@ -220,6 +250,15 @@ export const MEASUREMENTS: Measurement[] = [
     args: { quick: ['1000', '2'], full: ['100000', '15'] },
     file: 'context-switches/switch.json',
     parse: (csv) => ({ records: switchRecords(csv) }),
+  },
+  // page-tables: the page-table memory (VmPTE) that writing 512 pages 4 KiB,
+  // 2 MiB and 1 GiB apart adds, in rotating order. It reads, never times.
+  {
+    source: 'page-tables/tables.c',
+    flags: C17,
+    args: { quick: ['1'], full: ['5'] },
+    file: 'page-tables/tables.json',
+    parse: (csv) => ({ records: tableRecords(csv) }),
   },
 ];
 

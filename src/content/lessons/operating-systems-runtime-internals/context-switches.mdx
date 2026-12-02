@@ -100,8 +100,9 @@ next task where it stopped (OSTEP chapter 6). The
 [hardware lesson](/learn/computer-architecture-execution/hardware-software-interaction/)
 showed how the CPU enters and leaves the kernel.
 
-The indirect costs come later. Between processes the page tables change too,
-and the TLB's translations belong to the old process, so it is flushed or its
+The indirect costs come later. Between processes the page tables change too
+(the [page-tables lesson](/learn/operating-systems-runtime-internals/page-tables/)
+walks them), and the TLB's translations belong to the old process, so it is flushed or its
 entries are told apart by an address-space identifier (OSTEP chapter 19).
 Threads of one process share the address space, so a switch between them
 keeps the page table (OSTEP chapter 26). Either way, the next task's data is
