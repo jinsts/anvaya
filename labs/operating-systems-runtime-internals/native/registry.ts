@@ -110,6 +110,14 @@ export const ARTIFACTS: Artifact[] = [
     mainClass: 'Transfer',
     file: 'deadlock/transfer-output.txt',
   },
+  // file-descriptors: dup, a second open, fork, exec with close-on-exec and
+  // a descriptor limit, printed as descriptor numbers and offsets.
+  {
+    kind: 'output',
+    source: 'file-descriptors/fds.c',
+    flags: C17,
+    file: 'file-descriptors/fds-output.txt',
+  },
 ];
 
 /** share and wake lines from scheduling/fair.c. */

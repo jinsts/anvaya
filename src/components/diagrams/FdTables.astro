@@ -1,0 +1,109 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  RECORDED,
+  run,
+} from '../../../labs/operating-systems-runtime-internals/file-descriptors/fds';
+// The descriptor table and open-file descriptions after fds.c's first three
+// steps (open, dup, open with close-on-exec), from the tested model.
+const steps = 3;
+const r = run(RECORDED.slice(0, steps));
+const slots = r.tables.P1!;
+const descriptions = [...new Set(slots.map((s) => s.description))].map((id) => {
+  const using = slots.filter((s) => s.description === id);
+  return {
+    id,
+    path: using[0]!.path,
+    offset: using[0]!.offset,
+    fds: using.map((s) => s.fd),
+  };
+});
+const ops = RECORDED.slice(0, steps).map((o) =>
+  o.op === 'open'
+    ? `open("${o.path}"${o.cloexec ? ', O_CLOEXEC' : ''})`
+    : o.op === 'dup'
+      ? `dup(${o.fd})`
+      : o.op,
+);
+---
+
+<DiagramFrame
+  caption={`One process after ${ops.join(', ')}, from the tested model. Descriptors 0–2 are standard input, output and error. Each descriptor points to an open-file description, which holds the offset; dup's descriptor shares the first open's description, and the second open has its own.`}
+>
+  <div class="fdt">
+    <section>
+      <p class="head">Descriptor table</p>
+      <ul>
+        {[0, 1, 2].map((fd) => (
+          <li class="std">
+            <strong>{fd}</strong> <span>standard stream</span>
+          </li>
+        ))}
+        {slots.map((s) => (
+          <li>
+            <strong>{s.fd}</strong>
+            <span>
+              → description #{s.description}
+              {s.cloexec ? ' · close-on-exec' : ''}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+    <section>
+      <p class="head">Open-file descriptions</p>
+      <ul>
+        {descriptions.map((d) => (
+          <li class="desc">
+            <strong>#{d.id}</strong>
+            <span>
+              {d.path}, offset {d.offset}
+            </span>
+            <span class="from">from descriptor {d.fds.join(' and ')}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  </div>
+</DiagramFrame>
+<style>
+  .fdt {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+    gap: var(--space-3);
+  }
+  .head {
+    margin: 0 0 var(--space-1);
+    font-size: var(--text-sm);
+    font-weight: 700;
+  }
+  .fdt ul {
+    display: grid;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .fdt li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-2);
+    margin: 0;
+    padding: var(--space-1) var(--space-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--tone-blue-soft);
+    font-size: var(--text-sm);
+  }
+  .fdt li.std {
+    background: var(--subtle);
+    color: var(--muted);
+  }
+  .fdt li.desc {
+    background: var(--tone-teal-soft);
+  }
+  .from {
+    color: var(--muted);
+    font-size: var(--text-xs);
+  }
+</style>

@@ -3945,3 +3945,56 @@ Same command as the previous entry. Results are in the next paragraph.
 Results: zero type errors, warnings or hints; formatting and lint passed; 804
 tests passed and 1 skipped in 107 files (the Docker test); 57 pages; 224
 browser tests.
+
+## File descriptors lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/file-descriptors`, the first page
+of Chapter 4 (Files and I/O for services), on a branch built on Chapter 3's.
+The learner follows descriptors to the open-file descriptions they share
+through open, dup, fork and exec, predicts the offsets in a real run, and
+diagnoses a descriptor leak that ends in `EMFILE`. The threads lesson said a
+child's descriptor table copies "go their own ways"; it now adds that each
+copied descriptor still shares its open file and offset, and links here. The
+catalog test's sidebar list includes the new chapter.
+
+Evidence: `fds.c` opens a file, dups it, opens it again with `O_CLOEXEC`,
+reads 5 bytes, has a forked child read 3 through its copy of the duplicate,
+closes and reopens, lists its descriptors before and after an `exec` of
+itself, and lowers `RLIMIT_NOFILE` to 16 and opens until `EMFILE`. It prints
+descriptor numbers and offsets only, and three runs gave identical output, so
+it is registered as an `output` artifact, drift-checked by the shared runner
+(`fds-output.txt`). `--record` again added an unused `cc-arm64` entry to this
+subject's `toolchain.json`, which was reverted.
+
+Model and tests: `fds.ts` models per-process tables, descriptions with
+offsets, lowest-free allocation under a limit, dup without close-on-exec,
+fork and exec. Seven model tests pass, including card 01's answer and every
+number `fds.c` printed, computed from the model's run of the same steps (the
+independent check against the kernel). Ten hidden contract cases pass; `pnpm
+lab operating-systems-runtime-internals/file-descriptors` fails all ten
+against the starter. A separate Python implementation in which descriptions
+are shared lists agreed with all ten.
+
+Sources opened on 2026-12-02 before citing: open(2), dup(2), fork(2),
+getrlimit(2) and proc_pid_fd(5) on man7.org. No problem in the registered
+bank applies descriptor tables; none is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 821 tests passed and 1 skipped in 109
+files (the Docker test); 58 pages; 228 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/file-descriptors`: no flags.
+
+First-run failures and fixes: the model's limit line first opened from an
+empty table (13 opens) instead of after the recorded steps (10, as `fds.c`
+found); the example now runs the recorded steps first. A sentence saying
+epoll instances count against the limit went beyond getrlimit(2)'s wording
+and now names the calls it lists.
+
+Visual review: `pnpm shots` captured the descriptor-table figure at 1280 and
+390 px in both themes and the page at 390 px without JavaScript; a scratch
+script captured the recorded output in its disclosure. No overflow; nothing
+needed changing. The figure shows the state before any read, so it does not
+answer the offset prediction.
+
+For the owner: the cloakroom analogy; the model ignores file sizes (reads
+always succeed); the threads lesson's wording was corrected in this change.
