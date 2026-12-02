@@ -1,0 +1,132 @@
+{
+  "date": "2026-12-02T06:08:06.501Z",
+  "compiler": "gcc-15 (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+  "target": "x86_64-linux-gnu",
+  "platform": "linux",
+  "arch": "x64",
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "caches": "NAME ONE-SIZE ALL-SIZE WAYS TYPE        LEVEL   SETS PHY-LINE COHERENCY-SIZE\nL1d       48K     192K   12 Data            1     64        1             64\nL1i       64K     256K   16 Instruction     1     64        1             64\nL2         2M       8M   16 Unified         2   2048        1             64\nL3       504M     504M   16 Unified         3 516096        1             64\n",
+  "flags": ["-std=c17", "-O2"],
+  "kernel": "6.18.44-fc-v1098",
+  "os": "Ubuntu 24.04.5 LTS",
+  "hypervisor": "KVM",
+  "wsl": false,
+  "cpus": 4,
+  "root": true,
+  "environment": "Claude Code cloud container: a Firecracker microVM under KVM, 4 vCPUs, not the owner's WSL2 machine",
+  "command": "./cache 5",
+  "tools": {
+    "cc": {
+      "version": "(Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+      "target": "x86_64-linux-gnu",
+      "binutils": "GNU objdump (GNU Binutils for Ubuntu) 2.46"
+    }
+  },
+  "records": [
+    {
+      "round": 0,
+      "moment": "before",
+      "memFree": 15702656,
+      "memAvailable": 15772944,
+      "cached": 261364
+    },
+    {
+      "round": 0,
+      "moment": "read",
+      "memFree": 15637968,
+      "memAvailable": 15773756,
+      "cached": 326900
+    },
+    {
+      "round": 0,
+      "moment": "dropped",
+      "memFree": 15701456,
+      "memAvailable": 15771700,
+      "cached": 261364
+    },
+    {
+      "round": 1,
+      "moment": "before",
+      "memFree": 15699692,
+      "memAvailable": 15769996,
+      "cached": 261364
+    },
+    {
+      "round": 1,
+      "moment": "read",
+      "memFree": 15635244,
+      "memAvailable": 15771084,
+      "cached": 326900
+    },
+    {
+      "round": 1,
+      "moment": "dropped",
+      "memFree": 15698732,
+      "memAvailable": 15769036,
+      "cached": 261364
+    },
+    {
+      "round": 2,
+      "moment": "before",
+      "memFree": 15698732,
+      "memAvailable": 15769032,
+      "cached": 261364
+    },
+    {
+      "round": 2,
+      "moment": "read",
+      "memFree": 15635244,
+      "memAvailable": 15771080,
+      "cached": 326900
+    },
+    {
+      "round": 2,
+      "moment": "dropped",
+      "memFree": 15698732,
+      "memAvailable": 15769032,
+      "cached": 261364
+    },
+    {
+      "round": 3,
+      "moment": "before",
+      "memFree": 15698732,
+      "memAvailable": 15769032,
+      "cached": 261364
+    },
+    {
+      "round": 3,
+      "moment": "read",
+      "memFree": 15635244,
+      "memAvailable": 15771080,
+      "cached": 326900
+    },
+    {
+      "round": 3,
+      "moment": "dropped",
+      "memFree": 15698732,
+      "memAvailable": 15769032,
+      "cached": 261364
+    },
+    {
+      "round": 4,
+      "moment": "before",
+      "memFree": 15698732,
+      "memAvailable": 15769032,
+      "cached": 261364
+    },
+    {
+      "round": 4,
+      "moment": "read",
+      "memFree": 15635244,
+      "memAvailable": 15771080,
+      "cached": 326900
+    },
+    {
+      "round": 4,
+      "moment": "dropped",
+      "memFree": 15698732,
+      "memAvailable": 15769032,
+      "cached": 261364
+    }
+  ]
+}

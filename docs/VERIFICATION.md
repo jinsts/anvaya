@@ -3422,3 +3422,67 @@ showed (a child faulted cached file pages in again), not a cited claim; the
 lesson notes, without measuring, that readahead would lower the major count;
 the ConceptCheck's outcome (the OOM killer, not an error) follows the cited
 documentation and was not run, to avoid exhausting the machine.
+
+## Resident memory lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/resident-memory`, the third page of
+Chapter 2, with the draft-lesson skill. The learner computes RSS, PSS and USS
+for processes that share pages, reads a process's smaps to see what it really
+costs, and reads MemFree, MemAvailable and Cached in `/proc/meminfo` to see
+where read file data goes. Figures: an illustrative launcher and two workers
+page by page with the model's three totals; the recorded smaps of four
+processes; and the recorded meminfo changes, the last two inside "Check after
+predicting" disclosures. The page-tables and page-faults lessons now link
+here where they mention virtual size and resident memory.
+
+Evidence: `rss.c` maps a 256-page file in P1 and reads it, writes 256
+anonymous pages, forks P2 to P4, has each child read both mappings and P4
+write the first 128 anonymous pages, and reads both mappings' smaps counters
+for all four processes while they are alive. `cache.c` writes a 64 MiB file,
+drops it from the page cache, reads it with `read()` and drops it again,
+reading `/proc/meminfo` at each moment, five rounds. Both read counters and
+time nothing. Recorded through the shared runner as `rss.json` and
+`cache.json` on 2026-12-02 at 06:08 UTC in the cloud container (Linux
+6.18.44-fc-v1098, KVM, 4 vCPUs, ext4), not on the owner's WSL2 machine,
+after the load average fell below 0.5. smaps: every process 1,024 KiB RSS for
+both mappings; PSS 256 KiB for the file, 298 KiB for P1 to P3's anonymous
+pages and 640 KiB for P4, whose 512 KiB of copies were private dirty. meminfo:
+every round Cached rose by 64.0 MiB, MemFree fell by 62.0–63.2 MiB,
+MemAvailable rose by 0.8–2.0 MiB, and dropping the file restored Cached
+exactly. A trial of `cache.c` during a gate run showed one round's Cached rise
+short by 15%, which is why the recording waited for an idle machine.
+
+Model and tests: `rss.ts` computes RSS, PSS (the exact total rounded down
+once) and USS from page lists. Nine model tests pass, including card 01's
+answer, PSS summing to the pages in memory less rounding, the model's RSS, PSS
+and USS against every smaps record (the independent check against the
+kernel), and the meminfo relationships the lesson states: Cached up and
+MemFree down by 90–110% of the file, MemAvailable within 5% of it, and Cached
+back within 5% after the drop. Nine hidden contract cases pass; `pnpm lab
+operating-systems-runtime-internals/resident-memory` fails all nine against
+the starter. A separate Python implementation using exact fractions agreed
+with all nine.
+
+Sources opened on 2026-12-02 before citing: the kernel's The /proc
+filesystem and memory concepts pages; proc_pid_smaps(5), proc_pid_status(5),
+proc_meminfo(5) and posix_fadvise(2) on man7.org. No problem in the
+registered bank applies these counters; none is linked.
+
+Same command as the previous entry. Results are in the next paragraph.
+
+Results: zero type errors, warnings or hints; formatting and lint passed; 684
+tests passed and 1 skipped in 92 files (the Docker test); 51 pages; 194
+browser tests. `pnpm subject:report
+operating-systems-runtime-internals/resident-memory`: no flags.
+
+Visual review: `pnpm shots` captured the shared-pages figure at 1280 and 390
+px in both themes and the page at 390 px without JavaScript; a scratch script
+captured the smaps bars and the meminfo changes with their disclosures open at
+the same widths and themes, with no overflow or page errors. Review replaced
+the meminfo table, which a global minimum table width pushed past the column
+on phones, with a list that stacks.
+
+For the owner: the shared-flat analogy; "USS" is a common name, not a kernel
+field (the lesson says so); the launcher-and-workers figure is illustrative;
+MemAvailable's behaviour is shown on an idle VM with no swap, and the
+ConceptCheck's server is described, not measured.

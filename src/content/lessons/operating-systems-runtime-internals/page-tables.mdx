@@ -213,8 +213,10 @@ differently.
 
 A common mistake is to read a large virtual size (VSZ in `ps`) as memory
 used. Reserving address space creates no tables and no frames; only the pages
-a process touches cost tables, and the next pages of this chapter show when
-they cost frames.
+a process touches cost tables, and the
+[page-faults](/learn/operating-systems-runtime-internals/page-faults/) and
+[resident-memory](/learn/operating-systems-runtime-internals/resident-memory/)
+lessons show when they cost frames and how those are counted.
 
 <details>
 <summary>Inspect the tested model and expected output</summary>

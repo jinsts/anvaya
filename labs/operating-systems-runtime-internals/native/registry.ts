@@ -238,6 +238,62 @@ function overcommitRecord(csv: string) {
   return result;
 }
 
+/** process,mapping,rss,pss,... KiB lines from resident-memory/rss.c. */
+function rssRecords(csv: string) {
+  const keys = [
+    'rss',
+    'pss',
+    'sharedClean',
+    'sharedDirty',
+    'privateClean',
+    'privateDirty',
+  ] as const;
+  return csv
+    .trim()
+    .split('\n')
+    .map((line) => {
+      const [process, mapping, ...values] = line.split(',');
+      const numbers = values.map(Number);
+      if (
+        !/^P\d$/.test(process!) ||
+        !['file', 'anon'].includes(mapping!) ||
+        numbers.length !== keys.length ||
+        numbers.some((n) => !Number.isInteger(n) || n < 0)
+      )
+        throw new Error(`Invalid resident-memory line ${line}`);
+      return {
+        process: process!,
+        mapping: mapping!,
+        ...Object.fromEntries(keys.map((k, i) => [k, numbers[i]!])),
+      };
+    });
+}
+
+/** round,moment,memFree,memAvailable,cached KiB lines from cache.c. */
+function cacheRecords(csv: string) {
+  return csv
+    .trim()
+    .split('\n')
+    .map((line) => {
+      const [round, moment, free, available, cached] = line.split(',');
+      const r = {
+        round: Number(round),
+        moment: moment!,
+        memFree: Number(free),
+        memAvailable: Number(available),
+        cached: Number(cached),
+      };
+      if (
+        !['before', 'read', 'dropped'].includes(r.moment) ||
+        ![r.round, r.memFree, r.memAvailable, r.cached].every(
+          (n) => Number.isInteger(n) && n >= 0,
+        )
+      )
+        throw new Error(`Invalid page-cache line ${line}`);
+      return r;
+    });
+}
+
 export const MEASUREMENTS: Measurement[] = [
   // system-calls: serve's whole run, with strace's own summary of it.
   {
@@ -323,6 +379,23 @@ export const MEASUREMENTS: Measurement[] = [
     args: { quick: [], full: [] },
     file: 'page-faults/overcommit.json',
     parse: (csv) => ({ result: overcommitRecord(csv) }),
+  },
+  // resident-memory: rss.c reads RSS and PSS of a shared file mapping and a
+  // shared, partly copied anonymous mapping from four processes' smaps;
+  // cache.c reads /proc/meminfo around reading and dropping a 64 MiB file.
+  {
+    source: 'resident-memory/rss.c',
+    flags: C17,
+    args: { quick: [], full: [] },
+    file: 'resident-memory/rss.json',
+    parse: (csv) => ({ records: rssRecords(csv) }),
+  },
+  {
+    source: 'resident-memory/cache.c',
+    flags: C17,
+    args: { quick: ['1'], full: ['5'] },
+    file: 'resident-memory/cache.json',
+    parse: (csv) => ({ records: cacheRecords(csv) }),
   },
 ];
 

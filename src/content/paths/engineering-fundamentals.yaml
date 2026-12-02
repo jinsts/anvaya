@@ -132,8 +132,8 @@ sections:
     lessons:
       - operating-systems-runtime-internals/page-tables
       - operating-systems-runtime-internals/page-faults
+      - operating-systems-runtime-internals/resident-memory
     planned:
-      - Resident memory and the page cache
       - 'Allocators: Why freed memory stays'
   - id: os-concurrency
     title: Concurrency and synchronization

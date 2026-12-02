@@ -208,7 +208,10 @@ which requests does the default mode grant?
 
 The one request for twice the RAM was an obvious overcommit and was refused.
 Each request for three quarters of the RAM was granted, so the process held
-three times the machine's RAM in promises while using under 2 MiB. Had it
+three times the machine's RAM in promises while using under 2 MiB of
+resident memory, which the
+[resident-memory lesson](/learn/operating-systems-runtime-internals/resident-memory/)
+counts. Had it
 written them all, faults would have run out of frames long before the end.
 
 </details>
