@@ -1,0 +1,291 @@
+---
+title: Mutexes, futexes and contention
+shortTitle: Mutexes and futexes
+summary: Trace how a Linux mutex takes the lock in user space when nobody competes and sleeps in the kernel through a futex when someone does, and read a recording of what contention costs per lock as threads are added.
+subject: operating-systems-runtime-internals
+path: engineering-fundamentals
+difficulty: intermediate
+estimatedMinutes: 30
+learningObjectives:
+  - Trace a futex-based mutex's fast and slow paths and count the system calls a sequence of locks and unlocks makes
+  - Explain from a measurement why a contended lock costs more per use and why adding threads does not speed up work behind one lock
+  - Choose between shortening, splitting and avoiding a contended critical section
+prerequisites:
+  - operating-systems-runtime-internals/race-conditions
+  - operating-systems-runtime-internals/context-switches
+tags: [concurrency, kernel, performance]
+skills: [profiling-measurement, debugging, trade-off-analysis]
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: How does a mutex work on Linux?
+    answer: >-
+      glibc's mutex keeps its state in one integer in user memory. When the
+      lock is free, a thread takes it with one atomic instruction and no
+      system call; unlocking an uncontended lock is also one atomic operation.
+      Only when a thread finds the lock held does it call `futex` to sleep,
+      and the kernel puts it to sleep only if the integer still says held, so
+      a wake-up cannot be lost in between. The unlocking thread calls `futex`
+      to wake a sleeper only if the integer says someone may be waiting.
+    followUps:
+      - Why does the futex wait call compare the integer with an expected value?
+  - prompt: When is spinning better than sleeping while waiting for a lock?
+    answer: >-
+      Spinning keeps the CPU busy but avoids two context switches, so it wins
+      when the lock will be released within roughly the time a sleep and a
+      wake-up would take, and the holder is running on another CPU. Sleeping
+      wins when the wait is long or the holder is not running, because a
+      spinner then burns a CPU the holder might need. Two-phase locks spin
+      briefly and then sleep, which OSTEP describes as a hybrid whose payoff
+      depends on the hardware and workload.
+  - prompt: A service spends much of its time waiting on one lock. How do you improve it?
+    answer: >-
+      First make the critical section shorter: do the slow work, such as I/O
+      or formatting, outside the lock and hold it only for the shared update.
+      Then reduce sharing: split the lock by key (lock striping), give each
+      thread its own data and combine it later, or replace the shared update
+      with an atomic operation. Adding threads does not help, because the
+      work behind one lock runs one thread at a time, and in this lesson's
+      recording each lock use got slower once threads competed.
+  - prompt: Why can adding threads make lock-bound code slower?
+    answer: >-
+      Work behind one lock is serialized whatever the thread count, so extra
+      threads add no throughput there. They do add costs: the lock's cache
+      line moves between cores, waiters sleep and wake through the kernel, and
+      with more threads than CPUs the scheduler preempts them. In this
+      lesson's recording one thread took about 14 ns per lock-unlock pair and
+      two to eight competing threads two to four times as long, on a four-CPU
+      virtual machine.
+sources:
+  - label: 'OSTEP, chapter 28 — spin locks, sleeping with queues, the Linux futex lock and two-phase locks'
+    url: https://pages.cs.wisc.edu/~remzi/OSTEP/threads-locks.pdf
+  - label: 'futex(7) — futexes run in user space when uncontended; the kernel arbitrates the contended case'
+    url: https://man7.org/linux/man-pages/man7/futex.7.html
+  - label: 'futex(2) — a lock flag in user memory, compare-and-block, and wake after release'
+    url: https://man7.org/linux/man-pages/man2/futex.2.html
+  - label: 'FUTEX_WAIT(2const) — sleeps only if the word still holds the expected value, else EAGAIN'
+    url: https://man7.org/linux/man-pages/man2/FUTEX_WAIT.2const.html
+  - label: 'FUTEX_WAKE(2const) — wakes at most n waiters, in no guaranteed order'
+    url: https://man7.org/linux/man-pages/man2/FUTEX_WAKE.2const.html
+  - label: 'getrusage(2) — voluntary and involuntary context switches'
+    url: https://man7.org/linux/man-pages/man2/getrusage.2.html
+---
+
+import Contention from '../../../components/diagrams/Contention.astro';
+import LockStates from '../../../components/diagrams/LockStates.astro';
+import MutexTrace from '../../../components/diagrams/MutexTrace.astro';
+
+import contendSource from '../../../../labs/operating-systems-runtime-internals/mutexes/contend.c?raw';
+import model from '../../../../labs/operating-systems-runtime-internals/mutexes/mutex.ts?raw';
+
+## A lock that is free until it isn't
+
+The [race-conditions lesson](/learn/operating-systems-runtime-internals/race-conditions/)
+fixed the double booking with a mutex. The server's workers now take that
+mutex on every request. When one worker runs alone, the lock costs almost
+nothing; when eight compete, profiles start to show time "in futex". What is
+the lock doing in each case, and what does it cost?
+
+Think of a single-occupancy meeting room with a sign on the door. Free: flip
+the sign and walk in, no one else involved. Taken: you write your name on a
+waiting list at the front desk and go to sleep on the sofa until the desk
+wakes you. The analogy stops at the sign: a thread reading it and writing the
+waiting list cannot be interrupted between the two, because the kernel checks
+the sign again before it lets you sleep, so the person leaving can never miss
+you.
+
+## Fast paths in user space, slow paths in the kernel
+
+A **futex** ("fast user-space mutex") is an integer in memory that threads
+change with atomic instructions; futex(7) says "futex operation occurs
+entirely in user space for the noncontended case" and "the kernel is involved
+only to arbitrate the contended case". The `futex` system call adds two
+operations on that integer, the **futex word** (futex(2)):
+
+- **wait**: sleep, but only if the word still holds an expected value; if it
+  changed, return at once with `EAGAIN`. Checking and sleeping happen
+  atomically, which "prevent[s] lost wake-ups" (FUTEX_WAIT(2const)).
+- **wake**: wake at most n sleepers, with "no guarantee" which
+  (FUTEX_WAKE(2const)).
+
+OSTEP chapter 28 walks through glibc's lock, which keeps whether the lock is
+held and whether anyone may wait in one integer. The tested model here uses
+three values of the word for the same idea: taking a free lock and releasing
+one nobody waits for are **fast paths**, a single atomic instruction; waiting
+and waking are **slow paths** that enter the kernel. The atomic instructions
+themselves were the
+[multicore lesson](/learn/computer-architecture-execution/multicore-coherence-and-atomics/)'s
+subject.
+
+<LockStates />
+
+The model leaves out spinning. OSTEP calls a lock that spins for a while
+before sleeping a **two-phase lock**, a hybrid whose payoff "depends strongly"
+on the hardware and the workload.
+
+## Follow three threads through the lock
+
+Thread A takes and releases the lock alone, then takes it again. While A holds
+it, B and then C try to take it. Then A, B and C unlock in turn. Predict
+before opening the trace: how many futex system calls do these eight
+operations make, and which unlock calls wake although nobody is asleep?
+
+<details>
+<summary>Check after predicting: the model's trace</summary>
+
+<MutexTrace />
+
+Five system calls: B's and C's waits, and a wake at each of the three
+contended unlocks. A's first lock and unlock and its second lock were fast.
+C's unlock wakes nobody: the word was 2, so C could not know that no one was
+waiting. A woken thread leaves the word at 2 for the same reason, which costs
+one wake call too many at the end of a contended stretch.
+
+</details>
+
+## What contention costs
+
+`contend.c` starts 1, 2, 4 or 8 threads together; each takes a pthread mutex,
+adds one to a shared counter and releases it, 200,000 times. It times the run
+and reads the context switches the process made, voluntary when a thread
+slept, involuntary when the kernel took the CPU away. A smaller run under
+`strace` counts the futex calls. Predict: how does the time per lock-unlock
+pair change from one thread to eight on four CPUs, and how often do the
+threads sleep?
+
+<details>
+<summary>Check after predicting: the recorded contention</summary>
+
+<Contention />
+
+Alone, a pair took about 14 ns and the thread never slept (its one voluntary
+switch is the main thread waiting to join it). With two or more threads each
+pair took two to four times as long, while the total work, one counter
+increment per pair, stayed the same: the threads only queued for the lock.
+They slept hundreds to thousands of times per run, yet in under 1% of their
+lock uses. A likely reason, which the recording does not show directly, is
+that the thread that had just released the lock usually took it again before
+a sleeper woke. Involuntary switches appeared only with eight
+threads on four CPUs. Under strace, one thread made two futex calls, neither
+for the lock, and four threads made dozens, some failing because the word had
+already changed.
+
+</details>
+
+These timings come from a cloud virtual machine with four virtual CPUs, not
+the owner's WSL2 machine, unpinned, with no frequency control; only the
+relationships above are claimed. Why the slowdown is about the same for two
+threads as for eight is a hypothesis for the owner to check: the lock's cache
+line moving between cores may dominate once any two threads compete.
+
+<details>
+<summary>Inspect contend.c</summary>
+
+<CodeExample title="contend.c" code={contendSource} language="c" />
+
+</details>
+
+A common mistake is to add threads to speed up work that runs behind one
+lock. Shorten the critical section instead, split the lock by key, or give
+each thread its own data and combine the results.
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample
+  title="A three-state futex mutex"
+  code={model}
+  verified
+  output={
+    'A lock: fast lock; word 1\nA unlock: fast unlock; word 0\nA lock: fast lock; word 1\nB lock: slow lock: futex wait; word 2\nC lock: slow lock: futex wait; word 2\nA unlock: slow unlock: futex wake, then the woken thread takes it; word 2\nB unlock: slow unlock: futex wake, then the woken thread takes it; word 2\nC unlock: slow unlock: futex wake; word 0\n3 fast paths, 2 futex waits, 3 futex wakes'
+  }
+/>
+
+</details>
+
+The tests check this output exactly, that uncontended use makes no system
+call, each step's word and holder, card 01's answer, the refusals, and what
+the lesson says about the recordings: about 14 ns per pair alone and two to
+four times as long with two, four or eight threads (medians); at most one
+voluntary switch alone, over a hundred per run but under 1% of pairs when
+competing; involuntary switches only with eight threads on four CPUs; and at
+most two futex calls with one thread under strace against more than twenty,
+some failing, with four. A separate Python implementation written from the
+contract's wording agreed with all nine hidden cases.
+
+## Practice
+
+<LabCard
+  title="01 / Count the system calls"
+  command="pnpm lab operating-systems-runtime-internals/mutexes"
+>
+  Implement `solve(events)` in `starter.ts`: run the events through the
+  three-state futex mutex and return its final state and counts, following the
+  lab's README. Before running the tests, predict the result when X locks, Y
+  locks, X unlocks, X locks again and Y unlocks.
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+X's first lock is the only fast path. Y finds it held and waits. X's unlock
+sees word 2, wakes Y, and Y holds it with the word at 2. X's second lock finds
+it held and waits. Y's unlock wakes X, which now holds it. Two waits, two
+wakes, X holding, the word at 2, nobody asleep.
+
+</details>
+
+<LabCard title="02 / Diagnose a hot lock">
+  A request handler takes one global lock, looks up a user in a shared map,
+  formats a 2 KiB response and writes a log line, then releases it. Under load,
+  CPU use is low, latency rises with traffic and a profile shows threads waiting
+  in futex. What is wrong, and what would you change first?
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+The lock is contended: requests queue behind it, so latency grows while the
+CPUs idle, and the waiting shows as futex sleeps. The critical section is far
+larger than the shared update; formatting and logging do not need the lock.
+First move them outside, holding the lock only for the map lookup. If it is
+still hot, use a lock per shard of the map or a concurrent map, so requests
+for different users stop competing.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="mutexes-fast-path"
+  question="One thread takes and releases an uncontended pthread mutex a million times. How many futex system calls does the locking make?"
+  options={[
+    {
+      label:
+        'None: free locks are taken and released with atomic instructions in user space.',
+      correct: true,
+      explanation:
+        'Only the contended case enters the kernel. In the recording, one thread’s whole run made two futex calls, both for starting and joining the thread.',
+    },
+    {
+      label: 'Two million: one to lock and one to unlock each time.',
+      explanation:
+        'That would make every lock cost a system call. The futex design keeps the uncontended paths entirely in user space.',
+    },
+    {
+      label: 'One million: the unlock always has to tell the kernel.',
+      explanation:
+        'Unlock calls futex wake only when the word says someone may be waiting. With one thread nobody ever waits.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- A Linux mutex is an integer in user memory: free locks are taken and
+  released with atomic instructions, with no system call.
+- A thread that finds the lock held sleeps with futex wait, which checks the
+  word again in the kernel so a wake-up cannot be lost; the releaser wakes it.
+- Contention makes every lock use slower and serializes the work behind it;
+  adding threads does not help.
+- Shorten the critical section, split the lock, or stop sharing the data.

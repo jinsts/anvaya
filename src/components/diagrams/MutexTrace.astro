@@ -1,0 +1,51 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  EXAMPLE,
+  trace,
+} from '../../../labs/operating-systems-runtime-internals/mutexes/mutex';
+// The lesson's example, step by step, from the tested mutex model.
+const rows = trace(EXAMPLE).map((t) => ({
+  event: `${t.event.thread} ${t.event.op}s`,
+  path: t.path,
+  word: t.after.word,
+  holder: t.after.holder ?? 'nobody',
+  waiting: t.after.waiting.join(', ') || 'none',
+}));
+---
+
+<DiagramFrame caption="Thread A locks and unlocks alone, then locks again while B and C arrive, and the three unlock in turn: each step's path, the futex word afterwards, the holder and the sleeping threads, from the tested model.">
+  <ol class="steps">
+    {rows.map((r) => (
+      <li>
+        <strong>{r.event}</strong>
+        <span>{r.path}</span>
+        <span class="after">
+          word {r.word} · holder {r.holder} · asleep {r.waiting}
+        </span>
+      </li>
+    ))}
+  </ol>
+</DiagramFrame>
+<style>
+  ol.steps {
+    display: grid;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .steps li {
+    display: grid;
+    gap: 2px;
+    margin: 0;
+    padding: var(--space-1) var(--space-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: var(--text-sm);
+  }
+  .after {
+    color: var(--muted);
+    font-size: var(--text-xs);
+  }
+</style>

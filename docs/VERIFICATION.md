@@ -3669,3 +3669,72 @@ For the owner: the ticket-agents analogy; the model counts possible
 schedules, not likely ones, and the lesson says so; how often the race shows
 depends on the machine, and only "never under the lock" is claimed to carry
 over; card 02's single-flight fix is described, not tested.
+
+## Mutexes lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/mutexes`, the second page of
+Chapter 3, with the draft-lesson skill. The learner follows a three-state
+futex mutex through its fast paths in user space and its slow paths in the
+kernel, counts the system calls three threads make, and reads a recording of
+what contention costs per lock use from one to eight threads. The
+race-conditions lesson now links here where it promised how a lock waits.
+
+Evidence: `contend.c` starts 1, 2, 4 or 8 threads together at a barrier, in
+an order that rotates each round; each locks one pthread mutex, adds one to a
+shared counter and unlocks, 200,000 times. It checks the counter and reads
+the process's context switches with `getrusage`. Recorded through the shared
+runner as `contend.json` (15 rounds), and under `strace -f -c -e trace=futex`
+as `futex-1.json` and `futex-4.json` (one round of 20,000 pairs per thread
+with one and with four threads), on 2026-12-02 at 06:54 UTC in the cloud
+container (Linux 6.18.44-fc-v1098, KVM, 4 vCPUs, unpinned), not on the owner's
+WSL2 machine, after the load average fell below 0.5. Medians per pair: 13.9
+ns alone, 47.6, 35.4 and 34.4 ns with 2, 4 and 8 threads. Median switches per
+run: 1, 1,202, 3,376 and 7,416 voluntary; 0, 0, 2 and 2,797 involuntary.
+futex calls under strace: 2 with one thread, 87 (33 failing) with four. A
+first trial without the barrier made only 2 futex calls with four threads
+under strace, because strace slowed thread creation until the threads no
+longer overlapped; the barrier fixed it.
+
+Model and tests: `mutex.ts` models a futex word with values 0, 1 and 2, fast
+lock and unlock, futex wait and wake, a woken thread taking the lock with the
+word left at 2, and the extra wake at the end of a contended stretch. Nine
+model tests pass, including card 01's answer and what the lesson says about
+the recordings: about 14 ns per pair alone (between 10 and 20) and two to four
+times as long with two, four or eight threads (medians); at most one voluntary
+switch alone, over 100 per run and under 1% of pairs when competing;
+involuntary switches under 20 per run with up to four threads and over 1,000
+with eight on four CPUs; at most two futex calls with one thread under strace
+and over twenty, some failing, with four. Nine hidden contract cases pass;
+`pnpm lab operating-systems-runtime-internals/mutexes` fails all nine against
+the starter. A separate Python implementation written from the contract's
+wording agreed with all nine.
+
+Sources opened on 2026-12-02 before citing: OSTEP chapter 28; futex(7),
+futex(2), FUTEX_WAIT(2const), FUTEX_WAKE(2const) and getrusage(2) on
+man7.org. No problem in the registered bank applies a futex mutex; none is
+linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or hints; formatting and lint passed;
+751 tests passed and 1 skipped in 100 files (the Docker test); 54 pages; 210
+browser tests. `pnpm subject:report
+operating-systems-runtime-internals/mutexes`: no flags.
+
+First-run failures and fixes: a local variable named `start` shadowed the
+barrier in `contend.c`. The test of the contention ratio first used 2.5–3.5,
+which the eight-thread median (2.47 times) missed; the lesson and the test now
+say two to four times. Two phrases were corrected before review: an
+uncontended unlock is "one atomic operation" (OSTEP), not necessarily a plain
+store, and why competing threads slept in under 1% of their lock uses is now
+labelled a likely reason.
+
+Visual review: `pnpm shots` captured the lock-state figure at 1280 and 390 px
+in both themes and the page at 390 px without JavaScript; a scratch script
+captured the trace and the contention chart with their disclosures open at
+the same widths and themes, with no overflow or page errors. Nothing needed
+changing.
+
+For the owner: the meeting-room analogy; the values 0, 1 and 2 are the
+model's encoding, not glibc's, as the model says; two hypotheses are labelled
+in the lesson (why competing threads rarely slept, and why two threads slowed
+about as much as eight); the timings are from an unpinned VM without
+frequency control.

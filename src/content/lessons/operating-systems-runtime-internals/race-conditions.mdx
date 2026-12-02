@@ -108,7 +108,9 @@ shared count form a **critical section**, code that "must not be concurrently
 executed by more than one thread", and preventing that is **mutual exclusion**
 (OSTEP chapter 26). A lock is the usual tool: a thread takes it before the
 critical section and releases it after, and a thread that finds it taken waits
-(OSTEP chapter 28; the next lesson opens up how).
+(OSTEP chapter 28; the
+[mutexes lesson](/learn/operating-systems-runtime-internals/mutexes/) opens
+up how).
 
 <CriticalSection />
 

@@ -340,6 +340,50 @@ function bookingRecords(csv: string) {
     });
 }
 
+/** threads,round,pairs,ns,voluntary,involuntary lines of mutexes/contend.c. */
+function contendRecords(csv: string) {
+  return csv
+    .trim()
+    .split('\n')
+    .map((line) => {
+      const [threads, round, pairs, ns, voluntary, involuntary] = line
+        .split(',')
+        .map(Number);
+      const r = {
+        threads: threads!,
+        round: round!,
+        lockPairs: pairs!,
+        nsPerPair: ns!,
+        voluntary: voluntary!,
+        involuntary: involuntary!,
+      };
+      if (
+        ![1, 2, 4, 8].includes(r.threads) ||
+        !(r.nsPerPair > 0) ||
+        ![r.round, r.lockPairs, r.voluntary, r.involuntary].every(
+          (n) => Number.isInteger(n) && n >= 0,
+        )
+      )
+        throw new Error(`Invalid contention line ${line}`);
+      return r;
+    });
+}
+
+/** The futex row of an strace -c summary: calls and errors. */
+function futexRow(summary: string) {
+  const row = summary
+    .split('\n')
+    .map((l) => l.trim().split(/\s+/))
+    .find((cols) => cols.at(-1) === 'futex');
+  if (!row) return { calls: 0, errors: 0 };
+  // % time, seconds, usecs/call, calls, [errors,] syscall
+  const numbers = row.slice(0, -1).map(Number);
+  return {
+    calls: numbers[3]!,
+    errors: numbers.length > 4 ? numbers[4]! : 0,
+  };
+}
+
 export const MEASUREMENTS: Measurement[] = [
   // system-calls: serve's whole run, with strace's own summary of it.
   {
@@ -463,6 +507,33 @@ export const MEASUREMENTS: Measurement[] = [
     file: 'race-conditions/booking.json',
     parse: (csv) => ({ records: bookingRecords(csv) }),
   },
+  // mutexes: 1, 2, 4 and 8 threads, started together, take one mutex around
+  // a counter; rotated each round. Then the futex calls strace counts for one
+  // thread and for four, which strace slows down.
+  {
+    source: 'mutexes/contend.c',
+    flags: [...C17, '-pthread'],
+    args: { quick: ['1000', '1'], full: ['200000', '15'] },
+    file: 'mutexes/contend.json',
+    parse: (csv) => ({ records: contendRecords(csv) }),
+  },
+  ...[1, 4].map((threads): Measurement => ({
+    kind: 'strace',
+    program: { sources: ['mutexes/contend.c'], flags: [...C17, '-pthread'] },
+    options: ['-c', '-e', 'trace=futex'],
+    args: {
+      quick: ['1000', '1', String(threads)],
+      full: ['20000', '1', String(threads)],
+    },
+    file: `mutexes/futex-${threads}.json`,
+    parse: ({ summary, stdout }) => ({
+      threads,
+      traced: 'strace -f -c -e trace=futex',
+      run: contendRecords(stdout),
+      futex: futexRow(summary),
+      summary: summary.trimEnd().split('\n'),
+    }),
+  })),
 ];
 
 export const REGISTRY: Registry = {

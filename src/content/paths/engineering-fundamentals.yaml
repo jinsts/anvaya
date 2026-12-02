@@ -140,8 +140,8 @@ sections:
     # race-conditions, mutexes, condition-variables, semaphores, deadlock
     lessons:
       - operating-systems-runtime-internals/race-conditions
+      - operating-systems-runtime-internals/mutexes
     planned:
-      - Mutexes, futexes and contention
       - Condition variables and bounded queues
       - Semaphores and reader–writer locks
       - Deadlock and lock ordering
