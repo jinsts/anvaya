@@ -3573,3 +3573,29 @@ Same command as the previous entry. Results are in the next paragraph.
 Results: zero type errors, warnings or hints; formatting and lint passed; 709
 tests passed and 1 skipped in 95 files (the Docker test); 52 pages; 200
 browser tests.
+
+## Chapter 2 audit — 2026-12-02
+
+Audits Chapter 2 of Operating Systems & Runtime Internals (`os-memory`) at
+d9b10a4 with the audit-subject skill and records the result in
+`docs/reviews/operating-systems-runtime-internals-chapter-2-audit-2026-12-02.md`;
+adds the chapter's entry to `IMPLEMENTATION.md` and aligns the subject
+overview's memory experiment, which named `mmap` and `vmstat`, with what the
+lessons recorded (C7). No lesson changes.
+
+Inventory: `pnpm subject:report
+operating-systems-runtime-internals#os-memory` at d9b10a4: four lessons, 100
+minutes, 40 hidden contract cases, 14 figures all computed from labs, four
+verified outputs all asserted, no flags. The audit read every lesson, lab,
+README and verification entry of the chapter and scored every standard ID:
+P0 0, P1 0, P2 0, P3 4 (the running thread loosens on the allocators page,
+the allocator lab has no coalescing case the proposal named, one file-page
+detail rests on an exploratory run, owner-machine recordings still to do).
+With no P0 or P1 findings, nothing else was fixed; the rest is listed for the
+owner.
+
+Same command as the previous entry. Results are in the next paragraph.
+
+Results: zero type errors, warnings or hints; formatting and lint passed; 709
+tests passed and 1 skipped in 95 files (the Docker test); 52 pages; 200
+browser tests.
