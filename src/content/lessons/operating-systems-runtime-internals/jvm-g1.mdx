@@ -1,0 +1,233 @@
+---
+title: Heap generations and the G1 collector
+shortTitle: G1
+summary: Follow G1, the JVM's default collector, through its young-only and space-reclamation phases, read the pauses in its -Xlog:gc output, and summarize a recorded log of the work service's request handling in a 64 MB heap.
+subject: operating-systems-runtime-internals
+path: engineering-fundamentals
+difficulty: intermediate
+estimatedMinutes: 30
+learningObjectives:
+  - Explain G1's young-only and space-reclamation phases and the pauses each produces
+  - Read G1's -Xlog:gc lines and summarize the pauses by kind, median, p99 and total
+  - Judge from a G1 log whether pauses or heap size are a service's problem, and what to change
+prerequisites:
+  - operating-systems-runtime-internals/gc-designs
+  - operating-systems-runtime-internals/jvm-execution
+tags: [runtime, memory, performance]
+skills: [profiling-measurement, debugging, trade-off-analysis]
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: Walk through what G1 does as a Java service runs.
+    answer: >-
+      G1 splits the heap into regions. In the young-only phase it runs young
+      pauses that copy live objects out of the young regions and promote
+      survivors into old regions. When old-generation occupancy passes the
+      initiating threshold, a Concurrent Start young pause also starts
+      marking the old generation concurrently, which ends with short Remark
+      and Cleanup pauses. If enough old space is reclaimable, a Prepare Mixed
+      pause leads into Mixed pauses that collect young regions and some old
+      ones. A Full GC is the fallback when it runs out of memory. This
+      describes JDK 21's G1.
+  - prompt: How would you read a G1 log to decide whether GC is hurting latency?
+    answer: >-
+      Summarize the pauses: how many of each kind, the median, p99 and
+      longest, and the total time paused as a share of the run. Compare the
+      longest pauses with the latency budget, and look for Full GCs, which
+      mean marking could not keep up, and for heap use after each pause
+      growing over time, which means live data is growing. Then correlate
+      pause times with slow requests.
+    followUps:
+      - What would you change if Full GCs appear?
+  - prompt: What does a Remark pause do, and why does heap use barely change across it?
+    answer: >-
+      It ends the concurrent marking that a Concurrent Start pause began,
+      finishing what marking needs while the program is stopped. It
+      reclaims little itself: old regions are collected later, in Mixed
+      pauses, so the heap before and after Remark is about the same.
+sources:
+  - label: 'HotSpot GC tuning guide (JDK 21): the Garbage-First collector — phases, pauses and Full GC'
+    url: https://docs.oracle.com/en/java/javase/21/gctuning/garbage-first-g1-garbage-collector1.html
+  - label: 'The java command (JDK 21) — -Xmx and -Xlog'
+    url: https://docs.oracle.com/en/java/javase/21/docs/specs/man/java.html
+---
+
+import G1Cycle from '../../../components/diagrams/G1Cycle.astro';
+import G1Recorded from '../../../components/diagrams/G1Recorded.astro';
+
+import workSource from '../../../../labs/operating-systems-runtime-internals/jvm-g1/Work.java?raw';
+import model from '../../../../labs/operating-systems-runtime-internals/jvm-g1/g1log.ts?raw';
+
+## A log nobody reads
+
+`work`'s Java version runs with `-Xlog:gc`, and its log fills with lines
+like `Pause Young (Normal)`, `Pause Remark` and `Pause Young (Mixed)`. When
+latency spikes, someone has to decide whether the collector is to blame. The
+[gc-designs lesson](/learn/operating-systems-runtime-internals/gc-designs/)
+gave the ideas, generations and concurrent marking; this lesson reads the
+JVM's default collector doing them.
+
+Think of a restaurant kitchen. Every few minutes the dish crew clears the
+plates from the pass; once in a while, while service goes on, someone checks
+the pantry for stock that has gone off, and over the next few dish runs
+clears it a shelf at a time. The analogy stops at service: G1 does stop
+service briefly for each of those steps, and a well-run log shows how
+briefly.
+
+## Two phases and their pauses
+
+G1 is "a generational, incremental, parallel, mostly concurrent,
+stop-the-world, and evacuating garbage collector" that splits the heap into
+regions (GC tuning guide). Its cycle has two phases:
+
+- **Young-only phase.** It "starts with a few Normal young collections that
+  promote objects into the old generation". When old-generation occupancy
+  reaches the Initiating Heap Occupancy threshold, G1 "schedules a Concurrent
+  Start young collection", which "starts the marking process in addition to
+  performing a Normal young collection". "Marking finishes with two special
+  stop-the-world pauses: Remark and Cleanup", and Cleanup "determines whether
+  a space-reclamation phase will actually follow".
+- **Space-reclamation phase.** After "a single Prepare Mixed young
+  collection", Mixed collections reclaim old regions "in addition to
+  handling the young generation"; then the cycle restarts.
+
+"As backup, if the application runs out of memory while gathering liveness
+information, G1 performs an in-place stop-the-world full heap compaction
+(Full GC)". Here is an illustrative log, read by the tested model:
+
+<G1Cycle />
+
+## The work service in a small heap
+
+`Work.java` is `work`'s request handling without the network: eight threads,
+each request building a response of short-lived objects, keeping one in four
+in a cache of the 5,000 most recent, so cached responses live a while and
+then die old, and sleeping 1 ms as its blocking call. It ran for six seconds
+with `-Xmx64m -Xlog:gc`. Predict before opening: which kinds of pause
+appear, how long is the longest, and what share of the six seconds is spent
+paused?
+
+<details>
+<summary>Check after predicting: the summarized log</summary>
+
+<G1Recorded />
+
+Every kind but Full appeared, in whole cycles: as many Concurrent Start
+pauses as Remarks and Cleanups, each followed by Prepare Mixed and Mixed
+pauses. The longest pause was under 3 ms, and the total under 2% of the run.
+Requests took the 1 ms blocking call plus a little; the collector was not
+what set their p99. The recording ran in the cloud container, not on the
+owner's WSL2 machine, with a deliberately small heap so that cycles happen
+within seconds; only these relationships are claimed.
+
+</details>
+
+<details>
+<summary>Inspect Work.java</summary>
+
+<CodeExample title="Work.java" code={workSource} language="java" />
+
+</details>
+
+A common mistake is to tune the collector before reading the log. Count the
+pauses by kind, take their median, p99 and longest, and compare them with the
+latency budget; if they are a few milliseconds and the requests take tens,
+the collector is not the problem. The signs that it is: Full GCs, which mean
+marking could not finish before memory ran out, so the heap is too small or
+marking starts too late; and heap use after each pause that keeps rising,
+which is live data growing, a leak or an unbounded cache, which no setting
+fixes.
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample
+  title="A summary of G1's pauses from its log"
+  code={model}
+  verified
+  output={
+    'young 2 ms (30->12 MB); young 3 ms (40->20 MB); concurrent-start 4 ms (45->30 MB); remark 1.5 ms (33->33 MB); cleanup 0.1 ms (34->34 MB); prepare-mixed 3.5 ms (50->32 MB); mixed 5 ms (48->22 MB)\n7 pauses, median 3 ms, p99 5 ms, total 19.1 ms'
+  }
+/>
+
+</details>
+
+The tests check this output exactly, card 01's answer, and what the lesson
+says about the recording: every kind of pause but Full, as many Concurrent
+Start pauses as Remarks and Cleanups, the longest pause under 10 ms, the
+total under 5% of six seconds, and request p50 at least 1 ms with p99 under
+5 ms. A separate Python implementation written from the contract agreed with
+all nine hidden cases.
+
+## Practice
+
+<LabCard
+  title="01 / Summarize a G1 log"
+  command="pnpm lab operating-systems-runtime-internals/jvm-g1"
+>
+  Implement `solve(lines)` in `starter.ts`: return the pauses, counts and
+  statistics, following the lab's README. Before running the tests, predict
+  the counts, median, p99 and total for the lesson's example log with one more
+  line: `GC(6) Pause Young (Normal) … 40M->15M(64M) 2.500ms`.
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+Three young pauses and one of each other kind; median 2.5 ms (the fourth of
+eight), p99 5 ms, total 21.6 ms.
+
+</details>
+
+<LabCard title="02 / Full GCs at night">
+  A batch service's G1 log shows Full GC pauses of two seconds during its
+  nightly peak, and heap use after Mixed pauses close to the maximum heap. What
+  does that tell you, and what would you try, in what order?
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+Live data at the peak nearly fills the heap, so concurrent marking cannot
+free enough in time and G1 falls back to a Full GC. First check whether the
+live set should be that large (a cache or batch held in memory); then give
+the heap more room; then start marking earlier, for example with a lower
+`-XX:InitiatingHeapOccupancyPercent`, which the tuning guide describes. Confirm each change in the log: no Full GCs, and heap after Mixed
+pauses well below the maximum.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="jvm-g1-mixed"
+  question="In a G1 log, which pauses reclaim space in the old generation?"
+  options={[
+    {
+      label: 'Mixed young collections, after a Prepare Mixed pause.',
+      correct: true,
+      explanation:
+        'The space-reclamation phase collects old regions alongside young ones in Mixed collections.',
+    },
+    {
+      label: 'Remark, because it ends marking.',
+      explanation:
+        'Remark finishes marking; the old regions it finds are reclaimed later, in Mixed collections.',
+    },
+    {
+      label: 'Only Full GCs.',
+      explanation:
+        'A Full GC is G1’s fallback when marking cannot keep up, not its normal way to reclaim old space.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- G1 alternates a young-only phase (Normal young pauses) and a
+  space-reclamation phase (Mixed pauses).
+- Concurrent Start begins marking the old generation; Remark and Cleanup end
+  it; Prepare Mixed leads into Mixed collections.
+- Summarize a log by pause kind, median, p99, longest and total share before
+  tuning anything.
+- Full GCs and rising heap-after-pause are the warning signs.

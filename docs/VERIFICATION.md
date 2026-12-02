@@ -4993,3 +4993,52 @@ For the owner: the barista analogy; the thresholds and costs are
 illustrative, not HotSpot's; the deoptimization explanation in an interview
 answer is general knowledge, not from an opened page; the runner change needs
 your review.
+
+## jvm-g1 lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/jvm-g1`, Chapter 9's second
+page, with the draft-lesson skill. The learner reads G1's two phases and
+their pauses (an illustrative log, read by the model, visible), predicts the
+pause kinds and share of a recorded run (behind a disclosure), and learns
+which signs in a log matter. The gc-designs lesson now links here.
+
+Evidence: `Work.java` is the proposal's `work` service's request handling
+without the network (eight threads; short-lived responses; one in four kept
+in a cache of the 5,000 most recent; a 1 ms sleep as the blocking call). A
+first trial with 1,000,000-entry latency arrays per thread could not run in a
+64 MB heap; the arrays were cut to 200,000. At 128 MB only young pauses
+appeared, so the recording uses 64 MB, where whole cycles happen within
+seconds. Recorded through the `java` kind as `work-g1.json` (`-Xmx64m
+-Xlog:gc`, six seconds) on 2026-12-02 at 18:54 UTC in the cloud container
+(OpenJDK 21.0.13.1, Linux 6.18.44-fc-v1098, KVM, 4 vCPUs), not on the owner's
+WSL2 machine, after the load average fell below 0.5: 41,690 requests (p50
+1.1 ms, p99 1.8 ms, max 22.5 ms); 59 pauses (15 young, 9 each of concurrent
+start, remark, cleanup and prepare mixed, 8 mixed), median 1.39 ms, longest
+2.56 ms, 73.2 ms in all.
+
+Model and tests: `g1log.ts` parses `-Xlog:gc` pause lines into kinds, heap
+before and after, and pause, with nearest-rank median and p99, maximum and
+total. Model tests pass for the expected output, card 01's answer and the
+recording's relationships the lesson states. Nine hidden contract cases
+pass; `pnpm lab operating-systems-runtime-internals/jvm-g1` fails all nine
+against the starter. A separate Python implementation written from the
+contract agreed with the eight value cases and the refusal.
+
+Sources opened on 2026-12-02 before citing: the JDK 21 GC tuning guide's G1
+chapter and the `java` manual page. No problem in the registered bank
+applies; none is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 1,079 tests passed and 1 skipped in 145
+files (the Docker test); 75 pages; 298 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/jvm-g1`: no flags.
+
+Visual review: `pnpm shots` captured the cycle figure at 1280 and 390 px in
+both themes and the page at 390 px without JavaScript; a scratch script
+captured the recorded summary. No overflow. The analogy was changed before
+committing because the page-tables lesson uses a library.
+
+For the owner: the restaurant-kitchen analogy; `Work.java` stands in for the
+planned `work` service's handler (no network); the 64 MB heap is chosen to
+show whole cycles quickly; that the collector did not set request p99 is an
+inference from the pause lengths, not a correlation of pauses with requests.

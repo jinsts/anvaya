@@ -867,6 +867,23 @@ function hotRecords(stdout: string) {
   return { batches, compiles };
 }
 
+/** Work.java's run under a collector: request latency and the GC lines. */
+function workRecords(stdout: string) {
+  const lines = stdout.trim().split('\n');
+  const requests = Number(/requests,(\d+)/.exec(stdout)?.[1]);
+  const latency = /latency,(\d+),(\d+),(\d+)/.exec(stdout);
+  if (!requests || !latency) throw new Error('Invalid Work output');
+  return {
+    requests,
+    latencyUs: {
+      p50: Number(latency[1]),
+      p99: Number(latency[2]),
+      max: Number(latency[3]),
+    },
+    gc: lines.filter((l) => /\]\[gc[\],]/.test(l)),
+  };
+}
+
 export const MEASUREMENTS: Measurement[] = [
   // system-calls: serve's whole run, with strace's own summary of it.
   {
@@ -1182,6 +1199,17 @@ export const MEASUREMENTS: Measurement[] = [
     file: `jvm-execution/hot-${label}.json`,
     parse: ({ stdout }) => hotRecords(stdout),
   })),
+  // jvm-g1: the work service's request handling for six seconds in a
+  // 64 MB heap under G1, with one log line per collection.
+  {
+    kind: 'java',
+    sources: ['jvm-g1/Work.java'],
+    mainClass: 'Work',
+    options: ['-Xmx64m', '-Xlog:gc'],
+    args: { quick: ['1'], full: ['6'] },
+    file: 'jvm-g1/work-g1.json',
+    parse: ({ stdout }) => workRecords(stdout),
+  },
 ];
 
 export const REGISTRY: Registry = {
