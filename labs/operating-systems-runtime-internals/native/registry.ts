@@ -134,6 +134,13 @@ export const ARTIFACTS: Artifact[] = [
     from: 'openat(AT_FDCWD, "config.txt.tmp"',
     file: 'fsync/save-trace.txt',
   },
+  // jvm-execution: the bytecode javac produces for Hot.score.
+  {
+    kind: 'javap',
+    sources: ['jvm-execution/Hot.java'],
+    className: 'Hot',
+    file: 'jvm-execution/hot-javap.txt',
+  },
 ];
 
 /** share and wake lines from scheduling/fair.c. */
@@ -836,6 +843,30 @@ function blockingRecords(stdout: string) {
   };
 }
 
+/** Hot.java's batches, and the JIT's compile events for Hot.score. */
+function hotRecords(stdout: string) {
+  const batches = [...stdout.matchAll(/batch,(\d+),(\d+)/g)].map((m) => ({
+    batch: Number(m[1]),
+    nsPerCall: Number(m[2]),
+  }));
+  const compiles = stdout
+    .split('\n')
+    .map((l) =>
+      /^\s*(\d+)\s+\d+\s+([%sbn!]*)\s*(\d)\s+Hot::score \(\d+ bytes\)(.*)$/.exec(
+        l,
+      ),
+    )
+    .filter((m) => m !== null)
+    .map((m) => ({
+      ms: Number(m[1]),
+      tier: Number(m[3]),
+      osr: m[2]!.includes('%'),
+      madeNotEntrant: m[4]!.includes('made not entrant'),
+    }));
+  if (!batches.length) throw new Error('Invalid Hot output');
+  return { batches, compiles };
+}
+
 export const MEASUREMENTS: Measurement[] = [
   // system-calls: serve's whole run, with strace's own summary of it.
   {
@@ -1137,6 +1168,20 @@ export const MEASUREMENTS: Measurement[] = [
     file: 'blocking-the-loop/blocking.json',
     parse: ({ stdout }) => blockingRecords(stdout),
   },
+  // jvm-execution: Hot.score called in batches, with the JIT logging its
+  // compilations, and in the interpreter only.
+  ...[
+    { label: 'jit', options: ['-XX:+PrintCompilation'] },
+    { label: 'interpreted', options: ['-Xint'] },
+  ].map(({ label, options }): Measurement => ({
+    kind: 'java',
+    sources: ['jvm-execution/Hot.java'],
+    mainClass: 'Hot',
+    options,
+    args: { quick: ['3', '100'], full: ['40', '1000'] },
+    file: `jvm-execution/hot-${label}.json`,
+    parse: ({ stdout }) => hotRecords(stdout),
+  })),
 ];
 
 export const REGISTRY: Registry = {

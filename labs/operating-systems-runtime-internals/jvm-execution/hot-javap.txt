@@ -1,0 +1,105 @@
+Compiled from "Hot.java"
+public class Hot {
+  public Hot();
+    Code:
+       0: aload_0
+       1: invokespecial #1                  // Method java/lang/Object."<init>":()V
+       4: return
+
+  static long score(long);
+    Code:
+       0: lload_0
+       1: lstore_2
+       2: iconst_0
+       3: istore        4
+       5: iload         4
+       7: bipush        20
+       9: if_icmpge     33
+      12: lload_2
+      13: ldc2_w        #7                  // long 31l
+      16: lmul
+      17: lload_2
+      18: bipush        7
+      20: lushr
+      21: ladd
+      22: iload         4
+      24: i2l
+      25: ladd
+      26: lstore_2
+      27: iinc          4, 1
+      30: goto          5
+      33: lload_2
+      34: lreturn
+
+  public static void main(java.lang.String[]);
+    Code:
+       0: aload_0
+       1: arraylength
+       2: ifle          14
+       5: aload_0
+       6: iconst_0
+       7: aaload
+       8: invokestatic  #9                  // Method java/lang/Integer.parseInt:(Ljava/lang/String;)I
+      11: goto          16
+      14: bipush        40
+      16: istore_1
+      17: aload_0
+      18: arraylength
+      19: iconst_1
+      20: if_icmple     32
+      23: aload_0
+      24: iconst_1
+      25: aaload
+      26: invokestatic  #9                  // Method java/lang/Integer.parseInt:(Ljava/lang/String;)I
+      29: goto          35
+      32: sipush        1000
+      35: istore_2
+      36: lconst_0
+      37: lstore_3
+      38: iconst_1
+      39: istore        5
+      41: iload         5
+      43: iload_1
+      44: if_icmpgt     116
+      47: invokestatic  #15                 // Method java/lang/System.nanoTime:()J
+      50: lstore        6
+      52: iconst_0
+      53: istore        8
+      55: iload         8
+      57: iload_2
+      58: if_icmpge     84
+      61: lload_3
+      62: iload         5
+      64: i2l
+      65: ldc2_w        #21                 // long 100000l
+      68: lmul
+      69: iload         8
+      71: i2l
+      72: ladd
+      73: invokestatic  #23                 // Method score:(J)J
+      76: ladd
+      77: lstore_3
+      78: iinc          8, 1
+      81: goto          55
+      84: invokestatic  #15                 // Method java/lang/System.nanoTime:()J
+      87: lload         6
+      89: lsub
+      90: iload_2
+      91: i2l
+      92: ldiv
+      93: lstore        8
+      95: getstatic     #29                 // Field java/lang/System.out:Ljava/io/PrintStream;
+      98: iload         5
+     100: lload         8
+     102: invokedynamic #33,  0             // InvokeDynamic #0:makeConcatWithConstants:(IJ)Ljava/lang/String;
+     107: invokevirtual #37                 // Method java/io/PrintStream.println:(Ljava/lang/String;)V
+     110: iinc          5, 1
+     113: goto          41
+     116: getstatic     #29                 // Field java/lang/System.out:Ljava/io/PrintStream;
+     119: lload_3
+     120: ldc2_w        #43                 // long 65535l
+     123: land
+     124: invokedynamic #45,  0             // InvokeDynamic #1:makeConcatWithConstants:(J)Ljava/lang/String;
+     129: invokevirtual #37                 // Method java/io/PrintStream.println:(Ljava/lang/String;)V
+     132: return
+}

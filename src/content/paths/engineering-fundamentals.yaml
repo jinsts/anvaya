@@ -189,8 +189,9 @@ sections:
     title: The JVM
     subject: operating-systems-runtime-internals
     # jvm-execution, jvm-g1, jvm-zgc, jvm-threads
+    lessons:
+      - operating-systems-runtime-internals/jvm-execution
     planned:
-      - Bytecode, interpretation and JIT tiers
       - Heap generations and the G1 collector
       - Low-latency collection with ZGC
       - Platform threads, virtual threads and thread dumps

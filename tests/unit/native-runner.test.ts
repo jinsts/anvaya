@@ -479,6 +479,16 @@ describe('the shared native runner', () => {
         parse: () => null,
       }),
     ).toEqual([]);
+    expect(
+      toolsFor({
+        kind: 'java',
+        sources: ['A.java'],
+        mainClass: 'A',
+        options: [],
+        file: 'x',
+        parse: () => null,
+      }),
+    ).toEqual(['java']);
   });
 });
 
@@ -557,6 +567,39 @@ describe.skipIf(!process.env.ANVAYA_JAVA_HOME)('with the real JDK', () => {
     expect(read('out.txt')).toBe('42\n');
     expect(read('twice.txt')).toContain('Compiled from "Twice.java"');
     expect(read('twice.txt')).toContain('imul');
+  }, 120_000);
+
+  it('runs a java measurement with JVM options and hands over what it wrote', () => {
+    const registry = freshLab();
+    writeFileSync(
+      join(lab, 'Note.java'),
+      'public class Note {\n  public static void main(String[] a) throws Exception {\n    java.nio.file.Files.writeString(java.nio.file.Path.of("note.txt"), a[0]);\n    System.out.println(System.getProperty("tag"));\n  }\n}\n',
+    );
+    registry.checks = [];
+    registry.artifacts = [];
+    registry.measurements = [
+      {
+        kind: 'java',
+        sources: ['Note.java'],
+        mainClass: 'Note',
+        options: ['-Dtag=hello'],
+        args: { quick: ['quick'], full: ['full'] },
+        file: 'out/java.json',
+        parse: ({ stdout, files }) => ({ stdout: stdout.trim(), files }),
+      },
+    ];
+    const quick = runNative(registry);
+    expect(quick.measurements[0]).toMatchObject({
+      stdout: 'hello',
+      files: { 'note.txt': 'quick' },
+    });
+    expect(quick.measurements[0]).toHaveProperty('runtime');
+    expect(quick.measurements[0]).not.toHaveProperty('compiler');
+    runNative(registry, { recordMeasurements: true });
+    expect(JSON.parse(read('out/java.json'))).toMatchObject({
+      command: 'java -Dtag=hello Note full',
+      files: { 'note.txt': 'full' },
+    });
   }, 120_000);
 });
 

@@ -4929,3 +4929,67 @@ Same command as the previous entry. Results are in the next paragraph.
 Results: zero type errors, warnings or hints; formatting and lint passed;
 1,051 tests passed and 1 skipped in 141 files (the Docker test); 73 pages;
 290 browser tests.
+
+## jvm-execution lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/jvm-execution`, the first page of
+Chapter 9, with the draft-lesson skill, on branch
+`claude/focused-thompson-44w0t5-chapter-9`, which starts from Chapter 8's
+branch because that chapter's pull request (jinsts/anvaya#28) has not
+merged. The learner reads `javap -c` output for a small method, sees the
+model's tiers for 2,000 calls (visible), and predicts the recorded warm-up
+with and without the JIT (behind a disclosure). The flame-graphs lesson now
+links here; the catalog sidebar test lists the new chapter.
+
+Runner change: `scripts/native.ts` gains a `java` measurement kind, which
+compiles sources with the existing `javaBuild`, runs `java` with options in
+an empty folder with `JAVA_TOOL_OPTIONS`, `_JAVA_OPTIONS` and
+`JDK_JAVA_OPTIONS` removed, and passes the parser its output and the files
+it wrote; it records `runtime` (the JDK's version line) instead of
+`compiler`. A new test in `tests/unit/native-runner.test.ts` runs one with
+the real JDK (skipped where `ANVAYA_JAVA_HOME` is unset), and the
+tools-per-kind test covers it.
+
+Evidence: `Hot.java` calls `score` in 40 batches of 1,000 calls. Its
+`javap -c` listing is a new drift-checked artifact, `hot-javap.txt`; `--record`
+rewrote no other artifact (it added the unused `cc-arm64` toolchain entry
+again, reverted). Recorded through the `java` kind as `hot-jit.json`
+(`-XX:+PrintCompilation`) and `hot-interpreted.json` (`-Xint`) on 2026-12-02
+in the cloud container (OpenJDK 21.0.13.1, Linux 6.18.44-fc-v1098, KVM, 4
+vCPUs), not on the owner's WSL2 machine, after the load average fell below
+0.5: `score` compiled at tier 3 at 31 ms and tier 4 at 53 ms, tier-3 code
+made not entrant at 55 ms; batches from 364 ns a call to 25; `-Xint` 331–374
+ns throughout. The JIT run has a later batch at 392 ns and a second drop near
+batch 24 that `score`'s log does not explain; the page says so and claims
+only the relationships below.
+
+Model and tests: `tiers.ts` counts calls through tier thresholds with
+optional deoptimization and costs per tier, all illustrative. Model tests
+pass for the expected output, card 01's answer, the javap listing's
+operations, and the recording's relationships (tier 3 before tier 4, tier-3
+code retired, no `-Xint` compilations, the first batch the slowest of the
+first five and over three times the final ten's median, the final ten over
+ten times faster than `-Xint`, `-Xint` within a factor of 1.5). Nine hidden
+contract cases pass; `pnpm lab operating-systems-runtime-internals/jvm-execution`
+fails all nine against the starter. A separate Python implementation written
+from the contract agreed with the six value cases and five refusals.
+
+Sources opened on 2026-12-02 before citing: the JVM specification's chapter
+2, the `java` and `javap` manual pages for JDK 21, and Oracle's HotSpot
+performance enhancements page. No problem in the registered bank applies;
+none is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 1,066 tests passed and 1 skipped in 143
+files (the Docker test); 74 pages; 294 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/jvm-execution`: no flags.
+
+Visual review: `pnpm shots` captured the tier bands at 1280 and 390 px in
+both themes and the page at 390 px without JavaScript; a scratch script
+captured the recorded batches. Reviewing them showed the first batch was not
+the slowest overall, which the draft had said; the text was corrected.
+
+For the owner: the barista analogy; the thresholds and costs are
+illustrative, not HotSpot's; the deoptimization explanation in an interview
+answer is general knowledge, not from an opened page; the runner change needs
+your review.
