@@ -3558,3 +3558,18 @@ teaching and say so; why glibc returned nothing after every block was freed
 is labelled a hypothesis (small freed blocks held in caches not yet merged
 into the top of the heap); the glibc recording is from glibc 2.39 on a VM, and
 other versions or allocators may return memory at different steps.
+
+## Page tables: an analogy of its own — 2026-12-02
+
+Replaces the page-tables hook's company-desk analogy with a library
+catalogue number (floor, aisle, shelf, book), found in this chapter's
+self-review: the threads and context-switches lessons already use desks, the
+overlap Chapter 1's audit flagged (F2). The "stops at" sentence keeps the
+same limit, the cost of reading each level's table from memory. No other
+change.
+
+Same command as the previous entry. Results are in the next paragraph.
+
+Results: zero type errors, warnings or hints; formatting and lint passed; 709
+tests passed and 1 skipped in 95 files (the Docker test); 52 pages; 200
+browser tests.

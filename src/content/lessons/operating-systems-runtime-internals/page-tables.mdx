@@ -95,12 +95,12 @@ priced that lookup and its cache, the TLB; this page opens the table behind
 it. A process the size of `serve` has only tens of KiB of page tables. How
 can so little describe so much?
 
-Think of finding someone's desk in a large company from a code such as
-3-12-4-17: site 3, building 12, floor 4, desk 17. Reception at each step
-holds a directory only of what exists below it, so an empty site needs no
-building directories at all. The analogy stops at the cost of asking: the
-directories are themselves stored in memory, so every translation that the
-TLB does not remember costs one memory read per level.
+Think of a library catalogue number such as 3-12-4-17: floor 3, aisle 12,
+shelf 4, book 17. The sign on each floor lists only the aisles that hold
+books, so an empty floor needs no aisle signs at all. The analogy stops at the
+cost of reading signs: the page tables are themselves stored in memory, so
+every translation that the TLB does not remember costs one memory read per
+level.
 
 ## Four levels, nine bits each
 
