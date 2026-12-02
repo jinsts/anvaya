@@ -186,7 +186,8 @@ Owner request, from the approved
 - [x] Chapter 5, "Containers and process control", drafted (see below).
 - [x] Chapter 6, "Linux diagnostics", drafted (see below).
 - [x] Chapter 7, "Runtime models", drafted (see below).
-- [ ] Chapters 8–10.
+- [x] Chapter 8, "Node.js and V8", drafted (see below).
+- [ ] Chapters 9–10.
 
 ## Operating Systems & Runtime Internals, Chapter 2 — 2026-12-02
 
@@ -287,3 +288,20 @@ Chapter 6's branch while its pull request is open.
       [docs/reviews](docs/reviews/operating-systems-runtime-internals-chapter-7-audit-2026-12-02.md),
       P0 0, P1 0, P2 0, P3 4; one report flag (L6) fixed during the audit.
 - [ ] Owner review of the two drafts.
+
+## Operating Systems & Runtime Internals, Chapter 8 — 2026-12-02
+
+Owner request, from the approved
+[proposal](docs/proposals/operating-systems-runtime-internals.md). Built on
+Chapter 7's branch while its pull request is open.
+
+- [x] Chapter 8, "Node.js and V8": the libuv event loop and thread pool,
+      microtasks and nextTick, and blocking the loop with V8's collector
+      drafted, one lesson per commit; orderings are checked against real Node
+      on every gate run, and timings recorded through the runner's `node`
+      kind.
+- [x] Chapter audit:
+      [docs/reviews](docs/reviews/operating-systems-runtime-internals-chapter-8-audit-2026-12-02.md),
+      P0 0, P1 0, P2 0, P3 4.
+- [ ] Build the `work` service (Node, Java, Go) before the comparison lesson.
+- [ ] Owner review of the three drafts.

@@ -4910,3 +4910,22 @@ committing because the SIMD lesson uses a cashier.
 For the owner: the level-crossing analogy; the monitor model leaves out timer
 jitter and histogram rounding; the GC attribution to threads relies on V8's
 isolate addresses in `--trace-gc` lines.
+
+## Chapter 8 audit — 2026-12-02
+
+Audits Chapter 8 of Operating Systems & Runtime Internals (`os-nodejs`) at
+bcd5a03 with the audit-subject skill and records the result in
+`docs/reviews/operating-systems-runtime-internals-chapter-8-audit-2026-12-02.md`;
+adds the chapter's entry to `IMPLEMENTATION.md`. No lesson changes; the
+overview's Node.js experiment is the one the blocking-the-loop page runs.
+
+Inventory: three lessons, 75 minutes, 28 hidden contract cases, no flags.
+Scores: P0 0, P1 0, P2 0, P3 4 (a simplified phase model, ECMA-262 not
+cited, stand-in scripts instead of `work`, collections attributed to threads
+by isolate).
+
+Same command as the previous entry. Results are in the next paragraph.
+
+Results: zero type errors, warnings or hints; formatting and lint passed;
+1,051 tests passed and 1 skipped in 141 files (the Docker test); 73 pages;
+290 browser tests.
