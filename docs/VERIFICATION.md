@@ -4762,3 +4762,54 @@ Same command as the previous entry. Results are in the next paragraph.
 Results: zero type errors, warnings or hints; formatting and lint passed;
 1,001 tests passed and 1 skipped in 134 files (the Docker test); 70 pages;
 278 browser tests.
+
+## event-loop lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/event-loop`, the first page of
+Chapter 8, with the draft-lesson skill, on branch
+`claude/focused-thompson-44w0t5-chapter-8`, which starts from Chapter 7's
+branch because that chapter's pull request (jinsts/anvaya#27) has not
+merged. The learner reads the loop's phases (visible), predicts timeout
+against immediate inside an I/O callback and from the main module (model and
+Node behind a disclosure), and predicts whether a bigger thread pool finishes
+CPU-bound work sooner (recording behind a disclosure). The
+concurrency-models lesson now links here; the catalog sidebar test lists the
+new chapter.
+
+Evidence: `loop.mjs` runs three orderings Node documents as fixed, the
+main-module race in fresh processes, and eight `pbkdf2` hashes with
+`UV_THREADPOOL_SIZE` 4 and 8. The runner's parser throws if Node runs a fixed
+ordering differently, so every gate run (quick mode: 3 races, small hashes)
+checks them against real Node, as the proposal asked. Recorded as
+`loop.json` on 2026-12-02 at 17:55 UTC in the cloud container (Node v24.14.0,
+Linux 6.18.44-fc-v1098, KVM, 4 vCPUs), not on the owner's WSL2 machine, after
+the load average fell below 0.5: fixed orders as documented; main-module race
+47 immediate-first and 3 timeout-first of 50; pool of 4 finished at 57–69 ms
+and 114–133 ms, pool of 8 at 88–189 ms. Trial runs gave the same shapes.
+
+Model and tests: `phases.ts` runs timers, poll (blocking only when nothing
+else waits), check and close, with a 1 ms minimum timeout and a loop start
+time. Model tests pass for the expected output, card 01's answer, Node's
+recorded orders against the model, the race going both ways, and the pool's
+two waves and no earlier finish at 8. Nine hidden contract cases pass;
+`pnpm lab operating-systems-runtime-internals/event-loop` fails all nine
+against the starter. A separate Python simulation written from the contract
+agreed with the eight value checks and three refusals.
+
+Sources opened on 2026-12-02 before citing: Node.js's event-loop guide (its
+`/en/learn/` address redirects), libuv's design overview, and Node.js's
+command-line options (UV_THREADPOOL_SIZE, its default and the APIs that use
+the pool). No problem in the registered bank applies; none is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 1,014 tests passed and 1 skipped in 136
+files (the Docker test); 71 pages; 282 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/event-loop`: no flags.
+
+Visual review: `pnpm shots` captured the phases figure at 1280 and 390 px in
+both themes and the page at 390 px without JavaScript; a scratch script
+captured the ordering and pool figures. No overflow; nothing needed changing.
+
+For the owner: the museum-guard analogy; the model leaves out the pending and
+idle phases and the pool's limit; the main-module race's split depends on the
+machine.

@@ -750,6 +750,38 @@ function gcRecords(stdout: string) {
   return { output, collections };
 }
 
+/** loop.mjs's report. The orders Node documents as fixed are asserted here,
+ * so every gate run checks them against the real Node it runs on. */
+function loopRecords(stdout: string) {
+  const lines = stdout
+    .trim()
+    .split('\n')
+    .map((l) => l.split(','));
+  const of = (name: string, what: string) =>
+    lines.find((l) => l[0] === name && l[1] === what)?.[2] ?? '';
+  const fixed: Record<string, string> = {
+    'in-io': 'immediate timeout',
+    nested: 'A C B',
+    timers: '1ms 5ms 10ms',
+  };
+  for (const [name, expected] of Object.entries(fixed))
+    if (of(name, 'order') !== expected)
+      throw new Error(
+        `Node ran ${name} as "${of(name, 'order')}", not "${expected}"`,
+      );
+  return {
+    orders: fixed,
+    mainRace: {
+      timeoutFirst: Number(of('main-race', 'timeout first')),
+      immediateFirst: Number(of('main-race', 'immediate first')),
+    },
+    pool: [4, 8].map((size) => ({
+      size,
+      finishes: of(`pool-${size}`, 'finishes').split(' ').map(Number),
+    })),
+  };
+}
+
 export const MEASUREMENTS: Measurement[] = [
   // system-calls: serve's whole run, with strace's own summary of it.
   {
@@ -1029,6 +1061,17 @@ export const MEASUREMENTS: Measurement[] = [
     args: { quick: ['200000'], full: ['2000000'] },
     file: 'gc-designs/gc.json',
     parse: ({ stdout }) => gcRecords(stdout),
+  },
+  // event-loop: callback orders Node documents as fixed (asserted on every
+  // run), the main-module timeout/immediate race in fresh processes, and
+  // eight pbkdf2 hashes with thread pools of 4 and 8.
+  {
+    kind: 'node',
+    source: 'event-loop/loop.mjs',
+    options: [],
+    args: { quick: ['3', '20000'], full: ['50', '400000'] },
+    file: 'event-loop/loop.json',
+    parse: ({ stdout }) => loopRecords(stdout),
   },
 ];
 

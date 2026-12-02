@@ -1,0 +1,82 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  IN_IO,
+  RACE,
+  runLoop,
+} from '../../../labs/operating-systems-runtime-internals/event-loop/phases';
+import raw from '../../../labs/operating-systems-runtime-internals/event-loop/loop.json?raw';
+// The model's runs for the lesson's two programs, beside what Node did.
+const run = JSON.parse(raw) as {
+  date: string;
+  kernel: string;
+  environment: string | null;
+  runtime: string;
+  mainRace: { timeoutFirst: number; immediateFirst: number };
+};
+const cases = [
+  { label: 'Set inside a readFile callback', ran: runLoop(IN_IO) },
+  {
+    label: 'Set from the main module, loop starts within 1 ms',
+    ran: runLoop(RACE, 0),
+  },
+  {
+    label: 'Set from the main module, loop starts after 1 ms',
+    ran: runLoop(RACE, 1),
+  },
+];
+const total = run.mainRace.timeoutFirst + run.mainRace.immediateFirst;
+const caption = `The tested model's order for each program, with each callback's phase and time. In ${total} fresh Node processes running the main-module program, the immediate ran first ${run.mainRace.immediateFirst} times and the timeout ${run.mainRace.timeoutFirst} times; inside the readFile callback Node ran the immediate first, as on every gate run. ${run.runtime}, Linux ${run.kernel}, recorded ${run.date.slice(0, 10)} in ${run.environment ?? 'an unnamed environment'}.`;
+---
+
+<DiagramFrame caption={caption}>
+  <div class="cases">
+    {cases.map((c) => (
+      <section>
+        <p class="label">{c.label}</p>
+        <ol>
+          {c.ran.map((r) => (
+            <li>
+              <span class="name">{r.name}</span>
+              <span class="phase">
+                {r.phase}, {r.at} ms
+              </span>
+            </li>
+          ))}
+        </ol>
+      </section>
+    ))}
+  </div>
+</DiagramFrame>
+<style>
+  .cases {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+    gap: var(--space-3);
+  }
+  section {
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+  }
+  .label {
+    margin: 0 0 var(--space-2);
+    font-size: var(--text-sm);
+    font-weight: 700;
+  }
+  ol {
+    display: grid;
+    gap: var(--space-1);
+    margin: 0;
+    padding-left: var(--space-5);
+    font-size: var(--text-sm);
+  }
+  .name {
+    font-family: var(--font-mono);
+  }
+  .phase {
+    margin-left: var(--space-2);
+    color: var(--muted);
+    font-size: var(--text-xs);
+  }
+</style>

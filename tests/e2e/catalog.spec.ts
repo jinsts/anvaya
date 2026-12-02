@@ -302,6 +302,7 @@ test('a subject with several chapters is grouped on path, subject and lesson pag
     'Containers and process control',
     'Linux diagnostics',
     'Runtime models',
+    'Node.js and V8',
   ]);
 });
 

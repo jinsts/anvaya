@@ -156,7 +156,10 @@ measured, without adding throughput.
 A common mistake is to call one blocking function, a synchronous file read,
 a CPU-heavy parse, from an event-loop callback. Every request on the process
 waits for it, as the blocked loop's 440 ms show. The other is to size a pool
-by cores alone for work that mostly waits.
+by cores alone for work that mostly waits. Node's own event loop, and the
+thread pool behind its file and crypto calls, are the
+[event-loop lesson](/learn/operating-systems-runtime-internals/event-loop/)'s
+subject.
 
 <details>
 <summary>Inspect the tested model and expected output</summary>

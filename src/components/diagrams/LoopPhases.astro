@@ -1,0 +1,40 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import { PHASES } from '../../../labs/operating-systems-runtime-internals/event-loop/phases';
+// One iteration of the event loop, as the tested model runs it.
+---
+
+<DiagramFrame caption="One iteration of Node's event loop as the tested model runs it, after the main module has finished. The loop repeats while anything is scheduled; process.nextTick and promise callbacks run between callbacks, as the microtasks lesson shows.">
+  <ol class="phases">
+    {PHASES.map((p) => (
+      <li>
+        <strong>{p.phase}</strong>
+        <span>{p.runs}</span>
+      </li>
+    ))}
+  </ol>
+</DiagramFrame>
+<style>
+  .phases {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: phase;
+  }
+  li {
+    display: grid;
+    gap: var(--space-1);
+    padding: var(--space-2) var(--space-3);
+    border: 2px solid var(--tone-teal);
+    border-radius: var(--radius-sm);
+    background: var(--tone-teal-soft);
+    font-size: var(--text-sm);
+  }
+  li span {
+    color: var(--muted);
+    font-size: var(--text-xs);
+  }
+</style>

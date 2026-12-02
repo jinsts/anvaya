@@ -181,8 +181,9 @@ sections:
     title: Node.js and V8
     subject: operating-systems-runtime-internals
     # event-loop, microtasks, blocking-the-loop
+    lessons:
+      - operating-systems-runtime-internals/event-loop
     planned:
-      - The libuv event loop and its thread pool
       - Microtasks, promises and nextTick
       - "Blocking the loop and V8's garbage collector"
   - id: os-jvm
