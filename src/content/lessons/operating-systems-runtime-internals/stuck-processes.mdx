@@ -160,8 +160,9 @@ the owner's WSL2 machine; it needs no root, and as the unprivileged user
 
 ## The next step for each
 
-Each diagnosis points somewhere else. A spin: profile it, the next lesson's
-subject, or attach a debugger. A lock wait: find the holder, among the other
+Each diagnosis points somewhere else. A spin: profile it, as the
+[flame-graphs lesson](/learn/operating-systems-runtime-internals/flame-graphs/)
+shows, or attach a debugger. A lock wait: find the holder, among the other
 threads, often itself waiting for something. Blocked I/O: find the
 descriptor, in `/proc/<pid>/fd`, and what is at the other end, as the
 [file-descriptors lesson](/learn/operating-systems-runtime-internals/file-descriptors/)

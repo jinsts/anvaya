@@ -36,6 +36,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -200,7 +201,23 @@ export type Measurement = MeasurementBase &
         options: string[];
         parse(recording: StraceRecording): unknown;
       }
+    | {
+        // A Node.js script, run by the Node that runs the gate, with
+        // options such as --cpu-prof, in an empty folder; the parser gets
+        // its output and the files it wrote there.
+        kind: 'node';
+        source: Source;
+        options: string[];
+        parse(recording: NodeRecording): unknown;
+      }
   );
+
+/** What a node measurement hands to its parser. */
+export interface NodeRecording {
+  stdout: string;
+  /** Files the script or Node wrote in its folder, by name. */
+  files: Record<string, string>;
+}
 
 export interface Registry {
   /** The subject's lab folder, labs/<subject>, as an absolute path. */
@@ -259,6 +276,8 @@ export function toolsFor(entry: Artifact | Check | Measurement): Tool[] {
       return ['go'];
     case 'docker-output':
       return ['docker'];
+    case 'node':
+      return [];
     default:
       return ['cc'];
   }
@@ -941,6 +960,22 @@ export function runNative(registry: Registry, options: Options = {}): Report {
           ...args,
         ].join(' ');
         flags = measurement.program.flags;
+      } else if (measurement.kind === 'node') {
+        const folder = workspace();
+        const name = basename(measurement.source);
+        const stdout = run(
+          process.execPath,
+          [...measurement.options, at(measurement.source), ...args],
+          { cwd: folder },
+        );
+        const files = Object.fromEntries(
+          readdirSync(folder)
+            .sort()
+            .map((file) => [file, readFileSync(join(folder, file), 'utf8')]),
+        );
+        data = measurement.parse({ stdout, files });
+        command = ['node', ...measurement.options, name, ...args].join(' ');
+        flags = measurement.options;
       } else {
         const name = basename(measurement.source, '.c');
         const executable = scratch(name);
@@ -956,8 +991,12 @@ export function runNative(registry: Registry, options: Options = {}): Report {
       }
       const result = {
         date: new Date().toISOString(),
-        compiler: firstLine(run(cc(), ['--version'])),
-        target: toolchain.cc?.target ?? null,
+        ...(measurement.kind === 'node'
+          ? { runtime: `node ${process.version}` }
+          : {
+              compiler: firstLine(run(cc(), ['--version'])),
+              target: toolchain.cc?.target ?? null,
+            }),
         platform: platform(),
         arch: arch(),
         cpu: cpus()[0]?.model ?? null,

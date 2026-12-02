@@ -4542,3 +4542,75 @@ For the owner: the assembly-line analogy; using `vfork` to show D without
 disk or root is a judgment call, explained on the page; serve's thread
 snapshot and card 02's Java service are illustrative; the page describes
 `strace -p` without a recording of it.
+
+## flame-graphs lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/flame-graphs`, Chapter 6's last
+page, with the draft-lesson skill. The learner reads a flame graph's axes,
+widths and top edges (example visible, self time behind a prediction),
+predicts and reads two real Node.js profiles of the same code, and sees what
+a CPU profile cannot show. The stuck-processes lesson now links here.
+Chapter 6's path section has no planned topics left.
+
+Runner change: `scripts/native.ts` gains a `node` measurement kind, which
+runs a script under the gate's own Node with given options in an empty
+folder and passes its output and the files it wrote to the parser; it needs
+no toolchain variable and records `runtime` instead of `compiler`. A new
+unit test in `tests/unit/native-runner.test.ts` runs one quickly with no
+tool variables and records it, and the tools-per-kind test covers it. The
+subject's native README describes it. No existing artifact changed; the
+gate's drift checks passed.
+
+Source change: the registered Node.js documentation source gains the prefix
+`https://nodejs.org/api/` beside `https://nodejs.org/en/learn/`, so the
+command-line options page can be cited; the build had rejected it.
+
+Evidence: `work.mjs` handles requests for 1.5 s (`parseQuery`, `renderPage`,
+`checksum`) and then waits 0.5 s on a timer. It is profiled twice with
+`node --cpu-prof --cpu-prof-interval 500`, as usual and with
+`--no-opt --no-sparkplug --no-maglev`, and each `.cpuprofile` is folded into
+stacks of `work.mjs`'s functions plus V8's entries. Recorded as
+`profile-default.json` and `profile-interpreted.json` on 2026-12-02 in the
+cloud container (Node v24.14.0, Linux 6.18.44-fc-v1098, KVM, 4 vCPUs), not
+on the owner's WSL2 machine, after the load average fell below 0.5. Default:
+3,151 samples, 4,731 requests; most busy samples in `(module)`, `main` and
+`handle` themselves, and a `(module);main;renderPage` stack; `(idle)` 25%.
+Interpreter only: 3,092 samples, 734 requests; nearly every busy sample under
+`handle`, `checksum` the widest top edge; `(idle)` 25%. Trial runs showed the
+same shapes; one with `--no-turbo-inlining` alone still put most samples in
+`handle`, so the lesson compares the default with the interpreter only. That
+the default profile's shape comes from inlining is stated as the likeliest
+reading, not as documented fact.
+
+Model and tests: `fold.ts` merges folded stacks into rectangles (depth,
+start, width, self) with siblings sorted alphabetically, and lists the widest
+top edges. Model tests pass for the expected output, card 01's answer and the
+recordings' relationships the lesson states (idle between 15% and 35%; more
+busy samples in callers than callees and a `main` to `renderPage` stack by
+default; over 95% under `handle` and `checksum` widest when interpreted; the
+default handling more than three times as many requests). Nine hidden
+contract cases pass; `pnpm lab operating-systems-runtime-internals/flame-graphs`
+fails all nine against the starter. A separate Python implementation written
+from the contract agreed with the seven value cases and four refusals.
+
+Sources opened on 2026-12-02 before citing: Brendan Gregg's Flame Graphs and
+Off-CPU Analysis pages; Node.js's command-line options page; the V8 blog's
+Sparkplug and Maglev posts. No problem in the registered bank applies; none
+is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 973 tests passed and 1 skipped in 129
+files (the Docker test); 68 pages; 268 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/flame-graphs`: no flags. The first build
+failed on the unregistered Node.js API prefix, fixed as above.
+
+Visual review: `pnpm shots` captured the example and interpreter-only flame
+graphs at 1280 and 390 px in both themes and the page at 390 px without
+JavaScript; a scratch script captured the self-time and default-profile
+disclosures. No overflow; nothing needed changing.
+
+For the owner: the glancing-teacher analogy; the inlining explanation is a
+hypothesis; the proposal said "a recorded Node `--cpu-prof` profile of
+`work`", and `work` (the Node service of later chapters) does not exist yet,
+so `work.mjs` stands in for its request handler; the source-prefix and
+runner changes need your review.

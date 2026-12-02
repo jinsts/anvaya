@@ -669,6 +669,48 @@ function stuckRecords(csv: string) {
   };
 }
 
+/** Folds a V8 .cpuprofile into stacks of this lesson's own frames, root
+ * first, joined by ";", with V8's own entries such as (idle) and (garbage
+ * collector) kept and Node's internal frames dropped. */
+function foldProfile(files: Record<string, string>, script: string) {
+  const name = Object.keys(files).find((f) => f.endsWith('.cpuprofile'));
+  if (!name) throw new Error('No .cpuprofile was written');
+  const profile = JSON.parse(files[name]!) as {
+    nodes: {
+      id: number;
+      callFrame: { functionName: string; url: string };
+      children?: number[];
+    }[];
+    samples: number[];
+  };
+  const byId = new Map(profile.nodes.map((n) => [n.id, n]));
+  const parent = new Map<number, number>();
+  for (const n of profile.nodes)
+    for (const child of n.children ?? []) parent.set(child, n.id);
+  const counts = new Map<string, number>();
+  for (const sample of profile.samples) {
+    const frames: string[] = [];
+    for (
+      let id: number | undefined = sample;
+      id !== undefined;
+      id = parent.get(id)
+    ) {
+      const { functionName, url } = byId.get(id)!.callFrame;
+      if (functionName === '(root)') continue;
+      if (url.endsWith(script)) frames.push(functionName || '(module)');
+      else if (functionName.startsWith('(')) frames.push(functionName);
+    }
+    const stack = frames.reverse().join(';') || '(node internals)';
+    counts.set(stack, (counts.get(stack) ?? 0) + 1);
+  }
+  return {
+    samples: profile.samples.length,
+    folded: [...counts]
+      .map(([stack, count]) => ({ stack, count }))
+      .sort((a, b) => b.count - a.count || a.stack.localeCompare(b.stack)),
+  };
+}
+
 export const MEASUREMENTS: Measurement[] = [
   // system-calls: serve's whole run, with strace's own summary of it.
   {
@@ -910,6 +952,25 @@ export const MEASUREMENTS: Measurement[] = [
     file: 'stuck-processes/stuck.json',
     parse: (csv) => stuckRecords(csv),
   },
+  // flame-graphs: work.mjs profiled by V8's sampling profiler every 0.5 ms,
+  // with its optimizing tiers as usual and with only the interpreter.
+  ...[
+    { label: 'default', options: [] as string[] },
+    {
+      label: 'interpreted',
+      options: ['--no-opt', '--no-sparkplug', '--no-maglev'],
+    },
+  ].map(({ label, options }): Measurement => ({
+    kind: 'node',
+    source: 'flame-graphs/work.mjs',
+    options: ['--cpu-prof', '--cpu-prof-interval', '500', ...options],
+    args: { quick: ['200', '100'], full: ['1500', '500'] },
+    file: `flame-graphs/profile-${label}.json`,
+    parse: ({ stdout, files }) => ({
+      output: stdout.trim(),
+      ...foldProfile(files, 'work.mjs'),
+    }),
+  })),
 ];
 
 export const REGISTRY: Registry = {
