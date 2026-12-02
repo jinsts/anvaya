@@ -118,6 +118,14 @@ export const ARTIFACTS: Artifact[] = [
     flags: C17,
     file: 'file-descriptors/fds-output.txt',
   },
+  // epoll: 10 KiB in a pipe, read 1 KiB per report, level- and
+  // edge-triggered, and edge-triggered with a drain loop.
+  {
+    kind: 'output',
+    source: 'epoll/ready.c',
+    flags: C17,
+    file: 'epoll/ready-output.txt',
+  },
 ];
 
 /** share and wake lines from scheduling/fair.c. */

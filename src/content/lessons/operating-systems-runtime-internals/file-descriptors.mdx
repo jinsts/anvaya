@@ -264,3 +264,5 @@ count so the next leak is seen before the limit.
   `O_CLOEXEC` on anything a child program must not inherit.
 - A leak climbs in `/proc/<pid>/fd` until `EMFILE`; fix the missing close, do
   not just raise the limit.
+- One thread can watch many descriptors at once: the
+  [epoll lesson](/learn/operating-systems-runtime-internals/epoll/).

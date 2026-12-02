@@ -3998,3 +3998,54 @@ answer the offset prediction.
 
 For the owner: the cloakroom analogy; the model ignores file sizes (reads
 always succeed); the threads lesson's wording was corrected in this change.
+
+## Epoll lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/epoll`, the second page of Chapter
+4, with the draft-lesson skill. The learner compares blocking, non-blocking
+and readiness-based waiting, traces two connections through a level-triggered
+loop (visible) and an edge-triggered one (behind a prediction), and reads a
+real pipe's reports under both modes and with a draining handler. The
+file-descriptors recap now links here.
+
+Evidence: `ready.c` writes 10 KiB into a non-blocking pipe at once and runs an
+`epoll_wait` loop with a 50 ms timeout and a handler that reads 1 KiB per
+report, level-triggered, edge-triggered and edge-triggered until `EAGAIN`, and
+reads an empty non-blocking pipe. Its counts follow from epoll's rules, and
+three runs gave identical output, so it is an `output` artifact compared by
+the shared runner (`ready-output.txt`): level 10 reports, 10,240 bytes read;
+edge 1 report, 1,024 read, 9,216 left; edge with drain 1 report, 10,240 read;
+the empty read returned -1 with `EAGAIN`. The unused `cc-arm64` entry that
+`--record` adds to `toolchain.json` was reverted again.
+
+Model and tests: `readiness.ts` runs ticks of arrivals and reports under
+either mode with a per-report read bound. Five model tests pass, including
+every line of `ready.c`'s output against the model's run of the same loop and
+card 01's answer. Nine hidden contract cases pass; `pnpm lab
+operating-systems-runtime-internals/epoll` fails all nine against the
+starter. A separate Python implementation written from the contract's wording
+agreed with all nine.
+
+Sources opened on 2026-12-02 before citing: epoll(7), epoll_wait(2) and
+fcntl(2) on man7.org. No problem in the registered bank applies readiness
+loops; none is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 835 tests passed and 1 skipped in 111
+files (the Docker test); 59 pages; 232 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/epoll`: no flags.
+
+First-run failures and fixes: my hand answer for card 01 in the test was
+wrong (1,200 bytes left instead of 200); the model's count is right and the
+test and the reveal now use it. A stray `<inspect>` tag in one disclosure was
+removed before the build.
+
+Visual review: `pnpm shots` captured the level-triggered timeline at 1280 and
+390 px in both themes and the page at 390 px without JavaScript; a scratch
+script captured the side-by-side timeline in its disclosure. No overflow;
+nothing needed changing.
+
+For the owner: the waiter analogy; the proposal suggested a stepper for this
+page, and a static tick-by-tick timeline was used instead, because the loop
+has four ticks and a stepper would add clicks without showing more state; the
+two-connection byte counts are illustrative (said in the caption).

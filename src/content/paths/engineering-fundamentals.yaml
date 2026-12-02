@@ -150,8 +150,8 @@ sections:
     # file-descriptors, epoll, io-uring, fsync
     lessons:
       - operating-systems-runtime-internals/file-descriptors
+      - operating-systems-runtime-internals/epoll
     planned:
-      - Blocking, non-blocking and readiness with epoll
       - Completion-based I/O with io_uring
       - 'Durability: What fsync promises'
   - id: os-containers

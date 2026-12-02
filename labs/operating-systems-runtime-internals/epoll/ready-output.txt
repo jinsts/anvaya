@@ -1,0 +1,4 @@
+read on an empty non-blocking pipe: -1, EAGAIN
+level,10,10240,0
+edge,1,1024,9216
+edge-drain,1,10240,0
