@@ -1,0 +1,74 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import raw from '../../../labs/operating-systems-runtime-internals/memory-limits/oom.json?raw';
+// What oom.c recorded for page cache and anonymous memory under one limit.
+type Counts = Record<string, number>;
+const run = JSON.parse(raw) as {
+  date: string;
+  kernel: string;
+  environment: string | null;
+  root: boolean;
+  available: boolean;
+  touched?: number[];
+  cache?: Counts;
+  anon?: Counts;
+};
+const rows: [string, string][] = [
+  ['shell status', 'Shell status'],
+  ['killed by signal', 'Killed by signal'],
+  ['times limit hit', 'Times the limit was hit (failcnt)'],
+  ['peak usage mib', 'Peak usage, MiB'],
+  ['oom kills', 'OOM kills (oom_kill)'],
+];
+const limit = run.cache?.['limit mib'] ?? 0;
+const touched = Math.max(0, ...(run.touched ?? []));
+const caption = `oom.c: two children, each in its own cgroup v1 memory cgroup limited to ${limit} MiB, with no swap. One writes 192 MiB to a file (page cache); the other touches anonymous memory 8 MiB at a time and reported ${touched} MiB as its last complete step. Run as ${run.root ? 'root, which making a cgroup needs' : 'an unprivileged user'}. Linux ${run.kernel}, recorded ${run.date.slice(0, 10)} in ${run.environment ?? 'an unnamed environment'}.`;
+---
+
+<DiagramFrame caption={caption}>
+  {run.available ? (
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Counter</th>
+          <th scope="col">Page cache</th>
+          <th scope="col">Anonymous</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map(([key, label]) => (
+          <tr>
+            <th scope="row">{label}</th>
+            <td>{run.cache?.[key]}</td>
+            <td>{run.anon?.[key]}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  ) : (
+    <p>This machine refused to make a cgroup, so there is no recording.</p>
+  )}
+</DiagramFrame>
+<style>
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--text-sm);
+  }
+  th,
+  td {
+    padding: var(--space-1) var(--space-2);
+    border-bottom: 1px solid var(--border);
+    text-align: right;
+  }
+  th:first-child {
+    text-align: left;
+  }
+  thead th {
+    color: var(--muted);
+    font-size: var(--text-xs);
+  }
+  td {
+    font-family: var(--font-mono);
+  }
+</style>

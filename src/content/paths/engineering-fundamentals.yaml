@@ -160,8 +160,8 @@ sections:
     lessons:
       - operating-systems-runtime-internals/namespaces
       - operating-systems-runtime-internals/cgroups-cpu
+      - operating-systems-runtime-internals/memory-limits
     planned:
-      - Memory limits and OOM kills
       - Signals, pipes and graceful shutdown
   - id: os-diagnostics
     title: Linux diagnostics

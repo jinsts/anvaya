@@ -4303,3 +4303,63 @@ threads (collectors, pools sized to the machine) spend quota in bursts is
 reasoning from the model, not a recording of such a runtime; card 02's Java
 service is hypothetical; the recording is cgroup v1, and how Docker sets
 `cpu.max` on your machine awaits `docker-cpus.sh`.
+
+## memory-limits lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/memory-limits`, Chapter 5's third
+page, with the draft-lesson skill. The learner sees allocations charged to a
+cgroup against `memory.high` and `memory.max` (first four steps visible),
+predicts the last two (throttle, then OOM kill, behind a disclosure), and
+predicts which of two recorded children is killed. The page-faults and
+resident-memory lessons now link here.
+
+Evidence: `oom.c` makes two cgroups in the cgroup v1 `memory` controller,
+each with `memory.limit_in_bytes` 64 MiB, on a machine with no swap (`free`
+shows 0), and forks a child into each: one writes 192 MiB to an unlinked file
+in `/tmp`, the other touches anonymous memory 8 MiB at a time, writing each
+completed step unbuffered. The parent reports the signal, the shell-style
+status, `memory.failcnt`, `memory.max_usage_in_bytes` and `oom_kill`. It
+needs root to make a cgroup, which is why it ran as root; as `nobody` it
+printed `unavailable,mkdir cgroup,Permission denied`. No cgroup or file was
+left after the trial, the recording or the gate. Recorded as `oom.json` on
+2026-12-02 at 13:28 UTC in the cloud container (Linux 6.18.44-fc-v1098, KVM,
+4 vCPUs), not on the owner's WSL2 machine, after the load average fell below
+0.5. Page cache: status 0, no signal, limit hit 131 times, peak 64 MiB, no
+OOM kill. Anonymous: last step 56 MiB, signal 9, status 137, limit hit 99
+times, one OOM kill. During the trial run `dmesg` showed "Memory cgroup out of
+memory: Killed process … anon-rss:65280kB" naming the cgroup; that log is not
+part of the recording. The owner-run `docker-oom.sh` records a kill under
+Docker's `--memory 64m`; only its refusal is tested and no output is shown.
+
+Model and tests: `charge.ts` charges anonymous memory and page cache against
+`max` (reclaim cache, else kill and stop) and then `high` (reclaim cache,
+else throttle), counting `memory.events`. Model tests pass for the expected
+output, every outcome in the example, the recording's two cases under the
+model, card 01's answer and the recorded relationships the lesson states
+(cache: limit hit, peak at most the limit, not killed; anonymous: signal 9,
+status 137, one OOM kill, last step at least 56 and below 64 MiB), and the
+Docker script's refusal. Nine hidden contract cases pass;
+`pnpm lab operating-systems-runtime-internals/memory-limits` fails all nine
+against the starter. A separate Python implementation that charges one MiB
+at a time agreed with the seven value cases and the five refusals.
+
+Sources opened on 2026-12-02 before citing: Control Group v2 and the cgroup
+v1 memory controller on docs.kernel.org; signal(7) and bash(1) on man7.org.
+No problem in the registered bank applies; none is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 914 tests passed and 1 skipped in 121
+files (the Docker test); 64 pages; 252 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/memory-limits`: no flags.
+
+Visual review: `pnpm shots` captured the first four steps at 1280 and 390 px
+in both themes and the page at 390 px without JavaScript; a scratch script
+captured all six steps and the recording table. The page-cache colour was
+nearly invisible in the dark theme and the key's markers split from their
+labels at 390 px; both fixed and recaptured.
+
+For the owner: the desk analogy; that dirty cache must be written back before
+it is reclaimed is stated in an interview answer but not modelled; the
+recording is cgroup v1, which has no `memory.high`, so throttling rests on
+the cgroup v2 documentation and the model; card 02's worker is hypothetical;
+Docker's report of an OOM kill awaits `docker-oom.sh` on your machine.

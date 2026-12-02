@@ -589,6 +589,31 @@ function throttleRecords(csv: string) {
   };
 }
 
+function oomRecords(csv: string) {
+  const lines = csv
+    .trim()
+    .split('\n')
+    .map((l) => l.split(','));
+  const refused = lines.find((l) => l[0] === 'unavailable');
+  if (refused) return { available: false, step: refused[1], error: refused[2] };
+  if (lines.some((l) => !['cache', 'anon'].includes(l[0]!) || l.length !== 3))
+    throw new Error('Invalid oom output');
+  const of = (name: string) =>
+    Object.fromEntries(
+      lines
+        .filter((l) => l[0] === name)
+        .map(([, what, value]) => [what!, Number(value)]),
+    );
+  return {
+    available: true,
+    touched: lines
+      .filter((l) => l[0] === 'anon' && l[1] === 'touched mib')
+      .map((l) => Number(l[2])),
+    cache: of('cache'),
+    anon: of('anon'),
+  };
+}
+
 export const MEASUREMENTS: Measurement[] = [
   // system-calls: serve's whole run, with strace's own summary of it.
   {
@@ -792,6 +817,15 @@ export const MEASUREMENTS: Measurement[] = [
     args: { quick: ['1'], full: ['5'] },
     file: 'cgroups-cpu/throttle.json',
     parse: (csv) => throttleRecords(csv),
+  },
+  // memory-limits: page cache and anonymous memory under a 64 MiB cgroup v1
+  // memory limit; needs root to make a cgroup, else "unavailable".
+  {
+    source: 'memory-limits/oom.c',
+    flags: C17,
+    args: { quick: [], full: [] },
+    file: 'memory-limits/oom.json',
+    parse: (csv) => oomRecords(csv),
   },
 ];
 

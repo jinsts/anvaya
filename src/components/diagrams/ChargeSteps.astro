@@ -1,0 +1,145 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  EXAMPLE,
+  charge,
+} from '../../../labs/operating-systems-runtime-internals/memory-limits/charge';
+// The example's allocations one by one against memory.high and memory.max,
+// from the tested model; `upto` shows only the first steps.
+interface Props {
+  upto?: number;
+}
+const { upto } = Astro.props;
+const { limits, steps } = EXAMPLE;
+const result = charge(limits, steps);
+const shown = result.steps.slice(0, upto ?? result.steps.length);
+const scale = Math.max(limits.max, ...shown.map((s) => s.anon + s.file)) * 1.1;
+const pct = (x: number) => `${(x / scale) * 100}%`;
+const words = {
+  ok: 'fits',
+  reclaimed: 'cache reclaimed',
+  throttled: 'throttled over high',
+  killed: 'OOM-killed',
+};
+const caption =
+  upto !== undefined
+    ? `A cgroup with memory.high ${limits.high} MiB and memory.max ${limits.max} MiB, from the tested model: it reads ${steps[0]!.mib} MiB of files into the page cache, then allocates anonymous memory. The first ${upto} steps; going over a limit reclaims cache first.`
+    : `All ${shown.length} steps, from the tested model: once no cache is left, going over high throttles the group and going over max kills it; a shell reports status ${result.status}. memory.events would count high ${result.events.high}, max ${result.events.max}, oom_kill ${result.events.oomKill}.`;
+---
+
+<DiagramFrame caption={caption}>
+  <ol class="steps">
+    {shown.map((s, i) => (
+      <li class={s.event}>
+        <span class="what">
+          +{steps[i]!.mib} MiB {steps[i]!.kind === 'file' ? 'cache' : 'anon'}
+        </span>
+        <span class="track" aria-hidden="true">
+          <span class="anon" style={`width: ${pct(s.anon)}`} />
+          <span class="file" style={`width: ${pct(s.file)}`} />
+          <span class="mark high" style={`left: ${pct(limits.high ?? 0)}`} />
+          <span class="mark max" style={`left: ${pct(limits.max)}`} />
+        </span>
+        <span class="value">
+          {words[s.event]}: anon {s.anon}, cache {s.file} MiB
+        </span>
+      </li>
+    ))}
+  </ol>
+  <p class="key">
+    <span class="item">
+      <span class="swatch anon" aria-hidden="true"></span> anonymous
+    </span>
+    <span class="item">
+      <span class="swatch file" aria-hidden="true"></span> page cache
+    </span>
+    <span class="item">
+      <span class="line high" aria-hidden="true"></span> high {limits.high} MiB
+    </span>
+    <span class="item">
+      <span class="line max" aria-hidden="true"></span> max {limits.max} MiB
+    </span>
+  </p>
+</DiagramFrame>
+<style>
+  .steps {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  li {
+    display: grid;
+    grid-template-columns: 7rem minmax(0, 1fr);
+    gap: var(--space-1) var(--space-2);
+    align-items: center;
+    font-size: var(--text-sm);
+  }
+  .what {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+  }
+  .track {
+    position: relative;
+    display: flex;
+    height: 1rem;
+    border-radius: var(--radius-sm);
+    background: var(--subtle);
+  }
+  .value {
+    grid-column: 2;
+    color: var(--muted);
+    font-size: var(--text-xs);
+  }
+  .killed .value,
+  .throttled .value {
+    color: var(--text);
+    font-weight: 700;
+  }
+  .anon {
+    background: var(--tone-violet);
+  }
+  .file {
+    background: var(--tone-teal);
+  }
+  .mark {
+    position: absolute;
+    top: -3px;
+    bottom: -3px;
+    width: 2px;
+  }
+  .high,
+  .line.high {
+    background: var(--tone-amber);
+  }
+  .max,
+  .line.max {
+    background: var(--tone-rose);
+  }
+  .key {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-2);
+    margin: var(--space-3) 0 0;
+    color: var(--muted);
+    font-size: var(--text-xs);
+  }
+  .item {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+  .swatch {
+    display: inline-block;
+    width: 0.9rem;
+    height: 0.9rem;
+    border-radius: var(--radius-sm);
+  }
+  .line {
+    display: inline-block;
+    width: 3px;
+    height: 0.9rem;
+  }
+</style>
