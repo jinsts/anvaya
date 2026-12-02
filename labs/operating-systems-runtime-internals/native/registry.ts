@@ -646,6 +646,29 @@ function useRecords(csv: string) {
   };
 }
 
+function stuckRecords(csv: string) {
+  const lines = csv
+    .trim()
+    .split('\n')
+    .map((l) => l.split(','));
+  if (lines.some((l) => l.length !== 3))
+    throw new Error('Invalid stuck output');
+  const cases = [...new Set(lines.map((l) => l[0]!))];
+  return {
+    cases: cases.map((name) => {
+      const of = (what: string) =>
+        lines.find((l) => l[0] === name && l[1] === what)?.[2] ?? '';
+      return {
+        name,
+        state: of('state'),
+        cpuTicks: Number(of('cpu ticks in 200 ms')),
+        wchan: of('wchan'),
+        syscall: of('syscall'),
+      };
+    }),
+  };
+}
+
 export const MEASUREMENTS: Measurement[] = [
   // system-calls: serve's whole run, with strace's own summary of it.
   {
@@ -877,6 +900,15 @@ export const MEASUREMENTS: Measurement[] = [
     args: { quick: ['100'], full: ['2000'] },
     file: 'use-method/use.json',
     parse: (csv) => useRecords(csv),
+  },
+  // stuck-processes: five processes stuck in different ways, read from
+  // /proc: state, CPU over 200 ms, wchan and the blocked system call.
+  {
+    source: 'stuck-processes/stuck.c',
+    flags: [...C17, '-pthread'],
+    args: { quick: [], full: [] },
+    file: 'stuck-processes/stuck.json',
+    parse: (csv) => stuckRecords(csv),
   },
 ];
 

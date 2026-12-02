@@ -187,7 +187,10 @@ line moving between cores may dominate once any two threads compete.
 
 A common mistake is to add threads to speed up work that runs behind one
 lock. Shorten the critical section instead, split the lock by key, or give
-each thread its own data and combine the results.
+each thread its own data and combine the results. A thread waiting this way
+shows up from outside asleep in `futex`, as the
+[stuck-processes lesson](/learn/operating-systems-runtime-internals/stuck-processes/)
+shows.
 
 <details>
 <summary>Inspect the tested model and expected output</summary>

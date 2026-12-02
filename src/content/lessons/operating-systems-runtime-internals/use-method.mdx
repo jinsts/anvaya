@@ -148,8 +148,9 @@ queued serves every request at full speed; one at 100% with twice its
 threads waiting makes every request wait. The other common mistake is the
 negative case misread: low utilization, no saturation, no errors on every
 resource is a finding too. It says the host is not the bottleneck, and the
-next step is the application, with a profile or a trace of where requests
-wait. In a container, the limits are resources as well: the
+next step is the application, with a profile or, as the
+[stuck-processes lesson](/learn/operating-systems-runtime-internals/stuck-processes/)
+shows, a look at what each thread waits for. In a container, the limits are resources as well: the
 [CPU quotas lesson](/learn/operating-systems-runtime-internals/cgroups-cpu/)'s
 `nr_throttled` is a saturation reading for the quota.
 

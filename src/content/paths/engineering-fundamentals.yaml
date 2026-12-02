@@ -168,8 +168,8 @@ sections:
     # use-method, stuck-processes, flame-graphs
     lessons:
       - operating-systems-runtime-internals/use-method
+      - operating-systems-runtime-internals/stuck-processes
     planned:
-      - Diagnosing a stuck process
       - CPU profiles and flame graphs
   - id: os-runtime-models
     title: Runtime models

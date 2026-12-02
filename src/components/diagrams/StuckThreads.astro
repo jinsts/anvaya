@@ -1,0 +1,67 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  EXAMPLE,
+  diagnose,
+} from '../../../labs/operating-systems-runtime-internals/stuck-processes/diagnose';
+// serve's threads as /proc shows them; `diagnoses` adds the model's reading.
+interface Props {
+  diagnoses?: boolean;
+}
+const { diagnoses = false } = Astro.props;
+const caption = diagnoses
+  ? 'The tested model’s diagnosis of each thread: the state letter narrows it, and the blocked call names what the thread waits for.'
+  : 'serve’s threads at one moment, from the tested model’s example: state letter, CPU ticks gained over 200 ms, wchan and blocked system call. The wchan names are illustrative.';
+---
+
+<DiagramFrame caption={caption}>
+  <ol class="threads">
+    {EXAMPLE.map((t) => (
+      <li>
+        <span class="name">{t.name}</span>
+        <span class="state">{t.evidence.state}</span>
+        <span class="facts">
+          cpu {t.evidence.cpuTicks} · wchan {t.evidence.wchan} · syscall{' '}
+          {t.evidence.syscall}
+        </span>
+        {diagnoses && <span class="diagnosis">{diagnose(t.evidence)}</span>}
+      </li>
+    ))}
+  </ol>
+</DiagramFrame>
+<style>
+  .threads {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  li {
+    display: grid;
+    grid-template-columns: 5.5rem 1.5rem minmax(0, 1fr);
+    gap: var(--space-1) var(--space-2);
+    align-items: baseline;
+    padding-bottom: var(--space-2);
+    border-bottom: 1px solid var(--border);
+    font-size: var(--text-sm);
+  }
+  .name {
+    font-weight: 700;
+  }
+  .state {
+    font-family: var(--font-mono);
+    font-weight: 700;
+    color: var(--tone-violet);
+  }
+  .facts {
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    overflow-wrap: anywhere;
+  }
+  .diagnosis {
+    grid-column: 3;
+    font-weight: 700;
+  }
+</style>

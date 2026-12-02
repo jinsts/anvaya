@@ -4488,3 +4488,57 @@ without JavaScript, with both disclosures open: no overflow.
 For the owner: the inspection-sheet analogy; the example host's readings are
 illustrative; CPU errors are not measured; the verdict thresholds (70%, 100%,
 any saturation) follow Gregg's suggested interpretations, not a hard rule.
+
+## stuck-processes lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/stuck-processes`, Chapter 6's
+second page, with the draft-lesson skill. The learner reads a task's state
+letter, CPU over a sample, `wchan` and blocked system call (serve's threads
+visible, diagnoses behind a prediction), predicts the states of five
+processes stuck on purpose, and picks the next step for each diagnosis. The
+use-method and mutexes lessons now link here.
+
+Evidence: `stuck.c` starts a spinning loop, a `read` from a pipe nobody
+writes, a `pthread_mutex_lock` on a mutex another thread holds, a parent
+inside `vfork` while its child sleeps, and an unreaped zombie, and reads each
+from `/proc/<pid>/stat`, `wchan` and `syscall`. It needs no root; as
+`nobody` it gave the same states and calls. The proposal planned traces of
+`serve` in each state; these purpose-built processes give the same readings
+without timing races, and `/proc/<pid>/syscall` stands in for `strace -p`,
+which the page describes from strace(1). The `wchan` names are kernel
+specific, so it is a measurement. Recorded as `stuck.json` on 2026-12-02 at
+14:08 UTC in the cloud container (Linux 6.18.44-fc-v1098, KVM, 4 vCPUs), not
+on the owner's WSL2 machine, after the load average fell below 0.5: spin R,
+20 ticks, `running`; pipe S, `anon_pipe_read`, `read`; lock S,
+`futex_do_wait`, `futex`; vfork D, `kernel_clone`, `vfork`; zombie Z, no call.
+The first version's `vfork` child slept 5 s and outlived the program; it now
+sleeps 2 s. No stuck process or zombie was left after the recording or gate.
+
+Model and tests: `diagnose.ts` maps state, CPU, `wchan` and call to cpu-spin,
+cpu-starved, lock-wait, waiting-for-child, blocked-io, sleeping, zombie,
+stopped or unknown. Model tests pass for the expected output, card 01's
+answer and every recorded case (states and calls as described, and the
+model's five diagnoses). Nine hidden contract cases pass;
+`pnpm lab operating-systems-runtime-internals/stuck-processes` fails all nine
+against the starter. A separate Python implementation written from the
+contract agreed with the ten value checks and three refusals.
+
+Sources opened on 2026-12-02 before citing: proc_pid_stat(5),
+proc_pid_wchan(5), proc_pid_syscall(5), strace(1), vfork(2) and
+proc_loadavg(5) on man7.org. No problem in the registered bank applies; none
+is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 956 tests passed and 1 skipped in 127
+files (the Docker test); 67 pages; 264 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/stuck-processes`: no flags.
+
+Visual review: `pnpm shots` captured serve's threads at 1280 and 390 px in
+both themes and the page at 390 px without JavaScript; a scratch script
+captured the diagnoses and the recording. No overflow; nothing needed
+changing.
+
+For the owner: the assembly-line analogy; using `vfork` to show D without
+disk or root is a judgment call, explained on the page; serve's thread
+snapshot and card 02's Java service are illustrative; the page describes
+`strace -p` without a recording of it.
