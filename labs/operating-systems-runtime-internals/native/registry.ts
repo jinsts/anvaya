@@ -884,6 +884,48 @@ function workRecords(stdout: string) {
   };
 }
 
+/** Threads.java's timings, and the thread dump jcmd wrote, by container. */
+function threadsRecords({
+  stdout,
+  files,
+}: {
+  stdout: string;
+  files: Record<string, string>;
+}) {
+  const of = (name: string, what: string) =>
+    stdout
+      .split('\n')
+      .find((l) => l.startsWith(`${name},${what},`))
+      ?.split(',')[2];
+  const ms = (name: string, what: string) => Number(of(name, what));
+  if (!files['threads.json']) throw new Error('jcmd wrote no thread dump');
+  const dump = JSON.parse(files['threads.json']) as {
+    threadDump: {
+      runtimeVersion: string;
+      threadContainers: {
+        container: string;
+        threads: { stack: string[] }[];
+      }[];
+    };
+  };
+  return {
+    sleepersMs: {
+      platform100: ms('sleepers', 'platform 100'),
+      virtual: ms('sleepers', 'virtual'),
+    },
+    pinningMs: {
+      synchronized: ms('pinning', 'synchronized'),
+      reentrantLock: ms('pinning', 'ReentrantLock'),
+    },
+    jcmdExit: ms('dump', 'jcmd exit'),
+    dump: dump.threadDump.threadContainers.map((c) => ({
+      container: c.container.replace(/@[0-9a-f]+$/, ''),
+      threads: c.threads.length,
+      topFrame: c.threads[0]?.stack[0]?.replace(/^java\.base\//, '') ?? null,
+    })),
+  };
+}
+
 export const MEASUREMENTS: Measurement[] = [
   // system-calls: serve's whole run, with strace's own summary of it.
   {
@@ -1225,6 +1267,16 @@ export const MEASUREMENTS: Measurement[] = [
     args: { quick: ['1'], full: ['6'] },
     file: 'jvm-zgc/work-zgc.json',
     parse: ({ stdout }) => workRecords(stdout),
+  },
+  // jvm-threads: sleeping tasks on platform and virtual threads, pinning
+  // on two carriers, and a jcmd thread dump of the JVM itself.
+  {
+    kind: 'java',
+    sources: ['jvm-threads/Threads.java'],
+    mainClass: 'Threads',
+    options: ['-Djdk.virtualThreadScheduler.parallelism=2'],
+    file: 'jvm-threads/threads.json',
+    parse: (recording) => threadsRecords(recording),
   },
 ];
 

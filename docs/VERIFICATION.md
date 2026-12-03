@@ -5090,3 +5090,56 @@ captured the comparison table. No overflow.
 For the owner: the road-crew analogy; G1's concurrent marking time is not
 summed for comparison (its log line was not parsed); the small heap
 exaggerates both collectors' activity, deliberately.
+
+## jvm-threads lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/jvm-threads`, Chapter 9's last
+page, with the draft-lesson skill. The learner reads carriers, mounting and
+pinning (the model's four handlers on two carriers, visible), predicts three
+recorded experiments (behind a disclosure) and reads a JSON thread dump. The
+concurrency-models and deadlock lessons now link here. Chapter 9's path
+section has no planned topics left.
+
+Evidence: `Threads.java` times 1,000 tasks that each sleep 100 ms on 100
+platform threads and on virtual threads; eight virtual threads sleeping
+100 ms inside `synchronized` and holding a `ReentrantLock`, on two carriers
+(`-Djdk.virtualThreadScheduler.parallelism=2`); and runs
+`jcmd <pid> Thread.dump_to_file -format=json` on itself while 100 virtual
+threads sleep. The runner's parser reads the dump file the `java` kind hands
+it. Recorded as `threads.json` on 2026-12-02 at 19:19 UTC in the cloud
+container (OpenJDK 21.0.13.1, Linux 6.18.44-fc-v1098, KVM, 4 vCPUs), not on
+the owner's WSL2 machine, after the load average fell below 0.5: 1,020 ms
+against 120 ms; 403 ms against 101 ms; jcmd exit 0, with 100 threads under
+`ThreadPerTaskExecutor` parked in `VirtualThread.parkNanos` and 2 in the
+scheduler's `ForkJoinPool-1`. A first program counted `"virtual": true` in
+the dump, a key JDK 21's format does not have; counting moved to the parser.
+A first parser read "100" from "platform 100" as the time; it now reads the
+third field, and the run was recorded again.
+
+Model and tests: `carriers.ts` runs virtual threads' steps on carriers; a
+mounted thread keeps its carrier across CPU and pinned steps and unmounts to
+sleep. A first version queued a thread for a carrier before it could start a
+sleep; the hand-worked case caught it. Model tests pass for the expected
+output, card 01's answer and the recording's relationships the lesson states.
+Nine hidden contract cases pass; `pnpm lab operating-systems-runtime-internals/jvm-threads`
+fails all nine against the starter. A separate Python simulation in 1 ms
+steps agreed with the eight value cases and four refusals. My first written
+walkthrough of card 01 named the wrong carrier; it was corrected to the
+model's sequence.
+
+Sources opened on 2026-12-02 before citing: JEP 444 and the `java` manual
+page. No problem in the registered bank applies; none is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 1,107 tests passed and 1 skipped in 149
+files (the Docker test); 77 pages; 306 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/jvm-threads`: no flags, after the list of
+experiments was moved before the prediction (it had flagged L6).
+
+Visual review: `pnpm shots` captured the carrier figure at 1280 and 390 px in
+both themes and the page at 390 px without JavaScript; a scratch script
+captured the recording. No overflow.
+
+For the owner: the ferry analogy; the model leaves out the scheduler's
+compensating carriers and time slicing; card 02's JDBC service is
+hypothetical.

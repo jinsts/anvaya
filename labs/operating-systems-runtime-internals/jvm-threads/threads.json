@@ -1,0 +1,64 @@
+{
+  "date": "2026-12-02T19:19:34.802Z",
+  "runtime": "openjdk version \"21.0.13.1\" 2026-11-17",
+  "platform": "linux",
+  "arch": "x64",
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+  "caches": "NAME ONE-SIZE ALL-SIZE WAYS TYPE        LEVEL   SETS PHY-LINE COHERENCY-SIZE\nL1d       48K     192K   12 Data            1     64        1             64\nL1i       32K     128K    8 Instruction     1     64        1             64\nL2         2M       8M   16 Unified         2   2048        1             64\nL3       260M     260M   20 Unified         3 212992        1             64\n",
+  "flags": ["-Djdk.virtualThreadScheduler.parallelism=2"],
+  "kernel": "6.18.44-fc-v1098",
+  "os": "Ubuntu 24.04.5 LTS",
+  "hypervisor": "KVM",
+  "wsl": false,
+  "cpus": 4,
+  "root": true,
+  "environment": "Claude Code cloud container: a Firecracker microVM under KVM, 4 vCPUs, not the owner's WSL2 machine",
+  "command": "java -Djdk.virtualThreadScheduler.parallelism=2 Threads",
+  "tools": {
+    "java": {
+      "version": "javac 21.0.13.1",
+      "runtime": "openjdk version \"21.0.13.1\" 2026-11-17"
+    }
+  },
+  "sleepersMs": {
+    "platform100": 1020,
+    "virtual": 120
+  },
+  "pinningMs": {
+    "synchronized": 403,
+    "reentrantLock": 101
+  },
+  "jcmdExit": 0,
+  "dump": [
+    {
+      "container": "<root>",
+      "threads": 7,
+      "topFrame": "java.io.FileInputStream.readBytes(Native Method)"
+    },
+    {
+      "container": "ForkJoinPool-1/jdk.internal.vm.SharedThreadContainer",
+      "threads": 2,
+      "topFrame": "jdk.internal.misc.Unsafe.park(Native Method)"
+    },
+    {
+      "container": "java.util.concurrent.ThreadPerTaskExecutor",
+      "threads": 100,
+      "topFrame": "java.lang.VirtualThread.parkNanos(VirtualThread.java:635)"
+    },
+    {
+      "container": "ForkJoinPool.commonPool/jdk.internal.vm.SharedThreadContainer",
+      "threads": 0,
+      "topFrame": null
+    },
+    {
+      "container": "java.util.concurrent.ThreadPoolExecutor",
+      "threads": 1,
+      "topFrame": "java.lang.ProcessHandleImpl.waitForProcessExit0(Native Method)"
+    },
+    {
+      "container": "java.util.concurrent.ScheduledThreadPoolExecutor",
+      "threads": 1,
+      "topFrame": "jdk.internal.misc.Unsafe.park(Native Method)"
+    }
+  ]
+}
