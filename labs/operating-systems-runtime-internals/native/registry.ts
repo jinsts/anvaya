@@ -161,6 +161,159 @@ function switchRecords(csv: string) {
   return records;
 }
 
+/** spacing,round,pages,before,after lines from page-tables/tables.c. */
+function tableRecords(csv: string) {
+  const records = csv
+    .trim()
+    .split('\n')
+    .map((line) => {
+      const [spacing, round, pages, before, after] = line
+        .split(',')
+        .map(Number);
+      return {
+        spacing: spacing!,
+        round: round!,
+        pages: pages!,
+        pteKbBefore: before!,
+        pteKbAfter: after!,
+      };
+    });
+  if (
+    records.some(
+      (r) =>
+        ![4096, 2 ** 21, 2 ** 30].includes(r.spacing) ||
+        r.pages !== 512 ||
+        !Number.isInteger(r.pteKbBefore) ||
+        !(r.pteKbAfter >= r.pteKbBefore),
+    )
+  )
+    throw new Error('Invalid page-table measurement');
+  return records;
+}
+
+/** step,round,minor,major lines from page-faults/faults.c. */
+function faultRecords(csv: string) {
+  const records = csv
+    .trim()
+    .split('\n')
+    .map((line) => {
+      const [step, round, minor, major] = line.split(',');
+      return {
+        step: step!,
+        round: Number(round),
+        minor: Number(minor),
+        major: Number(major),
+      };
+    });
+  if (
+    records.some(
+      (r) =>
+        !/^[a-z-]+$/.test(r.step) ||
+        ![r.round, r.minor, r.major].every(
+          (n) => Number.isInteger(n) && n >= 0,
+        ),
+    )
+  )
+    throw new Error('Invalid page-fault measurement');
+  return records;
+}
+
+/** The one line of page-faults/overcommit.c. */
+function overcommitRecord(csv: string) {
+  const [mode, ram, twice, granted, reserved, resident] = csv.trim().split(',');
+  const result = {
+    mode: Number(mode),
+    ramBytes: Number(ram),
+    twiceRam: twice!,
+    granted: Number(granted),
+    reservedBytes: Number(reserved),
+    residentBytes: Number(resident),
+  };
+  if (
+    !['granted', 'refused'].includes(result.twiceRam) ||
+    !(result.ramBytes > 0) ||
+    !(result.residentBytes > 0)
+  )
+    throw new Error('Invalid overcommit measurement');
+  return result;
+}
+
+/** process,mapping,rss,pss,... KiB lines from resident-memory/rss.c. */
+function rssRecords(csv: string) {
+  const keys = [
+    'rss',
+    'pss',
+    'sharedClean',
+    'sharedDirty',
+    'privateClean',
+    'privateDirty',
+  ] as const;
+  return csv
+    .trim()
+    .split('\n')
+    .map((line) => {
+      const [process, mapping, ...values] = line.split(',');
+      const numbers = values.map(Number);
+      if (
+        !/^P\d$/.test(process!) ||
+        !['file', 'anon'].includes(mapping!) ||
+        numbers.length !== keys.length ||
+        numbers.some((n) => !Number.isInteger(n) || n < 0)
+      )
+        throw new Error(`Invalid resident-memory line ${line}`);
+      return {
+        process: process!,
+        mapping: mapping!,
+        ...Object.fromEntries(keys.map((k, i) => [k, numbers[i]!])),
+      };
+    });
+}
+
+/** round,moment,memFree,memAvailable,cached KiB lines from cache.c. */
+function cacheRecords(csv: string) {
+  return csv
+    .trim()
+    .split('\n')
+    .map((line) => {
+      const [round, moment, free, available, cached] = line.split(',');
+      const r = {
+        round: Number(round),
+        moment: moment!,
+        memFree: Number(free),
+        memAvailable: Number(available),
+        cached: Number(cached),
+      };
+      if (
+        !['before', 'read', 'dropped'].includes(r.moment) ||
+        ![r.round, r.memFree, r.memAvailable, r.cached].every(
+          (n) => Number.isInteger(n) && n >= 0,
+        )
+      )
+        throw new Error(`Invalid page-cache line ${line}`);
+      return r;
+    });
+}
+
+/** The glibc line and step,round,KiB lines of allocators/heap.c. */
+function heapRecords(csv: string) {
+  const [first, ...lines] = csv.trim().split('\n');
+  const [tag, glibc] = first!.split(',');
+  if (tag !== 'glibc' || !glibc)
+    throw new Error(`Invalid heap header ${first}`);
+  const records = lines.map((line) => {
+    const [step, round, kib] = line.split(',');
+    const r = { step: step!, round: Number(round), residentKiB: Number(kib) };
+    if (
+      !/^[a-z-0-9]+$/.test(r.step) ||
+      !Number.isInteger(r.round) ||
+      !(r.residentKiB > 0)
+    )
+      throw new Error(`Invalid heap line ${line}`);
+    return r;
+  });
+  return { glibc, records };
+}
+
 export const MEASUREMENTS: Measurement[] = [
   // system-calls: serve's whole run, with strace's own summary of it.
   {
@@ -220,6 +373,59 @@ export const MEASUREMENTS: Measurement[] = [
     args: { quick: ['1000', '2'], full: ['100000', '15'] },
     file: 'context-switches/switch.json',
     parse: (csv) => ({ records: switchRecords(csv) }),
+  },
+  // page-tables: the page-table memory (VmPTE) that writing 512 pages 4 KiB,
+  // 2 MiB and 1 GiB apart adds, in rotating order. It reads, never times.
+  {
+    source: 'page-tables/tables.c',
+    flags: C17,
+    args: { quick: ['1'], full: ['5'] },
+    file: 'page-tables/tables.json',
+    parse: (csv) => ({ records: tableRecords(csv) }),
+  },
+  // page-faults: faults.c counts its own minor and major faults with
+  // getrusage for the model's steps; overcommit.c reserves more than the RAM
+  // without touching it. Both read counters and time nothing.
+  {
+    source: 'page-faults/faults.c',
+    flags: C17,
+    args: { quick: ['1'], full: ['3'] },
+    file: 'page-faults/faults.json',
+    parse: (csv) => ({ records: faultRecords(csv) }),
+  },
+  {
+    source: 'page-faults/overcommit.c',
+    flags: C17,
+    args: { quick: [], full: [] },
+    file: 'page-faults/overcommit.json',
+    parse: (csv) => ({ result: overcommitRecord(csv) }),
+  },
+  // resident-memory: rss.c reads RSS and PSS of a shared file mapping and a
+  // shared, partly copied anonymous mapping from four processes' smaps;
+  // cache.c reads /proc/meminfo around reading and dropping a 64 MiB file.
+  {
+    source: 'resident-memory/rss.c',
+    flags: C17,
+    args: { quick: [], full: [] },
+    file: 'resident-memory/rss.json',
+    parse: (csv) => ({ records: rssRecords(csv) }),
+  },
+  {
+    source: 'resident-memory/cache.c',
+    flags: C17,
+    args: { quick: ['1'], full: ['5'] },
+    file: 'resident-memory/cache.json',
+    parse: (csv) => ({ records: cacheRecords(csv) }),
+  },
+  // allocators: heap.c reads its resident size around glibc malloc and free
+  // of many small blocks and one large one. It reads counters and times
+  // nothing; the C library's version is part of the result.
+  {
+    source: 'allocators/heap.c',
+    flags: C17,
+    args: { quick: ['1'], full: ['5'] },
+    file: 'allocators/heap.json',
+    parse: (csv) => heapRecords(csv),
   },
 ];
 

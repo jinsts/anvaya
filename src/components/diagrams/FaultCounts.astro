@@ -1,0 +1,77 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import { modelSteps } from '../../../labs/operating-systems-runtime-internals/page-faults/faults';
+import raw from '../../../labs/operating-systems-runtime-internals/page-faults/faults.json?raw';
+// The faults faults.c counted for each step over 64 pages, beside the
+// tested model's count for the same events.
+const run = JSON.parse(raw) as {
+  date: string;
+  kernel: string;
+  cpu: string;
+  environment: string | null;
+  command: string;
+  records: { step: string; round: number; minor: number; major: number }[];
+};
+const WHAT: Record<string, string> = {
+  'read-new': 'read 64 new pages',
+  'write-after-read': 'then write them',
+  'write-new': 'write 64 other new pages',
+  'write-again': 'write them again',
+  'child-read': 'fork; the child reads them',
+  'child-write': 'the child writes them',
+  'parent-write': 'the child exits; the parent writes them',
+  'file-uncached': 'read 64 uncached file pages',
+};
+const model = modelSteps(64);
+const rows = Object.keys(WHAT).map((step) => {
+  const records = run.records.filter((r) => r.step === step);
+  const seen = [...new Set(records.map((r) => `${r.minor} / ${r.major}`))];
+  return {
+    what: WHAT[step],
+    recorded: seen.join(' or '),
+    model: `${model[step]!.minor} / ${model[step]!.major}`,
+  };
+});
+const rounds = new Set(run.records.map((r) => r.round)).size;
+const caption = `Minor / major faults counted by getrusage for each step of faults.c, the same in each of ${rounds} rounds, beside the tested model's count for the same events. ${run.command}; Linux ${run.kernel}, ${run.cpu}, recorded ${run.date.slice(0, 10)} in ${run.environment ?? 'an unnamed environment'}.`;
+---
+
+<DiagramFrame caption={caption}>
+  <div
+    class="table-scroll"
+    tabindex="0"
+    role="region"
+    aria-label="Recorded and modelled faults by step"
+  >
+    <table class="counts">
+      <thead>
+        <tr>
+          <th scope="col">Step, 64 pages</th>
+          <th scope="col">Recorded</th>
+          <th scope="col">Model</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr>
+            <th scope="row">{r.what}</th>
+            <td>{r.recorded}</td>
+            <td>{r.model}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+</DiagramFrame>
+<style>
+  table.counts {
+    font-size: var(--text-sm);
+  }
+  .counts th[scope='row'] {
+    min-width: 11rem;
+  }
+  .counts td {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+</style>

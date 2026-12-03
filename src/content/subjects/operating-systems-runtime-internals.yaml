@@ -127,8 +127,9 @@ overview:
       observe lost updates, then fix it with a mutex and with an atomic.
     - Construct a deadlock between two locks, inspect it in a JVM thread dump,
       and remove it with a lock ordering.
-    - Memory-map a large file and watch page faults and the page cache with
-      `vmstat` and `/proc/meminfo`.
+    - Count a program's own page faults through a fork with `getrusage`, and
+      watch a large file read move memory into the page cache in
+      `/proc/meminfo`.
     - Run a process in a container under a CPU quota and a memory limit, and
       read its throttling and out-of-memory records.
     - Block the Node.js event loop with a CPU-heavy function and measure the

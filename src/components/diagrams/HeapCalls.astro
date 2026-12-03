@@ -1,0 +1,71 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  STEPPED,
+  STEPPED_LIMIT,
+  describeOp,
+  hex,
+  steps,
+} from '../../../labs/operating-systems-runtime-internals/allocators/heap';
+// The stepper's calls from the tested model: the address each malloc got and
+// what the allocator held after every call.
+const rows = steps(STEPPED, STEPPED_LIMIT).map((s) => ({
+  call: describeOp(s.op),
+  address:
+    s.address === undefined
+      ? '—'
+      : s.address === null
+        ? 'null'
+        : hex(s.address),
+  pages: s.pages
+    .map((p) =>
+      p.kind === 'large'
+        ? 'large block'
+        : `${hex(p.address)}: ${p.slots.filter(Boolean).join(' ')}`,
+    )
+    .join('; '),
+  held: s.held,
+  live: s.live,
+}));
+---
+
+<DiagramFrame caption="The stepper's calls, from the tested toy allocator: the address each malloc returned, the blocks on each page the allocator holds, and the bytes held from the system against the bytes the program still has allocated.">
+  <div
+    class="table-scroll"
+    tabindex="0"
+    role="region"
+    aria-label="Allocator calls and the memory held after each"
+  >
+    <table class="calls">
+      <thead>
+        <tr>
+          <th scope="col">Call</th>
+          <th scope="col">Address</th>
+          <th scope="col">Pages and their blocks</th>
+          <th scope="col">Held</th>
+          <th scope="col">Live</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr>
+            <th scope="row">{r.call}</th>
+            <td>{r.address}</td>
+            <td>{r.pages || 'none'}</td>
+            <td>{r.held}</td>
+            <td>{r.live}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+</DiagramFrame>
+<style>
+  table.calls {
+    font-size: var(--text-xs);
+  }
+  .calls th[scope='row'],
+  .calls td {
+    white-space: nowrap;
+  }
+</style>

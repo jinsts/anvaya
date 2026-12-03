@@ -1,0 +1,133 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  EXAMPLE,
+  describeEvent,
+  trace,
+} from '../../../labs/operating-systems-runtime-internals/page-faults/faults';
+// Three moments of the lesson's example from the tested model: just after
+// the fork, after the child's write and after the parent's.
+const steps = trace(EXAMPLE);
+const forkAt = steps.findIndex((s) => s.event.op === 'fork');
+const writeBy = (process: string, from: number) =>
+  steps.findIndex(
+    (s, i) =>
+      i > from &&
+      s.event.op === 'write' &&
+      s.event.process === process &&
+      s.event.page === 0,
+  );
+const childWrite = writeBy('P2', forkAt);
+const moments = [forkAt, childWrite, writeBy('P1', childWrite)];
+const panels = moments.map((i) => {
+  const s = steps[i]!;
+  const counts = new Map<number, number>();
+  for (const pages of Object.values(s.mappings))
+    for (const m of pages) counts.set(m.frame, (counts.get(m.frame) ?? 0) + 1);
+  return {
+    title: `After “${describeEvent(s.event)}”`,
+    fault: s.kind === 'none' ? 'no fault' : `fault: ${s.kind}`,
+    rows: Object.entries(s.mappings).map(([name, pages]) => ({
+      name,
+      pages: pages.map((m) => ({
+        ...m,
+        label: m.frame === 0 ? 'zero page' : `frame ${m.frame}`,
+        shared: m.frame !== 0 && (counts.get(m.frame) ?? 0) > 1,
+      })),
+    })),
+    shared: s.shared,
+  };
+});
+---
+
+<DiagramFrame caption="Copy-on-write in the lesson's example, from the tested model: P1 has written pages 0 and 1 and read page 2 before it forks P2. Each cell is one page: the frame it maps, and whether it is writable or read-only. Outlined cells are frames both processes map.">
+  <ol class="cow">
+    {panels.map((p) => (
+      <li>
+        <p class="when">
+          <strong>{p.title}</strong>
+          <span>
+            {p.fault} · {p.shared} shared frame{p.shared === 1 ? '' : 's'}
+          </span>
+        </p>
+        {p.rows.map((row) => (
+          <div class="proc">
+            <span class="name">{row.name}</span>
+            <ul>
+              {row.pages.map((m) => (
+                <li
+                  class:list={[
+                    'page',
+                    { shared: m.shared, zero: m.frame === 0 },
+                  ]}
+                >
+                  <span>page {m.page}</span>
+                  <strong>{m.label}</strong>
+                  <span>{m.writable ? 'writable' : 'read-only'}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </li>
+    ))}
+  </ol>
+</DiagramFrame>
+<style>
+  ol.cow {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  ol.cow > li {
+    margin: 0;
+    padding: var(--space-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+  }
+  .when {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-2);
+    margin: 0 0 var(--space-2);
+    font-size: var(--text-sm);
+  }
+  .when span {
+    color: var(--muted);
+  }
+  .proc {
+    display: grid;
+    grid-template-columns: 2.25rem minmax(0, 1fr);
+    gap: var(--space-2);
+    align-items: center;
+    margin-top: var(--space-2);
+  }
+  .name {
+    font-weight: 700;
+  }
+  .proc ul {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .page {
+    display: grid;
+    margin: 0;
+    padding: var(--space-1) var(--space-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--tone-blue-soft);
+    font-size: var(--text-xs);
+  }
+  .page.zero {
+    background: var(--subtle);
+  }
+  .page.shared {
+    border: 2px dashed var(--tone-amber);
+  }
+</style>

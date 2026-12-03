@@ -3264,3 +3264,338 @@ passed and 1 skipped in 85 files; 48 pages; 180 browser tests. The skipped test
 is the Operating Systems native lab's Docker check: this container has no
 Docker daemon, so `ANVAYA_DOCKER` is unset and the runner skipped the artifacts
 that need Docker. No drift comparison was skipped.
+
+## Page tables lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/page-tables`, the first page of
+Chapter 2 (Memory), with the draft-lesson skill; it moves from the chapter's
+planned list to its lessons. The learner splits an x86-64 address into four
+9-bit indices and an offset, steps a four-level walk to a physical address or
+a fault, and counts the tables a set of pages needs, to see why a sparse
+128 TiB address space costs kilobytes of tables. The page owns the
+multi-level walk; the TLB and its cost stay with architecture's
+access-time-and-translation lesson, which now links here instead of to the
+subject overview, and the context-switches lesson links here where it says
+the page tables change. The catalog test's sidebar list includes the Memory
+chapter.
+
+Evidence: `tables.c` maps a fresh region at 16 TiB with
+`MAP_FIXED_NOREPLACE`, far from every other mapping, sets `MADV_NOHUGEPAGE`,
+writes one byte in each of 512 pages spaced 4 KiB, 2 MiB and 1 GiB apart,
+checks every byte, and reads `VmPTE` from `/proc/self/status` before and
+after, rotating the order each round. It reads counters and times nothing.
+Recorded through the shared runner as `tables.json` (five rounds) on
+2026-12-02 in the cloud container (Linux 6.18.44-fc-v1098, "Intel(R) Xeon(R)
+Processor @ 2.30GHz", KVM, 4 vCPUs, no five-level paging, transparent huge
+pages in `madvise` mode, run as root although nothing in it needs root), not
+on the owner's WSL2 machine. Every round added 12, 2,056 and 4,100 KiB, from
+48 KiB before. A first trial without a fixed address added 4 KiB for the
+packed layout, because its region shared a page directory with nearby
+libraries; the fixed address removed that.
+
+Model and tests: `paging.ts` splits addresses, walks tables with rights
+combined across levels (user checked before write), maps 2 MiB and 1 GiB
+pages at levels 2 and 3, refuses malformed tables, and counts the tables a
+set of pages needs (`tablesFor`). Fifteen model tests pass, including the
+split of 0x7fffffffe010 worked by hand, practice card 02's answer (eleven
+tables), and that every recorded round added exactly `tablesFor`'s count
+× 4 KiB (the independent check against the kernel). Ten hidden contract cases
+pass; `pnpm lab operating-systems-runtime-internals/page-tables` fails all
+ten against the starter. A separate Python implementation written from the
+contract's wording, indexing with bit masks rather than division, agreed with
+all ten.
+
+Sources opened on 2026-12-02 before citing: OSTEP chapters 18, 19 and 20;
+the kernel's Page Tables, memory concepts and x86-64 memory map pages;
+proc_pid_status(5), mmap(2) and madvise(2) on man7.org. No problem in the
+registered bank applies a page walk; none is linked.
+
+Command: `pnpm verify` with `PLAYWRIGHT_PORT=4371`, `ANVAYA_CC`,
+`ANVAYA_BINUTILS`, `ANVAYA_CC_ARM64`, `ANVAYA_STRACE`, `ANVAYA_JAVA_HOME` and
+`ANVAYA_GO` set (toolchains extracted with the setup scripts; Chromium needed
+no extra libraries here). `ANVAYA_DOCKER` is unset: the Docker client is
+installed but no daemon runs in this container, so the Docker test is
+skipped. Results are in the next paragraph.
+
+Results: zero type errors, warnings or hints; formatting and lint passed; 643
+tests passed and 1 skipped in 88 files (the Docker test); 49 pages; 186
+browser tests, including the per-lesson checks with and without JavaScript
+for this page and the stepper's keyboard test. `pnpm subject:report
+operating-systems-runtime-internals/page-tables`: no flags.
+
+First-run failures and fixes: the first gate failed formatting on lesson 7
+files in progress, which were moved out of the tree for this commit. The
+stepper first listed only the levels a walk would read, which gave away
+where a fault would stop; it now always shows four levels and marks unread
+ones after the walk. The prose first credited the context-switches lesson
+with changing CR3, which it never named; it now says what that lesson found.
+
+Visual review: `pnpm shots` captured the address-split figure and the
+stepper at 1280 and 390 px in both themes and the page at 390 px without
+JavaScript; a scratch script captured both disclosure figures and three
+finished walks (a write to read-only code, a huge page, a missing level) at
+the same widths and themes, with no overflow or page errors. Review kept
+each bit range on one line in the split figure and stopped the walk table's
+cells wrapping into fragments on phones, so the labelled region scrolls
+instead.
+
+For the owner: the company-desk analogy; the address space in the stepper
+and its frame numbers are illustrative (said in the caption); the claim that
+a fault on an allowed access is filled in and retried, and that others
+become segmentation faults, is stated at OSTEP's level of detail and
+previews the next page; the recording is from a VM whose kernel differs from
+WSL2's.
+
+## Page faults lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/page-faults`, the second page of
+Chapter 2, with the draft-lesson skill. The learner sorts faults on private
+memory into demand zero, copy-on-write and file pages, counts minor and major
+faults for a sequence of reads, writes and forks, follows copy-on-write
+through a fork in a figure of page-to-frame snapshots from the model, and sees
+why overcommit lets an allocation succeed and the OOM killer fail the process
+later. The page-tables lesson now links here for the faults it previews, and
+the processes lesson links here where its hook promised copy-on-write.
+
+Evidence: `faults.c` runs the model's steps on 64 pages for three rounds and
+counts its own faults with getrusage: reading new pages, writing them,
+writing other new pages twice, a child reading and writing inherited pages,
+the parent writing after the child exits, and reading a 64-page file after
+dropping its cached pages with `POSIX_FADV_DONTNEED`, readahead off with
+`MADV_RANDOM`. Every step reads the counters through one function, twice,
+before it starts. `overcommit.c` asks for one region of twice the RAM and four
+of three quarters each and touches none. Both read counters and time nothing.
+Recorded through the shared runner as `faults.json` and `overcommit.json` on
+2026-12-02 at 05:55 UTC in the cloud container (Linux 6.18.44-fc-v1098, KVM,
+4 vCPUs, 15.7 GiB RAM, no swap, `vm.overcommit_memory` 0, ext4), not on the
+owner's WSL2 machine, after waiting for the load average to fall below 0.5
+(an earlier recording made just after a gate was replaced). Every round: 64,
+64, 64, 0, 0, 64 and 64 minor faults and 64 major faults for the file;
+overcommit refused twice the RAM, granted all four regions (47.1 GiB, three
+times the RAM) with 1.6 MiB resident.
+
+Model and tests: `faults.ts` models the zero page, new frames, copies and
+reuse after fork, fork's write-protection of both processes, exit, and file
+pages from the page cache, and records each event's page-to-frame snapshot for
+the figure. Seventeen model tests pass, including card 01's and card 02's
+answers, that every recorded step of every round took exactly the model's
+counts (the independent check against the kernel), and the overcommit
+recording's refused and granted requests, its threefold reservation and its
+resident size under 2 MiB. Eleven hidden contract cases pass; `pnpm lab
+operating-systems-runtime-internals/page-faults` fails all eleven against the
+starter. A separate Python implementation that tracks each frame's holders
+instead of a count agreed with all eleven.
+
+Sources opened on 2026-12-02 before citing: OSTEP chapters 21 and 23; the
+kernel's memory concepts, Overcommit Accounting and vm sysctl pages; fork(2),
+getrusage(2), proc_pid_stat(5), ps(1), proc_sys_vm(5), posix_fadvise(2) and
+madvise(2) on man7.org. No problem in the registered bank applies copy-on-write
+or fault counting; none is linked.
+
+Same command as the previous entry. Results are in the next paragraph.
+
+Results: zero type errors, warnings or hints; formatting and lint passed; 666
+tests passed and 1 skipped in 90 files (the Docker test); 50 pages; 190
+browser tests. `pnpm subject:report
+operating-systems-runtime-internals/page-faults`: no flags.
+
+First-run failures and fixes: the first trial of `faults.c` counted one extra
+fault after each fork, from the copy-on-write stack and counters; reading the
+counters through one shared function twice before each step removed it, and
+child output needed `fflush` before `_exit`. The first gate failed two search
+tests (desktop and mobile each): "memory" now matches more than the twenty
+results the search page shows, so the Arrays lesson fell off the list. Both
+tests now search for "arrays", which still proves that search reaches an
+indexed lesson. The copy-on-write figure first picked P1's write from before
+the fork.
+
+Visual review: `pnpm shots` captured the copy-on-write figure at 1280 and 390
+px in both themes and the page at 390 px without JavaScript; a scratch script
+captured the fault-count table and the overcommit bars with their disclosures
+open at the same widths and themes, with no overflow or page errors. Review
+widened the fault table's row headers, which wrapped to one word per line on
+phones; the table scrolls in its labelled region.
+
+For the owner: the recipe-binder analogy; the statement that fork copies no
+file-page entries is what the model assumes and what an exploratory run
+showed (a child faulted cached file pages in again), not a cited claim; the
+lesson notes, without measuring, that readahead would lower the major count;
+the ConceptCheck's outcome (the OOM killer, not an error) follows the cited
+documentation and was not run, to avoid exhausting the machine.
+
+## Resident memory lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/resident-memory`, the third page of
+Chapter 2, with the draft-lesson skill. The learner computes RSS, PSS and USS
+for processes that share pages, reads a process's smaps to see what it really
+costs, and reads MemFree, MemAvailable and Cached in `/proc/meminfo` to see
+where read file data goes. Figures: an illustrative launcher and two workers
+page by page with the model's three totals; the recorded smaps of four
+processes; and the recorded meminfo changes, the last two inside "Check after
+predicting" disclosures. The page-tables and page-faults lessons now link
+here where they mention virtual size and resident memory.
+
+Evidence: `rss.c` maps a 256-page file in P1 and reads it, writes 256
+anonymous pages, forks P2 to P4, has each child read both mappings and P4
+write the first 128 anonymous pages, and reads both mappings' smaps counters
+for all four processes while they are alive. `cache.c` writes a 64 MiB file,
+drops it from the page cache, reads it with `read()` and drops it again,
+reading `/proc/meminfo` at each moment, five rounds. Both read counters and
+time nothing. Recorded through the shared runner as `rss.json` and
+`cache.json` on 2026-12-02 at 06:08 UTC in the cloud container (Linux
+6.18.44-fc-v1098, KVM, 4 vCPUs, ext4), not on the owner's WSL2 machine,
+after the load average fell below 0.5. smaps: every process 1,024 KiB RSS for
+both mappings; PSS 256 KiB for the file, 298 KiB for P1 to P3's anonymous
+pages and 640 KiB for P4, whose 512 KiB of copies were private dirty. meminfo:
+every round Cached rose by 64.0 MiB, MemFree fell by 62.0–63.2 MiB,
+MemAvailable rose by 0.8–2.0 MiB, and dropping the file restored Cached
+exactly. A trial of `cache.c` during a gate run showed one round's Cached rise
+short by 15%, which is why the recording waited for an idle machine.
+
+Model and tests: `rss.ts` computes RSS, PSS (the exact total rounded down
+once) and USS from page lists. Nine model tests pass, including card 01's
+answer, PSS summing to the pages in memory less rounding, the model's RSS, PSS
+and USS against every smaps record (the independent check against the
+kernel), and the meminfo relationships the lesson states: Cached up and
+MemFree down by 90–110% of the file, MemAvailable within 5% of it, and Cached
+back within 5% after the drop. Nine hidden contract cases pass; `pnpm lab
+operating-systems-runtime-internals/resident-memory` fails all nine against
+the starter. A separate Python implementation using exact fractions agreed
+with all nine.
+
+Sources opened on 2026-12-02 before citing: the kernel's The /proc
+filesystem and memory concepts pages; proc_pid_smaps(5), proc_pid_status(5),
+proc_meminfo(5) and posix_fadvise(2) on man7.org. No problem in the
+registered bank applies these counters; none is linked.
+
+Same command as the previous entry. Results are in the next paragraph.
+
+Results: zero type errors, warnings or hints; formatting and lint passed; 684
+tests passed and 1 skipped in 92 files (the Docker test); 51 pages; 194
+browser tests. `pnpm subject:report
+operating-systems-runtime-internals/resident-memory`: no flags.
+
+Visual review: `pnpm shots` captured the shared-pages figure at 1280 and 390
+px in both themes and the page at 390 px without JavaScript; a scratch script
+captured the smaps bars and the meminfo changes with their disclosures open at
+the same widths and themes, with no overflow or page errors. Review replaced
+the meminfo table, which a global minimum table width pushed past the column
+on phones, with a list that stacks.
+
+For the owner: the shared-flat analogy; "USS" is a common name, not a kernel
+field (the lesson says so); the launcher-and-workers figure is illustrative;
+MemAvailable's behaviour is shown on an idle VM with no swap, and the
+ConceptCheck's server is described, not measured.
+
+## Allocators lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/allocators`, the last page of
+Chapter 2, with the draft-lesson skill. The learner traces malloc and free
+through a toy size-class allocator in a stepper (static table behind "Check
+after stepping"), sees one live block keep its page, and reads a glibc
+recording in which freeing nearly every block leaves the resident size
+unchanged until `malloc_trim`. Fragmentation's definitions stay with
+architecture's stack-and-heap lesson, which now links here; the page-faults
+lesson's forward reference to this page is now a link.
+
+Evidence: `heap.c` measures glibc's own `malloc`, not the model. In each of
+five fresh child processes it writes 200,000 blocks of 64 bytes, frees all but
+every 64th, calls `malloc_trim(0)`, frees the rest, trims again, then writes
+and frees one 8 MiB block, reading its resident size from `/proc/self/statm`
+after each step. It reads counters and times nothing; the C library's version
+(2.39, the host's) is part of the recording. Recorded through the shared
+runner as `heap.json` on 2026-12-02 at 06:17 UTC in the cloud container
+(Linux 6.18.44-fc-v1098, KVM, 4 vCPUs), not on the owner's WSL2 machine, after
+the load average fell below 0.5. Every round: 0.9 MiB at the start, 18.1 MiB
+after the allocations and after freeing 63 of 64, 15.0 MiB after the first
+trim and after freeing the rest, 2.8 MiB after the second trim, 10.9 MiB with
+the 8 MiB block and 2.9 MiB after freeing it.
+
+Model and tests: `heap.ts` rounds requests to power-of-two classes, carves
+4 KiB pages in address order, reuses the newest freed slot, returns an
+emptied page (dropping its slots from the free list) and reuses the lowest
+returned address, maps large requests on their own pages, and fails requests
+past a page limit with null. Thirteen model tests pass, including card 01's
+answer and the glibc relationships the lesson states: the resident size
+unchanged after freeing 63 of 64 blocks and after freeing the rest, over 75%
+of the growth kept until the second trim and under 25% after it, and the
+8 MiB block's pages added within 5% and returned within 5%, every round. Ten
+hidden contract cases pass; `pnpm lab
+operating-systems-runtime-internals/allocators` fails all ten against the
+starter. A separate Python implementation written from the contract's
+wording agreed with all ten.
+
+Sources opened on 2026-12-02 before citing: OSTEP chapter 17; malloc(3),
+mallopt(3), malloc_trim(3) and brk(2) on man7.org. No problem in the
+registered bank applies a size-class allocator; none is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or hints; formatting and lint passed;
+709 tests passed and 1 skipped in 95 files (the Docker test); 52 pages; 200
+browser tests. `pnpm subject:report
+operating-systems-runtime-internals/allocators`: no flags.
+
+First-run failures and fixes: the first gate failed the per-lesson browser
+checks for this page (four tests, desktop and mobile, with and without
+JavaScript), because both of its figures sat inside disclosures and none was
+visible; a size-class figure computed with the model's `classFor` now sits in
+the mechanism section, with request sizes that card 01 does not use. The
+model's first example labelled the reused
+slot r126; it was r127's, and the label is now computed. A parameter property
+in the model's class was not erasable syntax for Node's type stripping. Two
+interview and code-comment mentions of named production allocators had no
+opened source and were removed.
+
+Visual review: `pnpm shots` captured the size-class figure and the stepper at 1280 and 390 px in both
+themes and the page at 390 px without JavaScript; a scratch script captured
+the stepper after eight calls and at the end, and the call table and glibc
+chart with their disclosures open, at the same widths and themes, with no
+overflow or page errors. Review gave the slot grid eight columns on phones and
+taller cells, so slot letters no longer crowd, and made the size-class
+figure say "1 byte".
+
+For the owner: the car-park analogy; the toy allocator's rules are chosen for
+teaching and say so; why glibc returned nothing after every block was freed
+is labelled a hypothesis (small freed blocks held in caches not yet merged
+into the top of the heap); the glibc recording is from glibc 2.39 on a VM, and
+other versions or allocators may return memory at different steps.
+
+## Page tables: an analogy of its own — 2026-12-02
+
+Replaces the page-tables hook's company-desk analogy with a library
+catalogue number (floor, aisle, shelf, book), found in this chapter's
+self-review: the threads and context-switches lessons already use desks, the
+overlap Chapter 1's audit flagged (F2). The "stops at" sentence keeps the
+same limit, the cost of reading each level's table from memory. No other
+change.
+
+Same command as the previous entry. Results are in the next paragraph.
+
+Results: zero type errors, warnings or hints; formatting and lint passed; 709
+tests passed and 1 skipped in 95 files (the Docker test); 52 pages; 200
+browser tests.
+
+## Chapter 2 audit — 2026-12-02
+
+Audits Chapter 2 of Operating Systems & Runtime Internals (`os-memory`) at
+d9b10a4 with the audit-subject skill and records the result in
+`docs/reviews/operating-systems-runtime-internals-chapter-2-audit-2026-12-02.md`;
+adds the chapter's entry to `IMPLEMENTATION.md` and aligns the subject
+overview's memory experiment, which named `mmap` and `vmstat`, with what the
+lessons recorded (C7). No lesson changes.
+
+Inventory: `pnpm subject:report
+operating-systems-runtime-internals#os-memory` at d9b10a4: four lessons, 100
+minutes, 40 hidden contract cases, 14 figures all computed from labs, four
+verified outputs all asserted, no flags. The audit read every lesson, lab,
+README and verification entry of the chapter and scored every standard ID:
+P0 0, P1 0, P2 0, P3 4 (the running thread loosens on the allocators page,
+the allocator lab has no coalescing case the proposal named, one file-page
+detail rests on an exploratory run, owner-machine recordings still to do).
+With no P0 or P1 findings, nothing else was fixed; the rest is listed for the
+owner.
+
+Same command as the previous entry. Results are in the next paragraph.
+
+Results: zero type errors, warnings or hints; formatting and lint passed; 709
+tests passed and 1 skipped in 95 files (the Docker test); 52 pages; 200
+browser tests.

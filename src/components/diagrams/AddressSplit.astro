@@ -1,0 +1,120 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  LEVELS,
+  SHIFT,
+  hex,
+  split,
+} from '../../../labs/operating-systems-runtime-internals/page-tables/paging';
+// One user-space address split into its four 9-bit indices and 12-bit
+// offset by the tested model.
+const address = 0x7fffffffe010;
+const { indices, offset } = split(address);
+const NAMES = { 4: 'pgd', 3: 'pud', 2: 'pmd', 1: 'pte' } as const;
+const bits = (n: number, width: number) => n.toString(2).padStart(width, '0');
+const fields = [
+  ...LEVELS.map((level) => ({
+    label: `Level ${level} index`,
+    sub: `Linux’s ${NAMES[level]} table`,
+    range: `bits ${SHIFT[level] + 8}–${SHIFT[level]}`,
+    bits: bits(indices[level], 9),
+    value: indices[level],
+    tone: `l${level}`,
+  })),
+  {
+    label: 'Offset',
+    sub: 'byte in the 4 KiB page',
+    range: 'bits 11–0',
+    bits: bits(offset, 12),
+    value: offset,
+    tone: 'off',
+  },
+];
+---
+
+<DiagramFrame
+  caption={`The stack address ${hex(address)} as the tested model splits it: four 9-bit indices, one per level of tables, and a 12-bit offset that translation keeps. Bits 63–48 are copies of bit 47 and are not used to index.`}
+>
+  <ol class="split" aria-label={`Fields of ${hex(address)}`}>
+    {fields.map((f) => (
+      <li class={f.tone}>
+        <span class="label">{f.label}</span>
+        <span class="sub">
+          {f.sub} · <span class="range">{f.range}</span>
+        </span>
+        <code class="bits">{f.bits}</code>
+        <span class="value">= {f.value}</span>
+      </li>
+    ))}
+  </ol>
+</DiagramFrame>
+<style>
+  ol.split {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.35fr);
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .split li {
+    display: grid;
+    align-content: start;
+    gap: var(--space-1);
+    margin: 0;
+    padding: var(--space-2);
+    border: 1px solid var(--border);
+    border-top-width: 4px;
+    border-radius: var(--radius-sm);
+    font-size: var(--text-xs);
+  }
+  .split .l4 {
+    border-top-color: var(--tone-blue);
+  }
+  .split .l3 {
+    border-top-color: var(--tone-teal);
+  }
+  .split .l2 {
+    border-top-color: var(--tone-violet);
+  }
+  .split .l1 {
+    border-top-color: var(--tone-amber);
+  }
+  .split .off {
+    border-top-color: var(--tone-green);
+  }
+  .label {
+    font-size: var(--text-sm);
+    font-weight: 700;
+  }
+  .sub {
+    color: var(--muted);
+  }
+  .range {
+    white-space: nowrap;
+  }
+  code.bits {
+    padding: 0;
+    border: 0;
+    background: none;
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    letter-spacing: 0.04em;
+    overflow-wrap: anywhere;
+  }
+  .value {
+    font-weight: 600;
+  }
+  @media (max-width: 760px) {
+    ol.split {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .split li {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .label,
+    .sub {
+      grid-column: 1 / -1;
+    }
+  }
+</style>

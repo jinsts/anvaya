@@ -1,0 +1,320 @@
+---
+title: 'Page tables: Translating an address'
+shortTitle: Page tables
+summary: Translate a virtual address through x86-64's four levels of page tables to a physical address or a fault, and count the tables a process needs to see why its 128 TiB address space costs only kilobytes to describe.
+subject: operating-systems-runtime-internals
+path: engineering-fundamentals
+difficulty: intermediate
+estimatedMinutes: 25
+learningObjectives:
+  - Translate a virtual address through a four-level page table to a physical address, a missing entry or a protection fault
+  - Explain why page tables are multi-level, and count the tables a set of mapped pages needs
+  - Explain how a huge-page entry and the rights on every level change a walk
+prerequisites:
+  - computer-architecture-execution/access-time-and-translation
+  - operating-systems-runtime-internals/context-switches
+tags: [memory, kernel, performance]
+skills: [debugging, trade-off-analysis]
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: Walk me through how the CPU translates a virtual address on x86-64.
+    answer: >-
+      Assuming four levels and 4 KiB pages, the CPU first checks the TLB. On a
+      miss it starts from the top table, whose physical address is in the CR3
+      register, and uses bits 47–39 of the address to pick an entry, which
+      points to the next table. Bits 38–30, 29–21 and 20–12 index the next
+      three levels, and the last entry gives the physical frame; the low 12
+      bits are the offset inside it. A missing entry or forbidden access at
+      any level raises a page fault that the kernel handles. The walk costs up
+      to four memory reads, which is why the TLB caches the result.
+    followUps:
+      - How does a 2 MiB huge page shorten the walk?
+  - prompt: Why are page tables multi-level instead of one flat array?
+    answer: >-
+      A flat table needs one entry for every page of the address space whether
+      it is used or not: with 8-byte entries and 4 KiB pages, x86-64's 128 TiB
+      user half would need 256 GiB per process. A multi-level table allocates a
+      lower table only for a region that has something mapped, so a gap is one
+      empty entry higher up. The cost is time: a TLB miss reads one entry per
+      level instead of one, which OSTEP calls a time-space trade-off.
+  - prompt: What are huge pages, and when would you use them?
+    answer: >-
+      A huge page is mapped by an entry at a higher level, 2 MiB at level 2 or
+      1 GiB at level 3 on x86-64, so the walk stops early and one TLB entry
+      covers 512 or 262,144 times as much memory. That helps programs with a
+      large, randomly accessed working set, such as databases or a JVM heap.
+      The cost is that the kernel must find physically contiguous, aligned
+      memory, and a partly used huge page wastes the rest. On Linux they come
+      from hugetlbfs or, automatically, from transparent huge pages.
+  - prompt: Two processes use the same virtual address. How does each see its own data?
+    answer: >-
+      Each process has its own page tables, in Linux its own pgd held by its
+      memory descriptor, and the kernel loads that table's address into CR3
+      when it switches to the process. The same virtual address therefore
+      walks different tables and ends in different frames, unless the kernel
+      deliberately maps the same frame in both, as it does for shared
+      libraries' code. Threads of one process share one set of tables.
+sources:
+  - label: 'OSTEP, chapter 18 — splitting an address into page number and offset; the valid bit that makes a sparse space cheap'
+    url: https://pages.cs.wisc.edu/~remzi/OSTEP/vm-paging.pdf
+  - label: 'OSTEP, chapter 19 — on x86 the CR3 register points to the current page table'
+    url: https://pages.cs.wisc.edu/~remzi/OSTEP/vm-tlbs.pdf
+  - label: 'OSTEP, chapter 20 — multi-level page tables, the page directory and the time-space trade-off'
+    url: https://pages.cs.wisc.edu/~remzi/OSTEP/vm-smalltables.pdf
+  - label: 'Linux kernel: Page Tables — pgd, p4d, pud, pmd and pte, and why holes cost no table memory'
+    url: https://docs.kernel.org/mm/page_tables.html
+  - label: 'Linux kernel: memory concepts — the walk from a register to the top table, and 2 MiB and 1 GiB pages on x86'
+    url: https://docs.kernel.org/admin-guide/mm/concepts.html
+  - label: 'Linux kernel: x86-64 memory map — the 128 TiB user half with four-level tables'
+    url: https://docs.kernel.org/arch/x86/x86_64/mm.html
+  - label: 'proc_pid_status(5) — VmPTE, the size of a process’s page tables'
+    url: https://man7.org/linux/man-pages/man5/proc_pid_status.5.html
+  - label: 'mmap(2) — MAP_FIXED_NOREPLACE and MAP_NORESERVE, used by the recording'
+    url: https://man7.org/linux/man-pages/man2/mmap.2.html
+  - label: 'madvise(2) — MADV_NOHUGEPAGE keeps a range out of transparent huge pages'
+    url: https://man7.org/linux/man-pages/man2/madvise.2.html
+---
+
+import AddressSplit from '../../../components/diagrams/AddressSplit.astro';
+import PageWalks from '../../../components/diagrams/PageWalks.astro';
+import TableCost from '../../../components/diagrams/TableCost.astro';
+import PageWalkStepper from '../../../components/interactive/PageWalkStepper';
+
+import tablesSource from '../../../../labs/operating-systems-runtime-internals/page-tables/tables.c?raw';
+import model from '../../../../labs/operating-systems-runtime-internals/page-tables/paging.ts?raw';
+
+## 128 TiB described in kilobytes
+
+`serve`, the subject's running example, keeps its code near the bottom of its
+address space and its stack near the top, about 128 TiB higher. Every address
+it uses is virtual, and the CPU translates each one to a physical address
+before it reaches memory. The
+[architecture lesson on translation](/learn/computer-architecture-execution/access-time-and-translation/)
+priced that lookup and its cache, the TLB; this page opens the table behind
+it. A process the size of `serve` has only tens of KiB of page tables. How
+can so little describe so much?
+
+Think of a library catalogue number such as 3-12-4-17: floor 3, aisle 12,
+shelf 4, book 17. The sign on each floor lists only the aisles that hold
+books, so an empty floor needs no aisle signs at all. The analogy stops at the
+cost of reading signs: the page tables are themselves stored in memory, so
+every translation that the TLB does not remember costs one memory read per
+level.
+
+## Four levels, nine bits each
+
+The [kernel's memory concepts](https://docs.kernel.org/admin-guide/mm/concepts.html)
+describe the walk. A register holds the physical address of the top table; on
+x86 that register is CR3 (OSTEP chapter 19). Each process has its own top
+table (kernel: Page Tables), which is why the
+[context-switch lesson](/learn/operating-systems-runtime-internals/context-switches/)
+found that a switch between processes changes the page tables and a switch
+between threads does not. The high bits of the virtual address index the
+top table, whose entry gives the physical address of the next table, and so
+on down; the lowest bits are the **offset** inside the page, which translation
+keeps unchanged.
+
+With 4 KiB pages and four levels, x86-64 uses 48 bits of each address. Each
+table is one 4 KiB page of 512 eight-byte entries, so each level takes 9 bits:
+
+<AddressSplit />
+
+Linux names the levels pgd, pud, pmd and pte, from the top; a fifth, p4d,
+sits between pgd and pud on machines with five-level tables and is folded
+away otherwise (kernel: Page Tables). With four levels the user half of the
+address space is the lower 128 TiB, 0 to 0x00007fffffffffff (kernel: x86-64
+memory map).
+
+An **entry** is either **not present**, or it holds the physical address of
+the next table or, at the last level, of the page's frame, together with
+**rights**: whether the memory may be written and whether user code may touch
+it. Rights combine along the walk: a write is allowed only if every entry on
+its path allows writing, and user code only reaches a page that every level
+opens to it. A missing entry or a forbidden access stops the walk with a
+**page fault**, an exception the kernel handles.
+
+## Step through a walk
+
+The stepper walks an illustrative address space shaped like `serve`'s: code
+pages, a heap page, a 2 MiB page and a stack page, each with a made-up frame
+number. Pick an access, predict how it ends, then read one level at a time.
+Try "write code" and "read 0x500000" before the others.
+
+<PageWalkStepper client:visible />
+
+<details>
+<summary>Check after stepping: every walk, level by level</summary>
+
+<PageWalks />
+
+Writing code fails although every table on the way is writable: the last
+entry marks the page read-only, and one read-only level is enough. Reading
+0x500000 finds the first three levels present, because the code's tables
+cover that 2 MiB region, and stops at the last one. The 2 MiB page stops after
+three levels: its entry at level 2 holds a frame instead of a table, so the
+low 21 bits, not 12, are the offset.
+
+</details>
+
+A page fault is not an error yet. The kernel looks at what the process mapped
+and, if the access is allowed, fills in the missing entry and restarts the
+instruction; only an access to an address the process never mapped, or one
+its mapping forbids, becomes a segmentation fault. The
+[page-faults lesson](/learn/operating-systems-runtime-internals/page-faults/)
+counts those faults.
+
+## Why the tables are sparse
+
+A flat table would need one entry for every page of the 128 TiB user half:
+2^35 entries of 8 bytes, 256 GiB for each process. A multi-level table
+allocates a table only where something is mapped below it, so a hole of any
+size costs one not-present entry higher up (OSTEP chapter 20; kernel: Page
+Tables). The price is time: a TLB miss reads four entries instead of one,
+which OSTEP calls a time-space trade-off. Huge pages shorten it from the other
+side: an entry at level 2 maps 2 MiB and one at level 3 maps 1 GiB, so the
+walk stops early and each TLB entry covers more (kernel: memory concepts).
+
+`tables.c` measures the space side. It maps a region at 16 TiB, far from
+everything else, asks the kernel not to use huge pages there
+(`MADV_NOHUGEPAGE`), writes one byte in each of 512 pages, and reads the
+process's page-table memory, `VmPTE` in `/proc/self/status`, before and after.
+It does this with the pages 4 KiB, 2 MiB and 1 GiB apart. Predict before
+opening the result: how many 4 KiB tables below the top one does each layout
+need?
+
+<details>
+<summary>Check after predicting: the recorded table memory</summary>
+
+<TableCost />
+
+Packed together, the 512 pages fill one last-level table, which needs one
+table above it at each level: 3 tables, 12 KiB. Spread 2 MiB apart, every page
+lands in its own 2 MiB region and needs its own last-level table, 512 of them,
+under one level-2 table and one level-3 table. Spread 1 GiB apart, each page
+also needs its own level-2 table. The kernel allocated exactly the tables the
+model counts, in every round. The same 512 pages cost 12 KiB or 4,100 KiB of
+tables depending on where they are, which is why a compact heap is cheaper to
+map than scattered allocations.
+
+</details>
+
+The recording ran on a cloud virtual machine, not on the owner's WSL2 machine;
+the counts depend on the kernel's page-table layout, not on timing, and a
+kernel with five-level tables or other huge-page settings could count
+differently.
+
+<details>
+<summary>Inspect tables.c</summary>
+
+<CodeExample title="tables.c" code={tablesSource} language="c" />
+
+</details>
+
+A common mistake is to read a large virtual size (VSZ in `ps`) as memory
+used. Reserving address space creates no tables and no frames; only the pages
+a process touches cost tables, and the
+[page-faults](/learn/operating-systems-runtime-internals/page-faults/) and
+[resident-memory](/learn/operating-systems-runtime-internals/resident-memory/)
+lessons show when they cost frames and how those are counted.
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample
+  title="A four-level page walk and a table count"
+  code={model}
+  verified
+  output={
+    'read code at 0x401234: physical 0x1a3234\nwrite the stack at 0x7fffffffe010: physical 0x9e1010\nread the huge page at 0x6abcde: physical 0x24abcde\nwrite code at 0x401234: page fault: write to a read-only page\nread 0x500000: page fault: not present at level 1\n512 pages 4 KiB apart: 1 + 1 + 1 tables = 12 KiB\n512 pages 2 MiB apart: 1 + 1 + 512 tables = 2056 KiB\n512 pages 1 GiB apart: 1 + 512 + 512 tables = 4100 KiB\na flat table: 256 GiB'
+  }
+/>
+
+</details>
+
+The tests check this output exactly, the address split against a hand
+conversion, that a walk stops at the first missing level, that a huge page
+keeps a 21-bit offset, that rights combine across levels and user access is
+checked before writing, that malformed tables are refused, and that every
+recorded round of `tables.c` added exactly the tables `tablesFor` counts. A
+separate Python implementation that indexes with bit masks agreed with all
+ten hidden cases.
+
+## Practice
+
+<LabCard
+  title="01 / Walk the tables"
+  command="pnpm lab operating-systems-runtime-internals/page-tables"
+>
+  Implement `solve(space, access)` in `starter.ts`: walk the four levels and
+  return the physical address, the level whose entry is missing, or why the
+  access is not allowed, following the lab's README. Before running the tests,
+  work out by hand where a read of offset 0x7f0 lands when its four indices are
+  0, 0, 3 and 5 and that last entry maps frame 0x2b1.
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+The frame's address is 0x2b1 × 4096 = 0x2b1000, and the offset is kept, so
+the read lands at 0x2b17f0. The indices only choose the entries; they never
+appear in the physical address.
+
+</details>
+
+<LabCard title="02 / Count serve's tables">
+  A process has pages mapped at 0x400000 and 0x401000 (code), 0x600000 (heap),
+  0x7f0000000000 (a library) and 0x7ffffffde000 (the stack). How many 4 KiB page
+  tables does it need, counting the top one, and how does that compare with a
+  flat table?
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+Eleven tables, 44 KiB. Level 3: the code and heap share the first 512 GiB
+region, and the library (top index 254) and stack (255) each have their own,
+so 3. Level 2: one per 1 GiB region, again 3. Level 1: one per 2 MiB region;
+the code pages share one, and the heap, library and stack each need their own,
+so 4. With the top table, 1 + 3 + 3 + 4 = 11. A flat table would be 256 GiB.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="page-tables-huge"
+  question="An address is mapped by a 2 MiB huge page, and the TLB misses. How many table entries does the walk read, and how many low bits of the address pass through as the offset?"
+  options={[
+    {
+      label: 'Three entries, and a 21-bit offset.',
+      correct: true,
+      explanation:
+        'The level-2 entry holds the frame instead of a pointer, so the walk stops after levels 4, 3 and 2, and the 9 bits that would have indexed level 1 become part of the offset: 12 + 9 = 21 bits, 2 MiB.',
+    },
+    {
+      label: 'Four entries, and a 12-bit offset, as for any page.',
+      explanation:
+        'That is a 4 KiB page. A huge page is mapped one level higher, so there is no level-1 table to read.',
+    },
+    {
+      label: 'Three entries, and a 12-bit offset.',
+      explanation:
+        'The walk is one level shorter, but the frame then covers 2 MiB, so the address bits that would have indexed level 1 must stay in the offset to pick a byte within it.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- x86-64 splits a 48-bit address into four 9-bit indices and a 12-bit offset;
+  each index picks an entry in one 4 KiB table of 512 entries.
+- The walk starts at the table CR3 points to; each process has its own, so
+  the same address can reach different frames.
+- A missing entry or a right that any level withholds ends the walk in a page
+  fault, which the kernel handles.
+- Tables exist only below mapped regions, so a sparse address space costs
+  kilobytes, not the 256 GiB of a flat table; the price is one memory read per
+  level on a TLB miss.
+- A huge-page entry at level 2 or 3 maps 2 MiB or 1 GiB and ends the walk
+  early.

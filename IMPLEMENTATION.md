@@ -179,4 +179,22 @@ Owner request, from the approved
 - [ ] Owner review and promotion of the five drafts.
 - [ ] Owner-run recordings on the owner's WSL2 machine; every recording so far
       comes from a cloud VM.
-- [ ] Chapters 2–10, one chapter per run.
+- [x] Chapter 2, "Memory": page tables, page faults, resident memory and
+      allocators drafted, one lesson per commit (see the next section).
+- [ ] Chapters 3–10, one chapter per run.
+
+## Operating Systems & Runtime Internals, Chapter 2 — 2026-12-02
+
+Owner request, from the approved
+[proposal](docs/proposals/operating-systems-runtime-internals.md).
+
+- [x] Chapter 2, "Memory": page tables, page faults (with copy-on-write and
+      overcommit), resident memory and the page cache, and allocators
+      drafted, one lesson per commit, each with an attempt lab and recorded
+      evidence whose counts the tests check against the model.
+- [x] Chapter audit:
+      [docs/reviews](docs/reviews/operating-systems-runtime-internals-chapter-2-audit-2026-12-02.md),
+      P0 0, P1 0, P2 0, P3 4; the overview's memory experiment aligned with
+      what the lessons recorded.
+- [ ] Owner review and promotion of the four drafts.
+- [ ] Owner-run recordings on the owner's WSL2 machine.

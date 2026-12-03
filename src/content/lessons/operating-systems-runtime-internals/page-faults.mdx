@@ -1,0 +1,325 @@
+---
+title: Page faults, copy-on-write and overcommit
+shortTitle: Page faults
+summary: Count the minor and major page faults that reads, writes and a fork take, see copy-on-write share and then split a parent's pages, and explain why Linux grants more memory than it has and can later kill a process for using it.
+subject: operating-systems-runtime-internals
+path: engineering-fundamentals
+difficulty: intermediate
+estimatedMinutes: 25
+learningObjectives:
+  - Count the minor and major faults that a sequence of reads, writes and forks takes, and say which frames stay shared
+  - Explain why fork is cheap and what the first write after it costs
+  - Explain why an allocation can succeed and the process still be killed later for using it
+prerequisites:
+  - operating-systems-runtime-internals/page-tables
+  - operating-systems-runtime-internals/processes
+tags: [memory, kernel, debugging]
+skills: [debugging, trade-off-analysis]
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: What is the difference between a minor and a major page fault?
+    answer: >-
+      Both are exceptions the kernel handles when a page-table entry is missing
+      or forbids the access. A minor fault is resolved without I/O: the kernel
+      maps a page that is already in memory, such as the zero page, a page in
+      the page cache, or a fresh or copied frame. A major fault has to wait for
+      I/O, for example reading a file page that is not cached or a page that
+      was swapped out. Major faults cost storage latency, so a rising
+      `majflt` count in `ps` or `/proc` usually explains a slow process, while
+      minor faults are normal and cheap by comparison.
+  - prompt: Why is fork cheap even for a process with a large heap?
+    answer: >-
+      Linux does not copy the parent's memory at fork. It copies the page
+      tables, points both processes at the same frames and marks the private
+      pages read-only in both. Only when one of them writes a page does the
+      write fault give that process its own copy of that one page, so the cost
+      grows with the pages written afterwards, not with the heap. A child that
+      calls `exec` right away replaces its memory and copies almost nothing.
+    followUps:
+      - A database forks a child to write a snapshot while the parent keeps taking writes. What does that cost in memory?
+  - prompt: What is overcommit, and why can a process be killed even though malloc succeeded?
+    answer: >-
+      Allocating memory with `mmap` or `malloc` reserves address space; frames
+      are only assigned when pages are first written. In its default heuristic
+      mode Linux refuses only obvious overcommits, so the total it grants can
+      exceed RAM plus swap. If processes then write more than the machine has,
+      page faults can no longer find a frame, and the OOM killer chooses a
+      process to kill. Mode 2 instead refuses allocations beyond a commit
+      limit, so failures come at allocation time as errors.
+  - prompt: How would you tell whether a slow process is suffering from page faults?
+    answer: >-
+      Read its fault counters over an interval: `ps -o min_flt,maj_flt`, or
+      `minflt` and `majflt` in `/proc/<pid>/stat`, and see which one rises.
+      A steady stream of major faults means it is waiting on disk for file
+      pages or swap, which is the expensive case. Many minor faults after a
+      fork point to copy-on-write, and many right after start-up are just
+      first touches. This assumes Linux; the counters do not say which pages
+      faulted.
+sources:
+  - label: 'OSTEP, chapter 21 — the page fault and the page-fault handler'
+    url: https://pages.cs.wisc.edu/~remzi/OSTEP/vm-beyondphys.pdf
+  - label: 'OSTEP, chapter 23 — demand zeroing and copy-on-write, and why fork needs them'
+    url: https://pages.cs.wisc.edu/~remzi/OSTEP/vm-complete.pdf
+  - label: 'Linux kernel: memory concepts — anonymous memory, the zero page on read and a frame on write'
+    url: https://docs.kernel.org/admin-guide/mm/concepts.html
+  - label: 'fork(2) — implemented with copy-on-write pages'
+    url: https://man7.org/linux/man-pages/man2/fork.2.html
+  - label: 'getrusage(2) — ru_minflt without I/O and ru_majflt with I/O'
+    url: https://man7.org/linux/man-pages/man2/getrusage.2.html
+  - label: 'proc_pid_stat(5) — minflt and majflt for any process'
+    url: https://man7.org/linux/man-pages/man5/proc_pid_stat.5.html
+  - label: 'ps(1) — the min_flt and maj_flt columns'
+    url: https://man7.org/linux/man-pages/man1/ps.1.html
+  - label: 'Linux kernel: Overcommit Accounting — the heuristic, always and never modes'
+    url: https://docs.kernel.org/mm/overcommit-accounting.html
+  - label: 'proc_sys_vm(5) — overcommit_memory, and the risk of being OOM-killed in mode 0'
+    url: https://man7.org/linux/man-pages/man5/proc_sys_vm.5.html
+  - label: 'Linux kernel: vm sysctl — how the OOM killer chooses a task'
+    url: https://docs.kernel.org/admin-guide/sysctl/vm.html
+  - label: 'posix_fadvise(2) and madvise(2) — dropping cached pages and turning off readahead for the recording'
+    url: https://man7.org/linux/man-pages/man2/posix_fadvise.2.html
+---
+
+import CowPages from '../../../components/diagrams/CowPages.astro';
+import FaultCounts from '../../../components/diagrams/FaultCounts.astro';
+import Overcommit from '../../../components/diagrams/Overcommit.astro';
+
+import faultsSource from '../../../../labs/operating-systems-runtime-internals/page-faults/faults.c?raw';
+import model from '../../../../labs/operating-systems-runtime-internals/page-faults/faults.ts?raw';
+
+## A fork that copies nothing
+
+The [processes lesson](/learn/operating-systems-runtime-internals/processes/)
+had a launcher fork a worker for each request. If the launcher held a 1 GiB
+cache, does every fork copy 1 GiB? fork(2) says no: the child gets a copy of
+the parent's page tables, not of its memory. Memory is handed out lazily, one
+page at a time, at the moment a page is first used, and the event that does it
+is a **page fault**, the one the
+[page-tables lesson](/learn/operating-systems-runtime-internals/page-tables/)
+left for later.
+
+Think of a shared recipe binder in a restaurant. Every cook reads the same
+pages, and a cook who wants to scribble on a page first takes a photocopy of
+that one page and scribbles on the copy. The analogy stops at the last
+reader: when only one cook still uses the original, the kernel does not
+photocopy it at all, it just hands that cook the original to write on, though
+asking still costs a trip to the kitchen office, a fault.
+
+## Three kinds of fault in private memory
+
+When an entry is missing or forbids the access, the CPU raises a page fault
+and the kernel's page-fault handler decides what it means (OSTEP chapter 21).
+For memory a process allocated, it is usually not an error but a page being
+handed out lazily:
+
+- **Demand zero.** A new anonymous page has no frame. Reading it maps a
+  shared, read-only page of zeros; writing it, first or after such a read,
+  gets the process a fresh frame (kernel: memory concepts; OSTEP chapter 23).
+- **Copy-on-write.** fork maps the parent's private frames into the child and
+  marks them read-only in both. A write to such a page faults; if another
+  process still maps the frame, the writer gets a copy; if not, it keeps the
+  frame and it becomes writable again (OSTEP chapter 23; fork(2)).
+- **File pages.** A page of a mapped file comes from the **page cache**, the
+  kernel's copy of file data in memory. If the page is cached, mapping it is
+  quick; if not, the kernel must first read it from storage.
+
+getrusage(2) counts them in two groups. A **minor** fault is "serviced without
+any I/O": the zero page, a new or copied frame, a cached file page. A
+**major** fault "required I/O", and costs a trip to storage.
+
+<CowPages />
+
+The figure follows the lesson's example through the tested model. Just after
+the fork, P1 and P2 map the same two frames and the zero page, all read-only.
+P2's write to page 0 gives it a copy in a new frame. P1's write to page 0 then finds
+its frame mapped by no one else, so the kernel reuses it, still at the cost of
+a fault, and page 1's frame stays shared because neither has written it.
+
+The model leaves out what the kernel adds on top: huge pages, swap, reclaim,
+readahead (reading neighbouring file pages before they are asked for) and
+mapping several cached file pages on one fault.
+
+## Count the faults of a real program
+
+`faults.c` runs the model's steps on 64 pages and reads its own counters with
+getrusage before and after each step. It asks for 4 KiB pages
+(`MADV_NOHUGEPAGE`), drops the file's pages from the page cache with
+`posix_fadvise(POSIX_FADV_DONTNEED)` and turns off readahead with
+`MADV_RANDOM` before reading it. Predict before opening the result: how many
+minor and major faults does each step take? Steps: read 64 new pages, then
+write them; write 64 other new pages, then write them again; fork, and let
+the child read them and then write them; let the child exit and the parent
+write them; read 64 uncached pages of a file.
+
+<details>
+<summary>Check after predicting: the recorded faults</summary>
+
+<FaultCounts />
+
+Reading new pages takes one minor fault per page, and so does writing them
+afterwards, because the zero page was read-only. Writing new pages takes one
+fault each and writing them again none. After the fork the child reads its
+inherited pages without a fault, but its writes copy every page. When the
+parent writes after the child has exited, nothing is copied, yet every write
+still faults once, because fork left the parent's pages read-only. The file
+read is the only step with major faults: one per page, since every page had
+to come from storage. Every count matched the model in every round.
+
+</details>
+
+The recording ran on a cloud virtual machine, not on the owner's WSL2 machine.
+Without `MADV_RANDOM`, readahead would bring several pages in per major fault,
+so the major count would be lower than the page count.
+
+<details>
+<summary>Inspect faults.c</summary>
+
+<CodeExample title="faults.c" code={faultsSource} language="c" />
+
+</details>
+
+A common mistake is to read a large minor-fault count as a problem. Every
+first touch of memory is a minor fault; what costs is the copying after a fork
+in a process that keeps writing, and above all major faults, which wait for
+storage.
+
+## Overcommit: promises the kernel may not keep
+
+Because frames are assigned only at the first write, the kernel can grant more
+memory than it has. In the default mode, heuristic overcommit, "obvious
+overcommits of address space are refused", but the total granted may exceed
+RAM and swap (kernel: Overcommit Accounting). proc_sys_vm(5) notes that this
+check is weak and risks a process being "OOM-killed": if processes write more
+pages than there are frames, a page fault finds no frame to give, and the
+kernel's out-of-memory (OOM) killer picks a task to kill, by default by
+heuristics that favour freeing a lot of memory (kernel: vm sysctl). Mode 2
+refuses allocations beyond a commit limit instead, so programs see an error at
+allocation time rather than a kill later.
+
+`overcommit.c` asks for one region of twice the machine's RAM, then four
+regions of three quarters of the RAM each, and touches none of them. Predict:
+which requests does the default mode grant?
+
+<details>
+<summary>Check after predicting: what the kernel granted</summary>
+
+<Overcommit />
+
+The one request for twice the RAM was an obvious overcommit and was refused.
+Each request for three quarters of the RAM was granted, so the process held
+three times the machine's RAM in promises while using under 2 MiB of
+resident memory, which the
+[resident-memory lesson](/learn/operating-systems-runtime-internals/resident-memory/)
+counts. Had it
+written them all, faults would have run out of frames long before the end.
+
+</details>
+
+`malloc` sits on top of this lazy memory; the
+[allocators lesson](/learn/operating-systems-runtime-internals/allocators/)
+shows how an allocator asks the kernel for it and why it seldom gives it back,
+and
+the containers chapter shows the same OOM killer acting at a memory limit.
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample
+  title="Demand paging and copy-on-write as a fault model"
+  code={model}
+  verified
+  output={
+    'P1 writes page 0: new frame, 0 shared\nP1 writes page 1: new frame, 0 shared\nP1 reads page 2: zero page, 0 shared\nP1 forks P2: no fault, 2 shared\nP2 reads page 0: no fault, 2 shared\nP2 writes page 0: copy, 1 shared\nP1 writes page 0: reuse, 1 shared\nP1 writes page 2: new frame, 1 shared\nP1 reads file page 0: read from disk, 1 shared\nP2 reads file page 0: page cache, 1 shared\nP1 5 minor, 1 major; P2 2 minor, 0 major'
+  }
+/>
+
+</details>
+
+The tests check this output exactly, that a writable page takes no second
+fault, that fork write-protects the parent too, that an exited child releases
+its frames, that a child faults file pages in again from the page cache, that
+impossible events are refused, and that every step of every recorded round of
+`faults.c` took exactly the model's count. They also check the overcommit
+recording's refused and granted requests. A separate Python implementation
+that tracks each frame's holders instead of a count agreed with all eleven
+hidden cases.
+
+## Practice
+
+<LabCard
+  title="01 / Count the faults"
+  command="pnpm lab operating-systems-runtime-internals/page-faults"
+>
+  Implement `solve(events)` in `starter.ts`: run the events and return each
+  process's minor and major faults and the frames still shared, following the
+  lab's README. Before running the tests, predict the result when P1 reads pages
+  0 and 1, writes page 1, forks P2, then P2 writes page 0 and P1 writes page 1.
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+P1 takes four minor faults: two zero-page reads, a new frame for page 1, and a
+copy when it writes page 1 again, because P2 still maps that frame. P2 takes
+one: page 0 was the zero page, so its write gets a new frame. Nothing is
+shared at the end: page 1's original frame is now P2's alone. No major faults.
+
+</details>
+
+<LabCard title="02 / Price a snapshot fork">
+  A service has 4 GiB of written heap in 4 KiB pages. To save a snapshot it
+  forks a child that writes the heap to disk and exits after 10 seconds.
+  Meanwhile the parent writes to a quarter of its pages, each once. How much
+  extra memory does the snapshot cost, how many faults does the parent take, and
+  when is the cost highest?
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+Every page the parent writes while the child still maps it is copied once:
+a quarter of 4 GiB, 1 GiB of extra memory, and 262,144 minor faults in the
+parent, one per page. The child only reads, so it copies nothing. The cost is
+highest when the parent writes many different pages during the snapshot;
+writes to the same page cost one copy, and pages written after the child exits
+are reused, not copied.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="page-faults-overcommit"
+  question="On a 16 GiB machine with the default overcommit mode, a process mallocs 12 GiB and it succeeds. Other processes already use 10 GiB, and there is no swap. The process then writes every byte. What happens?"
+  options={[
+    {
+      label:
+        'Its writes fault in frames until memory runs out; then the OOM killer kills a process, quite possibly this one.',
+      correct: true,
+      explanation:
+        'The allocation only reserved address space. Frames are assigned page by page at the first write, and when no frame is left the kernel has no way to fail the write, so the OOM killer frees memory by killing a task.',
+    },
+    {
+      label: 'malloc must have failed, because 12 GiB does not fit.',
+      explanation:
+        'The heuristic mode refuses only obvious overcommits, such as one request larger than RAM and swap. 12 GiB on a 16 GiB machine is granted whatever else is running.',
+    },
+    {
+      label: 'The writes that do not fit return an out-of-memory error.',
+      explanation:
+        'A store instruction has no error code. A page fault that cannot be satisfied ends in the OOM killer, not in an error the program can handle; only mode 2 moves the failure to allocation time.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- A page fault is usually memory being handed out lazily: the zero page on a
+  read, a frame on the first write.
+- fork copies page tables, not memory; the first write to each shared page
+  copies it, or reuses it when no other process maps it any more.
+- Minor faults need no I/O; major faults wait for storage, and they are the
+  ones that make a process slow.
+- Linux grants more memory than it has; when writes outrun the frames, the
+  OOM killer, not `malloc`, delivers the failure.

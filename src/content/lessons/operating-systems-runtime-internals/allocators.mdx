@@ -1,0 +1,300 @@
+---
+title: 'Allocators: Why freed memory stays'
+shortTitle: Allocators
+summary: Trace malloc and free through a size-class allocator, see one live block keep a whole page, and read a glibc recording in which freeing nearly everything leaves the resident size unchanged until the allocator is asked to trim.
+subject: operating-systems-runtime-internals
+path: engineering-fundamentals
+difficulty: intermediate
+estimatedMinutes: 25
+learningObjectives:
+  - Trace allocations and frees through a size-class allocator to the addresses and pages it uses
+  - Explain why a process's resident size can stay high after it frees most of its memory
+  - Tell allocator retention from a leak, and name what returns memory to the kernel
+prerequisites:
+  - computer-architecture-execution/stack-and-heap
+  - operating-systems-runtime-internals/resident-memory
+tags: [memory, runtime, debugging]
+skills: [debugging, implementation, trade-off-analysis]
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: A service's memory rises during a traffic spike and stays high after traffic drops. Is it leaking?
+    answer: >-
+      Not necessarily. Allocators get memory from the kernel in pages or larger
+      chunks and give it back only when a whole page or the top of the heap is
+      free, so a few long-lived objects scattered across many pages keep all
+      of those pages resident. A leak keeps growing with traffic; retention
+      plateaus and the memory is reused by the next spike. To tell them apart,
+      compare the allocator's own statistics or a heap profile of live
+      objects with the resident size, and see whether repeated spikes keep
+      raising the plateau.
+    followUps:
+      - What would you change to bring the plateau down?
+  - prompt: How does a size-class allocator work, and what does it trade?
+    answer: >-
+      It rounds each small request up to one of a few sizes and serves each
+      size from its own pages, keeping a free list of freed slots per size.
+      Allocation and free are fast, because a slot is found without searching
+      and blocks of one size never need splitting or merging. The cost is
+      internal fragmentation from rounding up, and pages that cannot be
+      returned while any slot on them is in use. OSTEP calls this approach
+      segregated lists, and the slab allocator is a well-known variant.
+  - prompt: Why does glibc use mmap for large allocations?
+    answer: >-
+      Blocks at or above the mmap threshold, 128 KiB by default, get their own
+      mapping, which can be unmapped and returned to the kernel as soon as it
+      is freed, independently of everything else. Blocks inside the heap can
+      only be returned when the free space is at the top of the heap or when
+      the allocator trims. The trade-offs are that mapped blocks are not
+      reused from a free list, are rounded up to whole pages, and must be
+      zeroed by the kernel each time. glibc also adjusts the threshold
+      dynamically.
+  - prompt: Why can't malloc compact the heap the way some garbage collectors do?
+    answer: >-
+      Compacting means moving live objects together and updating every
+      pointer to them. A C program holds raw addresses anywhere, in variables,
+      structures and registers, and malloc has no way to find and rewrite
+      them, so a block must stay at the address it was given until it is
+      freed. Moving collectors can compact because the runtime knows where
+      every reference is. That is why fragmentation is permanent in a C heap
+      and only shrinks as blocks are freed.
+sources:
+  - label: 'OSTEP, chapter 17 — free-space management, coalescing and segregated lists'
+    url: https://pages.cs.wisc.edu/~remzi/OSTEP/vm-freespace.pdf
+  - label: 'malloc(3) — memory from the heap, and from mmap(2) above a threshold'
+    url: https://man7.org/linux/man-pages/man3/malloc.3.html
+  - label: 'mallopt(3) — M_MMAP_THRESHOLD and M_TRIM_THRESHOLD: what glibc returns, and when'
+    url: https://man7.org/linux/man-pages/man3/mallopt.3.html
+  - label: 'malloc_trim(3) — release free memory from the heap with sbrk or madvise'
+    url: https://man7.org/linux/man-pages/man3/malloc_trim.3.html
+  - label: 'brk(2) — moving the program break to grow and shrink the heap'
+    url: https://man7.org/linux/man-pages/man2/brk.2.html
+---
+
+import HeapCalls from '../../../components/diagrams/HeapCalls.astro';
+import HeapRss from '../../../components/diagrams/HeapRss.astro';
+import SizeClasses from '../../../components/diagrams/SizeClasses.astro';
+import HeapStepper from '../../../components/interactive/HeapStepper';
+
+import heapSource from '../../../../labs/operating-systems-runtime-internals/allocators/heap.c?raw';
+import model from '../../../../labs/operating-systems-runtime-internals/allocators/heap.ts?raw';
+
+## A spike that never goes away
+
+A service handles a burst of requests, building thousands of small objects,
+and frees nearly all of them when the burst ends. Its resident size, the
+number the [resident-memory lesson](/learn/operating-systems-runtime-internals/resident-memory/)
+taught you to read, stays at the peak for hours. Nothing leaked: the program
+freed the objects. The memory stayed with the **allocator**, the library code
+behind `malloc` and `free` that sits between the program and the kernel.
+
+Think of a multi-storey car park that rents whole floors from the city, one
+floor for each size of car. It can hand a floor back only when every space on
+it is empty, so after the evening rush one car left on each floor keeps every
+floor rented. The analogy stops at moving cars: an attendant could park the
+last cars together and return the empty floors, but an allocator cannot move a
+block, because the program holds its address.
+
+## Size classes and free lists
+
+The kernel hands memory out in pages, and the
+[page-faults lesson](/learn/operating-systems-runtime-internals/page-faults/)
+showed that a page costs a frame only once it is written. Programs ask for a
+few bytes at a time, so the allocator carves pages into blocks. The
+[stack-and-heap lesson](/learn/computer-architecture-execution/stack-and-heap/)
+defined the two ways that wastes memory: internal fragmentation, space lost by
+rounding a request up, and external fragmentation, free space split where it
+cannot be used.
+
+OSTEP chapter 17 describes **segregated lists**: keep separate pages for each
+popular size, so that blocks of one size never need splitting or merging. The
+toy allocator here works that way. It rounds a request up to a **size class**,
+a power of two from 16 to 2048 bytes, and carves each class from its own 4 KiB
+pages. A freed block goes on its class's **free list**, and the next request
+of that class takes the newest freed block first. A page goes back to the
+system only when every block on it is free. Requests over 2048 bytes get whole
+pages of their own.
+
+<SizeClasses />
+
+Rounding up trades space for speed: a 65-byte request takes a 128-byte block,
+but finding a block of the right class is a pop from a list, with no search.
+
+Step through ten calls. Before you start, predict how many bytes the
+allocator still holds once the program has freed everything except one 60-byte
+block.
+
+<HeapStepper client:visible />
+
+<details>
+<summary>Check after stepping: the same calls without JavaScript</summary>
+
+<HeapCalls />
+
+E reused the slot B freed, the newest on the 64-byte free list. Freeing D
+emptied its page, so the page went back. The 5000-byte block got pages of its
+own and returned them when freed. At the end the program holds one 60-byte
+block, yet the allocator still holds the whole 4 KiB page it sits on.
+
+</details>
+
+The model is chosen for teaching. Real allocators add per-thread caches,
+several arenas for threads, merging of neighbouring free blocks in general
+heaps, and delays before returning pages, and their classes are finer than
+powers of two.
+
+## What glibc gives back
+
+glibc's `malloc`, the C library's allocator on glibc-based Linux systems such
+as Ubuntu, takes small
+blocks from the **heap**, a region it grows by moving the program break
+(brk(2)), and gives large ones, at or above the **mmap threshold** of 128 KiB
+by default, a mapping of their own. mallopt(3) states the consequence: a
+mapped block "can always be independently released back to the system", but
+"the heap can be trimmed only if memory is freed at the top end".
+`malloc_trim` asks glibc to release free memory from the heap now, with
+`sbrk` or `madvise` (malloc_trim(3)).
+
+`heap.c` runs that on real glibc. It writes 200,000 blocks of 64 bytes, frees
+all but every 64th, calls `malloc_trim(0)`, frees the rest and trims again,
+then writes and frees one 8 MiB block, reading its resident size after each
+step. Predict before opening: which steps lower the resident size?
+
+<details>
+<summary>Check after predicting: the recorded resident size</summary>
+
+<HeapRss />
+
+Freeing 63 of every 64 blocks left the resident size exactly where it was:
+the remaining blocks sit spread across the heap. The trim gave back only some
+of it. Freeing the rest did not lower it at all; only the second trim did. The
+8 MiB block was above the mmap threshold, so freeing it returned its pages at
+once. Every round agreed.
+
+</details>
+
+Why did freeing every block return nothing until the trim? A likely reason,
+not shown by the recording, is that glibc keeps small freed blocks in caches
+that are not merged into free space at the top of the heap until later
+allocator work. The recording comes from glibc 2.39 on a cloud virtual
+machine, not from the owner's WSL2 machine; other versions and allocators
+differ in when they return memory.
+
+<details>
+<summary>Inspect heap.c</summary>
+
+<CodeExample title="heap.c" code={heapSource} language="c" />
+
+</details>
+
+A common mistake is to call a plateau a leak. A leak grows with work done;
+allocator retention stays flat and is reused by the next burst. Fixes for
+retention are different too: fewer long-lived objects mixed with short-lived
+ones, allocator settings, or an explicit trim, not a hunt for missing frees.
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample
+  title="A toy size-class allocator"
+  code={model}
+  verified
+  output={
+    'after 128 allocations of 64 bytes: 2 pages, 8192 bytes held for 8192 live\nafter freeing all but r5 and r70: 2 pages, 8192 bytes held for 128 live\nx (48 bytes) at 0x11fc0, the slot r127 freed last\nbig (10000 bytes) at 0x7f0000000000: 12288 more bytes held, returned when freed\nat the end: 2 pages, 8192 bytes held for 176 live'
+  }
+/>
+
+</details>
+
+The tests check this output exactly, the size classes, address-order carving,
+newest-first reuse, that an emptied page's slots leave the free list, that one
+live block per page keeps every page, that large addresses are never reused,
+that a failed request changes nothing, and the glibc recording's
+relationships: the resident size unchanged after freeing 63 of 64 blocks and
+after freeing the rest, over three quarters of the growth kept until the
+second trim and under a quarter after it, and the 8 MiB block returned within
+5% when freed, in every round. A separate Python implementation written from
+the contract's wording agreed with all ten hidden cases.
+
+## Practice
+
+<LabCard
+  title="01 / Build the allocator"
+  command="pnpm lab operating-systems-runtime-internals/allocators"
+>
+  Implement `solve(ops, limit)` in `starter.ts`: run the calls through the toy
+  allocator and return each address, the live bytes and the bytes held,
+  following the lab's README. Before running the tests, predict the addresses
+  when a program allocates 100 bytes, then 120 bytes, frees the first, and
+  allocates 30 bytes and then 128 bytes.
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+100 and 120 bytes both round up to the 128-byte class: 0x10000 and 0x10080.
+30 bytes is a 32-byte request, a different class, so it gets a new page at
+0x11000. The last 128-byte request takes the newest freed 128-byte slot,
+0x10000. The allocator ends holding two pages, 8192 bytes, for 278 live.
+
+</details>
+
+<LabCard title="02 / Diagnose a plateau">
+  After each nightly batch job, a service's resident size rises by 2 GiB and
+  then stays flat until the next night, when it rises by a few megabytes more. A
+  heap profile shows 50 MiB of live objects. Is this a leak, what explains the
+  rest, and what would you try first?
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+Mostly not a leak. The batch allocates heavily, and a few long-lived objects
+left on many pages keep about 2 GiB resident with the allocator; the next
+night reuses that memory, which is why the plateau barely moves. The few
+megabytes a night may be a small leak worth checking with the profile over
+several nights. To bring the plateau down, keep the batch's long-lived results
+apart from its temporary objects (for example in their own arena or
+allocated after the temporaries are freed), try the allocator's trim or
+release settings, or run the batch in a separate process that exits.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="allocators-retention"
+  question="A program allocates a million 64-byte blocks, then frees every block except one in each 4 KiB page. What happens to its resident size under a size-class allocator like the toy one?"
+  options={[
+    {
+      label:
+        'It stays about the same: every page still holds a live block, so no page can be returned.',
+      correct: true,
+      explanation:
+        'A page goes back only when all its blocks are free. One survivor per page pins every page, so the freed blocks wait on free lists for reuse instead.',
+    },
+    {
+      label:
+        'It drops by about 63/64, because 63 of every 64 blocks were freed.',
+      explanation:
+        'Freed blocks return to the allocator, not to the kernel. The kernel only gets back whole pages, and none of these pages is empty.',
+    },
+    {
+      label:
+        'It drops once the allocator compacts the surviving blocks onto a few pages.',
+      explanation:
+        'malloc cannot move a block: the program holds its address, and nothing could update every copy of it. Compaction needs a runtime that knows where every reference is.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- Allocators carve kernel pages into blocks; a size-class allocator keeps
+  separate pages and a free list for each size.
+- A page goes back to the kernel only when every block on it is free, so a few
+  survivors keep many pages resident.
+- glibc returns large blocks, which it maps on their own, at once, but heap
+  memory only from the top or when trimmed.
+- A plateau after a burst is usually retention, reused by the next burst; a
+  leak keeps growing.

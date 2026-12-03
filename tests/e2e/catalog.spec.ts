@@ -116,24 +116,24 @@ test('global search reaches indexed lessons and restores query on reload', async
   await page.goto('/');
   if (info.project.name === 'desktop') {
     const search = page.getByRole('search');
-    await search.getByRole('searchbox').fill('memory');
+    await search.getByRole('searchbox').fill('arrays');
     await search.getByRole('searchbox').press('Enter');
   } else {
     await page
       .getByRole('link', { name: 'Search library', exact: true })
       .click();
-    await page.getByRole('main').getByRole('searchbox').fill('memory');
+    await page.getByRole('main').getByRole('searchbox').fill('arrays');
   }
-  await expect(page).toHaveURL('/concepts/?q=memory');
+  await expect(page).toHaveURL('/concepts/?q=arrays');
   const search = page.getByRole('main').getByRole('searchbox');
   const arraysResult = page
     .locator('#results')
     .getByRole('link', { name: 'Arrays: Think in indices' });
-  await expect(search).toHaveValue('memory');
-  await expect(page.locator('#search-status')).toContainText('for “memory”');
+  await expect(search).toHaveValue('arrays');
+  await expect(page.locator('#search-status')).toContainText('for “arrays”');
   await expect(arraysResult).toBeVisible();
   await page.reload();
-  await expect(search).toHaveValue('memory');
+  await expect(search).toHaveValue('arrays');
   await expect(arraysResult).toBeVisible();
   // Pagefind also matches an indexed word that begins the query, so an
   // empty search needs a first letter that is never a word on its own: a
@@ -283,7 +283,7 @@ test('a subject with several chapters is grouped on path, subject and lesson pag
     '[data-path-sidebar="engineering-fundamentals"]',
   );
   // Each subject with several chapters gets its label; a chapter appears once
-  // it has a lesson, so Operating Systems shows only its first chapter so far.
+  // it has a lesson, so Operating Systems shows only its drafted chapters.
   await expect(sidebar.locator('.path-subject')).toHaveText([
     subject,
     'Operating Systems & Runtime Internals',
@@ -296,6 +296,7 @@ test('a subject with several chapters is grouped on path, subject and lesson pag
     'Devices and the hardware–software boundary',
     'Performance on real hardware',
     'The kernel boundary and processes',
+    'Memory',
   ]);
 });
 
