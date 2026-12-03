@@ -1,0 +1,66 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import raw from '../../../labs/operating-systems-runtime-internals/event-loop/loop.json?raw';
+// Eight pbkdf2 hashes on libuv's thread pool at two pool sizes, recorded.
+const run = JSON.parse(raw) as {
+  date: string;
+  kernel: string;
+  environment: string | null;
+  runtime: string;
+  cpus: number;
+  pool: { size: number; finishes: number[] }[];
+};
+const max = Math.max(...run.pool.flatMap((p) => p.finishes));
+const pct = (x: number) => `${(x / max) * 100}%`;
+const caption = `loop.mjs: eight pbkdf2 hashes started together in a fresh Node process, with UV_THREADPOOL_SIZE 4 and 8, on ${run.cpus} vCPUs; each tick is one hash's finish time. ${run.runtime}, Linux ${run.kernel}, recorded ${run.date.slice(0, 10)} in ${run.environment ?? 'an unnamed environment'}.`;
+---
+
+<DiagramFrame caption={caption}>
+  <div class="rows">
+    {run.pool.map((p) => (
+      <section>
+        <p class="name">Pool of {p.size} threads</p>
+        <div class="track" aria-hidden="true">
+          {p.finishes.map((t) => (
+            <span class="tick" style={`left: ${pct(t)}`} />
+          ))}
+        </div>
+        <p class="values">
+          {[...p.finishes].sort((a, b) => a - b).join(', ')} ms
+        </p>
+      </section>
+    ))}
+  </div>
+</DiagramFrame>
+<style>
+  .rows {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .name {
+    margin: 0 0 var(--space-1);
+    font-size: var(--text-sm);
+    font-weight: 700;
+  }
+  .track {
+    position: relative;
+    height: 1.25rem;
+    border-radius: var(--radius-sm);
+    background: var(--subtle);
+  }
+  .tick {
+    position: absolute;
+    top: 2px;
+    width: 4px;
+    height: calc(100% - 4px);
+    margin-left: -2px;
+    border-radius: 1px;
+    background: var(--tone-violet);
+  }
+  .values {
+    margin: var(--space-1) 0 0;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+  }
+</style>

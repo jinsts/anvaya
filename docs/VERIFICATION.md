@@ -4762,3 +4762,170 @@ Same command as the previous entry. Results are in the next paragraph.
 Results: zero type errors, warnings or hints; formatting and lint passed;
 1,001 tests passed and 1 skipped in 134 files (the Docker test); 70 pages;
 278 browser tests.
+
+## event-loop lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/event-loop`, the first page of
+Chapter 8, with the draft-lesson skill, on branch
+`claude/focused-thompson-44w0t5-chapter-8`, which starts from Chapter 7's
+branch because that chapter's pull request (jinsts/anvaya#27) has not
+merged. The learner reads the loop's phases (visible), predicts timeout
+against immediate inside an I/O callback and from the main module (model and
+Node behind a disclosure), and predicts whether a bigger thread pool finishes
+CPU-bound work sooner (recording behind a disclosure). The
+concurrency-models lesson now links here; the catalog sidebar test lists the
+new chapter.
+
+Evidence: `loop.mjs` runs three orderings Node documents as fixed, the
+main-module race in fresh processes, and eight `pbkdf2` hashes with
+`UV_THREADPOOL_SIZE` 4 and 8. The runner's parser throws if Node runs a fixed
+ordering differently, so every gate run (quick mode: 3 races, small hashes)
+checks them against real Node, as the proposal asked. Recorded as
+`loop.json` on 2026-12-02 at 17:55 UTC in the cloud container (Node v24.14.0,
+Linux 6.18.44-fc-v1098, KVM, 4 vCPUs), not on the owner's WSL2 machine, after
+the load average fell below 0.5: fixed orders as documented; main-module race
+47 immediate-first and 3 timeout-first of 50; pool of 4 finished at 57–69 ms
+and 114–133 ms, pool of 8 at 88–189 ms. Trial runs gave the same shapes.
+
+Model and tests: `phases.ts` runs timers, poll (blocking only when nothing
+else waits), check and close, with a 1 ms minimum timeout and a loop start
+time. Model tests pass for the expected output, card 01's answer, Node's
+recorded orders against the model, the race going both ways, and the pool's
+two waves and no earlier finish at 8. Nine hidden contract cases pass;
+`pnpm lab operating-systems-runtime-internals/event-loop` fails all nine
+against the starter. A separate Python simulation written from the contract
+agreed with the eight value checks and three refusals.
+
+Sources opened on 2026-12-02 before citing: Node.js's event-loop guide (its
+`/en/learn/` address redirects), libuv's design overview, and Node.js's
+command-line options (UV_THREADPOOL_SIZE, its default and the APIs that use
+the pool). No problem in the registered bank applies; none is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 1,014 tests passed and 1 skipped in 136
+files (the Docker test); 71 pages; 282 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/event-loop`: no flags.
+
+Visual review: `pnpm shots` captured the phases figure at 1280 and 390 px in
+both themes and the page at 390 px without JavaScript; a scratch script
+captured the ordering and pool figures. No overflow; nothing needed changing.
+
+For the owner: the museum-guard analogy; the model leaves out the pending and
+idle phases and the pool's limit; the main-module race's split depends on the
+machine.
+
+## microtasks lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/microtasks`, Chapter 8's second
+page, with the draft-lesson skill. The learner sees what the example's main
+body leaves in each queue (visible), predicts its order as CommonJS and as an
+ES module (behind a disclosure), and learns how the nextTick and promise
+queues alternate and can starve the loop. The event-loop lesson now links
+here.
+
+Evidence: as the proposal planned, the hidden cases are checked against real
+Node in the gate rather than recorded. `cases.ts` holds the nine ordering
+cases; `node.test.ts` renders each with `toJavaScript`, runs it as `.cjs` or
+`.mjs` under the gate's Node (v24.14.0 here) and checks the printed order, as
+it does for the card's program and the example (`example.cjs`, shown on the
+page, is checked to equal the rendered example). A first trial compared the
+model with real Node on ten programs in both module types: all matched.
+
+Model and tests: `queues.ts` runs the main body, empties nextTick then
+promise queues until both are empty (promises first once after an ES module's
+body), then runs immediates in order with the same emptying after each.
+Model tests pass for the expected output, card 01's answer (also run in real
+Node) and the rendering. Ten hidden contract cases pass (nine orders and the
+refusals); `pnpm lab operating-systems-runtime-internals/microtasks` fails all
+ten against the starter. The real-Node runs are the independent cross-check.
+
+Sources opened on 2026-12-02 before citing: Node.js's `process` API page
+(nextTick, queueMicrotask and the CommonJS and ES module difference) and the
+event-loop guide. The proposal also named ECMA-262's job queues; tc39.es was
+refused by this environment's network policy, so it is not cited. No problem
+in the registered bank applies; none is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 1,038 tests passed and 1 skipped in 139
+files (the Docker test); 72 pages; 286 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/microtasks`: no flags, after the contract
+titles were written out literally (the report counts them; a loop had hidden
+them).
+
+Visual review: `pnpm shots` captured the queue snapshot at 1280 and 390 px in
+both themes and the page at 390 px without JavaScript; a scratch script
+captured the order figure. No overflow.
+
+For the owner: the editor's sticky-notes analogy; await's extra steps and
+rejections are left out of the model; ECMA-262 is not cited because it could
+not be opened here.
+
+## blocking-the-loop lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/blocking-the-loop`, Chapter 8's
+last page, with the draft-lesson skill. The learner reads what an event-loop
+delay monitor records (the model's samples visible), predicts the
+percentiles and collector activity of three recorded runs (behind a
+disclosure), and learns to offload CPU work. The event-loop lesson now links
+here. Chapter 8's path section has no planned topics left.
+
+Evidence: `blocking.mjs` measures `monitorEventLoopDelay` (10 ms resolution)
+for two seconds idle, with 30 ms of CPU work and short-lived allocations
+every 100 ms on the main thread, and with the same work on a worker, under
+`node --trace-gc`; it prints a marker as each phase starts so the parser
+attributes collections to phases and threads. Recorded as `blocking.json` on
+2026-12-02 at 18:18 UTC in the cloud container (Node v24.14.0, Linux
+6.18.44-fc-v1098, KVM, 4 vCPUs), not on the owner's WSL2 machine, after the
+load average fell below 0.5: idle p99 10.5 ms; inline p50 10.2, p99 39.5,
+max 40.5 ms, 148 main-thread collections (longest 3.98 ms); worker p99 10.9
+ms, 0 main-thread and 119 worker collections. Two trial runs gave the same
+picture.
+
+Model and tests: `delay.ts` is the monitor's timer, set again from when it
+fires, with nearest-rank percentiles; it predicts 40 ms for the inline run's
+p99 and maximum. Model tests pass for the expected output, card 01's answer
+and the recording's relationships the lesson states. Nine hidden contract
+cases pass; `pnpm lab operating-systems-runtime-internals/blocking-the-loop`
+fails all nine against the starter. A separate Python simulation in 1 ms
+steps, written from the contract, agreed with the eight value cases and three
+refusals. My first hand answer for card 01 was wrong (nine samples instead of
+ten); the model test caught it.
+
+Sources opened on 2026-12-02 before citing: Node.js's `perf_hooks` and
+`worker_threads` pages, the "Don't Block the Event Loop" guide, and the V8
+blog's "Trash talk". "Each worker has its own heap" was removed while
+drafting because no opened page states it; the page says what the recording
+showed instead. No problem in the registered bank applies; none is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 1,051 tests passed and 1 skipped in 141
+files (the Docker test); 73 pages; 290 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/blocking-the-loop`: no flags.
+
+Visual review: `pnpm shots` captured the model's samples at 1280 and 390 px
+in both themes and the page at 390 px without JavaScript; a scratch script
+captured the recording table. No overflow. The analogy was changed before
+committing because the SIMD lesson uses a cashier.
+
+For the owner: the level-crossing analogy; the monitor model leaves out timer
+jitter and histogram rounding; the GC attribution to threads relies on V8's
+isolate addresses in `--trace-gc` lines.
+
+## Chapter 8 audit — 2026-12-02
+
+Audits Chapter 8 of Operating Systems & Runtime Internals (`os-nodejs`) at
+bcd5a03 with the audit-subject skill and records the result in
+`docs/reviews/operating-systems-runtime-internals-chapter-8-audit-2026-12-02.md`;
+adds the chapter's entry to `IMPLEMENTATION.md`. No lesson changes; the
+overview's Node.js experiment is the one the blocking-the-loop page runs.
+
+Inventory: three lessons, 75 minutes, 28 hidden contract cases, no flags.
+Scores: P0 0, P1 0, P2 0, P3 4 (a simplified phase model, ECMA-262 not
+cited, stand-in scripts instead of `work`, collections attributed to threads
+by isolate).
+
+Same command as the previous entry. Results are in the next paragraph.
+
+Results: zero type errors, warnings or hints; formatting and lint passed;
+1,051 tests passed and 1 skipped in 141 files (the Docker test); 73 pages;
+290 browser tests.

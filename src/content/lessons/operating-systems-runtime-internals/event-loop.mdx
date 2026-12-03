@@ -1,0 +1,261 @@
+---
+title: The libuv event loop and its thread pool
+shortTitle: Node's event loop
+summary: Follow Node's event loop through its timers, poll, check and close phases, predict which of two callbacks runs first and when the answer is not fixed, and see libuv's thread pool finish file and crypto work in waves, with orderings checked against real Node on every gate run.
+subject: operating-systems-runtime-internals
+path: engineering-fundamentals
+difficulty: intermediate
+estimatedMinutes: 25
+learningObjectives:
+  - Name the event loop's phases in order and say which callbacks each runs
+  - Predict the order of timers, immediates, I/O and close callbacks, and say when Node does not fix it
+  - Explain what runs on libuv's thread pool, and what its size limits
+prerequisites:
+  - operating-systems-runtime-internals/concurrency-models
+  - operating-systems-runtime-internals/epoll
+tags: [runtime, concurrency, io]
+skills: [debugging, trade-off-analysis]
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: Walk through the phases of Node's event loop.
+    answer: >-
+      Each iteration runs timers whose time has come, then pending I/O
+      callbacks deferred from the last iteration, then the poll phase, which
+      runs ready I/O callbacks and may block waiting for more, then check,
+      which runs setImmediate callbacks, then close callbacks. The loop
+      repeats while anything is scheduled. process.nextTick and promise
+      callbacks are not a phase: they run after each callback, before the
+      loop moves on.
+  - prompt: Does setTimeout(fn, 0) run before setImmediate(fn)?
+    answer: >-
+      It depends where they are set. From the main module the order is not
+      fixed: it depends on whether a millisecond has passed when the loop
+      first reaches the timers phase, so it varies with how busy the process
+      is. Inside an I/O callback, the immediate always runs first, because
+      check comes right after poll and the timers phase comes only in the
+      next iteration.
+    followUps:
+      - Why would code that depends on that order be fragile?
+  - prompt: What runs on libuv's thread pool, and when does its size matter?
+    answer: >-
+      Work with no non-blocking system interface: file-system operations,
+      `dns.lookup`, and asynchronous crypto and zlib calls such as pbkdf2;
+      network sockets use the event loop's own polling instead. The pool has a fixed number of threads, so more
+      concurrent operations than threads queue. A service doing many file or
+      crypto operations at once can be limited by the pool, which
+      UV_THREADPOOL_SIZE raises, up to what the cores can run.
+sources:
+  - label: 'Node.js: The Node.js Event Loop — phases, and timeout against immediate'
+    url: https://nodejs.org/en/learn/asynchronous-work/event-loop-timers-and-nexttick
+  - label: 'libuv: Design overview — the stages of a loop iteration, and the thread pool for file I/O and DNS'
+    url: https://docs.libuv.org/en/v1.x/design.html
+  - label: 'Node.js command-line options — UV_THREADPOOL_SIZE, its default of 4, and the APIs that use the pool'
+    url: https://nodejs.org/api/cli.html
+---
+
+import LoopPhases from '../../../components/diagrams/LoopPhases.astro';
+import LoopRuns from '../../../components/diagrams/LoopRuns.astro';
+import PoolWaves from '../../../components/diagrams/PoolWaves.astro';
+
+import loopSource from '../../../../labs/operating-systems-runtime-internals/event-loop/loop.mjs?raw';
+import model from '../../../../labs/operating-systems-runtime-internals/event-loop/phases.ts?raw';
+
+## One thread, many callbacks
+
+`work`'s Node.js version runs every request's JavaScript on one thread. The
+[concurrency-models lesson](/learn/operating-systems-runtime-internals/concurrency-models/)
+treated that thread as one core that waits for nothing; the
+[epoll lesson](/learn/operating-systems-runtime-internals/epoll/) showed how
+it learns which sockets are ready. In between sits libuv's loop, which
+decides which callback runs next, and a small pool of threads for the work
+the loop cannot wait on without blocking.
+
+Think of a museum guard on a fixed round: the entrance clock first, then the
+mailroom, then the visitors' desk, then the cloakroom at closing, then back
+to the clock. Whatever is waiting at a station when the guard arrives is
+handled there; anything that turns up just after has to wait for the next
+round. The analogy stops at the mailroom: the guard waits there only if no
+other station has anything to do.
+
+## Phases
+
+The Node.js guide lists the loop's phases: timers ("callbacks scheduled by
+setTimeout()"), pending callbacks, poll ("retrieve new I/O events; execute
+I/O related callbacks"), check ("setImmediate() callbacks are invoked
+here") and close callbacks. libuv's design notes give the details: the loop
+blocks for I/O only as long as the closest timer allows, and not at all if
+something else is waiting (libuv: Design overview).
+
+<LoopPhases />
+
+`process.nextTick` and promise callbacks are not a phase: they run between
+callbacks, as the
+[microtasks lesson](/learn/operating-systems-runtime-internals/microtasks/)
+shows.
+
+## Timeout or immediate?
+
+A `readFile` callback sets a timeout of 0 and an immediate; separately, the
+main module sets the same two. Predict before opening: which runs first in
+each case, and is the answer fixed?
+
+<details>
+<summary>Check after predicting: the model's runs, and Node's</summary>
+
+<LoopRuns />
+
+Inside the I/O callback the immediate always runs first: the callback runs in
+poll, check comes next, and timers only in the next iteration. "If you move
+the two calls within an I/O cycle, the immediate callback is always executed
+first" (Node.js: The Node.js Event Loop). From the main module, the order
+"is non-deterministic, as it is bound by the performance of the process": a
+timeout of 0 counts as 1 ms, so it runs first only if a millisecond has
+passed when the loop first reaches timers. The model makes that explicit with
+the loop's start time; in 50 fresh processes here, Node ran the immediate
+first 47 times.
+
+</details>
+
+`loop.mjs` runs these orderings in real Node. The shared native runner's
+parser fails if Node ever runs one of the documented-fixed orderings
+differently, so every gate run checks them against the Node it runs on.
+
+<details>
+<summary>Inspect loop.mjs</summary>
+
+<CodeExample title="loop.mjs" code={loopSource} language="js" />
+
+</details>
+
+## The thread pool
+
+"libuv uses a thread pool to make asynchronous file I/O operations
+possible, but network I/O is always performed in a single thread" (libuv:
+Design overview). Node lists what uses the pool: all `fs` APIs except the
+watchers and the synchronous ones, asynchronous crypto such as `pbkdf2`,
+`dns.lookup()` and `zlib`; because the pool has a fixed size, a slow one of
+these degrades the others. `UV_THREADPOOL_SIZE` sets its size, 4 by default
+(Node.js command-line options).
+
+`loop.mjs` starts eight `pbkdf2` hashes at once with pools of 4 and 8
+threads on this machine's 4 vCPUs. Predict: does a pool of 8 finish sooner?
+
+<details>
+<summary>Check after predicting: the recorded waves</summary>
+
+<PoolWaves />
+
+With 4 threads, four hashes finished at about 60 ms and four more at about
+125: two waves, as the concurrency-models lesson's thread pool predicts. With
+8 threads, no hash finished in the first 80 ms, and the last finished no
+sooner: eight CPU-bound threads shared four cores. A bigger pool helps work
+that waits, such as slow file systems; for CPU-bound work it only spreads the
+same cores thinner. The recording ran in the cloud container, not on the
+owner's WSL2 machine; only these comparisons are claimed.
+
+</details>
+
+A common mistake is to rely on the main-module order of a timeout and an
+immediate, which passes in tests and fails under load. Another is to assume
+that "asynchronous" file or crypto calls are free: they queue for a pool of a
+few threads, and a burst of them delays every other file read in the
+process.
+A long synchronous callback stalls every phase; the
+[blocking-the-loop lesson](/learn/operating-systems-runtime-internals/blocking-the-loop/)
+measures by how much.
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample
+  title="Callbacks run phase by phase"
+  code={model}
+  verified
+  output={
+    'inside I/O: read done (poll, 2 ms), immediate (check, 2 ms), timeout (timers, 3 ms)\nmain, loop starts at 0 ms: immediate (check, 0 ms), timeout (timers, 1 ms)\nmain, loop starts at 1 ms: timeout (timers, 1 ms), immediate (check, 1 ms)'
+  }
+/>
+
+</details>
+
+The tests check this output exactly, card 01's answer, that Node's recorded
+orders for the I/O and nested-immediate programs are the model's, that the
+main-module race went both ways in 50 runs, and that the pool of 4 finished in
+two waves while the pool of 8 finished nothing sooner overall. A separate
+Python implementation written from the contract agreed with all nine hidden
+cases.
+
+## Practice
+
+<LabCard
+  title="01 / Order the callbacks"
+  command="pnpm lab operating-systems-runtime-internals/event-loop"
+>
+  Implement `solve(program, startup)` in `starter.ts`: return the callbacks in
+  the order they run, with phases and times, following the lab's README. Before
+  running the tests, predict for a main module that sets a 5 ms timeout `t`, a
+  read `read` ready after 2 ms that sets an immediate `i` and a timeout of 0
+  `u`, and a close callback `c`.
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+`c` at 0 ms (nothing else is waiting in the first iteration, so the loop
+reaches close), `read` at 2 in poll, `i` at 2 in check, `u` at 3 in the next
+iteration's timers, `t` at 5.
+
+</details>
+
+<LabCard title="02 / Slow file reads">
+  A Node service reads a small template file on every request, and logs show
+  some reads taking 300 ms while the disk is idle. The same process also hashes
+  passwords with `pbkdf2` at login. What is the likely link, and what would you
+  change?
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+Both use libuv's thread pool. A burst of logins fills its threads with
+hashing, and template reads queue behind them. Cache the templates in memory
+so no read is needed per request, and size the pool for the hashing, or move
+hashing to a worker or another service so it cannot starve file I/O.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="event-loop-immediate"
+  question="Inside an fs.readFile callback, code calls setTimeout(a, 0) and then setImmediate(b). Which runs first?"
+  options={[
+    {
+      label: 'b, always: check follows poll in the same iteration.',
+      correct: true,
+      explanation:
+        'The callback runs in the poll phase; check comes next, and timers only in the next iteration.',
+    },
+    {
+      label: 'a, because it was set first.',
+      explanation:
+        'Order of setting matters only within one queue. These go to different phases.',
+    },
+    {
+      label: 'Either; it depends on timing.',
+      explanation:
+        'That is the main-module case. Inside an I/O callback the order is fixed.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- Each iteration: timers, poll (I/O, may block), check (setImmediate),
+  close.
+- Inside an I/O callback, an immediate beats a timeout of 0; from the main
+  module the order is not fixed.
+- File-system work, DNS lookups and some crypto run on libuv's thread pool,
+  four threads unless set otherwise.
+- A bigger pool helps work that waits, not CPU-bound work on few cores.

@@ -1,0 +1,95 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import raw from '../../../labs/operating-systems-runtime-internals/blocking-the-loop/blocking.json?raw';
+import {
+  inlineBlocks,
+  monitor,
+} from '../../../labs/operating-systems-runtime-internals/blocking-the-loop/delay';
+// blocking.mjs's three phases beside the tested model's prediction.
+const run = JSON.parse(raw) as {
+  date: string;
+  kernel: string;
+  environment: string | null;
+  runtime: string;
+  phases: {
+    phase: string;
+    p50Ms: number;
+    p99Ms: number;
+    maxMs: number;
+    mainCollections: number;
+    workerCollections: number;
+    longestMainPauseMs: number;
+  }[];
+};
+const model = {
+  idle: monitor(10, 2000, []),
+  inline: monitor(10, 2000, inlineBlocks()),
+  worker: monitor(10, 2000, []),
+} as Record<string, ReturnType<typeof monitor>>;
+const labels: Record<string, string> = {
+  idle: 'Idle',
+  inline: '30 ms work on the main thread',
+  worker: 'Same work on a worker',
+};
+const caption = `node --trace-gc blocking.mjs: two seconds per phase, monitorEventLoopDelay at 10 ms resolution, so every sample includes 10 ms. Model columns are the tested model's prediction; collections are --trace-gc lines per thread. ${run.runtime}, Linux ${run.kernel}, recorded ${run.date.slice(0, 10)} in ${run.environment ?? 'an unnamed environment'}.`;
+---
+
+<DiagramFrame caption={caption}>
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">Phase</th>
+        <th scope="col">p99 (ms)</th>
+        <th scope="col">Max (ms)</th>
+        <th scope="col">Model max</th>
+        <th scope="col">GCs main / worker</th>
+      </tr>
+    </thead>
+    <tbody>
+      {run.phases.map((p) => (
+        <tr>
+          <th scope="row">{labels[p.phase] ?? p.phase}</th>
+          <td>{p.p99Ms}</td>
+          <td>{p.maxMs}</td>
+          <td>{model[p.phase]?.max}</td>
+          <td>
+            {p.mainCollections} / {p.workerCollections}
+          </td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</DiagramFrame>
+<style>
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--text-sm);
+  }
+  th,
+  td {
+    padding: var(--space-1) var(--space-2);
+    border-bottom: 1px solid var(--border);
+    text-align: right;
+  }
+  th:first-child {
+    text-align: left;
+  }
+  td {
+    font-family: var(--font-mono);
+    white-space: nowrap;
+  }
+  thead th {
+    color: var(--muted);
+    font-size: var(--text-xs);
+  }
+  @media (max-width: 30rem) {
+    table {
+      font-size: var(--text-xs);
+    }
+    th,
+    td {
+      padding: var(--space-1);
+    }
+  }
+</style>
