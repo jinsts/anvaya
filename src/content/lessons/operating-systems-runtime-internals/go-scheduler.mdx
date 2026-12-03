@@ -162,7 +162,9 @@ Ps halved that and four Ps cut it to about a quarter, as many Ps as there are
 cores here. With one P and a goroutine in the system call, the four still
 finished in about four units, well before the call returned: the P had passed
 to another thread, which is why the process had several OS threads with
-`GOMAXPROCS` set to 1. The recording ran in the cloud container, not on the
+`GOMAXPROCS` set to 1. The count, from `/proc/self/status`, is every thread
+in the process, so it includes threads the runtime keeps for itself, not
+only the two that held the P. The recording ran in the cloud container, not on the
 owner's WSL2 machine; only these relationships are claimed.
 
 </details>

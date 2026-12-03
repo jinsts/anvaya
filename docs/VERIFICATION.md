@@ -5408,3 +5408,27 @@ For the owner: the parcel-delivery analogy; the 70% CPU target and the four
 choosing questions are judgment; the model leaves out memory per thread,
 GC, pinning and bursts; card 02's service is hypothetical; the Python
 paragraph needs a registered, openable source.
+
+## Chapter 10 audit — 2026-12-03
+
+Audits Chapter 10 of Operating Systems & Runtime Internals (`os-go-runtime`)
+at 8353ae6 with the audit-subject skill and records the result in
+`docs/reviews/operating-systems-runtime-internals-chapter-10-audit-2026-12-03.md`;
+adds the chapter's entry to `IMPLEMENTATION.md` and checks off the `work`
+service item, now that `work.go` exists.
+
+Inventory: four lessons, 110 minutes, 36 hidden contract cases, no flags.
+Scores: P0 0, P1 1 found and fixed, P2 0, P3 4 (Python free-threading
+omitted, the new `go` kind to review, small runs and runtime threads in the
+count, recordings across two container boots).
+
+The fix: the capstone's hook reused the parcel-delivery analogy of the
+architecture I/O mechanisms lesson, which the previous entry listed for the
+owner. It is now a taxi firm's rota; a search of every lesson found no other
+taxi analogy.
+
+While checking the audit's claims against the pages, the scheduler page did
+not say what its recorded thread count covers; it now says the count comes
+from `/proc/self/status` and includes every thread in the process.
+
+Checks: `pnpm verify` with the toolchain environment. Results: 0 type errors, warnings or hints; formatting and lint passed; 1,164 tests passed and 1 skipped (the Docker test) in 158 files; 81 static pages built and validated; 324 browser tests passed. The two prose edits change no figure, so I did not re-run `pnpm shots`.

@@ -188,7 +188,7 @@ Owner request, from the approved
 - [x] Chapter 7, "Runtime models", drafted (see below).
 - [x] Chapter 8, "Node.js and V8", drafted (see below).
 - [x] Chapter 9, "The JVM", drafted (see below).
-- [ ] Chapter 10.
+- [x] Chapter 10, "Go and choosing a runtime", drafted (see below).
 
 ## Operating Systems & Runtime Internals, Chapter 2 — 2026-12-02
 
@@ -304,7 +304,7 @@ Chapter 7's branch while its pull request is open.
 - [x] Chapter audit:
       [docs/reviews](docs/reviews/operating-systems-runtime-internals-chapter-8-audit-2026-12-02.md),
       P0 0, P1 0, P2 0, P3 4.
-- [ ] Build the `work` service (Node, Java, Go) before the comparison lesson.
+- [x] Build the `work` service (Node, Java, Go) before the comparison lesson.
 - [ ] Owner review of the three drafts.
 
 ## Operating Systems & Runtime Internals, Chapter 9 — 2026-12-03
@@ -322,3 +322,23 @@ Chapter 8's branch while its pull request is open.
       [docs/reviews](docs/reviews/operating-systems-runtime-internals-chapter-9-audit-2026-12-03.md),
       P0 0, P1 0, P2 0, P3 4.
 - [ ] Owner review of the four drafts and of the `java` measurement kind.
+
+## Operating Systems & Runtime Internals, Chapter 10 — 2026-12-03
+
+Owner request, from the approved
+[proposal](docs/proposals/operating-systems-runtime-internals.md). Built on
+Chapter 9's branch while its pull request is open.
+
+- [x] Chapter 10, "Go and choosing a runtime": the G-M-P scheduler, the Go
+      collector's heap target with `GOGC` and `GOMEMLIMIT`, the memory model
+      and race detector, and the capstone comparison drafted, one lesson per
+      commit; recordings through a new `go` measurement kind, a drift-checked
+      escape-analysis listing, and `work.go`, the `work` service's Go version,
+      which completes it in all three runtimes.
+- [x] Chapter audit:
+      [docs/reviews](docs/reviews/operating-systems-runtime-internals-chapter-10-audit-2026-12-03.md),
+      P0 0, P1 0 after one fix, P2 0, P3 4.
+- [ ] Owner review of the four drafts, the `go` measurement kind and the Go
+      environment variables the runner now removes.
+- [ ] A registered Python source for free-threading (docs.python.org was
+      unreachable from the cloud container), if the capstone should cover it.
