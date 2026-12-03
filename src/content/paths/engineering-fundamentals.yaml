@@ -198,8 +198,9 @@ sections:
     title: Go and choosing a runtime
     subject: operating-systems-runtime-internals
     # go-scheduler, go-gc, go-concurrency, choosing-a-runtime
+    lessons:
+      - operating-systems-runtime-internals/go-scheduler
     planned:
-      - Goroutines and the G-M-P scheduler
       - "Go's garbage collector, GOGC and GOMEMLIMIT"
       - Channels, the memory model and data races
       - Choosing a runtime and sizing pools

@@ -5163,3 +5163,68 @@ Results are in the next paragraph.
 Results: zero type errors, warnings or hints; formatting and lint passed;
 1,107 tests passed and 1 skipped in 149 files (the Docker test); 77 pages;
 306 browser tests.
+
+## go-scheduler lesson — 2026-12-03
+
+Drafts `operating-systems-runtime-internals/go-scheduler`, Chapter 10's first
+page, with the draft-lesson skill, on a new branch built on Chapter 9's. The
+learner reads G, M and P from the runtime's design comment, sees eight
+goroutines queued on one P (visible figure), predicts which P runs the last
+one and steps the model in a keyboard-operable stepper (an island; the same
+events are listed behind "Check after stepping" for readers without
+JavaScript), then predicts a recording of `GOMAXPROCS` scaling and a
+system-call handoff. The concurrency-models and cgroups-cpu lessons now link
+here.
+
+Platform change: the shared runner gains a `go` measurement kind, like the
+`node` and `java` kinds: `go build` with optional build flags, a run with
+extra environment, allowed exit statuses, and the parser receiving standard
+output, standard error (where the Go runtime traces) and the files written. A
+unit test builds and runs a real Go program through it.
+
+Evidence: `sched.go` times one fixed unit of CPU work (30,000,000 xorshift
+steps; a first version spun for a fixed time, which hid sharing a P); eight
+units on `GOMAXPROCS` 1, 2 and 4; and, with `GOMAXPROCS` 1, four units beside a
+goroutine in a 300 ms `nanosleep` system call, reading `Threads:` from
+`/proc/self/status` during the call. Recorded as `sched.json` on 2026-12-03 at
+04:14 UTC in the cloud container (go1.26.8, Linux 6.18.44-fc-v1157, KVM, 4
+vCPUs), not on the owner's WSL2 machine, after the load average fell below
+0.5: one unit 47 ms; eight units 376, 194 and 108 ms; with the blocked call,
+the work finished at 196 ms, the call at 300 ms, and the process had 5 OS
+threads.
+
+Model and tests: `gmp.ts` runs goroutines on Ps with local queues; idle Ps,
+in index order, steal half (rounded up) of the longest other queue from its
+front. Model tests pass for the expected output, card 01's answer and the
+recording's relationships the lesson states. Nine hidden contract cases pass;
+`pnpm lab operating-systems-runtime-internals/go-scheduler` fails all nine
+against the starter. A separate Python implementation written from the
+contract agreed with the seven value cases and five refusals. The stepper has
+a unit test (a steal and scoring the prediction) and a browser test that
+predicts and steps with the keyboard.
+
+Sources opened on 2026-12-03 before citing: `runtime/proc.go` (the design
+comment, `runqsteal`, `handoffp`, `sysmon`), the `runtime` package
+documentation (GOMAXPROCS, threads in system calls, the cgroup-based default
+and its language-version note) and Effective Go. No problem in the
+registered bank applies; none is linked.
+
+Checks: `pnpm verify` with the toolchain environment (ANVAYA_CC,
+ANVAYA_BINUTILS, ANVAYA_STRACE, ANVAYA_JAVA_HOME, ANVAYA_GO): zero type
+errors, formatting and lint passed, 1,123 tests passed and 1 skipped in 152
+files (the Docker test), 78 pages, 312 browser tests. Run again after the
+visual fixes below: the same counts, all passing. `pnpm subject:report
+operating-systems-runtime-internals#os-go-runtime`: no flags.
+
+Visual review: `pnpm shots` captured the starting figure and the stepper at
+1280 and 390 px in both themes and the page at 390 px without JavaScript; a
+scratch script captured both disclosures. No overflow. The first captures
+showed the prose list rules indenting and staggering the queue boxes; the
+stepper's and the figure's lists now reset them. A heading said "a hundred
+thousand" goroutines where the text says tens of thousands; it now agrees.
+
+For the owner: the orchard analogy; the model leaves out the global queue,
+the network poller, preemption, spinning threads and system calls (the
+recording shows the handoff instead); the thread count of 5 includes threads
+the runtime starts for itself, so only "at least two" is claimed; the
+`go` runner kind changes a platform file.

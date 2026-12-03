@@ -1,0 +1,61 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import raw from '../../../labs/operating-systems-runtime-internals/go-scheduler/sched.json?raw';
+// sched.go's runs: fixed work on 1, 2 and 4 Ps, and the system-call handoff.
+const run = JSON.parse(raw) as {
+  date: string;
+  kernel: string;
+  environment: string | null;
+  runtime: string;
+  oneWorkMs: number;
+  eightWorksMs: { procs: number; ms: number }[];
+  handoff: { workDoneMs: number; callDoneMs: number; threads: number };
+};
+const caption = `sched.go: one unit of CPU work took ${run.oneWorkMs} ms alone. ${run.runtime}, Linux ${run.kernel}, recorded ${run.date.slice(0, 10)} in ${run.environment ?? 'an unnamed environment'}.`;
+---
+
+<DiagramFrame caption={caption}>
+  <table>
+    <tbody>
+      {run.eightWorksMs.map((r) => (
+        <tr>
+          <th scope="row">8 units of work, GOMAXPROCS={r.procs}</th>
+          <td>{r.ms} ms</td>
+        </tr>
+      ))}
+      <tr>
+        <th scope="row">
+          GOMAXPROCS=1: 4 units of work, beside a 300 ms blocking call
+        </th>
+        <td>{run.handoff.workDoneMs} ms</td>
+      </tr>
+      <tr>
+        <th scope="row">… the blocking call returned at</th>
+        <td>{run.handoff.callDoneMs} ms</td>
+      </tr>
+      <tr>
+        <th scope="row">… OS threads during the call</th>
+        <td>{run.handoff.threads}</td>
+      </tr>
+    </tbody>
+  </table>
+</DiagramFrame>
+<style>
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--text-sm);
+  }
+  th,
+  td {
+    padding: var(--space-1) var(--space-2);
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    font-weight: 400;
+  }
+  td {
+    font-family: var(--font-mono);
+    text-align: right;
+    white-space: nowrap;
+  }
+</style>

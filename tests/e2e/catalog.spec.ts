@@ -304,6 +304,7 @@ test('a subject with several chapters is grouped on path, subject and lesson pag
     'Runtime models',
     'Node.js and V8',
     'The JVM',
+    'Go and choosing a runtime',
   ]);
 });
 

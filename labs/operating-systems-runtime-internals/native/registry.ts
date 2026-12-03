@@ -926,6 +926,31 @@ function threadsRecords({
   };
 }
 
+/** sched.go's "<case>,<what>,<value>" lines as numbers. */
+function schedRecords(stdout: string) {
+  const lines = stdout
+    .trim()
+    .split('\n')
+    .map((l) => l.split(','));
+  const of = (name: string, what: string) => {
+    const v = lines.find((l) => l[0] === name && l[1] === what)?.[2];
+    if (v === undefined) throw new Error(`sched.go printed no ${name} ${what}`);
+    return Number(v);
+  };
+  return {
+    oneWorkMs: of('single', 'one work ms'),
+    eightWorksMs: [1, 2, 4].map((procs) => ({
+      procs,
+      ms: of('cpu', String(procs)),
+    })),
+    handoff: {
+      workDoneMs: of('handoff', 'work done ms'),
+      callDoneMs: of('handoff', 'system call done ms'),
+      threads: of('handoff', 'os threads during the call'),
+    },
+  };
+}
+
 export const MEASUREMENTS: Measurement[] = [
   // system-calls: serve's whole run, with strace's own summary of it.
   {
@@ -1277,6 +1302,14 @@ export const MEASUREMENTS: Measurement[] = [
     options: ['-Djdk.virtualThreadScheduler.parallelism=2'],
     file: 'jvm-threads/threads.json',
     parse: (recording) => threadsRecords(recording),
+  },
+  // go-scheduler: fixed CPU work on 1, 2 and 4 Ps, and a blocking system
+  // call handing off the only P.
+  {
+    kind: 'go',
+    source: 'go-scheduler/sched.go',
+    file: 'go-scheduler/sched.json',
+    parse: ({ stdout }) => schedRecords(stdout),
   },
 ];
 
