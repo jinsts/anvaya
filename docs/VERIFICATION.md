@@ -5143,3 +5143,23 @@ captured the recording. No overflow.
 For the owner: the ferry analogy; the model leaves out the scheduler's
 compensating carriers and time slicing; card 02's JDBC service is
 hypothetical.
+
+## Chapter 9 audit — 2026-12-03
+
+Audits Chapter 9 of Operating Systems & Runtime Internals (`os-jvm`) at
+e61cfaf with the audit-subject skill and records the result in
+`docs/reviews/operating-systems-runtime-internals-chapter-9-audit-2026-12-03.md`;
+adds the chapter's entry to `IMPLEMENTATION.md`. No lesson changes; the
+overview's G1-against-ZGC experiment is the one the ZGC page runs.
+
+Inventory: four lessons, 110 minutes, 36 hidden contract cases, no flags.
+Scores: P0 0, P1 0, P2 0, P3 4 (unexplained steps in the JIT run, the ZGC
+guide page not cited, small heaps, the new `java` kind to review).
+
+Same command as the previous entry, after this session's container was
+restarted (kernel 6.18.44-fc-v1157; the toolchains in /tmp were intact).
+Results are in the next paragraph.
+
+Results: zero type errors, warnings or hints; formatting and lint passed;
+1,107 tests passed and 1 skipped in 149 files (the Docker test); 77 pages;
+306 browser tests.
