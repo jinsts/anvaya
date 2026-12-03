@@ -104,7 +104,10 @@ segments), but each thread has its own stack" (pthreads(7)). They also share
 the process's open file descriptors and its process ID, while each has its own
 thread ID. A child made by `fork` gets the reverse arrangement:
 its own process ID, and copies of the memory and the descriptor table that
-start identical and then go their own ways (fork(2)). Shared memory is what
+start identical and then go their own ways (fork(2)), although each copied
+descriptor still shares its open file, offset included, with the parent's, as
+the [file-descriptors lesson](/learn/operating-systems-runtime-internals/file-descriptors/)
+shows. Shared memory is what
 makes threads cheap to coordinate and what lets them race; the
 [race-conditions lesson](/learn/operating-systems-runtime-internals/race-conditions/)
 starts the concurrency chapter there.

@@ -1,0 +1,268 @@
+---
+title: File descriptors and the open-file table
+shortTitle: File descriptors
+summary: Follow descriptors to the open-file descriptions they share through dup, fork and exec, predict the offsets two processes see, and diagnose a descriptor leak that ends in "Too many open files".
+subject: operating-systems-runtime-internals
+path: engineering-fundamentals
+difficulty: foundation
+estimatedMinutes: 20
+learningObjectives:
+  - Trace descriptor tables and open-file descriptions through open, dup, fork, exec and close, and predict the offsets each descriptor sees
+  - Explain close-on-exec and why a service should set it on descriptors a child must not inherit
+  - Diagnose a descriptor leak from /proc/<pid>/fd and the EMFILE error, and say why raising the limit is not the fix
+prerequisites:
+  - operating-systems-runtime-internals/processes
+tags: [io, kernel, debugging]
+skills: [debugging, implementation]
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: What is a file descriptor, and what does it point to?
+    answer: >-
+      A file descriptor is a small integer, an index into the calling
+      process's descriptor table. Each entry points to an open-file
+      description, the kernel's record of one open: the file, the current
+      offset and the status flags. Each `open` creates a new description; `dup`
+      and `fork` create more descriptors pointing at the same one, so those
+      share the offset. Sockets and pipes are descriptors too, which is why the
+      same read, write and close work on them.
+  - prompt: A parent opens a log file and forks. Both write to it. What happens to the offset?
+    answer: >-
+      The child's descriptor is a duplicate pointing at the same open-file
+      description, so both processes share one offset: a write by either moves
+      it for both, and their writes follow one another instead of overwriting.
+      Had each process opened the file itself, each would have its own offset
+      and they could overwrite each other, unless the file was opened with
+      `O_APPEND`. This assumes Linux and a regular file.
+  - prompt: A service fails after a few days with "Too many open files". How do you investigate?
+    answer: >-
+      The error is `EMFILE`: the process reached its `RLIMIT_NOFILE`, the
+      highest descriptor number it may use. Count the entries in
+      `/proc/<pid>/fd` over time; if the count only grows, something opens
+      files, sockets or pipes and never closes them, often on an error path.
+      `ls -l /proc/<pid>/fd` shows what each one points to, which usually names
+      the culprit. Raising the limit only delays the failure until the leak is
+      fixed.
+    followUps:
+      - Why might a leak show up as connections stuck in CLOSE_WAIT?
+  - prompt: What is close-on-exec, and why does it matter?
+    answer: >-
+      It is a per-descriptor flag that makes `exec` close the descriptor, so a
+      program the process runs does not inherit it. Without it, a child that
+      runs another program keeps every descriptor the parent had open: it can
+      read secrets it should not see, and it can keep sockets and files open
+      after the parent closed its own copies. Setting `O_CLOEXEC` at open time
+      avoids a race with other threads that fork in between.
+sources:
+  - label: 'open(2) — a new open file description per open, the lowest-numbered free descriptor, and shared offsets'
+    url: https://man7.org/linux/man-pages/man2/open.2.html
+  - label: 'dup(2) — duplicates share offset and status flags but not close-on-exec'
+    url: https://man7.org/linux/man-pages/man2/dup.2.html
+  - label: 'fork(2) — the child inherits duplicates of the parent’s descriptors'
+    url: https://man7.org/linux/man-pages/man2/fork.2.html
+  - label: 'getrlimit(2) — RLIMIT_NOFILE and EMFILE'
+    url: https://man7.org/linux/man-pages/man2/getrlimit.2.html
+  - label: 'proc_pid_fd(5) — /proc/<pid>/fd, one link per open descriptor'
+    url: https://man7.org/linux/man-pages/man5/proc_pid_fd.5.html
+---
+
+import FdTables from '../../../components/diagrams/FdTables.astro';
+
+import fdsSource from '../../../../labs/operating-systems-runtime-internals/file-descriptors/fds.c?raw';
+import fdsOutput from '../../../../labs/operating-systems-runtime-internals/file-descriptors/fds-output.txt?raw';
+import model from '../../../../labs/operating-systems-runtime-internals/file-descriptors/fds.ts?raw';
+
+## Three numbers for one file
+
+`serve`, as the
+[system-calls lesson](/learn/operating-systems-runtime-internals/system-calls/)
+traced it, gets back descriptor 3 from its `open` and passes that number to
+`read` and `close`. A server does more with its descriptors: it opens a log
+once, forks workers that write to it, and runs helper programs. If a worker
+reads through a descriptor it inherited, does the parent's position in the
+file move? And why does a server that has run for a week suddenly fail with
+"Too many open files"?
+
+Think of a cloakroom: you hand in your coat and get a numbered ticket, and the
+number is only meaningful at that counter. A colleague can be given a copy of
+your ticket and fetch the same coat. The analogy stops at the coat: a
+descriptor's "coat" is not the file but an open-file description holding a
+position in the file, so two tickets for one coat share where they are reading,
+while two separate check-ins of the same file are two coats.
+
+## Descriptors, descriptions and files
+
+A **file descriptor** is a small integer, an index into the process's
+**descriptor table**; `open` returns "the lowest-numbered file descriptor not
+currently open" (open(2)). Each table entry points to an **open-file
+description**, the kernel's record of one open: the file, the **offset** where
+the next read or write happens, and the status flags. "Each open() of a file
+creates a new open file description" (open(2)).
+
+Two calls make more descriptors for the same description. `dup` returns the
+lowest free descriptor pointing at the same description, so the two "share
+file offset and file status flags" but not the **close-on-exec** flag, which
+is off on the duplicate (dup(2)). `fork` gives the child "duplicates of its
+parent's file descriptors", referring to the same descriptions (open(2),
+fork(2)). `exec` closes the descriptors marked close-on-exec and keeps the
+rest.
+
+<FdTables />
+
+## Watch it on Linux
+
+`fds.c` takes those first three steps and then more: it reads 5 bytes through
+descriptor 3, lets a forked child read 3 bytes through its copy of
+descriptor 4, closes 3 and opens again, lists its descriptors before and after
+an `exec` of itself, and finally lowers its descriptor limit to 16 and opens
+until that fails. Predict before opening the output: after the 5-byte read,
+what offset do descriptors 3, 4 and 5 report, and after the child's read,
+what does the parent see through 3?
+
+<details>
+<summary>Check after predicting: fds.c's output</summary>
+
+<CodeExample
+  title="fds.c's output (fds-output.txt)"
+  code={fdsOutput}
+  language="text"
+/>
+
+Descriptors 3 and 4 share one description, so both report offset 5 after the
+read; 5 is a separate open and still at 0. The child's copy of 4 points at the
+same description too, so its 3-byte read moves the parent's offset to 8.
+Closing 3 frees the lowest number, and the next open gets 3 again. The `exec`
+closed only descriptor 5, the one opened with `O_CLOEXEC`; 3 and 4 passed to
+the new program. With a limit of 16, descriptors 0–5 were already in use, so
+ten more opens succeeded, up to descriptor 15, and the next failed with
+`EMFILE`.
+
+</details>
+
+The output contains no process IDs or addresses, so it is the same on every
+run, and the shared native runner fails if it changes. It was produced in the
+Claude Code cloud container, but nothing in it depends on the machine.
+
+<details>
+<summary>Inspect fds.c</summary>
+
+<CodeExample title="fds.c" code={fdsSource} language="c" />
+
+</details>
+
+## Leaks and limits
+
+`RLIMIT_NOFILE` is "one greater than the maximum file descriptor number that
+can be opened", and attempts to go past it fail with `EMFILE` (getrlimit(2)),
+which programs report as "Too many open files". The limit covers every call
+that makes a descriptor, `open`, `pipe` and `dup` among them, so sockets and
+pipes use it up as files do. A process that opens on every
+request and forgets to close on an error path leaks one descriptor at a time
+until it hits the limit. `/proc/<pid>/fd` has one entry per open descriptor,
+each a link to what it refers to (proc_pid_fd(5)), so counting its entries
+over time shows a leak, and the link targets usually show its source.
+
+A common mistake is to fix "Too many open files" by raising the limit. That
+buys time; the count keeps rising until the leak, usually a missing close on
+some path, is found.
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample
+  title="Descriptor tables and open-file descriptions"
+  code={model}
+  verified
+  output={
+    'returned: 3, 4, 5, 3\nP1: 3→#3 data.txt@0, 4→#1 data.txt@8, 5→#2 data.txt@0 cloexec\nP3 after exec: 3→#3 data.txt@0, 4→#1 data.txt@8\nlimit 16: 10 more opens, then EMFILE (highest descriptor 15)'
+  }
+/>
+
+</details>
+
+The tests check this output exactly, that a description lives while any
+descriptor refers to it, card 01's answer, and every number `fds.c` printed
+against the model's run of the same steps: the descriptors returned, the
+shared and separate offsets, the parent's offset after the child's read, the
+descriptors left after `exec`, and the ten opens before `EMFILE`. A separate
+Python implementation written from the contract's wording agreed with all ten
+hidden cases.
+
+## Practice
+
+<LabCard
+  title="01 / Track the tables"
+  command="pnpm lab operating-systems-runtime-internals/file-descriptors"
+>
+  Implement `solve(ops, limit)` in `starter.ts`: return each process's
+  descriptors with their descriptions and offsets, following the lab's README.
+  Before running the tests, predict the offsets when P1 opens access.log, forks
+  W, W opens access.log again, P1 reads 4 bytes through descriptor 3, and W
+  reads 9 bytes through descriptor 4.
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+P1's descriptor 3 and W's inherited 3 share one description, so both are at 4. W's own open made a second description, descriptor 4 in W, which its read
+moved to 9. P1 has no descriptor 4.
+
+</details>
+
+<LabCard title="02 / Find the leak">
+  A service's `/proc/<pid>/fd` has 900 entries after a day and 1,800 after
+  two, most of them sockets; its limit is 4,096. Requests that time out return
+  an error early. What do you expect to happen, where would you look for the
+  bug, and what would you change besides fixing it?
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+At about 900 a day it reaches the 4,096 limit in a few more days, and then
+every `accept`, `open` and `socket` fails with `EMFILE`. Since most leaked
+entries are sockets and timeouts take an early-return path, look for the
+timeout path skipping the socket's close. Fix it so every path closes, for
+example with a cleanup that runs on every exit, and alert on the descriptor
+count so the next leak is seen before the limit.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="file-descriptors-dup"
+  question="A process opens a file (descriptor 3), calls dup(3) and gets 4, then reads 100 bytes through 4. Where does the next read through 3 start?"
+  options={[
+    {
+      label:
+        'At byte 100: 3 and 4 share one open-file description and its offset.',
+      correct: true,
+      explanation:
+        'dup makes a second descriptor for the same description, and the offset lives in the description, so a read through either moves it for both.',
+    },
+    {
+      label: 'At byte 0: each descriptor has its own offset.',
+      explanation:
+        'That is true of two separate opens of the file. dup shares the description, and with it the offset.',
+    },
+    {
+      label: 'It fails, because 4 holds the file open exclusively.',
+      explanation:
+        'Descriptors do not lock files. Both stay usable, interchangeably, as dup(2) says.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- A descriptor is a number in the process's table; it points to an open-file
+  description that holds the offset and flags.
+- Each open makes a new description; dup and fork make more descriptors for
+  the same one, which share the offset.
+- exec keeps every descriptor except those marked close-on-exec; set
+  `O_CLOEXEC` on anything a child program must not inherit.
+- A leak climbs in `/proc/<pid>/fd` until `EMFILE`; fix the missing close, do
+  not just raise the limit.
+- One thread can watch many descriptors at once: the
+  [epoll lesson](/learn/operating-systems-runtime-internals/epoll/).

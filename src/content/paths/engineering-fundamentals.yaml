@@ -148,11 +148,11 @@ sections:
     title: Files and I/O for services
     subject: operating-systems-runtime-internals
     # file-descriptors, epoll, io-uring, fsync
-    planned:
-      - File descriptors and the open-file table
-      - Blocking, non-blocking and readiness with epoll
-      - Completion-based I/O with io_uring
-      - 'Durability: What fsync promises'
+    lessons:
+      - operating-systems-runtime-internals/file-descriptors
+      - operating-systems-runtime-internals/epoll
+      - operating-systems-runtime-internals/io-uring
+      - operating-systems-runtime-internals/fsync
   - id: os-containers
     title: Containers and process control
     subject: operating-systems-runtime-internals

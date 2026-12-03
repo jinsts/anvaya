@@ -1,0 +1,96 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  EXAMPLE,
+  loop,
+  type Mode,
+} from '../../../labs/operating-systems-runtime-internals/epoll/readiness';
+// The lesson's two clients, tick by tick, under the given modes, from the
+// tested readiness model: bytes arriving, reports and reads, bytes left.
+interface Props {
+  modes: Mode[];
+}
+const { modes } = Astro.props;
+const CHUNK = 1000;
+const fds = [...new Set(EXAMPLE.flatMap((t) => Object.keys(t)))].sort();
+const runs = modes.map((mode) => {
+  const out = loop(EXAMPLE, mode, CHUNK);
+  const left = new Map<string, number>();
+  const rows = EXAMPLE.map((tick, i) => ({
+    tick: i + 1,
+    cells: fds.map((fd) => {
+      const arrived = tick[fd] ?? 0;
+      const report = out.ticks[i]!.find((r) => r.fd === fd);
+      const now = (left.get(fd) ?? 0) + arrived - (report?.read ?? 0);
+      left.set(fd, now);
+      return { fd, arrived, read: report?.read ?? null, left: now };
+    }),
+  }));
+  return { mode, rows };
+});
+const caption = `Two client connections, a and b, in one readiness loop: bytes that arrive in each tick, whether epoll_wait reports the descriptor, how much its handler reads (at most ${CHUNK.toLocaleString('en-US')} bytes per report), and what is left. From the tested model; the byte counts are illustrative.`;
+---
+
+<DiagramFrame caption={caption}>
+  <div class="runs">
+    {runs.map((run) => (
+      <section>
+        <p class="mode">{run.mode}-triggered</p>
+        <ol>
+          {run.rows.map((row) => (
+            <li>
+              <strong>tick {row.tick}</strong>
+              {row.cells.map((c) => (
+                <span class:list={['cell', { reported: c.read !== null }]}>
+                  {c.fd}: {c.arrived ? `+${c.arrived} arrive, ` : ''}
+                  {c.read !== null
+                    ? `reported, read ${c.read}`
+                    : 'not reported'}
+                  , {c.left} left
+                </span>
+              ))}
+            </li>
+          ))}
+        </ol>
+      </section>
+    ))}
+  </div>
+</DiagramFrame>
+<style>
+  .runs {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+    gap: var(--space-3);
+  }
+  .mode {
+    margin: 0 0 var(--space-1);
+    font-size: var(--text-sm);
+    font-weight: 700;
+  }
+  .runs ol {
+    display: grid;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .runs li {
+    display: grid;
+    gap: 2px;
+    margin: 0;
+    padding: var(--space-1) var(--space-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: var(--text-sm);
+  }
+  .cell {
+    padding-left: var(--space-2);
+    border-left: 3px solid var(--border);
+    color: var(--muted);
+    font-size: var(--text-xs);
+  }
+  .cell.reported {
+    border-left-color: var(--tone-green);
+    color: var(--text);
+  }
+</style>

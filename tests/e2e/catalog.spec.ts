@@ -298,6 +298,7 @@ test('a subject with several chapters is grouped on path, subject and lesson pag
     'The kernel boundary and processes',
     'Memory',
     'Concurrency and synchronization',
+    'Files and I/O for services',
   ]);
 });
 

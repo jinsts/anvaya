@@ -1,0 +1,112 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import raw from '../../../labs/operating-systems-runtime-internals/io-uring/ring.json?raw';
+// The submission and completion queues ring.c used, from its recording:
+// the slots each queue has, the five entries submitted and what came back.
+const run = JSON.parse(raw) as {
+  date: string;
+  kernel: string;
+  environment: string | null;
+  available: boolean;
+  sqEntries: number;
+  cqEntries: number;
+  calls: number;
+  submitted: number;
+  completions: { position: number; userData: number; result: number }[];
+};
+const NAME: Record<number, string> = {
+  1: 'read block 0',
+  2: 'read block 1',
+  3: 'read block 2',
+  4: 'read 100 bytes of block 3',
+  5: 'no-op',
+};
+const sq = Array.from({ length: run.sqEntries }, (_, i) =>
+  i < run.submitted ? NAME[i + 1] : null,
+);
+const cq = Array.from(
+  { length: run.cqEntries },
+  (_, i) => run.completions[i] ?? null,
+);
+const caption = `The rings ring.c set up and used: the submission queue of ${run.sqEntries} entries with the ${run.submitted} operations it queued, and the completion queue of ${run.cqEntries} entries with the results the kernel posted after one io_uring_enter call (bytes read, or 0 for the no-op). Linux ${run.kernel}, recorded ${run.date.slice(0, 10)} in ${run.environment ?? 'an unnamed environment'}.`;
+---
+
+<DiagramFrame caption={caption}>
+  <div class="rings">
+    <section>
+      <p class="head">Submission queue: the application writes</p>
+      <ol class="slots sq">
+        {sq.map((s, i) => (
+          <li class:list={[{ used: s }]}>
+            <span class="i">{i}</span>
+            {s ?? 'free'}
+          </li>
+        ))}
+      </ol>
+    </section>
+    <p class="call">
+      {run.calls} <code>io_uring_enter</code> call: submit {run.submitted}, wait
+      for {run.submitted}
+    </p>
+    <section>
+      <p class="head">Completion queue: the kernel writes</p>
+      <ol class="slots cq">
+        {cq.map((c, i) => (
+          <li class:list={[{ used: c }]}>
+            <span class="i">{i}</span>
+            {c ? `#${c.userData} → ${c.result}` : 'free'}
+          </li>
+        ))}
+      </ol>
+    </section>
+  </div>
+</DiagramFrame>
+<style>
+  .rings {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .head {
+    margin: 0 0 var(--space-1);
+    font-size: var(--text-sm);
+    font-weight: 700;
+  }
+  ol.slots {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .slots li {
+    display: grid;
+    margin: 0;
+    padding: var(--space-1) var(--space-2);
+    border: 1px dashed var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--muted);
+    font-size: var(--text-xs);
+  }
+  .slots li.used {
+    border-style: solid;
+    color: var(--text);
+  }
+  .sq li.used {
+    border-color: var(--tone-blue);
+    background: var(--tone-blue-soft);
+  }
+  .cq li.used {
+    border-color: var(--tone-green);
+    background: var(--tone-green-soft);
+  }
+  .i {
+    color: var(--muted);
+    font-size: var(--text-xs);
+  }
+  .call {
+    margin: 0;
+    font-size: var(--text-sm);
+    text-align: center;
+  }
+</style>

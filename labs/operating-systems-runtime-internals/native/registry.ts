@@ -110,6 +110,30 @@ export const ARTIFACTS: Artifact[] = [
     mainClass: 'Transfer',
     file: 'deadlock/transfer-output.txt',
   },
+  // file-descriptors: dup, a second open, fork, exec with close-on-exec and
+  // a descriptor limit, printed as descriptor numbers and offsets.
+  {
+    kind: 'output',
+    source: 'file-descriptors/fds.c',
+    flags: C17,
+    file: 'file-descriptors/fds-output.txt',
+  },
+  // epoll: 10 KiB in a pipe, read 1 KiB per report, level- and
+  // edge-triggered, and edge-triggered with a drain loop.
+  {
+    kind: 'output',
+    source: 'epoll/ready.c',
+    flags: C17,
+    file: 'epoll/ready-output.txt',
+  },
+  // fsync: save.c's durable replacement, traced from its first openat.
+  {
+    kind: 'strace',
+    program: { sources: ['fsync/save.c'], flags: C17 },
+    options: ['-s', '64'],
+    from: 'openat(AT_FDCWD, "config.txt.tmp"',
+    file: 'fsync/save-trace.txt',
+  },
 ];
 
 /** share and wake lines from scheduling/fair.c. */
@@ -459,6 +483,65 @@ function permitRecords(csv: string) {
   return { semaphore, rwlock };
 }
 
+/** The lines of io-uring/ring.c, or its "unavailable" line. */
+function ringRecords(csv: string) {
+  const lines = csv
+    .trim()
+    .split('\n')
+    .map((l) => l.split(','));
+  if (lines[0]?.[0] === 'unavailable')
+    return { available: false, error: lines[0][1] };
+  const one = (tag: string) =>
+    lines
+      .find((l) => l[0] === tag)!
+      .slice(1)
+      .map(Number);
+  const [sqEntries, cqEntries] = one('setup');
+  const [calls, submitted] = one('enter');
+  const completions = lines
+    .filter((l) => l[0] === 'completion')
+    .map(([, position, userData, result]) => ({
+      position: Number(position),
+      userData: Number(userData),
+      result: Number(result),
+    }));
+  const [sqFull] = one('sq-full');
+  if (![sqEntries, cqEntries, calls, submitted, sqFull].every(Number.isInteger))
+    throw new Error('Invalid io_uring output');
+  return {
+    available: true,
+    sqEntries,
+    cqEntries,
+    calls,
+    submitted,
+    completions,
+    sqFull,
+  };
+}
+
+/** round,kind,writes,ns lines of fsync/save.c --cost. */
+function saveCostRecords(csv: string) {
+  return csv
+    .trim()
+    .split('\n')
+    .map((line) => {
+      const [round, kind, writes, ns] = line.split(',');
+      const r = {
+        round: Number(round),
+        kind: kind!,
+        writes: Number(writes),
+        nsPerWrite: Number(ns),
+      };
+      if (
+        !['write', 'write+fsync'].includes(r.kind) ||
+        !(r.nsPerWrite > 0) ||
+        !Number.isInteger(r.writes)
+      )
+        throw new Error(`Invalid fsync cost line ${line}`);
+      return r;
+    });
+}
+
 export const MEASUREMENTS: Measurement[] = [
   // system-calls: serve's whole run, with strace's own summary of it.
   {
@@ -627,6 +710,23 @@ export const MEASUREMENTS: Measurement[] = [
     args: { quick: ['1'], full: ['5'] },
     file: 'semaphores/permits.json',
     parse: (csv) => permitRecords(csv),
+  },
+  // io-uring: one io_uring_enter submits four reads and a no-op; the order
+  // of completions is whatever this kernel produced.
+  {
+    source: 'io-uring/ring.c',
+    flags: C17,
+    args: { quick: [], full: [] },
+    file: 'io-uring/ring.json',
+    parse: (csv) => ringRecords(csv),
+  },
+  // fsync: 4 KiB writes with and without fsync after each, alternating.
+  {
+    source: 'fsync/save.c',
+    flags: C17,
+    args: { quick: ['--cost', '5', '1'], full: ['--cost', '200', '15'] },
+    file: 'fsync/cost.json',
+    parse: (csv) => ({ records: saveCostRecords(csv) }),
   },
 ];
 

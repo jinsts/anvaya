@@ -3945,3 +3945,239 @@ Same command as the previous entry. Results are in the next paragraph.
 Results: zero type errors, warnings or hints; formatting and lint passed; 804
 tests passed and 1 skipped in 107 files (the Docker test); 57 pages; 224
 browser tests.
+
+## File descriptors lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/file-descriptors`, the first page
+of Chapter 4 (Files and I/O for services), on a branch built on Chapter 3's.
+The learner follows descriptors to the open-file descriptions they share
+through open, dup, fork and exec, predicts the offsets in a real run, and
+diagnoses a descriptor leak that ends in `EMFILE`. The threads lesson said a
+child's descriptor table copies "go their own ways"; it now adds that each
+copied descriptor still shares its open file and offset, and links here. The
+catalog test's sidebar list includes the new chapter.
+
+Evidence: `fds.c` opens a file, dups it, opens it again with `O_CLOEXEC`,
+reads 5 bytes, has a forked child read 3 through its copy of the duplicate,
+closes and reopens, lists its descriptors before and after an `exec` of
+itself, and lowers `RLIMIT_NOFILE` to 16 and opens until `EMFILE`. It prints
+descriptor numbers and offsets only, and three runs gave identical output, so
+it is registered as an `output` artifact, drift-checked by the shared runner
+(`fds-output.txt`). `--record` again added an unused `cc-arm64` entry to this
+subject's `toolchain.json`, which was reverted.
+
+Model and tests: `fds.ts` models per-process tables, descriptions with
+offsets, lowest-free allocation under a limit, dup without close-on-exec,
+fork and exec. Seven model tests pass, including card 01's answer and every
+number `fds.c` printed, computed from the model's run of the same steps (the
+independent check against the kernel). Ten hidden contract cases pass; `pnpm
+lab operating-systems-runtime-internals/file-descriptors` fails all ten
+against the starter. A separate Python implementation in which descriptions
+are shared lists agreed with all ten.
+
+Sources opened on 2026-12-02 before citing: open(2), dup(2), fork(2),
+getrlimit(2) and proc_pid_fd(5) on man7.org. No problem in the registered
+bank applies descriptor tables; none is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 821 tests passed and 1 skipped in 109
+files (the Docker test); 58 pages; 228 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/file-descriptors`: no flags.
+
+First-run failures and fixes: the model's limit line first opened from an
+empty table (13 opens) instead of after the recorded steps (10, as `fds.c`
+found); the example now runs the recorded steps first. A sentence saying
+epoll instances count against the limit went beyond getrlimit(2)'s wording
+and now names the calls it lists.
+
+Visual review: `pnpm shots` captured the descriptor-table figure at 1280 and
+390 px in both themes and the page at 390 px without JavaScript; a scratch
+script captured the recorded output in its disclosure. No overflow; nothing
+needed changing. The figure shows the state before any read, so it does not
+answer the offset prediction.
+
+For the owner: the cloakroom analogy; the model ignores file sizes (reads
+always succeed); the threads lesson's wording was corrected in this change.
+
+## Epoll lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/epoll`, the second page of Chapter
+4, with the draft-lesson skill. The learner compares blocking, non-blocking
+and readiness-based waiting, traces two connections through a level-triggered
+loop (visible) and an edge-triggered one (behind a prediction), and reads a
+real pipe's reports under both modes and with a draining handler. The
+file-descriptors recap now links here.
+
+Evidence: `ready.c` writes 10 KiB into a non-blocking pipe at once and runs an
+`epoll_wait` loop with a 50 ms timeout and a handler that reads 1 KiB per
+report, level-triggered, edge-triggered and edge-triggered until `EAGAIN`, and
+reads an empty non-blocking pipe. Its counts follow from epoll's rules, and
+three runs gave identical output, so it is an `output` artifact compared by
+the shared runner (`ready-output.txt`): level 10 reports, 10,240 bytes read;
+edge 1 report, 1,024 read, 9,216 left; edge with drain 1 report, 10,240 read;
+the empty read returned -1 with `EAGAIN`. The unused `cc-arm64` entry that
+`--record` adds to `toolchain.json` was reverted again.
+
+Model and tests: `readiness.ts` runs ticks of arrivals and reports under
+either mode with a per-report read bound. Five model tests pass, including
+every line of `ready.c`'s output against the model's run of the same loop and
+card 01's answer. Nine hidden contract cases pass; `pnpm lab
+operating-systems-runtime-internals/epoll` fails all nine against the
+starter. A separate Python implementation written from the contract's wording
+agreed with all nine.
+
+Sources opened on 2026-12-02 before citing: epoll(7), epoll_wait(2) and
+fcntl(2) on man7.org. No problem in the registered bank applies readiness
+loops; none is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 835 tests passed and 1 skipped in 111
+files (the Docker test); 59 pages; 232 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/epoll`: no flags.
+
+First-run failures and fixes: my hand answer for card 01 in the test was
+wrong (1,200 bytes left instead of 200); the model's count is right and the
+test and the reveal now use it. A stray `<inspect>` tag in one disclosure was
+removed before the build.
+
+Visual review: `pnpm shots` captured the level-triggered timeline at 1280 and
+390 px in both themes and the page at 390 px without JavaScript; a scratch
+script captured the side-by-side timeline in its disclosure. No overflow;
+nothing needed changing.
+
+For the owner: the waiter analogy; the proposal suggested a stepper for this
+page, and a static tick-by-tick timeline was used instead, because the loop
+has four ticks and a stepper would add clicks without showing more state; the
+two-connection byte counts are illustrative (said in the caption).
+
+## io_uring lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/io-uring`, the third page of
+Chapter 4, with the draft-lesson skill. The learner sees io_uring's shared
+submission and completion rings, a recorded raw io_uring program that submits
+five operations in one system call, and a timeline of four reads as blocking
+calls and as one batch behind a prediction, and contrasts readiness with
+completion. The epoll recap now links here. The proposal asked to check
+io_uring's availability first: `/proc/sys/kernel/io_uring_disabled` is 0 in
+this container, so the lesson has real evidence rather than being model-only.
+
+Evidence: `ring.c` calls `io_uring_setup`, maps the rings and calls
+`io_uring_enter` directly (no liburing is installed). It sets up 8 submission
+entries, writes a 16 KiB file, queues four reads and a no-op, submits all five
+with one call waiting for five completions, checks the bytes read, and then
+fills the submission queue. On a kernel that refuses io_uring it prints one
+`unavailable` line. It is a measurement, recorded with kernel provenance as
+`ring.json` on 2026-12-02 in the cloud container (Linux 6.18.44-fc-v1098,
+KVM, 4 vCPUs), not on the owner's WSL2 machine, so the owner's kernel cannot
+make a drift check fail. Recorded: 8 submission and 16 completion entries,
+one `io_uring_enter` submitting 5, completions 4,096, 4,096, 4,096, 100 and 0
+in submission order, and a full submission queue at 8.
+
+Model and tests: `ring.ts` models batches on a submission queue of fixed
+size, completion by time with ties in submission order, peak operations in
+flight, and the same operations as blocking calls. Six model tests pass,
+including card 01's answer and what the lesson says about the recording (CQ
+twice the SQ, one call for five operations, each result, a full SQ at its
+size). Nine hidden contract cases pass; `pnpm lab
+operating-systems-runtime-internals/io-uring` fails all nine against the
+starter. A separate Python implementation that simulates tick by tick agreed
+with all nine.
+
+Sources opened on 2026-12-02 before citing: io_uring(7), io_uring_setup(2),
+io_uring_enter(2) and epoll_ctl(2) on man7.org. No problem in the registered
+bank applies io_uring; none is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 850 tests passed and 1 skipped in 113
+files (the Docker test); 60 pages; 236 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/io-uring`: no flags.
+
+First-run failures and fixes: the first `ring.c` used a GNU statement
+expression for queuing entries, which needed `-std=gnu17`; it is now a plain
+function and builds with the runner's `-std=c17`. Two claims were replaced
+before review: that some systems disable io_uring (no opened source; the
+lesson now says only what the program does on a refusing kernel) and that
+regular files are always "ready" (replaced by epoll_ctl(2)'s `EPERM` for
+regular files).
+
+Visual review: `pnpm shots` captured the ring figure at 1280 and 390 px in
+both themes and the page at 390 px without JavaScript; a scratch script
+captured the timeline in its disclosure. No overflow; nothing needed changing.
+
+For the owner: the print-shop analogy; the CQ size of twice the SQ is what
+this kernel reported, not a documented default the lesson claims; the
+recorded completions came in order, and the lesson says that is not
+promised; ticks in the model are illustrative.
+
+## fsync lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/fsync`, the last page of Chapter
+4, with the draft-lesson skill. The learner separates what `write`, `fsync`
+and a directory fsync each make durable, works out what a crash after each
+step of a file replacement leaves (the safe sequence visible, the shortcut
+without fsync behind a prediction), reads a traced durable save, and reads a
+measurement of what fsync costs. The resident-memory lesson's page-cache
+section now links here.
+
+Evidence: `save.c` writes `config.txt.tmp`, fsyncs it, renames it over
+`config.txt` and fsyncs the directory, printing with one plain `write` so its
+trace contains only its own calls. It is registered as an `strace` artifact
+from its first `openat` (`save-trace.txt`), drift-checked with strace 6.19.
+`save.c --cost` writes 4 KiB 200 times with and without fsync after each,
+alternating, 15 rounds; recorded as `cost.json` on 2026-12-02 at 12:45 UTC in
+the cloud container (Linux 6.18.44-fc-v1098, KVM, 4 vCPUs, ext4 on a virtual
+disk), not on the owner's WSL2 machine, after the load average fell below 0.5.
+Medians: 2.1 µs per write, 226.1 µs per write with fsync, a ratio of about 110. `--record` again added the unused `cc-arm64` toolchain entry, reverted.
+A trial printed through stdio, which added C-library calls to the trace; the
+program now writes its one line with `write`.
+
+Model and tests: `durability.ts` keeps a durable and an in-memory copy of the
+directory and file contents, with fsync of a file, of the directory, atomic
+rename and crash at any point. Six model tests pass, including that every
+crash point of the safe sequence leaves the old or new contents, that the
+shortcut can leave the file empty, card 01's answer, the traced order of
+calls, and the cost relationships the lesson states (median ratio between 50
+and 200, fsync more than 30 times slower in every round). Ten hidden contract
+cases pass; `pnpm lab operating-systems-runtime-internals/fsync` fails all ten
+against the starter. A separate Python implementation that keeps durable and
+volatile copies agreed with all ten.
+
+Sources opened on 2026-12-02 before citing: fsync(2) and rename(2) on
+man7.org; OSTEP chapters 39 and 42; the kernel's memory concepts page. No
+problem in the registered bank applies durability; none is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 866 tests passed and 1 skipped in 115
+files (the Docker test); 61 pages; 240 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/fsync`: no flags.
+
+Visual review: `pnpm shots` captured the safe crash-point figure at 1280 and
+390 px in both themes and the page at 390 px without JavaScript; a scratch
+script captured the shortcut's crash points and the cost chart in their
+disclosures. No overflow; nothing needed changing.
+
+For the owner: the whiteboard-and-notebook analogy; no crash was performed,
+so durability claims rest on fsync(2), rename(2) and OSTEP and the model
+reports what a program can count on, not what a particular crash leaves; the
+fsync cost is from a virtual disk with unknown caching and only the ratio is
+claimed; torn writes are named as out of the model.
+
+## Chapter 4 audit — 2026-12-02
+
+Audits Chapter 4 of Operating Systems & Runtime Internals (`os-files-io`) at
+51df0e3 with the audit-subject skill and records the result in
+`docs/reviews/operating-systems-runtime-internals-chapter-4-audit-2026-12-02.md`;
+adds the chapter's entry to `IMPLEMENTATION.md`. No lesson changes.
+
+Inventory: `pnpm subject:report operating-systems-runtime-internals#os-files-io`
+at 51df0e3: four lessons, 95 minutes, 38 hidden contract cases, no flags.
+Scores: P0 0, P1 0, P2 0, P3 4 (a static timeline where the proposal planned
+a stepper, crash outcomes from the model rather than an observed crash,
+io_uring completions recorded only in order, a thinner running thread in the
+io_uring page). With no P0 or P1 findings, nothing else was fixed.
+
+Same command as the previous entry. Results are in the next paragraph.
+
+Results: zero type errors, warnings or hints; formatting and lint passed; 866
+tests passed and 1 skipped in 115 files (the Docker test); 61 pages; 240
+browser tests.

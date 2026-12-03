@@ -165,7 +165,9 @@ stopping one process would free, look at its USS.
 
 File data that has been read stays in RAM in the **page cache**, so that the
 next read by anyone avoids storage; written data waits there, marked dirty,
-until it is written back (kernel: memory concepts). A page of the cache that
+until it is written back (kernel: memory concepts); the
+[fsync lesson](/learn/operating-systems-runtime-internals/fsync/) shows how to
+wait for that. A page of the cache that
 no process maps is in no process's RSS, but it is not free either.
 `/proc/meminfo` shows the machine-wide picture (proc_meminfo(5)):
 
