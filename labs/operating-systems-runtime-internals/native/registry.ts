@@ -1015,6 +1015,17 @@ function raceRecords({
   return { status, found: Number(found[1]), races, counts };
 }
 
+// choosing-a-runtime: the eight requests' finish times as goroutines.
+function workGoRecords(stdout: string) {
+  const finishes = [...stdout.matchAll(/^finish,(\d+)$/gm)].map((m) =>
+    Number(m[1]),
+  );
+  const steps = /^steps,(\d+)$/m.exec(stdout);
+  if (finishes.length !== 8 || !steps)
+    throw new Error('work.go printed no finish times');
+  return { steps: Number(steps[1]), finishes };
+}
+
 export const MEASUREMENTS: Measurement[] = [
   // system-calls: serve's whole run, with strace's own summary of it.
   {
@@ -1399,6 +1410,13 @@ export const MEASUREMENTS: Measurement[] = [
     statuses: [66],
     file: 'go-concurrency/race.json',
     parse: raceRecords,
+  },
+  // choosing-a-runtime: the concurrency-models load as goroutines on 4 Ps.
+  {
+    kind: 'go',
+    source: 'choosing-a-runtime/work.go',
+    file: 'choosing-a-runtime/work-go.json',
+    parse: ({ stdout }) => workGoRecords(stdout),
   },
 ];
 

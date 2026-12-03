@@ -1,0 +1,271 @@
+---
+title: Choosing a runtime and sizing pools
+shortTitle: Choosing a runtime
+summary: Size one service's load for a thread pool, virtual threads, goroutines and Node.js event loops with Little's law, compare the recorded behaviour of the work service across the three runtimes, and choose a runtime and its settings with stated assumptions.
+subject: operating-systems-runtime-internals
+path: engineering-fundamentals
+difficulty: advanced
+estimatedMinutes: 30
+learningObjectives:
+  - Use Little's law to find the requests in flight and the CPU a load needs, and size a thread pool, carriers, Ps or Node.js processes from them
+  - Compare Node.js, the JVM and Go on the same load using recorded evidence, naming what each costs
+  - Choose a runtime model and its key settings for a described service, stating the assumptions the choice rests on
+prerequisites:
+  - operating-systems-runtime-internals/concurrency-models
+  - operating-systems-runtime-internals/blocking-the-loop
+  - operating-systems-runtime-internals/jvm-threads
+  - operating-systems-runtime-internals/go-scheduler
+tags: [runtime, concurrency, performance]
+skills: [trade-off-analysis, profiling-measurement]
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: A service takes 400 requests a second; each needs 5 ms of CPU and waits 50 ms on a database. How big should its thread pool be?
+    answer: >-
+      By Little's law, requests in flight = 400 × 0.055 s = 22, so a
+      thread-per-request pool needs about 22 threads, plus headroom for
+      bursts; fewer and requests queue for a thread while cores sit idle.
+      The CPU needed is 400 × 0.005 = 2 cores, so four cores run at about
+      half. This assumes steady arrivals and a wait that holds no core.
+  - prompt: When would you choose Node.js, the JVM or Go for a new service?
+    answer: >-
+      Node.js when requests are mostly waiting on I/O and the CPU work per
+      request is small, accepting a process per core and that one slow
+      callback delays every request on its loop. The JVM when the team and
+      libraries are there and the service is long-running: the JIT needs
+      warm-up, virtual threads keep thread-per-request code cheap, and the
+      collector can be chosen for latency or throughput. Go for small, fast
+      starting services with mixed CPU and I/O, using all cores in one
+      process with simple settings. In each case, measure the real workload;
+      the team's experience often matters as much as the runtime.
+    followUps:
+      - What would make you move a Node.js service's work to worker threads?
+  - prompt: Why does a Go service or a virtual-thread service not need a thread pool sized to its load?
+    answer: >-
+      Waiting goroutines and virtual threads hold no OS thread, so the
+      runtime needs only about one thread per core to run the CPU parts; the
+      requests in flight live as cheap runtime objects. A limit on in-flight
+      work is still needed, as a semaphore or a bounded queue, to protect
+      the database and memory, not to save threads. This assumes waits do
+      not pin a carrier or block in a system call.
+sources:
+  - label: "Node.js: Don't Block the Event Loop (or the Worker Pool) — one thread for many clients"
+    url: https://nodejs.org/en/learn/asynchronous-work/dont-block-the-event-loop
+  - label: 'JEP 444: Virtual Threads — one virtual thread per task, never pooled'
+    url: https://openjdk.org/jeps/444
+  - label: 'Effective Go: Goroutines'
+    url: https://go.dev/doc/effective_go
+  - label: 'A Guide to the Go Garbage Collector — the GC CPU and memory trade-off'
+    url: https://go.dev/doc/gc-guide
+---
+
+import SizingPlans from '../../../components/diagrams/SizingPlans.astro';
+import RuntimeEvidence from '../../../components/diagrams/RuntimeEvidence.astro';
+import ModelFinishes from '../../../components/diagrams/ModelFinishes.astro';
+
+import workSource from '../../../../labs/operating-systems-runtime-internals/choosing-a-runtime/work.go?raw';
+import model from '../../../../labs/operating-systems-runtime-internals/choosing-a-runtime/sizing.ts?raw';
+
+## Three versions of one service
+
+This subject built `work`, a small service whose requests do a little CPU
+work and then wait, in Node.js, Java and Go, and recorded each. This last
+page puts the evidence side by side and turns it into a way to choose: first
+a calculation that holds for every runtime, then what each runtime does with
+it.
+
+Think of a parcel company choosing how to deliver. A single van can carry many
+parcels and drop each off in turn, but stops for every delay on its round; a
+fleet of cars with one parcel each is simple and quick but needs a driver per
+parcel; a few drivers who leave parcels at lockers and pick up the next
+deliver many with few people. The analogy stops at the depot: a service's
+choice also rests on its libraries, its team and how it is deployed, which
+no delivery model captures.
+
+## The load decides the numbers
+
+Two quantities follow from the load alone. By Little's law, the requests in
+progress at once equal the arrival rate times the time each spends in the
+service; and the CPU needed equals the rate times each request's CPU time. For
+`work`, 400 requests a second, each 5 ms of CPU and a 50 ms wait: 22 requests
+in flight and 2 cores of CPU, whatever the runtime. What differs is what holds
+those 22 requests:
+
+<SizingPlans />
+
+A thread pool holds each request on a platform thread for its whole life, so
+it needs 22 threads, the
+[concurrency-models lesson](/learn/operating-systems-runtime-internals/concurrency-models/)'s
+pool-sizing rule applied to this load. Virtual threads and goroutines hold
+waiting requests as runtime objects and need a thread per core; JEP 444's
+advice is that virtual threads "should never be pooled". Node.js runs each
+event loop on one core, so it needs enough processes to keep each under the
+target, and "a small number of threads to handle many clients" within each
+(Node.js: Don't Block the Event Loop).
+
+## What the recordings showed
+
+The concurrency-models lesson modelled eight requests arriving together, each
+5 ms of CPU and a 50 ms wait, on four cores. Node.js's three versions were
+recorded there; `work.go` now runs them as goroutines with `GOMAXPROCS` 4.
+Predict before opening: which finishes last, the event loop or the
+goroutines, and by roughly how much?
+
+<details>
+<summary>Check after predicting: all four models and the other chapters' evidence</summary>
+
+<ModelFinishes which="all" recorded />
+
+The goroutines finished in about 60 ms, the event loop in about 90: both
+overlap the waits, but the event loop runs every CPU part on one core while
+the goroutines spread them over four. The blocked loop and the four-thread
+pool show what holding a thread or a loop during the wait costs. Each chapter
+added evidence of its own:
+
+<RuntimeEvidence />
+
+The recordings ran in the cloud container, not on the owner's WSL2 machine;
+only the comparisons are claimed.
+
+</details>
+
+<details>
+<summary>Inspect work.go</summary>
+
+<CodeExample title="work.go" code={workSource} language="go" />
+
+</details>
+
+## Choosing
+
+The evidence suggests questions to ask of a service, in order:
+
+1. **How much CPU per request?** If small, any model serves; if large, the
+   runtime must use every core: Go and the JVM do in one process, Node.js
+   needs several processes or worker threads, and a long callback blocks its
+   loop, as the
+   [blocking-the-loop lesson](/learn/operating-systems-runtime-internals/blocking-the-loop/)
+   measured.
+2. **What do the waits block?** Non-blocking I/O suits all three. Blocking
+   libraries need threads: a platform pool sized by Little's law, or virtual
+   threads, provided the waits are not inside `synchronized` in JDK 21, the
+   pinning the [virtual-threads lesson](/learn/operating-systems-runtime-internals/jvm-threads/)
+   recorded.
+3. **What latency budget, and how much memory?** GC sets both: G1 or ZGC on
+   the JVM, `GOGC` and `GOMEMLIMIT` in Go, as the
+   [Go GC lesson](/learn/operating-systems-runtime-internals/go-gc/) works
+   out; Go's guide calls GC frequency "the primary way the GC trades off
+   between CPU time and memory" (Go GC guide).
+4. **How long does it run?** The JIT's warm-up favours long-running JVM
+   services; short jobs pay it every time.
+
+Then measure the chosen runtime on the real load: the requests in flight,
+CPU use, p99 latency and collector activity, with the USE method from the
+[USE-method lesson](/learn/operating-systems-runtime-internals/use-method/).
+
+A common mistake is to pick a runtime for raw speed on a benchmark and size
+nothing: a service's latency under load is set by what its waits hold and how
+it uses the cores, which the sizing above shows before any code exists.
+Another is to pool virtual threads or goroutines to "limit threads". Limit
+in-flight work with a semaphore sized for the database, not by starving the
+runtime of threads.
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample
+  title="Sizing a load for four runtime models"
+  code={model}
+  verified
+  output={
+    'thread-pool: 1 process(es), 22 threads; 22 in flight, 2 cores of CPU, fits true\nvirtual-threads: 1 process(es), 4 threads; 22 in flight, 2 cores of CPU, fits true\ngoroutines: 1 process(es), 4 threads; 22 in flight, 2 cores of CPU, fits true\nnode: 3 process(es), 3 threads; 22 in flight, 2 cores of CPU, fits true'
+  }
+/>
+
+</details>
+
+The tests check this output exactly, card 01's answer, and what the lesson
+says about the recording: each of `work.go`'s eight finish times between 5%
+below and 15% above the concurrency-models model's goroutine times. A
+separate Python implementation with exact fractions, written from the
+contract, agreed with all nine hidden cases.
+
+## Practice
+
+<LabCard
+  title="01 / Size for growth"
+  command="pnpm lab operating-systems-runtime-internals/choosing-a-runtime"
+>
+  Implement `solve(workload, runtime)` in `starter.ts`: return the CPU, requests
+  in flight, processes, threads and whether the load fits, following the lab's
+  README. Before running the tests, predict for `work` at 1,000 requests a
+  second on four cores: the CPU, requests in flight, thread-pool size and
+  Node.js processes; does it fit, and how many cores would?
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+5 cores of CPU and 55 requests in flight: a pool of 55 threads, or 8 Node.js
+processes (5 / 0.7 = 7.1, rounded up). It does not fit on four cores, under
+any runtime: the CPU alone exceeds them. Eight cores fit (5 of 5.6 allowed);
+seven do not (4.9 allowed).
+
+</details>
+
+<LabCard title="02 / Thumbnails and sockets">
+  A new service keeps 20,000 WebSocket connections open, mostly idle, and for
+  some messages resizes an uploaded image, about 80 ms of CPU, around 50 times a
+  second in total. The team knows TypeScript and Java. Which runtime model would
+  you propose, and what assumptions and measurements would you state?
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+The resizing needs about 50 × 0.08 = 4 cores of CPU, in 80 ms pieces that
+would stall an event loop. Two reasonable designs: Node.js for the
+connections, with resizing in a pool of worker threads or a separate service
+sized to the cores; or Java with virtual threads, one per connection, which
+uses every core in one process. State the assumptions: idle connections cost
+memory, not CPU; the 80 ms is CPU, not waiting; the rate holds. Measure event
+loop delay or request p99 under load, CPU use, and memory per connection.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="choosing-a-runtime-pool"
+  question="A Java service moves from a pool of 50 platform threads to virtual threads. Its load is 1,000 requests a second, each 2 ms of CPU and a 98 ms wait, on 8 cores. What changes?"
+  options={[
+    {
+      label:
+        'About 100 requests are in flight; the pool had capped them at 50, so requests no longer queue for a thread.',
+      correct: true,
+      explanation:
+        'Little’s law: 1,000 × 0.1 s = 100 in flight. Only 2 cores of CPU are needed, so the 50-thread cap, not CPU, was the limit.',
+    },
+    {
+      label: 'Nothing: 2 cores of CPU fit either way.',
+      explanation:
+        'CPU fits, but a thread-per-request pool needs a thread per request in flight, and 50 is half of 100.',
+    },
+    {
+      label: 'It needs 100 carrier threads.',
+      explanation:
+        'Waiting virtual threads unmount; carriers are about one per core.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- Little's law gives the requests in flight; the rate times CPU per request
+  gives the cores, for any runtime.
+- A platform pool needs a thread per request in flight; virtual threads and
+  goroutines need about a thread per core; Node.js needs a process per core's
+  worth of CPU.
+- Choose by CPU per request, what waits block, the latency and memory
+  budget, and how long the service runs; then measure.
+- Limit in-flight work with a semaphore, not by pooling cheap threads.

@@ -6,6 +6,7 @@ import {
   serve,
 } from '../../../labs/operating-systems-runtime-internals/concurrency-models/serve';
 import raw from '../../../labs/operating-systems-runtime-internals/concurrency-models/models.json?raw';
+import goRaw from '../../../labs/operating-systems-runtime-internals/choosing-a-runtime/work-go.json?raw';
 // Eight requests' finish times under each model, from the tested model,
 // optionally beside the recording.
 interface Props {
@@ -19,6 +20,12 @@ const run = JSON.parse(raw) as {
   environment: string | null;
   runtime: string;
   models: { model: string; finishes: number[] }[];
+};
+const goRun = JSON.parse(goRaw) as {
+  finishes: number[];
+  runtime: string;
+  kernel: string;
+  date: string;
 };
 const rows = [
   {
@@ -40,7 +47,7 @@ const rows = [
         },
         {
           name: 'Goroutines, 4 cores',
-          key: '',
+          key: 'go',
           times: serve(MODELS.goroutines(4), EIGHT),
         },
       ]
@@ -48,7 +55,9 @@ const rows = [
 ].map((r) => ({
   ...r,
   measured: recorded
-    ? run.models.find((m) => m.model === r.key)?.finishes
+    ? r.key === 'go'
+      ? goRun.finishes
+      : run.models.find((m) => m.model === r.key)?.finishes
     : undefined,
 }));
 const max = Math.max(
@@ -58,7 +67,7 @@ const pct = (x: number) => `${(x / max) * 100}%`;
 const caption =
   `Eight requests arrive together, each needing ${EIGHT[0]!.cpu} ms of CPU and then a ${EIGHT[0]!.wait} ms wait; each tick marks one request's finish time, from the tested model` +
   (recorded
-    ? `, with the recording's times (hollow) beside it where it has one. Recorded by models.mjs, ${run.runtime}, Linux ${run.kernel}, ${run.date.slice(0, 10)}, ${run.environment ?? 'an unnamed environment'}; goroutines come in the Go chapter.`
+    ? `, with the recording's times (hollow) beside it where it has one. Recorded by models.mjs, ${run.runtime}, Linux ${run.kernel}, ${run.date.slice(0, 10)}, ${run.environment ?? 'an unnamed environment'}; goroutines by work.go, ${goRun.runtime}, Linux ${goRun.kernel}, ${goRun.date.slice(0, 10)}, in the same cloud container after a restart.`
     : '.');
 ---
 

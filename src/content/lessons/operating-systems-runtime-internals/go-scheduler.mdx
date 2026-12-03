@@ -185,6 +185,8 @@ measured. The runtime documentation now describes a default that considers
 "the process's average CPU throughput limit based on cgroup CPU quota, if
 any", rounded up to a whole number, for modules on Go 1.25 or later. Another mistake is to expect `GOMAXPROCS`
 to cap threads: it caps threads running Go code, not threads blocked in calls.
+The [choosing-a-runtime lesson](/learn/operating-systems-runtime-internals/choosing-a-runtime/)
+sizes a load for goroutines beside threads and event loops.
 
 <details>
 <summary>Inspect the tested model and expected output</summary>

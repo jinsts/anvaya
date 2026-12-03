@@ -5351,3 +5351,60 @@ For the owner: the relay analogy; the model leaves out atomics, RWMutex,
 WaitGroup, Once and select; all three counts were right in this run, so the
 page claims only that the detector reported the missing order; card 02 is
 the memory model's busy-waiting idiom in my own words.
+
+## choosing-a-runtime lesson — 2026-12-03
+
+Drafts `operating-systems-runtime-internals/choosing-a-runtime`, Chapter 10's
+and the subject's last page, with the draft-lesson skill. The learner sizes
+`work`'s load for a platform pool, virtual threads, goroutines and Node.js
+event loops (visible figure from the model), predicts the eight-request burst
+under all four concurrency models with recordings from Node.js and Go, reads
+one line of evidence per runtime from the earlier chapters' recordings, and
+works through four questions for choosing. The concurrency-models page's
+finish-time figure now shows the goroutine recording it said would come from
+the Go chapter, and its text says so; the concurrency-models, go-scheduler
+and jvm-threads pages link here.
+
+Evidence: `work.go` runs the concurrency-models load as goroutines with
+`GOMAXPROCS` 4, calibrating 5 ms of fixed CPU work from the fastest of five
+timed runs. Recorded through the `go` kind as `work-go.json` on 2026-12-03 at
+05:03 UTC in the cloud container (go1.26.8, Linux 6.18.44-fc-v1157, KVM, 4
+vCPUs), not on the owner's WSL2 machine, after the load average fell below
+0.5: 3,200,487 steps; finishes 56, 56, 56, 58, 58, 61, 61, 63 ms against the
+model's 55 ×4 and 60 ×4. A trial run while the gate was busy (55–73 ms) was
+not recorded. The evidence figure reads `models.json`, `threads.json`,
+`hot-jit.json`, both GC logs through their tested parsers, `work-go.json` and
+`gogc100.json`.
+
+Model and tests: `sizing.ts` applies Little's law and the CPU demand to the
+four runtime models with a 70% CPU target. Model tests pass for the expected
+output, card 01's answer and the recording against the concurrency-models
+model. Nine hidden contract cases pass; `pnpm lab
+operating-systems-runtime-internals/choosing-a-runtime` fails all nine against
+the starter. A separate Python implementation with exact fractions agreed
+with the ten value checks and eight refusals.
+
+Sources: the Node.js event-loop guide, JEP 444, Effective Go and the Go GC
+guide, all opened earlier in this subject's drafting and again checked for
+the quoted phrases today. The proposal's Python free-threading paragraph is
+left out: `docs.python.org` is refused by this environment's network proxy,
+so the page could not be opened or registered. No problem in the registered
+bank applies; none is linked.
+
+Checks: `pnpm verify` with the toolchain environment: type check with 0 errors, formatting and lint passed, 1,164 tests passed and 1 skipped (the Docker test) in 158 files, 81 static pages built and validated, 324 browser tests passed; `pnpm lab` fails all 9 hidden cases against the starter; `pnpm shots` and the disclosure captures at 1280 and 390 px in both themes showed no overflow or page errors.
+`pnpm subject:report operating-systems-runtime-internals#os-go-runtime`: four
+lessons, no flags.
+
+Visual review: `pnpm shots` captured the sizing figure for this page and the
+concurrency-models page's figures at 1280 and 390 px in both themes and both
+pages at 390 px without JavaScript; a scratch script captured both
+disclosures. No overflow. The finish-time caption first said the Go run was
+"in the same environment", though the container had restarted onto a newer
+kernel; it now names the Go run's kernel and date. An evidence line said the
+JIT's fastest batch came "after JIT compilation", which the Chapter 9 audit
+found the compile log does not fully explain; it now says "fastest batch".
+
+For the owner: the parcel-delivery analogy; the 70% CPU target and the four
+choosing questions are judgment; the model leaves out memory per thread,
+GC, pinning and bursts; card 02's service is hypothetical; the Python
+paragraph needs a registered, openable source.

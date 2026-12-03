@@ -1,0 +1,55 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  WORK,
+  plan,
+  type Runtime,
+} from '../../../labs/operating-systems-runtime-internals/choosing-a-runtime/sizing';
+// work's load sized for each runtime model, from the tested model.
+const names: [Runtime, string][] = [
+  ['thread-pool', 'Platform thread pool (JVM)'],
+  ['virtual-threads', 'Virtual threads (JVM)'],
+  ['goroutines', 'Goroutines (Go)'],
+  ['node', 'Event loops (Node.js)'],
+];
+const rows = names.map(([r, name]) => ({ name, ...plan(WORK, r) }));
+const first = rows[0]!;
+---
+
+<DiagramFrame
+  caption={`The tested model's plan for work's load: ${WORK.rate} requests a second, each ${WORK.cpuMs} ms of CPU and a ${WORK.waitMs} ms wait, on ${WORK.cores} cores, keeping CPU at or under 70%. Every runtime has ${first.inFlight} requests in flight and needs ${first.cpu} cores of CPU; they differ in what holds those requests.`}
+>
+  <dl class="plans">
+    {rows.map((r) => (
+      <div>
+        <dt>{r.name}</dt>
+        <dd>
+          {r.processes} {r.processes === 1 ? 'process' : 'processes'},{' '}
+          {r.threads} threads running requests
+        </dd>
+      </div>
+    ))}
+  </dl>
+</DiagramFrame>
+<style>
+  .plans {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+    gap: var(--space-2);
+    margin: 0;
+  }
+  .plans div {
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+  }
+  dt {
+    font-size: var(--text-sm);
+    font-weight: 700;
+  }
+  dd {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+  }
+</style>

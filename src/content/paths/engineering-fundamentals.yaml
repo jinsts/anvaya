@@ -202,8 +202,7 @@ sections:
       - operating-systems-runtime-internals/go-scheduler
       - operating-systems-runtime-internals/go-gc
       - operating-systems-runtime-internals/go-concurrency
-    planned:
-      - Choosing a runtime and sizing pools
+      - operating-systems-runtime-internals/choosing-a-runtime
   - id: computer-networking
     title: Computer Networking
     subject: computer-networking

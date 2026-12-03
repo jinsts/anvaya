@@ -129,8 +129,10 @@ that blocks the thread with `Atomics.wait`, and four worker threads ("useful
 for performing CPU-intensive JavaScript operations", Node.js API:
 worker_threads) that block during the wait. Every recorded finish time came
 within 15% of the model; the blocked loop's last request took about five
-times as long as the free loop's. Goroutines wait for the Go chapter's
-recording. The recording ran in the cloud container, not on the owner's WSL2
+times as long as the free loop's. The goroutines' times come from
+`work.go`, recorded for the
+[choosing-a-runtime lesson](/learn/operating-systems-runtime-internals/choosing-a-runtime/),
+and also came within 15% of the model. The recordings ran in the cloud container, not on the owner's WSL2
 machine; only these comparisons are claimed.
 
 </details>

@@ -140,7 +140,9 @@ virtual threads: they "should never be pooled", one per task, and concurrency
 limited "with constructs specifically designed for that purpose, such as
 semaphores" (JEP 444). The
 [deadlock lesson](/learn/operating-systems-runtime-internals/deadlock/)'s
-traditional dump shows locks; the JSON dump does not, by design.
+traditional dump shows locks; the JSON dump does not, by design. The
+[choosing-a-runtime lesson](/learn/operating-systems-runtime-internals/choosing-a-runtime/)
+sizes the same load for virtual threads and for a platform pool.
 
 <details>
 <summary>Inspect the tested model and expected output</summary>
