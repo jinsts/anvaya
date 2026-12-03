@@ -1,6 +1,6 @@
 # Arrays practice
 
-Use Node 24.14.0 and pnpm 9.15.9. Run `pnpm install --frozen-lockfile` at the
+Use Node 24.23.0 and pnpm 9.15.9. Run `pnpm install --frozen-lockfile` at the
 repository root first. No cloud accounts, downloaded exercise packages or secrets.
 
 1. Implement `linearSearch` in `starter.ts`. Inputs are a dense finite-number

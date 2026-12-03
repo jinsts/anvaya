@@ -5432,3 +5432,39 @@ not say what its recorded thread count covers; it now says the count comes
 from `/proc/self/status` and includes every thread in the process.
 
 Checks: `pnpm verify` with the toolchain environment. Results: 0 type errors, warnings or hints; formatting and lint passed; 1,164 tests passed and 1 skipped (the Docker test) in 158 files; 81 static pages built and validated; 324 browser tests passed. The two prose edits change no figure, so I did not re-run `pnpm shots`.
+
+## Dependency and CI refresh — 2026-12-03
+
+Brings every package to its newest release that the toolchain accepts, moves
+the runtime pin to Node 24.23.0 (the newest 24 LTS release; the owner chose
+to stay within the Node 24 and pnpm 9 majors), and bumps the workflow's
+`pnpm/action-setup` from v4 to v6.1.1 and `actions/setup-node` from 7.1.0 to
+7.2.0, pinned by commit. `actions/checkout` 7.0.1 and pnpm 9.15.9 were already
+the newest.
+
+Upgrades: Astro 7.4.14, `@astrojs/mdx` 8.1.6, `@astrojs/react` 7.1.9,
+`@lucide/astro` 1.87.0, Playwright 1.65.2, `@axe-core/playwright` 4.14.1,
+Vitest 5.1.2, ESLint 10.16.0, `eslint-plugin-astro` 3.2.3,
+`typescript-eslint` 8.74.0, Prettier 3.10.1, Pagefind 1.6.0, globals 17.15.0,
+`@testing-library/user-event` 14.6.14, `@types/react` 19.3.3,
+`@types/node` 24.19.4, and two majors: `@testing-library/jest-dom` 8.0.0 and
+jsdom 31.0.1.
+
+Held back: TypeScript stays on 6.0.3, because `@astrojs/check` 0.9.12
+accepts `^5 || ^6` and `typescript-eslint` 8.74.0 accepts `<6.1.0`;
+`@types/node` stays on 24 to match the runtime.
+
+One break: Lucide 1.87 renamed the `triangle-alert` icon module to
+`triangle-exclamation-point` (its alias list maps `TriangleAlert` to it), so
+`Icon.astro` imports the new path and keeps the site's `triangle-alert` name.
+
+Checks, run as the workflow does on Node 24.23.0 without the native toolchain
+variables (as in CI): `pnpm install --frozen-lockfile`; `pnpm check` 0 errors,
+warnings or hints in 649 files; `pnpm format:check` and `pnpm lint` passed;
+`pnpm test` 1,153 tests passed and 12 skipped in 158 files (156 passed, 2
+skipped: the native checks without their tools); `pnpm build` built and
+validated 81 static pages; `pnpm test:e2e` 324 browser tests passed. This
+machine's apt index was stale, so `setup-browser-deps.sh` could not fetch
+`libasound2t64`; the same three packages came from a fresh private `resolute`
+package list (`scripts/ubuntu-packages.sh`). The full `pnpm verify` with the
+native toolchains was not run, and the workflow itself has not run on GitHub.

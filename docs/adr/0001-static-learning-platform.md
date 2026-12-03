@@ -11,6 +11,10 @@ Build/preview require HTTP; file-URL parity and offline caching are deferred.
 Use the installed Node 24 LTS series, pin 24.14.0, and pnpm 9.15.9. Astro 7.4.2
 was checked against its registry engine declaration (Node >=22.23.4).
 
+Update 2026-12-03: the pin moved to Node 24.23.0, the newest 24 LTS release,
+with pnpm still 9.15.9 (the newest 9.x). Astro 7.4.14 declares the same engine
+range. Moving to Node 26 or pnpm 12 needs its own decision.
+
 References consulted: [Astro installation](https://docs.astro.build/en/install-and-setup/),
 [React integration](https://docs.astro.build/en/guides/integrations-guide/react/),
 [Node releases](https://nodejs.org/en/about/previous-releases).
