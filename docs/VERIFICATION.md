@@ -5432,3 +5432,31 @@ not say what its recorded thread count covers; it now says the count comes
 from `/proc/self/status` and includes every thread in the process.
 
 Checks: `pnpm verify` with the toolchain environment. Results: 0 type errors, warnings or hints; formatting and lint passed; 1,164 tests passed and 1 skipped (the Docker test) in 158 files; 81 static pages built and validated; 324 browser tests passed. The two prose edits change no figure, so I did not re-run `pnpm shots`.
+
+## Repair the lockfile after the Dependabot merges — 2026-12-03
+
+`main` fails CI after #19, #20 and #21 merged. Git merged their
+`pnpm-lock.yaml` changes without a textual conflict, but the combined file
+has duplicate keys, so `pnpm install --frozen-lockfile` stops with
+`ERR_PNPM_BROKEN_LOCKFILE`. Before that, Dependabot's regenerated lockfile
+for #18 had resolved the optional `@emnapi/runtime` peer of
+`@astrojs/astro2tsx` to 2.0.0-beta.2 (already in the lockfile for
+rolldown's WebAssembly binding), and `astro check` then fails at start-up
+with "this.bridge.setLastError is not a function"; reproduced locally.
+
+The fix rebuilds `pnpm-lock.yaml` from #18's lockfile with `main`'s
+`package.json` (`@types/react` 19.3.3, `@playwright/test` 1.65.1, `jsdom`
+31.0.1, `typescript-eslint` 8.74.0) and adds `@emnapi/runtime` 1.11.1, the
+version `main` resolved before, as a devDependency so pnpm resolves the peer
+to it. A further `pnpm add` of two other packages kept that resolution.
+`@axe-core/playwright` points at `playwright-core` 1.65.1, the same as
+`@playwright/test`; `pnpm install --lockfile-only` leaves the file
+unchanged and `pnpm install --frozen-lockfile` accepts it.
+
+Checks: `pnpm verify` with the toolchain environment: 0 type errors,
+formatting and lint passed, 1,164 tests passed and 1 skipped (the Docker
+test) in 158 files, 81 static pages built and validated. The browser tests
+could not launch the Chromium build Playwright 1.65.1 expects (1255; this
+container has 1243 and must not install another), so they were run with a
+temporary, uncommitted config that launches the installed Chromium (1243):
+324 browser tests passed. CI runs them with the expected build.
