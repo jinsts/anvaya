@@ -192,7 +192,10 @@ MemAvailable hardly moved: the kernel counts most of the page cache as
 available, because it can reclaim those pages when programs need memory. Dropping the pages returned
 Cached and MemFree to where they were. These counters are machine-wide, so
 anything else running shows in them too; the recording ran on an idle virtual
-machine.
+machine. Inside a container the same reclaim happens at the container's
+limit, as the
+[memory limits lesson](/learn/operating-systems-runtime-internals/memory-limits/)
+shows.
 
 </details>
 

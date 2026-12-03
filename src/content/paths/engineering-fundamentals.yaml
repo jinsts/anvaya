@@ -157,11 +157,11 @@ sections:
     title: Containers and process control
     subject: operating-systems-runtime-internals
     # namespaces, cgroups-cpu, memory-limits, signals
-    planned:
-      - 'Namespaces: What a container sees'
-      - 'cgroups: CPU quotas and throttling'
-      - Memory limits and OOM kills
-      - Signals, pipes and graceful shutdown
+    lessons:
+      - operating-systems-runtime-internals/namespaces
+      - operating-systems-runtime-internals/cgroups-cpu
+      - operating-systems-runtime-internals/memory-limits
+      - operating-systems-runtime-internals/signals
   - id: os-diagnostics
     title: Linux diagnostics
     subject: operating-systems-runtime-internals

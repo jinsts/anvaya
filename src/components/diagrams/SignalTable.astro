@@ -1,0 +1,69 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import { SIGNALS } from '../../../labs/operating-systems-runtime-internals/signals/signals';
+// The lab's signals with their numbers and default actions, and the status a
+// shell reports when the default action kills, from the tested model.
+const actions = {
+  term: 'terminate',
+  core: 'terminate and dump core',
+  ignore: 'ignore',
+};
+const rows = Object.entries(SIGNALS).map(([name, s]) => ({
+  name,
+  number: s.number,
+  action: actions[s.action],
+  status: s.action === 'ignore' ? '—' : String(128 + s.number),
+}));
+---
+
+<DiagramFrame caption="The signals this lesson uses, with signal(7)'s default actions on x86-64 Linux, from the tested model. The status is what a shell reports when the default action kills the process: 128 plus the signal's number. SIGKILL's action cannot be changed.">
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">Signal</th>
+        <th scope="col">Number</th>
+        <th scope="col">Default action</th>
+        <th scope="col">Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      {rows.map((r) => (
+        <tr>
+          <th scope="row">{r.name}</th>
+          <td>{r.number}</td>
+          <td class="action">{r.action}</td>
+          <td>{r.status}</td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</DiagramFrame>
+<style>
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--text-sm);
+  }
+  th,
+  td {
+    padding: var(--space-1) var(--space-2);
+    border-bottom: 1px solid var(--border);
+    text-align: right;
+  }
+  th:first-child,
+  .action {
+    text-align: left;
+  }
+  th:first-child,
+  td {
+    font-family: var(--font-mono);
+  }
+  .action {
+    font-family: inherit;
+  }
+  thead th {
+    color: var(--muted);
+    font-family: inherit;
+    font-size: var(--text-xs);
+  }
+</style>

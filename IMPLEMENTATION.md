@@ -183,7 +183,8 @@ Owner request, from the approved
       allocators drafted, one lesson per commit (see the next section).
 - [x] Chapter 3, "Concurrency and synchronization", drafted (see below).
 - [x] Chapter 4, "Files and I/O for services", drafted (see below).
-- [ ] Chapters 5–10.
+- [x] Chapter 5, "Containers and process control", drafted (see below).
+- [ ] Chapters 6–10.
 
 ## Operating Systems & Runtime Internals, Chapter 2 — 2026-12-02
 
@@ -233,3 +234,22 @@ Chapter 3's branch while its pull request is open.
       [docs/reviews](docs/reviews/operating-systems-runtime-internals-chapter-4-audit-2026-12-02.md),
       P0 0, P1 0, P2 0, P3 4.
 - [ ] Owner review and promotion of the four drafts, and owner-run recordings.
+
+## Operating Systems & Runtime Internals, Chapter 5 — 2026-12-02
+
+Owner request, from the approved
+[proposal](docs/proposals/operating-systems-runtime-internals.md). Built on
+Chapter 4's branch while its pull request is open.
+
+- [x] Chapter 5, "Containers and process control": namespaces, cgroup CPU
+      quotas, memory limits and OOM kills, and signals with graceful shutdown
+      drafted, one lesson per commit, each with an attempt lab and a
+      recording through the shared native runner (two without root through
+      user namespaces, two as root to make cgroups).
+- [x] Chapter audit:
+      [docs/reviews](docs/reviews/operating-systems-runtime-internals-chapter-5-audit-2026-12-02.md),
+      P0 0, P1 0, P2 0, P3 4; the overview's container experiment aligned
+      with what the lessons recorded.
+- [ ] Owner-run Docker recordings: `docker-view.sh`, `docker-cpus.sh`,
+      `docker-oom.sh` and `docker-stop.sh`.
+- [ ] Owner review and promotion of the four drafts.

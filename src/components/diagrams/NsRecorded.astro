@@ -1,0 +1,67 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import raw from '../../../labs/operating-systems-runtime-internals/namespaces/ns.json?raw';
+// What ns.c's first process inside new namespaces saw, and what the original
+// process saw outside, from the recording.
+const run = JSON.parse(raw) as {
+  date: string;
+  kernel: string;
+  environment: string | null;
+  root: boolean;
+  available: boolean;
+  seen?: { side: string; what: string; value: string }[];
+};
+const seen = run.seen ?? [];
+const caption = `ns.c's report: from the first process of a new PID namespace (with new user, hostname, mount and network namespaces), and from the original process, which never left its own. The program needs no root because it starts with a user namespace; this recording ran as ${run.root ? 'root' : 'an unprivileged user'}. Linux ${run.kernel}, recorded ${run.date.slice(0, 10)} in ${run.environment ?? 'an unnamed environment'}.`;
+---
+
+<DiagramFrame caption={caption}>
+  <div class="sides">
+    {['inside', 'outside'].map((side) => (
+      <section>
+        <p class="head">{side === 'inside' ? 'Inside' : 'Outside'}</p>
+        <ul>
+          {seen
+            .filter((s) => s.side === side)
+            .map((s) => (
+              <li>
+                <span>{s.what}</span> <strong>{s.value}</strong>
+              </li>
+            ))}
+        </ul>
+      </section>
+    ))}
+  </div>
+</DiagramFrame>
+<style>
+  .sides {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+    gap: var(--space-3);
+  }
+  .head {
+    margin: 0 0 var(--space-1);
+    font-size: var(--text-sm);
+    font-weight: 700;
+  }
+  .sides ul {
+    display: grid;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .sides li {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-2);
+    margin: 0;
+    padding: var(--space-1) var(--space-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: var(--text-sm);
+  }
+  .sides li span {
+    color: var(--muted);
+  }
+</style>

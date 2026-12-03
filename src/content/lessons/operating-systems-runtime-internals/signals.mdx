@@ -1,0 +1,294 @@
+---
+title: Signals, pipes and graceful shutdown
+shortTitle: Signals and shutdown
+summary: Work out what a process does with each signal from its dispositions, see why a container's PID 1 ignores SIGTERM unless it handles it, read what a pipe does when one end closes, and write a shutdown that finishes its work, with a recording of SIGTERM in a real PID namespace.
+subject: operating-systems-runtime-internals
+path: engineering-fundamentals
+difficulty: intermediate
+estimatedMinutes: 25
+learningObjectives:
+  - Explain signal dispositions and default actions, and read a status of 128 + n as death by signal n
+  - Work out what an ordinary process and a PID namespace's first process do with a sequence of signals
+  - Write a graceful shutdown for a service in a container, and say what SIGPIPE and end-of-file mean for a pipe
+prerequisites:
+  - operating-systems-runtime-internals/processes
+  - operating-systems-runtime-internals/namespaces
+  - operating-systems-runtime-internals/file-descriptors
+tags: [kernel, debugging, correctness]
+skills: [debugging, implementation, trade-off-analysis]
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: Why does `docker stop` sometimes take ten seconds and end with exit code 137?
+    answer: >-
+      The stop sends SIGTERM to the container's PID 1 and waits; if the
+      process has not exited by the timeout, it sends SIGKILL, and 137 is
+      128 + 9. PID 1 of a PID namespace receives only the signals it has
+      installed a handler for, so a program that relies on SIGTERM's default
+      action never sees it and is killed at the timeout, without cleaning up.
+      Fix it by handling SIGTERM in the program or by running a small init
+      as PID 1 that forwards signals and reaps children. This assumes the
+      runtime stops a container with SIGTERM and, after a ten-second timeout,
+      SIGKILL; the lesson's owner-run script checks that on a real Docker.
+    followUps:
+      - What should the SIGTERM handler actually do in a web server?
+  - prompt: What does a graceful shutdown of a web service involve?
+    answer: >-
+      On SIGTERM: stop accepting new connections, let in-flight requests
+      finish within a deadline shorter than the platform's kill timeout,
+      flush logs and buffered writes, close connections to databases, and
+      exit 0. The handler itself should only set a flag or write to a pipe the
+      main loop watches, because a handler interrupts the program at an
+      arbitrary point; the main loop does the work.
+  - prompt: A shell pipeline `producer | head -1` ends, and producer dies with status 141. Is that a bug?
+    answer: >-
+      Usually not. 141 is 128 + 13, SIGPIPE: `head` exited after one line,
+      closing the pipe's read end, and producer's next write raised SIGPIPE,
+      whose default action terminates it. A program that ignores SIGPIPE gets
+      EPIPE from `write` instead and must handle it, which servers do so
+      that a client closing a socket does not kill them.
+  - prompt: Why can't a process clean up when it receives SIGKILL?
+    answer: >-
+      SIGKILL cannot be caught, blocked or ignored: the kernel ends the
+      process without running any of its code. Only signals with a handler,
+      such as SIGTERM, give a program the chance to clean up; that is why
+      stop commands send SIGTERM first and SIGKILL only after a timeout.
+sources:
+  - label: 'signal(7) — dispositions, default actions, signal numbers; SIGKILL and SIGSTOP cannot be caught'
+    url: https://man7.org/linux/man-pages/man7/signal.7.html
+  - label: 'sigaction(2) — SIG_DFL, SIG_IGN or a handler'
+    url: https://man7.org/linux/man-pages/man2/sigaction.2.html
+  - label: 'pid_namespaces(7) — init receives only signals it handles; SIGKILL from an ancestor; init’s death kills the namespace'
+    url: https://man7.org/linux/man-pages/man7/pid_namespaces.7.html
+  - label: 'pipe(7) — end-of-file, SIGPIPE and EPIPE'
+    url: https://man7.org/linux/man-pages/man7/pipe.7.html
+  - label: 'bash(1) — a command killed by signal n returns 128+n'
+    url: https://man7.org/linux/man-pages/man1/bash.1.html
+---
+
+import SignalTable from '../../../components/diagrams/SignalTable.astro';
+import StopOutcomes from '../../../components/diagrams/StopOutcomes.astro';
+import StopRecorded from '../../../components/diagrams/StopRecorded.astro';
+
+import stopSource from '../../../../labs/operating-systems-runtime-internals/signals/stop.c?raw';
+import model from '../../../../labs/operating-systems-runtime-internals/signals/signals.ts?raw';
+
+## A deploy that waits ten seconds per container
+
+Every deploy of `serve` stops each old container, and each stop takes ten
+seconds, ends with status 137, and cuts off the requests in flight. Run
+outside a container, `serve` stops at once when sent SIGTERM. The
+[namespaces lesson](/learn/operating-systems-runtime-internals/namespaces/)
+showed that the container's first process is PID 1 of its own namespace;
+here that turns out to change how it receives signals.
+
+Think of a fire alarm in an office. Most staff leave when it rings; the
+building manager, who must lock up, is exempt from the bell and only reacts
+to the alarm if they have agreed to listen for it. The analogy stops at the
+fire brigade: a SIGKILL from outside does not ask anyone, and the process
+ends without running another instruction.
+
+## Dispositions and default actions
+
+"Each signal has a current disposition, which determines how the process
+behaves when it is delivered the signal" (signal(7)): its default action, to
+ignore it, or to run a handler, set with `sigaction` as `SIG_DFL`, `SIG_IGN`
+or a function (sigaction(2)). Default actions terminate, terminate with a
+core dump, or ignore. "The signals SIGKILL and SIGSTOP cannot be caught,
+blocked, or ignored". A child made by `fork` "inherits a copy of its
+parent's signal dispositions"; `execve` resets handled signals to the default
+and keeps ignored ones ignored.
+
+When a signal kills a process, a shell reports "128+n" (bash(1)); the
+[processes lesson](/learn/operating-systems-runtime-internals/processes/)
+showed `wait` returning the same signal number.
+
+<SignalTable />
+
+## PID 1 is different
+
+pid_namespaces(7) makes an exception for a namespace's first process: "only
+signals for which the 'init' process has established a signal handler can be
+sent to the 'init' process", by other members of its namespace and by an
+ancestor namespace alike. "SIGKILL or SIGSTOP are treated exceptionally:
+these signals are forcibly delivered when sent from an ancestor PID
+namespace."
+
+Suppose a stop command sends SIGTERM to the container's PID 1 and, if it is
+still running after a timeout, SIGKILL, the pattern the owner-run
+`docker-stop.sh` below checks on a real Docker. Predict before opening: what happens to an
+ordinary process, to PID 1 with no handler, and to PID 1 that handles
+SIGTERM, and with what status does each end?
+
+<details>
+<summary>Check after predicting: three processes, one stop</summary>
+
+<StopOutcomes />
+
+The ordinary process dies of SIGTERM's default action, status 143. PID 1
+without a handler never receives SIGTERM; it runs until SIGKILL at the
+timeout, status 137, with no chance to clean up: the deploy in the hook.
+PID 1 with a handler cleans up and exits 0.
+
+</details>
+
+## Recorded in a PID namespace
+
+`stop.c` does the same without a container runtime or root: a user namespace
+and a PID namespace, as in the namespaces lesson, and SIGTERM sent from the
+parent namespace to the new namespace's first process, with and without a
+handler. It also writes to a pipe whose read end is closed. pipe(7): if all
+read ends are closed, "a write(2) will cause a SIGPIPE signal to be generated
+for the calling process. If the calling process is ignoring this signal,
+then write(2) fails with the error EPIPE"; if all write ends are closed, a
+read sees end-of-file. Predict: does PID 1 without a handler outlive SIGTERM
+here too, and what status does the pipe writer end with?
+
+<details>
+<summary>Check after predicting: what stop.c recorded</summary>
+
+<StopRecorded />
+
+The first process was PID 1, and without a handler it was still running 200
+ms after SIGTERM; SIGKILL ended it, 137, and its cleanup never ran. With a
+handler it cleaned up and exited 0. The ordinary child died of SIGTERM, 143.
+The pipe writer died of SIGPIPE, 141; with SIGPIPE ignored its `write` failed
+with EPIPE. Every line matches the model. The recording ran in the cloud
+container, not on the owner's WSL2 machine; run as the unprivileged user
+`nobody`, the program printed the same lines.
+
+</details>
+
+<details>
+<summary>Inspect stop.c</summary>
+
+<CodeExample title="stop.c" code={stopSource} language="c" />
+
+</details>
+
+The subject's owner-run script `docker-stop.sh` stops two real containers,
+one whose PID 1 has no SIGTERM handler and one that traps it, and records how
+long each stop took and the exit code; the lesson shows none of its output
+until the owner has run it.
+
+## A graceful shutdown
+
+A handler interrupts the program wherever it is, so it should do little:
+`stop.c`'s sets a flag, and the main loop, seeing it, does the work and
+exits. For a server that work is: stop accepting connections, finish the
+requests in flight within a deadline shorter than the stop timeout, flush and
+close, exit 0. If PID 1 forks workers, it must also pass the signal on: when
+a namespace's init terminates, "the kernel terminates all of the processes in
+the namespace via a SIGKILL signal" (pid_namespaces(7)), so workers that were
+not told get no chance to finish. A small init process as PID 1 that forwards
+signals and reaps children, as the processes lesson suggested, does both
+jobs for a program not written to be PID 1.
+
+A common mistake is to start the service through a shell script that stays
+as PID 1 and runs the server as a child: the shell has no SIGTERM handler, so
+it drops the signal, and the server never hears it. `exec` the server from
+the script so it becomes PID 1 itself, or use an init that forwards signals.
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample
+  title="What a process does with each signal"
+  code={model}
+  verified
+  output={
+    'PID 1 without a handler: SIGTERM dropped, SIGKILL killed; status 137\nPID 1 that handles SIGTERM: SIGTERM exited; status 0\nordinary process: SIGTERM killed; status 143'
+  }
+/>
+
+</details>
+
+The tests check this output exactly, that a broken pipe kills with status
+141 unless SIGPIPE is ignored, card 01's answer, and that every recorded case
+matches the model and the lesson: SIGTERM killed the ordinary child (143); PID
+1 without a handler was still running after SIGTERM, did not clean up, and
+SIGKILL ended it (137); PID 1 with a handler cleaned up and exited 0; the pipe
+writer died of SIGPIPE (141) or got EPIPE. They also check that
+`docker-stop.sh` refuses with a message when Docker is missing. A separate
+Python implementation written from the contract agreed with all nine hidden
+cases.
+
+## Practice
+
+<LabCard
+  title="01 / Deliver the signals"
+  command="pnpm lab operating-systems-runtime-internals/signals"
+>
+  Implement `solve(process, sent)` in `starter.ts`: return what the process does
+  with each signal and its final status, following the lab's README. Before
+  running the tests, predict for a PID 1 that handles SIGHUP and exits on
+  SIGTERM: SIGHUP from inside, SIGINT from the host, SIGTERM from inside, then
+  SIGKILL from the host.
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+SIGHUP is handled; SIGINT is not delivered, because PID 1 has no handler for
+it; SIGTERM runs the exit handler, status 0; SIGKILL is never sent to a
+running process, because the process has already exited.
+
+</details>
+
+<LabCard title="02 / Shutdown in time">
+  A service behind a load balancer has requests that take up to 20 seconds. Its
+  platform sends SIGTERM, then SIGKILL 30 seconds later, and the load balancer
+  needs 5 seconds to stop sending new requests to a stopping instance. Design
+  the service's SIGTERM handling.
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+On SIGTERM, set a flag and fail the readiness check at once, but keep
+serving for about 5 seconds while the load balancer drains; then stop
+accepting connections, let in-flight requests finish (at most 20 seconds),
+flush and exit 0, inside the 30-second budget with a few seconds to spare.
+Log when shutdown starts and ends, so a SIGKILL at the deadline is visible as
+a missing second line.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="signals-pid1"
+  question="A container's PID 1 is a Python script with no signal handlers. An operator runs `kill -TERM` on it from the host. What happens?"
+  options={[
+    {
+      label:
+        'Nothing: PID 1 of a namespace receives only signals it has a handler for.',
+      correct: true,
+      explanation:
+        'pid_namespaces(7): signals without a handler are not delivered to init, from inside or from an ancestor; only SIGKILL and SIGSTOP from an ancestor are forced.',
+    },
+    {
+      label: 'It terminates, because SIGTERM’s default action is to terminate.',
+      explanation:
+        'That holds for an ordinary process. PID 1 of a namespace is exempt from signals it does not handle.',
+    },
+    {
+      label: 'It terminates only if the operator is root.',
+      explanation:
+        'The restriction applies even to privileged senders; being root does not deliver the signal.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- Each signal has a disposition: default action, ignore or a handler;
+  SIGKILL and SIGSTOP cannot be caught.
+- A status of 128 + n means death by signal n: 137 is SIGKILL, 143 SIGTERM,
+  141 SIGPIPE.
+- A namespace's PID 1 receives only the signals it handles; from outside,
+  only SIGKILL and SIGSTOP are forced.
+- A write to a pipe with no reader raises SIGPIPE, or EPIPE if ignored; a read
+  with no writer left sees end-of-file.
+- Shut down gracefully: handle SIGTERM with a flag, drain, flush, exit 0, and
+  forward signals to children.

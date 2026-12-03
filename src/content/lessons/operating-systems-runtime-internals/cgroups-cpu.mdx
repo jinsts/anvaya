@@ -1,0 +1,266 @@
+---
+title: 'cgroups: CPU quotas and throttling'
+shortTitle: CPU quotas
+summary: See how a cgroup's CPU quota lets a group run for part of each period and then throttles it, work out when throttled work finishes, and see why a multi-threaded service limited to one CPU can stall for most of a period, with recordings of real throttling.
+subject: operating-systems-runtime-internals
+path: engineering-fundamentals
+difficulty: intermediate
+estimatedMinutes: 25
+learningObjectives:
+  - Explain a CPU quota and period, and what throttling does when a group spends its quota early
+  - Work out, period by period, when throttled CPU-bound work finishes for a given quota, period and number of threads
+  - Read cpu.stat's throttling counts and choose a fix for latency caused by throttling
+prerequisites:
+  - operating-systems-runtime-internals/scheduling
+  - operating-systems-runtime-internals/namespaces
+tags: [kernel, scheduling, performance]
+skills: [debugging, trade-off-analysis, profiling-measurement]
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: A service in a container limited to one CPU shows average CPU use of 40%, yet its p99 latency has spikes of about 75 ms. What could cause that?
+    answer: >-
+      CPU throttling. A quota is enforced per period, 100 ms by default: if
+      the service's threads together use a period's quota early, for example
+      four busy threads spending 100 ms of CPU in 25 ms of wall time, every
+      thread waits for the rest of the period. The average stays low, but a
+      request that arrives during the wait is delayed by up to the rest of the
+      period. Check `cpu.stat`: `nr_throttled` rising with `nr_periods`
+      confirms it. This assumes the limit is a CFS bandwidth quota and that
+      the service's threads can run on several CPUs at once.
+    followUps:
+      - What would you change, and what does each change cost?
+  - prompt: What is the difference between a CPU weight and a CPU quota?
+    answer: >-
+      A weight (cgroup v2 `cpu.weight`, v1 `cpu.shares`) sets a group's
+      share of CPU only when CPUs are contended; an idle machine still lets
+      the group use every CPU. A quota (`cpu.max`, or v1
+      `cpu.cfs_quota_us`) is a hard ceiling per period: once spent, the group
+      is throttled even if CPUs are idle. Weights protect neighbours without
+      wasting CPU; quotas make usage predictable at the cost of throttling.
+  - prompt: How do you set "two CPUs" for a group with cgroup v2?
+    answer: >-
+      Write a quota of twice the period to `cpu.max`, for example `200000
+      100000`: up to 200 ms of CPU in every 100 ms period, spread over as many
+      CPUs as the group's threads run on. The group could then use two CPUs
+      continuously, or four CPUs for half of each period before it is
+      throttled.
+sources:
+  - label: 'CFS Bandwidth Control (kernel documentation) — quota and period, throttling, slices, cpu.stat, examples'
+    url: https://docs.kernel.org/scheduler/sched-bwc.html
+  - label: 'Control Group v2 (kernel documentation) — cpu.max, cpu.weight and cpu.stat'
+    url: https://docs.kernel.org/admin-guide/cgroup-v2.html
+  - label: 'cgroups(7) — cgroups, controllers, and versions 1 and 2'
+    url: https://man7.org/linux/man-pages/man7/cgroups.7.html
+---
+
+import QuotaPeriods from '../../../components/diagrams/QuotaPeriods.astro';
+import ThrottleRecorded from '../../../components/diagrams/ThrottleRecorded.astro';
+
+import throttleSource from '../../../../labs/operating-systems-runtime-internals/cgroups-cpu/throttle.c?raw';
+import model from '../../../../labs/operating-systems-runtime-internals/cgroups-cpu/quota.ts?raw';
+
+## Fast on average, slow at the tail
+
+`serve` runs in a container limited to one CPU. Its dashboard shows 40% CPU
+on average, yet some requests take 75 ms longer than the rest, with no
+garbage collection or slow disk to blame. The
+[namespaces lesson](/learn/operating-systems-runtime-internals/namespaces/)
+showed what a container sees; this one shows what limits how much CPU it gets,
+and why a limit can cost latency while the machine sits idle.
+
+Think of a mobile data allowance that resets every billing cycle: spend it in
+the first week and you are cut off until the reset, however quiet the network
+is. The analogy stops at the clock: a CPU allowance resets every tenth of a
+second, not every month, and several threads can drain it at once.
+
+## Quota per period
+
+A **cgroup** is "a collection of processes that are bound to a set of limits
+or parameters" (cgroups(7)), arranged in a hierarchy of directories; the
+`cpu` controller is one of its controllers. Its **bandwidth control** sets a
+quota and a period: "within each given 'period' (microseconds), a task group
+is allocated up to 'quota' microseconds of CPU time", and once that is used,
+"throttled threads will not be able to run again until the next period when
+the quota is replenished" (kernel: CFS bandwidth control).
+
+Under cgroup v2 one file holds both, `cpu.max`, as "`$MAX $PERIOD`", default
+"`max 100000`", no limit in each 100 ms (kernel: cgroup v2). Under cgroup v1,
+which this lesson's recording used, they are `cpu.cfs_quota_us` and
+`cpu.cfs_period_us`, with `-1` for no limit. A quota of 50 ms per 100 ms is
+half a CPU; 200 ms per 100 ms is two CPUs. That differs from the
+[scheduling lesson](/learn/operating-systems-runtime-internals/scheduling/)'s
+weights, which only share CPUs that are contended.
+
+One thread needing 200 ms of CPU, under half a CPU:
+
+<QuotaPeriods which="one" />
+
+## Four threads, one CPU
+
+Now four threads share 200 ms of work under a quota of one CPU, 100 ms per
+100 ms period; with no limit they would finish in 50 ms on four CPUs. Predict
+before opening: when do they finish, and how long does each thread wait in
+the first period?
+
+<details>
+<summary>Check after predicting: four threads under one CPU</summary>
+
+<QuotaPeriods which="four" />
+
+The four threads spend 100 ms of quota in 25 ms of wall time, then all wait
+75 ms for the next period; they finish at 125 ms. Averaged over the run the
+group used one CPU, its limit, yet for three quarters of the first period it
+ran not at all. A request that arrived during those 75 ms waited for all of
+them: the tail latency in the hook. Runtimes with many threads, such as
+garbage collectors and thread pools sized to the machine rather than the
+limit, spend quota this way.
+
+</details>
+
+## Recorded throttling
+
+`throttle.c` makes a cgroup in the v1 `cpu` controller, moves itself in, and
+runs those cases: one thread and four threads, each with and without a quota,
+five rounds each, recording wall time and the change in `cpu.stat`.
+`nr_periods` is the "number of enforcement intervals that have elapsed" and
+`nr_throttled` the "number of times the group has been throttled/limited"
+(kernel: CFS bandwidth control).
+Predict: will the recorded runs finish at the model's 350 and 125 ms, sooner,
+or later?
+
+<details>
+<summary>Check after predicting: what throttle.c recorded</summary>
+
+<ThrottleRecorded />
+
+Later: the medians were 13% and 16% above the model, and each limited round
+was throttled in at least as many periods as the model, sometimes one more.
+The model starts the first period with the work and hands out quota exactly;
+the kernel refreshes quota "at each period boundary", which need not line up
+with the work's start, and assigns it to each CPU "in slices", 5 ms by
+default. The unlimited runs finished in about 200 and 50 ms and were never
+throttled. The recording ran as root, which making a cgroup needs, in the
+cloud container, not on the owner's WSL2 machine; the timings are this
+machine's and only the comparisons are claimed.
+
+</details>
+
+<details>
+<summary>Inspect throttle.c</summary>
+
+<CodeExample title="throttle.c" code={throttleSource} language="c" />
+
+</details>
+
+The subject's owner-run script `docker-cpus.sh` records the quota and period
+Docker sets for `--cpus 0.5` and the container's `cpu.stat`; the lesson shows
+none of its output until the owner has run it.
+
+A common mistake is to size a CPU limit from average use. Throttling depends
+on how fast a group spends quota within a period, so a service with many busy
+threads can be throttled at a modest average. The fixes trade differently: a
+larger quota gives up predictability; fewer threads, matched to the limit,
+give up parallelism; a shorter period gives "a consistent latency response at
+the expense of burst capacity" (kernel: CFS bandwidth control); and a weight
+instead of a quota lets the group use idle CPUs.
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample
+  title="CPU-bound work under a quota, period by period"
+  code={model}
+  verified
+  output={
+    'period 1: ran 50 ms, throttled 50 ms\nperiod 2: ran 50 ms, throttled 50 ms\nperiod 3: ran 50 ms, throttled 50 ms\nperiod 4: ran 50 ms, throttled 0 ms\nfinished at 350 ms'
+  }
+/>
+
+</details>
+
+The tests check this output exactly, the finish times of 350, 125 and 50 ms,
+card 01's answer, and what the lesson says about the recording: every limited
+round throttled in at least as many periods as the model and every unlimited
+round in none, each limited case slower than its unlimited one in every round,
+and median wall times between the model's finish and a quarter above it. They
+also check that `docker-cpus.sh` refuses with a message when Docker is
+missing. A separate Python simulation in half-millisecond steps agreed with
+all nine hidden cases.
+
+## Practice
+
+<LabCard
+  title="01 / Throttle by period"
+  command="pnpm lab operating-systems-runtime-internals/cgroups-cpu"
+>
+  Implement `solve(load)` in `starter.ts`: return how long the threads ran and
+  were throttled in each period, and when they finished, following the lab's
+  README. Before running the tests, predict the outcome for two threads sharing
+  90 ms of work under 30 ms per 100 ms period.
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+Each thread needs 45 ms and the two spend 30 ms of quota in 15 ms. They run
+15 ms and are throttled 85 ms in each of the first two periods, run their last
+15 ms in the third, and finish at 215 ms.
+
+</details>
+
+<LabCard title="02 / Pick a limit">
+  A Java service on an 8-CPU node is limited to 2 CPUs, 200 ms per 100 ms. It
+  runs a 16-thread request pool and 8 garbage-collection threads. Under load,
+  `nr_throttled` rises in most periods. What would you change first, and what
+  would you check afterwards?
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+With 24 busy threads the group runs on all 8 CPUs at once, spends its 200 ms
+of quota in about 25 ms of wall time, and then waits about 75. First size the
+thread pools to the limit, not the node: fewer request and collector threads
+spend quota more evenly. If the service needs the CPU, raise the quota. Then
+check that `nr_throttled` grows in fewer periods and that the p99 latency
+fell, not only the average.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="cgroups-cpu-idle"
+  question="A group with a quota of one CPU has spent its quota 30 ms into a 100 ms period. The machine's other CPUs are idle. What happens to the group's threads?"
+  options={[
+    {
+      label:
+        'They are throttled until the next period, although CPUs are idle.',
+      correct: true,
+      explanation:
+        'A quota is a ceiling per period: once spent, the group’s threads cannot run until the quota is replenished, whatever the rest of the machine is doing.',
+    },
+    {
+      label:
+        'They keep running on the idle CPUs, because no one else needs them.',
+      explanation:
+        'That is how a weight behaves. A quota does not depend on whether others need the CPUs.',
+    },
+    {
+      label: 'They run at a lower priority for the rest of the period.',
+      explanation:
+        'Throttled threads do not run at all until the next period; a lower priority would still let them use idle CPUs.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- A CPU quota lets a cgroup use up to `quota` of CPU time per `period`,
+  across all its threads; after that it is throttled until the next period.
+- Many threads spend a quota quickly, then all wait: a low average can hide
+  long stalls.
+- `cpu.stat`'s `nr_throttled` rising with `nr_periods` shows throttling.
+- Fix with a larger quota, fewer threads matched to the limit, a shorter
+  period, or a weight instead of a quota, each with its own cost.

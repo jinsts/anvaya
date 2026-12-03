@@ -1,0 +1,100 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  type Load,
+  EXAMPLE,
+  throttle,
+} from '../../../labs/operating-systems-runtime-internals/cgroups-cpu/quota';
+// Period by period: when a group's threads run and when they are throttled,
+// from the tested model.
+interface Props {
+  which: 'one' | 'four';
+}
+const { which } = Astro.props;
+const FOUR: Load = { quota: 100, period: 100, threads: 4, work: 200 };
+const load = which === 'one' ? EXAMPLE : FOUR;
+const out = throttle(load);
+const quota = `${load.quota} ms of CPU per ${load.period} ms period`;
+const caption =
+  which === 'one'
+    ? `One thread that needs ${load.work} ms of CPU, under a quota of ${quota} (half a CPU), from the tested model: it runs ${out.periods[0]!.ran} ms, is throttled for the rest of each period, and finishes at ${out.finish} ms instead of ${load.work}.`
+    : `Four threads that need ${load.work} ms of CPU between them, under a quota of ${quota} (one CPU), from the tested model: together they spend the quota in ${out.periods[0]!.ran} ms, are throttled for ${out.periods[0]!.throttled} ms, and finish at ${out.finish} ms instead of ${load.work / load.threads}.`;
+---
+
+<DiagramFrame caption={caption}>
+  <ol class="periods">
+    {out.periods.map((p, i) => (
+      <li>
+        <span class="label">Period {i + 1}</span>
+        <span class="track" aria-hidden="true">
+          <span class="ran" style={`width: ${(p.ran / load.period) * 100}%`} />
+          <span
+            class="throttled"
+            style={`width: ${(p.throttled / load.period) * 100}%`}
+          />
+        </span>
+        <span class="value">
+          ran {p.ran} ms
+          {p.throttled > 0 ? `, throttled ${p.throttled} ms` : ', done'}
+        </span>
+      </li>
+    ))}
+  </ol>
+  <p class="key">
+    <span class="swatch ran" aria-hidden="true"></span> running
+    <span class="swatch throttled" aria-hidden="true"></span> throttled, waiting
+    for the next period
+  </p>
+</DiagramFrame>
+<style>
+  .periods {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  li {
+    display: grid;
+    grid-template-columns: 5rem minmax(0, 1fr);
+    gap: var(--space-1) var(--space-2);
+    align-items: center;
+    font-size: var(--text-sm);
+  }
+  .label {
+    font-weight: 700;
+  }
+  .track {
+    display: flex;
+    height: 1rem;
+    overflow: hidden;
+    border-radius: var(--radius-sm);
+    background: var(--subtle);
+  }
+  .value {
+    grid-column: 2;
+    color: var(--muted);
+    font-size: var(--text-xs);
+  }
+  .ran {
+    background: var(--tone-teal);
+  }
+  .throttled {
+    background: var(--tone-rose-soft);
+  }
+  .key {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-2);
+    margin: var(--space-3) 0 0;
+    color: var(--muted);
+    font-size: var(--text-xs);
+  }
+  .swatch {
+    display: inline-block;
+    width: 0.9rem;
+    height: 0.9rem;
+    border-radius: var(--radius-sm);
+  }
+</style>

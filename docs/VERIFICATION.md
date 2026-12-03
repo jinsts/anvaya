@@ -4181,3 +4181,261 @@ Same command as the previous entry. Results are in the next paragraph.
 Results: zero type errors, warnings or hints; formatting and lint passed; 866
 tests passed and 1 skipped in 115 files (the Docker test); 61 pages; 240
 browser tests.
+
+## namespaces lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/namespaces`, the first page of
+Chapter 5, with the draft-lesson skill, on branch
+`claude/focused-thompson-44w0t5-chapter-5`, which starts from Chapter 4's
+branch because that chapter's pull request has not merged. The learner sees a
+container as processes in their own namespaces, predicts the PIDs a host and a
+container each see (answer behind a disclosure), and reads what a program saw
+after making namespaces itself. The processes lesson's recap now links here.
+
+Evidence: `ns.c` forks a helper that unshares a user namespace (mapping its
+user ID to 0, setgroups denied), then PID, UTS, mount and network namespaces,
+and forks the new PID namespace's first process, which sets a hostname,
+mounts a fresh `/proc` and reports; the original process reports what it
+still sees. It is a measurement in the shared native runner, not a drift-
+checked artifact, so a kernel that forbids unprivileged user namespaces
+prints "unavailable" instead of failing the gate. Recorded as `ns.json` on
+2026-12-02 at 13:02 UTC in the cloud container (Linux 6.18.44-fc-v1098, KVM,
+4 vCPUs), not on the owner's WSL2 machine, after the load average fell below
+0.5, as root. Run again as `nobody` with `setpriv`, it printed the same nine
+lines; root is not needed. The first trial let the original process unshare
+itself; it now forks a helper so the original stays outside. The owner-run
+`docker-view.sh` records a real Docker container's view; Docker has no daemon
+here, so only its refusal (exit 2 with a message when `docker` is missing) is
+tested and no output is shown.
+
+Model and tests: `view.ts` numbers each process in its own PID namespace and
+every ancestor, in creation order, and reports the viewer's hostname and
+interfaces. Model tests pass for the expected output, the entrypoint's PIDs
+(1 inside, 3 on the host), card 01's answer, every recorded line the lesson
+describes and the Docker script's refusal. Nine hidden contract cases pass;
+`pnpm lab operating-systems-runtime-internals/namespaces` fails all nine
+against the starter. A separate Python implementation written from the
+contract agreed with all nine.
+
+Sources opened on 2026-12-02 before citing: namespaces(7),
+pid_namespaces(7), user_namespaces(7), unshare(2), network_namespaces(7) and
+uts_namespaces(7) on man7.org. No problem in the registered bank applies; none
+is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 880 tests passed and 1 skipped in 117
+files (the Docker test); 62 pages; 244 browser tests. `pnpm subject:report
+operating-systems-runtime-internals#os-containers`: one lesson, no flags. A
+first gate run failed type checking (the recording figure read `root`
+without declaring it); fixed and rerun.
+
+Visual review: `pnpm shots` captured the namespace boxes at 1280 and 390 px in
+both themes and the page at 390 px without JavaScript; a scratch script
+captured the numbered boxes and the recording in their disclosures. No
+overflow. The recording's caption said "made without root" although this run
+was root; it now says the program needs no root and which user the recording
+ran as.
+
+For the owner: the one-way-glass office analogy; the claim that a container is
+not a security boundary like a virtual machine's is stated without a cited
+incident; the Docker view awaits `docker-view.sh` on your machine; whether
+your WSL2 kernel allows unprivileged user namespaces is unknown.
+
+## cgroups-cpu lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/cgroups-cpu`, Chapter 5's second
+page, with the draft-lesson skill. The learner sees a CPU quota per period
+and throttling for one thread (visible), predicts when four threads under one
+CPU finish (answer behind a disclosure), and compares the model with recorded
+throttling. The scheduling lesson's paper answer now links here.
+
+Evidence: `throttle.c` makes a child of its cgroup in the cgroup v1 `cpu`
+controller (this container mounts v1 for `cpu`; its v2 hierarchy has only
+`hugetlb`), moves itself in, and for each of four cases (one thread and four
+threads, each with no limit and with a quota of 50 or 100 ms per 100 ms)
+spins until each thread has used its share of 200 ms of CPU, printing wall
+time and the change in `cpu.stat`. It needs root to make a cgroup, which is
+why it ran as root; run as `nobody` with `setpriv` it printed
+`unavailable,mkdir cgroup,Permission denied`. It removes its cgroup (checked:
+no `anvaya-throttle-*` directory left after the recording or the gate). It is
+a measurement, so a machine without a v1 `cpu` controller or root records
+"unavailable" instead of failing the gate. Recorded as `throttle.json` on
+2026-12-02 at 13:15 UTC in the cloud container (Linux 6.18.44-fc-v1098, KVM,
+4 vCPUs), not on the owner's WSL2 machine, after the load average fell below
+0.5, five rounds. Medians: 205 ms with no limit and 395 ms at half a CPU for
+one thread (model 200 and 350); 52 ms and 145 ms for four threads (model 50
+and 125). Throttled periods: 3–4 and 2 per round; none without a limit. The
+owner-run `docker-cpus.sh` records Docker's quota for `--cpus 0.5`; only its
+refusal is tested and no output is shown.
+
+Model and tests: `quota.ts` runs threads, each on its own CPU, through
+periods, spending quota at one millisecond per running thread per
+millisecond. Model tests pass for the expected output, finish times of 350,
+125 and 50 ms, card 01's answer (215 ms), the recording's relationships the
+lesson states (limited rounds throttled at least as often as the model,
+unlimited never, every limited case slower than its unlimited one in every
+round, medians between the model's finish and 25% above it) and the Docker
+script's refusal. Nine hidden contract cases pass;
+`pnpm lab operating-systems-runtime-internals/cgroups-cpu` fails all nine
+against the starter. A separate Python simulation in half-millisecond steps,
+written from the contract, agreed with the seven value cases and refused the
+five invalid inputs of cases 8 and 9.
+
+Sources opened on 2026-12-02 before citing: the kernel's CFS bandwidth
+control and Control Group v2 pages on docs.kernel.org, and cgroups(7) on
+man7.org. No problem in the registered bank applies; none is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 897 tests passed and 1 skipped in 119
+files (the Docker test); 63 pages; 248 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/cgroups-cpu`: no flags. The first build
+failed on an unregistered skill (`estimation`); replaced with
+`profiling-measurement`.
+
+Visual review: `pnpm shots` captured the one-thread periods figure at 1280
+and 390 px in both themes and the page at 390 px without JavaScript; a
+scratch script captured the four-thread figure and the recording table. The
+table wrapped every cell at 390 px; units moved to the headers and labels
+shortened, recaptured without overflow.
+
+For the owner: the data-allowance analogy; the claim that runtimes with many
+threads (collectors, pools sized to the machine) spend quota in bursts is
+reasoning from the model, not a recording of such a runtime; card 02's Java
+service is hypothetical; the recording is cgroup v1, and how Docker sets
+`cpu.max` on your machine awaits `docker-cpus.sh`.
+
+## memory-limits lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/memory-limits`, Chapter 5's third
+page, with the draft-lesson skill. The learner sees allocations charged to a
+cgroup against `memory.high` and `memory.max` (first four steps visible),
+predicts the last two (throttle, then OOM kill, behind a disclosure), and
+predicts which of two recorded children is killed. The page-faults and
+resident-memory lessons now link here.
+
+Evidence: `oom.c` makes two cgroups in the cgroup v1 `memory` controller,
+each with `memory.limit_in_bytes` 64 MiB, on a machine with no swap (`free`
+shows 0), and forks a child into each: one writes 192 MiB to an unlinked file
+in `/tmp`, the other touches anonymous memory 8 MiB at a time, writing each
+completed step unbuffered. The parent reports the signal, the shell-style
+status, `memory.failcnt`, `memory.max_usage_in_bytes` and `oom_kill`. It
+needs root to make a cgroup, which is why it ran as root; as `nobody` it
+printed `unavailable,mkdir cgroup,Permission denied`. No cgroup or file was
+left after the trial, the recording or the gate. Recorded as `oom.json` on
+2026-12-02 at 13:28 UTC in the cloud container (Linux 6.18.44-fc-v1098, KVM,
+4 vCPUs), not on the owner's WSL2 machine, after the load average fell below
+0.5. Page cache: status 0, no signal, limit hit 131 times, peak 64 MiB, no
+OOM kill. Anonymous: last step 56 MiB, signal 9, status 137, limit hit 99
+times, one OOM kill. During the trial run `dmesg` showed "Memory cgroup out of
+memory: Killed process … anon-rss:65280kB" naming the cgroup; that log is not
+part of the recording. The owner-run `docker-oom.sh` records a kill under
+Docker's `--memory 64m`; only its refusal is tested and no output is shown.
+
+Model and tests: `charge.ts` charges anonymous memory and page cache against
+`max` (reclaim cache, else kill and stop) and then `high` (reclaim cache,
+else throttle), counting `memory.events`. Model tests pass for the expected
+output, every outcome in the example, the recording's two cases under the
+model, card 01's answer and the recorded relationships the lesson states
+(cache: limit hit, peak at most the limit, not killed; anonymous: signal 9,
+status 137, one OOM kill, last step at least 56 and below 64 MiB), and the
+Docker script's refusal. Nine hidden contract cases pass;
+`pnpm lab operating-systems-runtime-internals/memory-limits` fails all nine
+against the starter. A separate Python implementation that charges one MiB
+at a time agreed with the seven value cases and the five refusals.
+
+Sources opened on 2026-12-02 before citing: Control Group v2 and the cgroup
+v1 memory controller on docs.kernel.org; signal(7) and bash(1) on man7.org.
+No problem in the registered bank applies; none is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 914 tests passed and 1 skipped in 121
+files (the Docker test); 64 pages; 252 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/memory-limits`: no flags.
+
+Visual review: `pnpm shots` captured the first four steps at 1280 and 390 px
+in both themes and the page at 390 px without JavaScript; a scratch script
+captured all six steps and the recording table. The page-cache colour was
+nearly invisible in the dark theme and the key's markers split from their
+labels at 390 px; both fixed and recaptured.
+
+For the owner: the desk analogy; that dirty cache must be written back before
+it is reclaimed is stated in an interview answer but not modelled; the
+recording is cgroup v1, which has no `memory.high`, so throttling rests on
+the cgroup v2 documentation and the model; card 02's worker is hypothetical;
+Docker's report of an OOM kill awaits `docker-oom.sh` on your machine.
+
+## signals lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/signals`, Chapter 5's last page,
+with the draft-lesson skill. The learner reads dispositions, default actions
+and the 128 + n status (signal table visible), predicts what a stop's
+SIGTERM-then-SIGKILL does to an ordinary process and two kinds of PID 1
+(behind a disclosure), predicts the recording, and designs a graceful
+shutdown. The processes, namespaces and file-descriptors lessons now link
+here. Chapter 5's path section has no planned topics left.
+
+Evidence: `stop.c` sends SIGTERM to an ordinary child; makes a user and a PID
+namespace (no root) and sends SIGTERM from the parent namespace to the new
+namespace's first process with no handler, then SIGKILL, and with a handler
+that cleans up and exits 0; and writes to a pipe with no reader, with
+SIGPIPE's default action and ignored. Children report readiness through
+pipes so no signal races its handler. It prints relations only, and is a
+measurement so a kernel that refuses unprivileged user namespaces records
+"unavailable" lines instead of failing the gate. Recorded as `stop.json` on
+2026-12-02 at 13:39 UTC in the cloud container (Linux 6.18.44-fc-v1098, KVM,
+4 vCPUs), not on the owner's WSL2 machine, after the load average fell below
+0.5, as root; run as `nobody` with `setpriv`, the output was byte-identical
+(same MD5). Results: ordinary child, signal 15, status 143; PID 1 without a
+handler still running 200 ms after SIGTERM, no cleanup, then signal 9,
+status 137; PID 1 with a handler, cleanup ran, exit 0; pipe, signal 13,
+status 141; ignored, `write` failed with EPIPE. The owner-run
+`docker-stop.sh` stops two real containers with `docker stop -t 3`; only its
+refusal is tested and no output is shown.
+
+Model and tests: `signals.ts` applies dispositions, default actions and
+pid_namespaces(7)'s rule for init to a sequence of signals. Model tests pass
+for the expected output, SIGPIPE's status and the ignored case, card 01's
+answer, every recorded case against the model and the lesson's statements,
+and the Docker script's refusal. Nine hidden contract cases pass;
+`pnpm lab operating-systems-runtime-internals/signals` fails all nine
+against the starter. A separate Python implementation written from the
+contract agreed with the eight value cases and four refusals.
+
+Sources opened on 2026-12-02 before citing: signal(7), sigaction(2),
+pid_namespaces(7), pipe(7) and bash(1) on man7.org. No problem in the
+registered bank applies; none is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 932 tests passed and 1 skipped in 123
+files (the Docker test); 65 pages; 256 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/signals`: no flags.
+
+Visual review: `pnpm shots` captured the signal table at 1280 and 390 px in
+both themes and the page at 390 px without JavaScript; a scratch script
+captured the three stop outcomes and the recording. No overflow; nothing
+needed changing.
+
+For the owner: the fire-alarm analogy; that a stop sends SIGTERM and then
+SIGKILL after ten seconds is Docker behaviour stated as an assumption, to be
+checked by `docker-stop.sh`; the shell-script-as-PID-1 mistake follows from
+the model (a shell without a trap drops SIGTERM) and was not recorded; card
+02's timings are hypothetical.
+
+## Chapter 5 audit — 2026-12-02
+
+Audits Chapter 5 of Operating Systems & Runtime Internals (`os-containers`) at
+221207e with the audit-subject skill and records the result in
+`docs/reviews/operating-systems-runtime-internals-chapter-5-audit-2026-12-02.md`;
+adds the chapter's entry to `IMPLEMENTATION.md` and aligns the overview's
+container experiment with what was recorded (cgroups and a PID namespace, not
+a container runtime). No lesson changes.
+
+Inventory: `pnpm subject:report operating-systems-runtime-internals#os-containers`
+at 221207e: four lessons, 100 minutes, 36 hidden contract cases, no flags.
+Scores: P0 0, P1 0, P2 0, P3 4 (Docker evidence awaits the owner, recordings
+on cgroup v1, Docker behaviour stated as assumptions, two recordings needing
+root). With no P0 or P1 findings, nothing else was fixed.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 932 tests passed and 1 skipped in 123
+files (the Docker test); 65 pages; 256 browser tests.

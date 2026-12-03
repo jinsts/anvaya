@@ -152,8 +152,9 @@ the scheduler could choose ends the same way.
 
 </details>
 
-The model leaves out what it does not need: real process IDs, signals,
-threads, and the subreapers of the next section. It runs every program to the
+The model leaves out what it does not need: real process IDs, signals (the
+[signals lesson](/learn/operating-systems-runtime-internals/signals/) covers
+them), threads, and the subreapers of the next section. It runs every program to the
 point where no process can move.
 
 ## The launcher on Linux
@@ -290,4 +291,6 @@ wait(2) says stops children from becoming zombies at all.
 - Every child that exits is a zombie, holding its PID and status, until its
   parent waits for it.
 - A child whose parent exits first is adopted by init, or by the nearest
-  subreaper, which waits for it. In a container, PID 1 inherits that job.
+  subreaper, which waits for it. In a container, PID 1 inherits that job;
+  the [namespaces lesson](/learn/operating-systems-runtime-internals/namespaces/)
+  shows why the container's first process is PID 1.

@@ -542,6 +542,90 @@ function saveCostRecords(csv: string) {
     });
 }
 
+/** side,what,value lines of namespaces/ns.c, or its "unavailable" line. */
+function namespaceRecords(csv: string) {
+  const lines = csv
+    .trim()
+    .split('\n')
+    .map((l) => l.split(','));
+  const refused = lines.find((l) => l[0] === 'unavailable');
+  if (refused) return { available: false, call: refused[1], error: refused[2] };
+  if (
+    lines.some((l) => !['inside', 'outside'].includes(l[0]!) || l.length !== 3)
+  )
+    throw new Error('Invalid namespaces output');
+  return {
+    available: true,
+    seen: lines.map(([side, what, value]) => ({ side, what, value })),
+  };
+}
+
+function throttleRecords(csv: string) {
+  const lines = csv
+    .trim()
+    .split('\n')
+    .map((l) => l.split(','));
+  const refused = lines.find((l) => l[0] === 'unavailable');
+  if (refused) return { available: false, step: refused[1], error: refused[2] };
+  if (lines.some((l) => l[0] !== 'case' || l.length !== 11))
+    throw new Error('Invalid throttle output');
+  return {
+    available: true,
+    records: lines.map((l) => {
+      const n = l.slice(2).map(Number);
+      return {
+        name: l[1]!,
+        threads: n[0]!,
+        quotaMs: n[1]! < 0 ? null : n[1]!,
+        periodMs: n[2]!,
+        workMs: n[3]!,
+        round: n[4]!,
+        wallUs: n[5]!,
+        periods: n[6]!,
+        throttled: n[7]!,
+        throttledUs: n[8]!,
+      };
+    }),
+  };
+}
+
+function oomRecords(csv: string) {
+  const lines = csv
+    .trim()
+    .split('\n')
+    .map((l) => l.split(','));
+  const refused = lines.find((l) => l[0] === 'unavailable');
+  if (refused) return { available: false, step: refused[1], error: refused[2] };
+  if (lines.some((l) => !['cache', 'anon'].includes(l[0]!) || l.length !== 3))
+    throw new Error('Invalid oom output');
+  const of = (name: string) =>
+    Object.fromEntries(
+      lines
+        .filter((l) => l[0] === name)
+        .map(([, what, value]) => [what!, Number(value)]),
+    );
+  return {
+    available: true,
+    touched: lines
+      .filter((l) => l[0] === 'anon' && l[1] === 'touched mib')
+      .map((l) => Number(l[2])),
+    cache: of('cache'),
+    anon: of('anon'),
+  };
+}
+
+function stopRecords(csv: string) {
+  const lines = csv
+    .trim()
+    .split('\n')
+    .map((l) => l.split(','));
+  if (lines.some((l) => l.length !== 3)) throw new Error('Invalid stop output');
+  return {
+    unavailable: lines.filter((l) => l[1] === 'unavailable').map((l) => l[0]!),
+    seen: lines.map(([name, what, value]) => ({ name, what, value })),
+  };
+}
+
 export const MEASUREMENTS: Measurement[] = [
   // system-calls: serve's whole run, with strace's own summary of it.
   {
@@ -727,6 +811,43 @@ export const MEASUREMENTS: Measurement[] = [
     args: { quick: ['--cost', '5', '1'], full: ['--cost', '200', '15'] },
     file: 'fsync/cost.json',
     parse: (csv) => ({ records: saveCostRecords(csv) }),
+  },
+  // namespaces: a user namespace (no root needed) with PID, UTS, mount and
+  // network namespaces; what the first process inside sees, and outside.
+  {
+    source: 'namespaces/ns.c',
+    flags: C17,
+    args: { quick: [], full: [] },
+    file: 'namespaces/ns.json',
+    parse: (csv) => namespaceRecords(csv),
+  },
+  // cgroups-cpu: CPU-bound threads under cgroup v1 CFS quotas, with the
+  // change in cpu.stat; needs root to make a cgroup, else "unavailable".
+  {
+    source: 'cgroups-cpu/throttle.c',
+    flags: [...C17, '-pthread'],
+    args: { quick: ['1'], full: ['5'] },
+    file: 'cgroups-cpu/throttle.json',
+    parse: (csv) => throttleRecords(csv),
+  },
+  // memory-limits: page cache and anonymous memory under a 64 MiB cgroup v1
+  // memory limit; needs root to make a cgroup, else "unavailable".
+  {
+    source: 'memory-limits/oom.c',
+    flags: C17,
+    args: { quick: [], full: [] },
+    file: 'memory-limits/oom.json',
+    parse: (csv) => oomRecords(csv),
+  },
+  // signals: SIGTERM to an ordinary process and to a PID namespace's first
+  // process with and without a handler (user namespace, no root), and
+  // writes to a pipe with no reader.
+  {
+    source: 'signals/stop.c',
+    flags: C17,
+    args: { quick: [], full: [] },
+    file: 'signals/stop.json',
+    parse: (csv) => stopRecords(csv),
   },
 ];
 

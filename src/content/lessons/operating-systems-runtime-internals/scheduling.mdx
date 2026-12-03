@@ -265,7 +265,9 @@ slower while the server is busy, though it still gets every cycle the server
 does not use. Pin the job to fewer CPUs than the machine has with
 `sched_setaffinity`, leaving the server CPUs of its own, at the cost of the
 job's throughput. Or put each in a cgroup with its own weight, which also
-works across sessions. Each trades the job's speed for the server's tail
+works across sessions; a cgroup can instead cap the job with a quota, as the
+[CPU quotas lesson](/learn/operating-systems-runtime-internals/cgroups-cpu/)
+shows, at the cost of idle CPUs. Each trades the job's speed for the server's tail
 latency; measure the p99 before and after.
 
 </details>
