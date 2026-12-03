@@ -160,7 +160,9 @@ sign it is about to be killed. A group full of page cache is reclaimable;
 what decides a kill is the memory reclaim cannot free. Fixes trade
 differently: raise `max`; bound in-memory caches by size; set `high` below
 `max` so the group slows and alerts before it dies; or, for a runtime with a
-heap limit of its own, set that limit below the container's.
+heap limit of its own, set that limit below the container's, as the
+[Go GC lesson](/learn/operating-systems-runtime-internals/go-gc/) does with
+`GOMEMLIMIT`.
 
 <details>
 <summary>Inspect the tested model and expected output</summary>

@@ -316,6 +316,8 @@ export function toolsFor(entry: Artifact | Check | Measurement): Tool[] {
 
 /** Options that change the JVM's behaviour or output, removed for every run. */
 const JAVA_NOISE = ['JAVA_TOOL_OPTIONS', '_JAVA_OPTIONS', 'JDK_JAVA_OPTIONS'];
+/** Go runtime settings a caller's shell could set; removed for every Go run. */
+const GO_NOISE = ['GOGC', 'GOMEMLIMIT', 'GODEBUG', 'GOMAXPROCS'];
 
 function firstLine(text: string): string {
   return text.split('\n')[0]?.trim() ?? '';
@@ -617,7 +619,15 @@ export function runNative(registry: Registry, options: Options = {}): Report {
     for (const name of JAVA_NOISE) delete clean[name];
     return clean;
   };
-  const goEnv = () => ({ ...env, GOTOOLCHAIN: 'local', GOFLAGS: '' });
+  const goEnv = () => {
+    const clean: NodeJS.ProcessEnv = {
+      ...env,
+      GOTOOLCHAIN: 'local',
+      GOFLAGS: '',
+    };
+    for (const name of GO_NOISE) delete clean[name];
+    return clean;
+  };
   const at = (source: Source) => join(root, source);
 
   /** Builds a C program and returns the executable's path. */

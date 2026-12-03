@@ -5228,3 +5228,68 @@ the network poller, preemption, spinning threads and system calls (the
 recording shows the handoff instead); the thread count of 5 includes threads
 the runtime starts for itself, so only "at least two" is claimed; the
 `go` runner kind changes a platform file.
+
+## go-gc lesson — 2026-12-03
+
+Drafts `operating-systems-runtime-internals/go-gc`, Chapter 10's second page,
+with the draft-lesson skill. The learner reads the compiler's escape-analysis
+report (visible), the GC guide's heap-target formula with the model's targets
+for four settings (visible), then predicts three recorded gctrace runs. The
+gc-designs and memory-limits lessons now link here.
+
+Platform change: the shared runner's Go runs (builds, artifacts and the `go`
+measurement kind) now remove `GOGC`, `GOMEMLIMIT`, `GODEBUG` and `GOMAXPROCS`
+inherited from the caller's environment, as the Java runs already remove JVM
+option variables; a measurement sets them through its run-time environment.
+The runner's real-Go unit test now passes `GOGC=50` in and checks the program
+does not see it.
+
+Evidence: `escape.txt`, `go build -gcflags=-m escape.go`, is a drift-checked
+artifact through the existing `go-escape` kind: two points "moved to heap",
+one parameter that "does not escape", and nothing for `sum`'s stack value
+(`//go:noinline` keeps inlining out of the report). `alloc.go` keeps 20 MB
+live and allocates 400 MB in 64 KB pieces with some work between them (a
+first version without the work let allocation outrun marking, and the live
+heap read up to 90 MB). Recorded through the `go` kind with
+`GODEBUG=gctrace=1` as `gogc100.json`, `gogc200.json` and `limit40.json` on
+2026-12-03 at 04:36 UTC in the cloud container (go1.26.8, Linux
+6.18.44-fc-v1157, KVM, 4 vCPUs), not on the owner's WSL2 machine, after the
+load average fell below 0.5: 24, 12 and 30 cycles; steady goals 37–41, 61–65
+and 33–34 MB with 20 MB live.
+
+Model and tests: `target.ts` computes the target as the lower of the GOGC
+formula and the limit minus other runtime memory, the headroom and whole
+cycles for an allocation. It reproduces the guide's own example (8 MB live,
+2 MB of roots: 18 MB at GOGC=100). Model tests pass for the expected output,
+card 01's answer, the escape report and the recordings' relationships the
+lesson states. Nine hidden contract cases pass; `pnpm lab
+operating-systems-runtime-internals/go-gc` fails all nine against the
+starter. A separate Python implementation written from the contract agreed
+with the eight value checks and seven refusals.
+
+Sources opened on 2026-12-03 before citing: the Go GC guide (escape analysis,
+mark-sweep and non-moving, the GOGC formula and takeaway, the memory limit,
+its soft 50% CPU cap and the advice on containers, latency) and the runtime
+package's gctrace field list. No problem in the registered bank applies;
+none is linked.
+
+Checks: `pnpm verify` with the toolchain environment: zero type errors,
+formatting and lint passed, 1,138 tests passed and 1 skipped in 154 files
+(the Docker test), 79 pages, 316 browser tests. Two earlier runs failed and
+were fixed: the type check could not resolve a `?raw` import in the lab test,
+which now reads the file; and my edit to the runner's Go test had also
+changed the identical lines of its Java test.
+`pnpm subject:report operating-systems-runtime-internals#os-go-runtime`: no
+flags.
+
+Visual review: `pnpm shots` captured the target figure at 1280 and 390 px in
+both themes and the page at 390 px without JavaScript; a scratch script
+captured the recorded runs. The first recorded figure was a five-column
+table that overflowed by 186 px at 390 px; it is now a stacked list, with no
+overflow.
+
+For the owner: the carpenter analogy; the model leaves out the minimum heap,
+the soft limit's CPU cap and the pacer, so the first cycles of each run are
+not compared; gctrace prints whole MB, so goals are compared within
+1 + GOGC/100 MB; card 02's service is hypothetical; the runner change to Go
+environments.

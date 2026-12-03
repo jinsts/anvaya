@@ -1,0 +1,93 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  heapTarget,
+  type Settings,
+} from '../../../labs/operating-systems-runtime-internals/go-gc/target';
+// The heap target under four settings for the GC guide's example heap,
+// from the tested model.
+const heap = { live: 8, roots: 2 };
+const settings: { label: string; settings: Settings }[] = [
+  { label: 'GOGC=50', settings: { gogc: 50 } },
+  { label: 'GOGC=100', settings: { gogc: 100 } },
+  { label: 'GOGC=200', settings: { gogc: 200 } },
+  {
+    label: 'GOGC=200, GOMEMLIMIT=20 MB',
+    settings: { gogc: 200, limit: 20, other: 4 },
+  },
+];
+const rows = settings.map((r) => ({
+  ...r,
+  ...heapTarget(heap, r.settings, 1000),
+}));
+const max = 30;
+const pct = (x: number) => `${(x / max) * 100}%`;
+---
+
+<DiagramFrame
+  caption={`The tested model's heap target for a live heap of ${heap.live} MB with ${heap.roots} MB of roots, under four settings (with 4 MB of other runtime memory under the limit), and how many collections allocating 1,000 MB takes. Solid: the live heap; light: the headroom the program may allocate before the next cycle.`}
+>
+  <div class="rows">
+    {rows.map((r) => (
+      <section>
+        <p class="name">
+          {r.label}: target {r.target} MB, set by{' '}
+          {r.boundBy === 'gogc' ? 'GOGC' : 'the limit'}; {r.cycles} collections
+        </p>
+        <div class="track" aria-hidden="true">
+          <span class="live" style={`width: ${pct(heap.live)}`} />
+          <span
+            class="room"
+            style={`left: ${pct(heap.live)}; width: ${pct(r.headroom)}`}
+          />
+          {r.settings.limit && (
+            <span
+              class="limit"
+              style={`left: ${pct(r.settings.limit - (r.settings.other ?? 0))}`}
+            />
+          )}
+        </div>
+      </section>
+    ))}
+  </div>
+</DiagramFrame>
+<style>
+  .rows {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .name {
+    margin: 0 0 var(--space-1);
+    font-size: var(--text-sm);
+    font-weight: 700;
+  }
+  .track {
+    position: relative;
+    height: 1.25rem;
+    border-radius: var(--radius-sm);
+    background: var(--subtle);
+  }
+  .live,
+  .room {
+    position: absolute;
+    top: 0;
+    height: 100%;
+  }
+  .live {
+    left: 0;
+    border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+    background: var(--tone-teal);
+  }
+  .room {
+    background: var(--tone-teal-soft);
+    border: 1px solid var(--tone-teal);
+  }
+  .limit {
+    position: absolute;
+    top: -3px;
+    width: 3px;
+    height: calc(100% + 6px);
+    margin-left: -1px;
+    background: var(--tone-amber);
+  }
+</style>

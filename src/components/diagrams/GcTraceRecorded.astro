@@ -1,0 +1,78 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import { heapTarget } from '../../../labs/operating-systems-runtime-internals/go-gc/target';
+import r100 from '../../../labs/operating-systems-runtime-internals/go-gc/gogc100.json?raw';
+import r200 from '../../../labs/operating-systems-runtime-internals/go-gc/gogc200.json?raw';
+import rLimit from '../../../labs/operating-systems-runtime-internals/go-gc/limit40.json?raw';
+// alloc.go's three gctrace runs, beside the tested model's targets.
+interface Cycle {
+  live: number;
+  goal: number;
+}
+interface Run {
+  date: string;
+  kernel: string;
+  environment: string | null;
+  runtime: string;
+  reportedCycles: number;
+  cycles: Cycle[];
+}
+const runs = [
+  { label: 'GOGC=100', run: JSON.parse(r100) as Run, gogc: 100 },
+  { label: 'GOGC=200', run: JSON.parse(r200) as Run, gogc: 200 },
+  {
+    label: 'GOGC=off, GOMEMLIMIT=40MiB',
+    run: JSON.parse(rLimit) as Run,
+    gogc: null,
+  },
+].map(({ label, run, gogc }) => {
+  const last = run.cycles.at(-1)!;
+  const goals = run.cycles.slice(3).map((c) => c.goal);
+  return {
+    label,
+    cycles: run.reportedCycles,
+    live: last.live,
+    goals: `${Math.min(...goals)}–${Math.max(...goals)}`,
+    model:
+      gogc === null
+        ? 'set by the limit'
+        : `${heapTarget({ live: last.live, roots: 0 }, { gogc }).target} MB`,
+  };
+});
+const first = JSON.parse(r100) as Run;
+const caption = `alloc.go keeps 20 MB live and allocates 400 MB in 64 KB pieces; gctrace's goals from the fourth cycle on, beside the tested model's target from the live heap. ${first.runtime}, Linux ${first.kernel}, recorded ${first.date.slice(0, 10)} in ${first.environment ?? 'an unnamed environment'}.`;
+---
+
+<DiagramFrame caption={caption}>
+  <dl class="runs">
+    {runs.map((r) => (
+      <div>
+        <dt>{r.label}</dt>
+        <dd>
+          {r.cycles} cycles; goal {r.goals} MB with {r.live} MB live; model{' '}
+          {r.model}
+        </dd>
+      </div>
+    ))}
+  </dl>
+</DiagramFrame>
+<style>
+  .runs {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+  }
+  .runs div {
+    padding-bottom: var(--space-2);
+    border-bottom: 1px solid var(--border);
+  }
+  dt {
+    font-size: var(--text-sm);
+    font-weight: 700;
+  }
+  dd {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+  }
+</style>

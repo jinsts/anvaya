@@ -624,11 +624,11 @@ describe.skipIf(!process.env.ANVAYA_GO)('with the real Go toolchain', () => {
     expect(read('escape.txt')).toContain('./escape.go:5:20: moved to heap: x');
   }, 300_000);
 
-  it('runs a go measurement with run-time environment and hands over stderr', () => {
+  it('runs a go measurement with run-time environment, without inherited Go settings, and hands over stderr', () => {
     const registry = freshLab();
     writeFileSync(
       join(lab, 'env.go'),
-      'package main\n\nimport (\n\t"fmt"\n\t"os"\n)\n\nfunc main() {\n\tfmt.Println(os.Getenv("TAG"))\n\tfmt.Fprintln(os.Stderr, os.Args[1])\n\tos.Exit(3)\n}\n',
+      'package main\n\nimport (\n\t"fmt"\n\t"os"\n)\n\nfunc main() {\n\tfmt.Println(os.Getenv("TAG") + "," + os.Getenv("GOGC"))\n\tfmt.Fprintln(os.Stderr, os.Args[1])\n\tos.Exit(3)\n}\n',
     );
     registry.checks = [];
     registry.artifacts = [];
@@ -647,9 +647,12 @@ describe.skipIf(!process.env.ANVAYA_GO)('with the real Go toolchain', () => {
         }),
       },
     ];
-    const quick = runNative(registry);
+    // A GOGC in the caller's environment does not reach the program.
+    const quick = runNative(registry, {
+      env: { ...process.env, GOGC: '50' },
+    });
     expect(quick.measurements[0]).toMatchObject({
-      stdout: 'hello',
+      stdout: 'hello,',
       stderr: 'quick',
       status: 3,
     });

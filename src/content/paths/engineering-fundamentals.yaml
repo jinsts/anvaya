@@ -200,8 +200,8 @@ sections:
     # go-scheduler, go-gc, go-concurrency, choosing-a-runtime
     lessons:
       - operating-systems-runtime-internals/go-scheduler
+      - operating-systems-runtime-internals/go-gc
     planned:
-      - "Go's garbage collector, GOGC and GOMEMLIMIT"
       - Channels, the memory model and data races
       - Choosing a runtime and sizing pools
   - id: computer-networking
