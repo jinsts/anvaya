@@ -1,0 +1,80 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import modelsRaw from '../../../labs/operating-systems-runtime-internals/concurrency-models/models.json?raw';
+import threadsRaw from '../../../labs/operating-systems-runtime-internals/jvm-threads/threads.json?raw';
+import hotRaw from '../../../labs/operating-systems-runtime-internals/jvm-execution/hot-jit.json?raw';
+import g1Raw from '../../../labs/operating-systems-runtime-internals/jvm-g1/work-g1.json?raw';
+import zgcRaw from '../../../labs/operating-systems-runtime-internals/jvm-zgc/work-zgc.json?raw';
+import goRaw from '../../../labs/operating-systems-runtime-internals/choosing-a-runtime/work-go.json?raw';
+import gcRaw from '../../../labs/operating-systems-runtime-internals/go-gc/gogc100.json?raw';
+import { summarize } from '../../../labs/operating-systems-runtime-internals/jvm-g1/g1log';
+import { summarizeZ } from '../../../labs/operating-systems-runtime-internals/jvm-zgc/zgclog';
+// One line of evidence per runtime from each chapter's recordings.
+const models = JSON.parse(modelsRaw) as {
+  models: { model: string; finishes: number[] }[];
+};
+const last = (key: string) =>
+  Math.max(...models.models.find((m) => m.model === key)!.finishes);
+const threads = JSON.parse(threadsRaw) as {
+  sleepersMs: { platform100: number; virtual: number };
+};
+const hot = JSON.parse(hotRaw) as {
+  batches: { batch: number; nsPerCall: number }[];
+};
+const g1 = summarize((JSON.parse(g1Raw) as { gc: string[] }).gc);
+const zgc = summarizeZ((JSON.parse(zgcRaw) as { gc: string[] }).gc);
+const go = JSON.parse(goRaw) as { finishes: number[] };
+const gc = JSON.parse(gcRaw) as { reportedCycles: number };
+const fastest = Math.min(...hot.batches.map((b) => b.nsPerCall));
+const groups = [
+  {
+    name: 'Node.js',
+    lines: [
+      `8 requests on one event loop: last done at ${last('loop-async')} ms`,
+      `the same with a wait that blocks the loop: ${last('loop-sync')} ms`,
+    ],
+  },
+  {
+    name: 'JVM',
+    lines: [
+      `a hot method's first batch of calls: ${hot.batches[0]!.nsPerCall} ns each; its fastest batch: ${fastest} ns`,
+      `1,000 sleeping tasks: ${threads.sleepersMs.platform100.toLocaleString('en')} ms on 100 platform threads, ${threads.sleepersMs.virtual} ms on virtual threads`,
+      `longest GC pause: G1 ${g1.maxMs} ms, ZGC ${zgc.maxMs} ms`,
+    ],
+  },
+  {
+    name: 'Go',
+    lines: [
+      `8 requests as goroutines on 4 Ps: last done at ${Math.max(...go.finishes)} ms`,
+      `400 MB allocated with 20 MB live at GOGC=100: ${gc.reportedCycles} collections`,
+    ],
+  },
+];
+---
+
+<DiagramFrame caption="One recording per point, from this subject's labs: the concurrency-models, JVM and Go chapters' programs, each recorded in the cloud container, not on the owner's WSL2 machine. Each lesson gives the full run and its provenance.">
+  <dl class="groups">
+    {groups.map((g) => (
+      <div>
+        <dt>{g.name}</dt>
+        {g.lines.map((l) => (
+          <dd>{l}</dd>
+        ))}
+      </div>
+    ))}
+  </dl>
+</DiagramFrame>
+<style>
+  .groups {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0;
+  }
+  dt {
+    font-weight: 700;
+  }
+  dd {
+    margin: var(--space-1) 0 0;
+    font-size: var(--text-sm);
+  }
+</style>

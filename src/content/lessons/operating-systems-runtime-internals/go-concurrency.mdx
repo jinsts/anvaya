@@ -1,0 +1,281 @@
+---
+title: Channels, the memory model and data races
+shortTitle: Go memory model
+summary: Use the Go memory model's happens-before rules for go statements, channels, closes and mutexes to decide whether two accesses race, see why a buffered channel orders less than an unbuffered one, and read a recorded race detector report.
+subject: operating-systems-runtime-internals
+path: engineering-fundamentals
+difficulty: intermediate
+estimatedMinutes: 25
+learningObjectives:
+  - Build the happens-before order of a Go execution from go statements, channel operations, closes and mutex calls
+  - Decide whether two memory accesses race, including the difference between buffered and unbuffered channels
+  - Run the race detector and read its report, and know what it cannot find
+prerequisites:
+  - operating-systems-runtime-internals/race-conditions
+  - operating-systems-runtime-internals/go-scheduler
+tags: [concurrency, runtime, debugging]
+skills: [debugging, implementation]
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: What is a data race in Go, and what does the memory model promise a program without one?
+    answer: >-
+      A write to a memory location happening concurrently with another read
+      or write of it, unless all are sync/atomic operations: neither access
+      happens before the other. A data-race-free program behaves as if its
+      goroutines were multiplexed onto one processor, sequentially
+      consistent (DRF-SC). A racy program has no such guarantee; it may see
+      stale or torn values, and an implementation may report the race and
+      stop.
+  - prompt: Why does an unbuffered channel give a stronger guarantee than a buffered one?
+    answer: >-
+      Every send is synchronized before its receive completes. For an
+      unbuffered channel the receive is also synchronized before the send
+      completes, so the two goroutines meet and each sees what the other did
+      before. For a channel of capacity C, only the kth receive is ordered
+      before the (k+C)th send, so a sender that does not block knows nothing
+      about what the receiver did. This is the memory model's rule set.
+    followUps:
+      - How does that rule let a buffered channel act as a counting semaphore?
+  - prompt: The race detector found nothing in CI. Is the code race-free?
+    answer: >-
+      Not necessarily. It only finds races that actually happen during the
+      run, so code paths the tests do not exercise, or interleavings that did
+      not occur, go unreported. Run realistic workloads and load tests under
+      -race, and remember it slows the program and grows its memory several
+      times.
+sources:
+  - label: 'The Go Memory Model — data races, DRF-SC, happens before, and the rules for goroutines, channels and locks'
+    url: https://go.dev/ref/mem
+  - label: 'Data Race Detector — -race, the report, exit status 66 and its limits'
+    url: https://go.dev/doc/articles/race_detector
+---
+
+import HbLanes from '../../../components/diagrams/HbLanes.astro';
+import RaceRecorded from '../../../components/diagrams/RaceRecorded.astro';
+
+import raceSource from '../../../../labs/operating-systems-runtime-internals/go-concurrency/race.go?raw';
+import model from '../../../../labs/operating-systems-runtime-internals/go-concurrency/hb.ts?raw';
+
+## A counter that is usually right
+
+`work`'s Go version counts requests in a shared variable that every
+request's goroutine increments. In tests the total looks right. The
+[race-conditions lesson](/learn/operating-systems-runtime-internals/race-conditions/)
+showed why unsynchronized updates can be lost; this lesson asks which Go
+operations make one goroutine's writes visible to another, and how to find
+the ones that do not.
+
+Think of a relay race. A runner's work counts for the next runner only once
+the baton passes between them; two runners on different legs with no
+handover between them have no order at all, however far apart they seem to
+run. The analogy stops at the waiting: goroutines do not stand still between
+handovers, and a handover orders only what the giver did before it and what
+the taker does after it.
+
+## Happens before
+
+The Go memory model defines a data race as "a write to a memory location
+happening concurrently with another read or write to that same location,
+unless all the accesses involved are atomic". Without races, "Go programs
+behave as if all the goroutines were multiplexed onto a single processor"
+(DRF-SC). With them, there is no such promise, and "an implementation may
+always react to a data race by reporting the race and terminating the
+program".
+
+"Concurrently" means unordered by happens before, "the transitive closure of
+the union of the sequenced before and synchronized before relations". Each
+goroutine's statements are sequenced in order; between goroutines, the
+memory model lists which operations are synchronized before which:
+
+- the `go` statement before the new goroutine starts;
+- a send on a channel before "the completion of the corresponding receive";
+- a close before a receive that returns a zero value because the channel is
+  closed;
+- for an unbuffered channel, also the receive before the send completes;
+  generally, "the kth receive from a channel with capacity C is synchronized
+  before the completion of the k+Cth send";
+- for a mutex, "call n of l.Unlock() is synchronized before call m of
+  l.Lock() returns" for n < m.
+
+The memory model's first channel example, in the tested model: `main` starts
+`f`, which writes `a` and sends on `c`; `main` receives, then prints `a`.
+
+<HbLanes which="sendFirst" cap={10} />
+
+The write is sequenced before the send, the send is synchronized before the
+receive completes, and the receive is sequenced before the print: a chain,
+so no race, whatever the channel's capacity.
+
+## Swap the send and the receive
+
+Now `f` writes `a` and then receives from `c`, and `main` sends on `c` and
+then prints `a`. Predict before opening: is there a race with an unbuffered
+`c`? With capacity 1?
+
+<details>
+<summary>Check after predicting: both capacities</summary>
+
+<HbLanes which="recvFirst" cap={0} />
+
+Unbuffered, the receive is synchronized before the send completes, so the
+write reaches the print through `f`'s receive and `main`'s send: no race.
+
+<HbLanes which="recvFirst" cap={1} />
+
+With capacity 1, the send completes as soon as it fills the buffer. The only
+edge runs from the send to the receive, the wrong way for `f`'s write, so the
+write and the print race. The memory model says of this case that the program
+"might print the empty string, crash, or do something else".
+
+</details>
+
+A common mistake is to use a buffered channel as a signal that work is done,
+with the worker receiving and the waiter sending: it orders nothing the
+worker did. Send from the goroutine that did the work, or close the channel,
+which every waiting receive sees. Another is to reason about which goroutine
+"probably runs first": scheduling is not ordering, and the
+[G-M-P lesson](/learn/operating-systems-runtime-internals/go-scheduler/)
+showed goroutines moving between threads at any time.
+
+## The race detector
+
+Go "includes a built-in data race detector": "add the -race flag to the go
+command". It watches the program as it runs and reports conflicting accesses
+that the run did not order. `race.go` has two goroutines add 1,000 each
+to a counter in three ways: with no synchronization, under a `sync.Mutex`,
+and by sending updates to one goroutine that owns the counter. Built with
+`-race`, it exits with status 66, the detector's default when it reports.
+Predict before opening: which versions are reported, and are the final
+counts wrong?
+
+<details>
+<summary>Check after predicting: what the race detector reported</summary>
+
+<RaceRecorded />
+
+Only the unsynchronized version: a read by one goroutine and a previous
+write by the other, both at `hits++` on line 21, with neither ordered before
+the other. The mutex orders each update after the previous unlock, and the
+channel version never shares the counter. All three counts came out 2,000
+in this run: a race need not show up as a wrong answer, which is why the
+detector reports the missing order rather than waiting for a bad value. The
+recording ran in the cloud container, not on the owner's WSL2 machine.
+
+</details>
+
+<details>
+<summary>Inspect race.go</summary>
+
+<CodeExample title="race.go" code={raceSource} language="go" />
+
+</details>
+
+The detector "only finds races that happen at runtime", so it cannot find
+races in code the run did not reach, and its cost, memory "may increase by
+5-10x and execution time by 2-20x" (Data Race Detector), keeps it out of
+most production builds. Run the tests and a realistic load test under
+`-race`.
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample
+  title="Happens before in a Go execution, and its data races"
+  code={model}
+  verified
+  output={
+    'f sends, main receives, capacity 10: no race\nmain sends, f receives, unbuffered: no race\nmain sends, f receives, capacity 1: race 1-4'
+  }
+/>
+
+</details>
+
+The tests check this output exactly, card 01's answer, the unbuffered
+channel's edges in both directions, and what the lesson says about the
+recording: exit status 66; every reported race between two different
+goroutines in the unsynchronized version at line 21, at least one access a
+write; all three counts 2,000; and the model finding races in the
+unsynchronized pattern and none under the mutex. A separate Python
+implementation written from the contract agreed with all nine hidden cases.
+
+## Practice
+
+<LabCard
+  title="01 / Find the races"
+  command="pnpm lab operating-systems-runtime-internals/go-concurrency"
+>
+  Implement `solve(trace, caps)` in `starter.ts`: return every racing pair of
+  accesses, following the lab's README. Before running the tests, predict for
+  this execution: `main` starts goroutines 1 and 2; each locks `mu`, reads and
+  writes `count`, and unlocks; then `main` reads `count` without the lock.
+  Number the operations from 0.
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+Two races, `[4, 10]` and `[8, 10]`: `main`'s read (10) against each
+goroutine's write (4 and 8). The unlock-to-lock edge orders the two
+goroutines' updates, but nothing orders either one before `main`'s read: the
+go statements order only what `main` did before them. Have `main` take the
+lock to read, or wait for both with a `sync.WaitGroup` or a channel each
+goroutine sends on when done.
+
+</details>
+
+<LabCard title="02 / Ready flag">
+  A goroutine fills a configuration struct and then sets a package-level `ready
+  bool` to true; request handlers loop until `ready` is true and then read the
+  struct. It works in every test. What is wrong, and what would you use instead?
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+Both `ready` and the struct are read and written without synchronization, so
+they race: nothing makes the struct's writes happen before the handler's
+reads, and the memory model gives a racy program no guarantee of seeing
+them, or of the loop ever seeing `ready` change. Close a channel after
+filling the struct and have handlers receive from it, or use `sync.Once`, or
+publish a pointer with `sync/atomic`. `go test -race` with a test that runs a
+handler concurrently would report it.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="go-concurrency-buffered"
+  question="A worker writes result and then receives from a channel of capacity 1; main sends on the channel and then reads result. Is the read guaranteed to see the write?"
+  options={[
+    {
+      label:
+        'No: with capacity 1 the send completes without waiting for the receive, so nothing orders the write before the read.',
+      correct: true,
+      explanation:
+        'Only the receive on an unbuffered channel (or the kth receive before the (k+C)th send) orders the receiver’s past before a send completes.',
+    },
+    {
+      label: 'Yes: every channel operation synchronizes both goroutines.',
+      explanation:
+        'A send orders the sender’s past before the receive; the reverse holds only for unbuffered channels or the (k+C)th send.',
+    },
+    {
+      label: 'Yes, if the worker ran first.',
+      explanation:
+        'Running first is not an ordering: without a happens-before edge, the read may see an old value however the goroutines were scheduled.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- A data race is two accesses to one location, at least one a write, with
+  neither happening before the other; race-free Go behaves sequentially.
+- Happens before chains statements within a goroutine through go statements,
+  sends and receives, closes and unlock-then-lock.
+- A send orders the sender's past before the receive; only an unbuffered
+  receive (or the kth before the (k+C)th send) orders the other way.
+- `go test -race` reports races that happen in the run, at a large cost; it
+  cannot see paths the run never took.

@@ -196,3 +196,26 @@ test('the marking stepper takes a prediction and steps by keyboard', async ({
   await expect(status).toContainText('C is kept.');
   await expect(status).toContainText('Your prediction was correct.');
 });
+
+test('the G-M-P stepper takes a prediction and steps by keyboard', async ({
+  page,
+}) => {
+  await page.goto(`/learn/${subject}/go-scheduler/`);
+  const stepper = page.getByRole('region', {
+    name: 'Interactive G-M-P stepper',
+  });
+  await stepper.scrollIntoViewIfNeeded();
+  await expect(page.locator('astro-island').first()).not.toHaveAttribute(
+    'ssr',
+    '',
+  );
+  const status = stepper.getByRole('status');
+  await stepper
+    .getByRole('combobox', { name: 'Predict: which P runs g8?' })
+    .selectOption('P3');
+  await stepper.getByRole('button', { name: 'Next event' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(status).toContainText('P0 runs g1 until 5');
+  for (let i = 0; i < 10; i++) await page.keyboard.press('Enter');
+  await expect(status).toContainText('You predicted P3.');
+});

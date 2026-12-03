@@ -1759,3 +1759,24 @@
   margin: var(--space-2) 0;
   font-size: var(--text-sm);
 }
+/* G-M-P stepper. */
+.gmp-stepper .operation-controls label {
+  flex: 1 1 12rem;
+}
+.gmp-stepper .gmp-queues {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: var(--space-2);
+  margin: var(--space-3) 0;
+  padding: 0;
+  list-style: none;
+}
+.gmp-stepper .gmp-queues li {
+  margin: 0;
+  padding: var(--space-2);
+  border: 2px solid var(--tone-teal);
+  border-radius: var(--radius-sm);
+  background: var(--tone-teal-soft);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}

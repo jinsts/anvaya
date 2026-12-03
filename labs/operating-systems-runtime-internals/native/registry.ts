@@ -141,6 +141,8 @@ export const ARTIFACTS: Artifact[] = [
     className: 'Hot',
     file: 'jvm-execution/hot-javap.txt',
   },
+  // go-gc: the compiler's escape-analysis decisions for escape.go.
+  { kind: 'go-escape', source: 'go-gc/escape.go', file: 'go-gc/escape.txt' },
 ];
 
 /** share and wake lines from scheduling/fair.c. */
@@ -926,6 +928,104 @@ function threadsRecords({
   };
 }
 
+/** sched.go's "<case>,<what>,<value>" lines as numbers. */
+function schedRecords(stdout: string) {
+  const lines = stdout
+    .trim()
+    .split('\n')
+    .map((l) => l.split(','));
+  const of = (name: string, what: string) => {
+    const v = lines.find((l) => l[0] === name && l[1] === what)?.[2];
+    if (v === undefined) throw new Error(`sched.go printed no ${name} ${what}`);
+    return Number(v);
+  };
+  return {
+    oneWorkMs: of('single', 'one work ms'),
+    eightWorksMs: [1, 2, 4].map((procs) => ({
+      procs,
+      ms: of('cpu', String(procs)),
+    })),
+    handoff: {
+      workDoneMs: of('handoff', 'work done ms'),
+      callDoneMs: of('handoff', 'system call done ms'),
+      threads: of('handoff', 'os threads during the call'),
+    },
+  };
+}
+
+// go-gc: one line per GC cycle from GODEBUG=gctrace=1, on standard error:
+// "gc N @Ts P%: ... A->B->C MB, G MB goal, S MB stacks, L MB globals, K P".
+function gctraceRecords({
+  stdout,
+  stderr,
+}: {
+  stdout: string;
+  stderr: string;
+}) {
+  const cycles = stderr
+    .split('\n')
+    .filter((line) => line.startsWith('gc '))
+    .map((line) => {
+      const m =
+        /^gc (\d+) @[\d.]+s \d+%: .* (\d+)->(\d+)->(\d+) MB, (\d+) MB goal, (\d+) MB stacks, (\d+) MB globals, (\d+) P/.exec(
+          line,
+        );
+      if (!m) throw new Error(`unexpected gctrace line: ${line}`);
+      const [, n, start, end, live, goal, stacks, globals, procs] =
+        m.map(Number);
+      return { n, start, end, live, goal, stacks, globals, procs };
+    });
+  const reported = /^cycles,(\d+)$/m.exec(stdout);
+  if (!reported || !cycles.length)
+    throw new Error('alloc.go printed no cycles');
+  return { reportedCycles: Number(reported[1]), cycles };
+}
+
+// go-concurrency: the race detector's reports on standard error, with file
+// paths reduced to file:line, and each version's final count.
+function raceRecords({
+  stdout,
+  stderr,
+  status,
+}: {
+  stdout: string;
+  stderr: string;
+  status: number;
+}) {
+  const races = stderr
+    .split('==================')
+    .filter((block) => block.includes('WARNING: DATA RACE'))
+    .map((block) => ({
+      accesses: [
+        ...block.matchAll(
+          /^(Read|Write|Previous read|Previous write) at \S+ by goroutine (\d+):\n\s+(\S+)\n\s+\S*?([\w.]+\.go:\d+)/gm,
+        ),
+      ].map((m) => ({
+        kind: m[1]!,
+        goroutine: Number(m[2]),
+        function: m[3]!,
+        at: m[4]!,
+      })),
+    }));
+  const found = /^Found (\d+) data race/m.exec(stderr);
+  const counts = Object.fromEntries(
+    [...stdout.matchAll(/^(\w+),(\d+)$/gm)].map((m) => [m[1]!, Number(m[2])]),
+  );
+  if (!found || !races.length) throw new Error('race.go reported no race');
+  return { status, found: Number(found[1]), races, counts };
+}
+
+// choosing-a-runtime: the eight requests' finish times as goroutines.
+function workGoRecords(stdout: string) {
+  const finishes = [...stdout.matchAll(/^finish,(\d+)$/gm)].map((m) =>
+    Number(m[1]),
+  );
+  const steps = /^steps,(\d+)$/m.exec(stdout);
+  if (finishes.length !== 8 || !steps)
+    throw new Error('work.go printed no finish times');
+  return { steps: Number(steps[1]), finishes };
+}
+
 export const MEASUREMENTS: Measurement[] = [
   // system-calls: serve's whole run, with strace's own summary of it.
   {
@@ -1277,6 +1377,46 @@ export const MEASUREMENTS: Measurement[] = [
     options: ['-Djdk.virtualThreadScheduler.parallelism=2'],
     file: 'jvm-threads/threads.json',
     parse: (recording) => threadsRecords(recording),
+  },
+  // go-scheduler: fixed CPU work on 1, 2 and 4 Ps, and a blocking system
+  // call handing off the only P.
+  {
+    kind: 'go',
+    source: 'go-scheduler/sched.go',
+    file: 'go-scheduler/sched.json',
+    parse: ({ stdout }) => schedRecords(stdout),
+  },
+  // go-gc: the same allocation under GOGC=100, GOGC=200, and GOGC=off with
+  // a 40 MiB memory limit, one gctrace line per cycle.
+  ...(
+    [
+      ['gogc100', { GOGC: '100' }],
+      ['gogc200', { GOGC: '200' }],
+      ['limit40', { GOGC: 'off', GOMEMLIMIT: '40MiB' }],
+    ] as const
+  ).map(([name, settings]): Measurement => ({
+    kind: 'go',
+    source: 'go-gc/alloc.go',
+    runEnv: { ...settings, GODEBUG: 'gctrace=1' },
+    file: `go-gc/${name}.json`,
+    parse: gctraceRecords,
+  })),
+  // go-concurrency: a counter updated three ways, built with -race; the
+  // race detector exits with 66 when it reports a race.
+  {
+    kind: 'go',
+    source: 'go-concurrency/race.go',
+    buildFlags: ['-race'],
+    statuses: [66],
+    file: 'go-concurrency/race.json',
+    parse: raceRecords,
+  },
+  // choosing-a-runtime: the concurrency-models load as goroutines on 4 Ps.
+  {
+    kind: 'go',
+    source: 'choosing-a-runtime/work.go',
+    file: 'choosing-a-runtime/work-go.json',
+    parse: ({ stdout }) => workGoRecords(stdout),
   },
 ];
 

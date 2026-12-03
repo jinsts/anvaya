@@ -1,0 +1,290 @@
+---
+title: Goroutines and the G-M-P scheduler
+shortTitle: G-M-P scheduler
+summary: Follow Go's scheduler as it runs goroutines (G) on OS threads (M) that each hold a processor (P), steals half of a busy P's queue for an idle one, and hands a P to another thread when a goroutine blocks in a system call, with a recording of all three.
+subject: operating-systems-runtime-internals
+path: engineering-fundamentals
+difficulty: intermediate
+estimatedMinutes: 30
+learningObjectives:
+  - Explain what a G, an M and a P are, and why an M needs a P to run Go code
+  - Predict which P runs each goroutine, with and without work stealing, using local run queues
+  - Explain what happens to a P when its goroutine blocks in a system call, and how GOMAXPROCS limits CPU parallelism
+prerequisites:
+  - operating-systems-runtime-internals/concurrency-models
+  - operating-systems-runtime-internals/scheduling
+tags: [runtime, concurrency, performance]
+skills: [trade-off-analysis, implementation]
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: Explain Go's G, M and P.
+    answer: >-
+      A G is a goroutine: its stack and state. An M is an OS thread. A P is a
+      processor, the resource an M must hold to run Go code, with a local
+      queue of runnable goroutines; there are GOMAXPROCS of them. An M picks
+      goroutines from its P's queue; when the queue is empty it looks in the
+      global queue and the network poller, and steals half of another P's
+      queue. This describes the scheduler's design comment in runtime/proc.go.
+  - prompt: What happens when a goroutine makes a blocking system call?
+    answer: >-
+      Its M blocks in the kernel, still running that goroutine, but the P can
+      be handed to another M, started if necessary, so the P's other
+      goroutines keep running. Threads blocked in system calls do not count
+      against GOMAXPROCS, so a process can have many more threads than Ps.
+      When the call returns, the goroutine needs a P again before it runs Go
+      code. Network I/O normally does not block an M at all: it parks the
+      goroutine and uses the network poller.
+    followUps:
+      - Why might a Go process show dozens of OS threads with GOMAXPROCS=4?
+  - prompt: How should GOMAXPROCS be set for a Go service in a container with a CPU limit of 2?
+    answer: >-
+      For a module whose go.mod declares Go 1.25 or later, the default already
+      follows the cgroup CPU limit on Linux, rounded up, and updates if it
+      changes, so usually leave it alone. For language versions 1.24 and
+      below it defaults to the machine's CPU count, so a service runs more Ps
+      than its quota allows and is throttled; set it to 2. This assumes the
+      limit is a CPU limit, not only a request.
+sources:
+  - label: 'Go source: runtime/proc.go — the scheduler’s design comment (G, M, P), work stealing and system-call handoff'
+    url: https://go.dev/src/runtime/proc.go
+  - label: 'Go runtime package — GOMAXPROCS, threads in system calls, and the cgroup default'
+    url: https://pkg.go.dev/runtime
+  - label: 'Effective Go: Goroutines'
+    url: https://go.dev/doc/effective_go
+---
+
+import GmpEvents from '../../../components/diagrams/GmpEvents.astro';
+import SchedRecorded from '../../../components/diagrams/SchedRecorded.astro';
+import GmpStepper from '../../../components/interactive/GmpStepper';
+
+import schedSource from '../../../../labs/operating-systems-runtime-internals/go-scheduler/sched.go?raw';
+import model from '../../../../labs/operating-systems-runtime-internals/go-scheduler/gmp.ts?raw';
+
+## Tens of thousands of goroutines, four cores
+
+`work`'s Go version starts a goroutine per request, and a busy instance has
+tens of thousands of them, on a machine with four cores. The
+[concurrency-models lesson](/learn/operating-systems-runtime-internals/concurrency-models/)
+said goroutines "are multiplexed onto multiple OS threads"; this lesson opens
+the multiplexer, which is a scheduler in the Go runtime, above the kernel's
+[CPU scheduler](/learn/operating-systems-runtime-internals/scheduling/).
+
+Think of an orchard at harvest with four ladders. A picker needs a ladder to
+pick; each ladder comes with its own list of trees; a picker whose list runs
+out walks over and takes half of the longest list still waiting. A picker
+called to the farmhouse phone leaves the ladder, and another picker takes it
+up. The analogy stops at the trees: goroutines are not fixed jobs that wait to
+be done; they block, wake, start new goroutines and can be stopped midway.
+
+## G, M and P
+
+The runtime's own design comment, in `runtime/proc.go`, says: "The
+scheduler's job is to distribute ready-to-run goroutines over worker
+threads", with three concepts:
+
+- **G**, a goroutine;
+- **M**, a "worker thread, or machine": an OS thread;
+- **P**, a "processor, a resource that is required to execute Go code. M must
+  have an associated P to execute Go code, however it can be blocked or in a
+  syscall w/o an associated P."
+
+There are `GOMAXPROCS` Ps. The runtime package documentation: "The GOMAXPROCS
+variable limits the number of operating system threads that can execute
+user-level Go code simultaneously. There is no limit to the number of threads
+that can be blocked in system calls on behalf of Go code". Each P keeps a
+local queue of runnable goroutines, and a new goroutine joins the queue of the
+P that created it. The comment calls this scheduler state "intentionally
+distributed (in particular, per-P work queues)": a P takes its next goroutine
+without a lock shared with the others.
+
+That raises a problem. When one goroutine starts eight more, all eight land on
+its P, and the other Ps have nothing. The fix is work stealing: a P with
+nothing to run looks elsewhere, and `runqsteal` will "Steal half of elements
+from local runnable queue of p2 and put onto local runnable queue of p".
+
+## Stealing, step by step
+
+The tested model keeps only that: Ps with local queues, and idle Ps stealing
+half, rounded up, from the longest other queue. Eight goroutines, each 5 time
+units of work, all created by the goroutine on P0, with four Ps:
+
+<GmpEvents start />
+
+Step through it below. Before you start, predict: which P runs g8, the last
+goroutine created?
+
+<GmpStepper client:visible />
+
+<details>
+<summary>Check after stepping: the whole run without JavaScript</summary>
+
+<GmpEvents />
+
+P0 runs g1, so P1 finds its own queue empty and steals four of the seven
+waiting (g2 to g5). P2 then steals two of P0's three (g6, g7) and P3 two of
+P1's three remaining (g3, g4). Every P runs one goroutine by time 5, then its
+second, and all eight finish at 10, a quarter of the 40 that P0 would take
+alone. g8 never moved: P0 ran it. Steals take goroutines from the front of a
+queue, so the oldest waiting work moves to the idle P.
+
+</details>
+
+The real scheduler does more before stealing: an idle P also checks the
+global run queue and the network poller, and the design comment explains when
+the runtime wakes another thread to go looking ("spinning" threads), so that
+idle cores find work without threads parking and unparking constantly.
+
+## Blocking calls and the P handoff
+
+A goroutine blocked in a system call holds its M, the thread inside the
+kernel. If it also held its P, every goroutine queued there would wait. So the
+runtime separates them: a background monitor thread, `sysmon`, exists among
+other reasons so "that it can retake P's from syscalls", and `handoffp` gives
+the P to another M, starting one if needed, when there is work for it.
+Network reads and writes usually avoid this entirely: the goroutine parks
+and the network poller wakes it, so no M blocks.
+
+`sched.go` measured both ideas. It timed one fixed piece of CPU work, then
+eight goroutines doing that work with `GOMAXPROCS` 1, 2 and 4; then, with
+`GOMAXPROCS` 1, four of them beside a goroutine blocked in a 300 ms
+`nanosleep` system call, counting the process's OS threads during the call.
+Predict before opening: how long do the eight take with each setting, and do
+the four wait for the blocked call to finish?
+
+<details>
+<summary>Check after predicting: what sched.go recorded</summary>
+
+<SchedRecorded />
+
+With one P the eight ran one after another, about eight times one unit; two
+Ps halved that and four Ps cut it to about a quarter, as many Ps as there are
+cores here. With one P and a goroutine in the system call, the four still
+finished in about four units, well before the call returned: the P had passed
+to another thread, which is why the process had several OS threads with
+`GOMAXPROCS` set to 1. The count, from `/proc/self/status`, is every thread
+in the process, so it includes threads the runtime keeps for itself, not
+only the two that held the P. The recording ran in the cloud container, not on the
+owner's WSL2 machine; only these relationships are claimed.
+
+</details>
+
+<details>
+<summary>Inspect sched.go</summary>
+
+<CodeExample title="sched.go" code={schedSource} language="go" />
+
+</details>
+
+A common mistake is to run a Go service in a container whose CPU limit is
+below the machine's core count with an old default. For language versions
+1.24 and below, `GOMAXPROCS` defaults to the machine's CPU count
+(`runtime.NumCPU`), so a service limited to two
+CPUs could run Go code on, say, 16 Ps and hit its quota early in every
+period, the throttling the
+[cgroups lesson](/learn/operating-systems-runtime-internals/cgroups-cpu/)
+measured. The runtime documentation now describes a default that considers
+"the process's average CPU throughput limit based on cgroup CPU quota, if
+any", rounded up to a whole number, for modules on Go 1.25 or later. Another mistake is to expect `GOMAXPROCS`
+to cap threads: it caps threads running Go code, not threads blocked in calls.
+The [choosing-a-runtime lesson](/learn/operating-systems-runtime-internals/choosing-a-runtime/)
+sizes a load for goroutines beside threads and event loops.
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample
+  title="Goroutines on Ps with local queues and work stealing"
+  code={model}
+  verified
+  output={
+    '4 Ps with stealing: finish 10; g1@P0 g2@P1 g6@P2 g3@P3 g8@P0 g5@P1 g7@P2 g4@P3\n4 Ps without stealing: finish 40; g1@P0 g2@P0 g3@P0 g4@P0 g5@P0 g6@P0 g7@P0 g8@P0'
+  }
+/>
+
+</details>
+
+The tests check this output exactly, card 01's answer, the stepper's
+events, and what the lesson says about the recording: eight units on one P
+between 0.9 and 1.15 times eight single units, two Ps 1.7 to 2.2 times
+faster than one and four Ps 3 to 4.4 times faster; and with one P, the four
+units finishing before the 300 ms call returned, within 1.25 times four
+single units, with at least two OS threads. A separate Python implementation
+written from the contract agreed with all nine hidden cases.
+
+## Practice
+
+<LabCard
+  title="01 / Steal half"
+  command="pnpm lab operating-systems-runtime-internals/go-scheduler"
+>
+  Implement `solve(gs, procs, steal)` in `starter.ts`: return each run and the
+  finish time, following the lab's README. Before running the tests, predict for
+  two Ps, where P0's goroutine created, in order, `a` (4 units), `b`, `c` and
+  `d` (2 units each): which P runs each, and when do all finish, with and
+  without stealing?
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+With stealing, finish 6: P0 runs `a`, and P1 steals two of the three waiting,
+`b` and `c`, and runs them from 0 to 4; P0 finishes `a` at 4 and runs `d`
+until 6. Without stealing, P0 runs all four, 4 + 2 + 2 + 2 = 10.
+
+</details>
+
+<LabCard title="02 / Forty threads">
+  A Go service runs with `GOMAXPROCS=4` and its process shows 40 OS threads in
+  `/proc/<pid>/status` during a burst of traffic. A colleague says the runtime
+  is leaking threads. What else could explain it, and how would you check?
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+Goroutines blocked in system calls, often file I/O or cgo calls, each hold an
+M while their P passes to another M, so a burst of blocking calls adds threads
+beyond `GOMAXPROCS`; the runtime parks idle Ms rather than ending them.
+Check what the threads are doing: a goroutine dump showing many goroutines in
+system calls, or the per-thread kernel stacks the
+[stuck-processes lesson](/learn/operating-systems-runtime-internals/stuck-processes/)
+read. A count that keeps rising after the burst ends would be worth chasing.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="go-scheduler-p"
+  question="With GOMAXPROCS=2, one goroutine is blocked in a long read() system call on a file. What happens to the other goroutines in its P's queue?"
+  options={[
+    {
+      label:
+        'The P is handed to another OS thread, which runs them while the call is blocked.',
+      correct: true,
+      explanation:
+        'The blocked call holds its M, not the P; the runtime retakes the P and gives it to another M.',
+    },
+    {
+      label: 'They wait until the read() returns.',
+      explanation:
+        'Only if the P stayed with the blocked thread; Go separates them so that queued goroutines keep running.',
+    },
+    {
+      label: 'They run, but only one at a time on the other P.',
+      explanation:
+        'The other P can steal some, but the blocked goroutine’s P itself also keeps running Go code on a new M.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- A goroutine (G) runs on an OS thread (M) that holds a processor (P); there
+  are `GOMAXPROCS` Ps.
+- Each P has a local run queue; an idle P steals half of another P's queue.
+- A goroutine blocked in a system call keeps its M, but its P passes to
+  another M, so threads can outnumber Ps.
+- `GOMAXPROCS` limits threads running Go code at once; recent Go versions set
+  it from the cgroup CPU limit.

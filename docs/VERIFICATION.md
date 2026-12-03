@@ -5163,3 +5163,272 @@ Results are in the next paragraph.
 Results: zero type errors, warnings or hints; formatting and lint passed;
 1,107 tests passed and 1 skipped in 149 files (the Docker test); 77 pages;
 306 browser tests.
+
+## go-scheduler lesson — 2026-12-03
+
+Drafts `operating-systems-runtime-internals/go-scheduler`, Chapter 10's first
+page, with the draft-lesson skill, on a new branch built on Chapter 9's. The
+learner reads G, M and P from the runtime's design comment, sees eight
+goroutines queued on one P (visible figure), predicts which P runs the last
+one and steps the model in a keyboard-operable stepper (an island; the same
+events are listed behind "Check after stepping" for readers without
+JavaScript), then predicts a recording of `GOMAXPROCS` scaling and a
+system-call handoff. The concurrency-models and cgroups-cpu lessons now link
+here.
+
+Platform change: the shared runner gains a `go` measurement kind, like the
+`node` and `java` kinds: `go build` with optional build flags, a run with
+extra environment, allowed exit statuses, and the parser receiving standard
+output, standard error (where the Go runtime traces) and the files written. A
+unit test builds and runs a real Go program through it.
+
+Evidence: `sched.go` times one fixed unit of CPU work (30,000,000 xorshift
+steps; a first version spun for a fixed time, which hid sharing a P); eight
+units on `GOMAXPROCS` 1, 2 and 4; and, with `GOMAXPROCS` 1, four units beside a
+goroutine in a 300 ms `nanosleep` system call, reading `Threads:` from
+`/proc/self/status` during the call. Recorded as `sched.json` on 2026-12-03 at
+04:14 UTC in the cloud container (go1.26.8, Linux 6.18.44-fc-v1157, KVM, 4
+vCPUs), not on the owner's WSL2 machine, after the load average fell below
+0.5: one unit 47 ms; eight units 376, 194 and 108 ms; with the blocked call,
+the work finished at 196 ms, the call at 300 ms, and the process had 5 OS
+threads.
+
+Model and tests: `gmp.ts` runs goroutines on Ps with local queues; idle Ps,
+in index order, steal half (rounded up) of the longest other queue from its
+front. Model tests pass for the expected output, card 01's answer and the
+recording's relationships the lesson states. Nine hidden contract cases pass;
+`pnpm lab operating-systems-runtime-internals/go-scheduler` fails all nine
+against the starter. A separate Python implementation written from the
+contract agreed with the seven value cases and five refusals. The stepper has
+a unit test (a steal and scoring the prediction) and a browser test that
+predicts and steps with the keyboard.
+
+Sources opened on 2026-12-03 before citing: `runtime/proc.go` (the design
+comment, `runqsteal`, `handoffp`, `sysmon`), the `runtime` package
+documentation (GOMAXPROCS, threads in system calls, the cgroup-based default
+and its language-version note) and Effective Go. No problem in the
+registered bank applies; none is linked.
+
+Checks: `pnpm verify` with the toolchain environment (ANVAYA_CC,
+ANVAYA_BINUTILS, ANVAYA_STRACE, ANVAYA_JAVA_HOME, ANVAYA_GO): zero type
+errors, formatting and lint passed, 1,123 tests passed and 1 skipped in 152
+files (the Docker test), 78 pages, 312 browser tests. Run again after the
+visual fixes below: the same counts, all passing. `pnpm subject:report
+operating-systems-runtime-internals#os-go-runtime`: no flags.
+
+Visual review: `pnpm shots` captured the starting figure and the stepper at
+1280 and 390 px in both themes and the page at 390 px without JavaScript; a
+scratch script captured both disclosures. No overflow. The first captures
+showed the prose list rules indenting and staggering the queue boxes; the
+stepper's and the figure's lists now reset them. A heading said "a hundred
+thousand" goroutines where the text says tens of thousands; it now agrees.
+
+For the owner: the orchard analogy; the model leaves out the global queue,
+the network poller, preemption, spinning threads and system calls (the
+recording shows the handoff instead); the thread count of 5 includes threads
+the runtime starts for itself, so only "at least two" is claimed; the
+`go` runner kind changes a platform file.
+
+## go-gc lesson — 2026-12-03
+
+Drafts `operating-systems-runtime-internals/go-gc`, Chapter 10's second page,
+with the draft-lesson skill. The learner reads the compiler's escape-analysis
+report (visible), the GC guide's heap-target formula with the model's targets
+for four settings (visible), then predicts three recorded gctrace runs. The
+gc-designs and memory-limits lessons now link here.
+
+Platform change: the shared runner's Go runs (builds, artifacts and the `go`
+measurement kind) now remove `GOGC`, `GOMEMLIMIT`, `GODEBUG` and `GOMAXPROCS`
+inherited from the caller's environment, as the Java runs already remove JVM
+option variables; a measurement sets them through its run-time environment.
+The runner's real-Go unit test now passes `GOGC=50` in and checks the program
+does not see it.
+
+Evidence: `escape.txt`, `go build -gcflags=-m escape.go`, is a drift-checked
+artifact through the existing `go-escape` kind: two points "moved to heap",
+one parameter that "does not escape", and nothing for `sum`'s stack value
+(`//go:noinline` keeps inlining out of the report). `alloc.go` keeps 20 MB
+live and allocates 400 MB in 64 KB pieces with some work between them (a
+first version without the work let allocation outrun marking, and the live
+heap read up to 90 MB). Recorded through the `go` kind with
+`GODEBUG=gctrace=1` as `gogc100.json`, `gogc200.json` and `limit40.json` on
+2026-12-03 at 04:36 UTC in the cloud container (go1.26.8, Linux
+6.18.44-fc-v1157, KVM, 4 vCPUs), not on the owner's WSL2 machine, after the
+load average fell below 0.5: 24, 12 and 30 cycles; steady goals 37–41, 61–65
+and 33–34 MB with 20 MB live.
+
+Model and tests: `target.ts` computes the target as the lower of the GOGC
+formula and the limit minus other runtime memory, the headroom and whole
+cycles for an allocation. It reproduces the guide's own example (8 MB live,
+2 MB of roots: 18 MB at GOGC=100). Model tests pass for the expected output,
+card 01's answer, the escape report and the recordings' relationships the
+lesson states. Nine hidden contract cases pass; `pnpm lab
+operating-systems-runtime-internals/go-gc` fails all nine against the
+starter. A separate Python implementation written from the contract agreed
+with the eight value checks and seven refusals.
+
+Sources opened on 2026-12-03 before citing: the Go GC guide (escape analysis,
+mark-sweep and non-moving, the GOGC formula and takeaway, the memory limit,
+its soft 50% CPU cap and the advice on containers, latency) and the runtime
+package's gctrace field list. No problem in the registered bank applies;
+none is linked.
+
+Checks: `pnpm verify` with the toolchain environment: zero type errors,
+formatting and lint passed, 1,138 tests passed and 1 skipped in 154 files
+(the Docker test), 79 pages, 316 browser tests. Two earlier runs failed and
+were fixed: the type check could not resolve a `?raw` import in the lab test,
+which now reads the file; and my edit to the runner's Go test had also
+changed the identical lines of its Java test.
+`pnpm subject:report operating-systems-runtime-internals#os-go-runtime`: no
+flags.
+
+Visual review: `pnpm shots` captured the target figure at 1280 and 390 px in
+both themes and the page at 390 px without JavaScript; a scratch script
+captured the recorded runs. The first recorded figure was a five-column
+table that overflowed by 186 px at 390 px; it is now a stacked list, with no
+overflow.
+
+For the owner: the carpenter analogy; the model leaves out the minimum heap,
+the soft limit's CPU cap and the pacer, so the first cycles of each run are
+not compared; gctrace prints whole MB, so goals are compared within
+1 + GOGC/100 MB; card 02's service is hypothetical; the runner change to Go
+environments.
+
+## go-concurrency lesson — 2026-12-03
+
+Drafts `operating-systems-runtime-internals/go-concurrency`, Chapter 10's
+third page, with the draft-lesson skill. The learner reads the memory model's
+definition of a data race and its synchronization rules, sees the memory
+model's first channel example as two goroutine lanes with the model's edges
+(visible), predicts the swapped version under an unbuffered and a buffered
+channel, and predicts a recorded race detector run. The race-conditions
+lesson now links here.
+
+Evidence: `race.go` has two goroutines add 1,000 each to a counter with no
+synchronization, under a mutex, and through a channel to an owning goroutine.
+Recorded through the `go` kind with `buildFlags: ['-race']` and allowed exit
+status 66 as `race.json` on 2026-12-03 at 04:52 UTC in the cloud container
+(go1.26.8, Linux 6.18.44-fc-v1157, KVM, 4 vCPUs), not on the owner's WSL2
+machine, after the load average fell below 0.5: exit 66, "Found 1 data
+race(s)", a read by goroutine 9 and a previous write by goroutine 8, both in
+`main.unsynchronized.func1()` at `race.go:21`; counts 2,000, 2,000 and 2,000.
+No runner change was needed.
+
+Model and tests: `hb.ts` builds the happens-before graph of one execution
+from program order, go statements, the kth send before the kth receive, the
+kth receive before the (k+C)th send, close before a receive it ends, and
+unlock before the next lock, and reports unordered conflicting accesses. It
+reproduces the memory model's three stated outcomes for its first example
+(capacity 10, unbuffered swapped, capacity 1 swapped). Model tests pass for
+the expected output, card 01's answer, the unbuffered edges in both
+directions, the recording and the model's verdict on `race.go`'s patterns.
+Nine hidden contract cases pass; `pnpm lab
+operating-systems-runtime-internals/go-concurrency` fails all nine against
+the starter. A separate Python implementation written from the contract,
+using a fixed-point set of predecessors instead of graph search, agreed with
+the eleven value checks and ten refusals. My first expected list of the
+unbuffered edges named the wrong target for the go edge; the test now uses
+the model's.
+
+Sources opened on 2026-12-03 before citing: the Go memory model (data race,
+DRF-SC, happens before, goroutine creation, channel, close and lock rules,
+the buffered example's outcome) and the Data Race Detector article (-race,
+runtime-only detection, cost, exit code 66). No problem in the registered
+bank applies; none is linked.
+
+Checks: `pnpm verify` with the toolchain environment: zero type errors,
+formatting and lint passed, 1,152 tests passed and 1 skipped in 156 files
+(the Docker test), 80 pages, 320 browser tests.
+`pnpm subject:report operating-systems-runtime-internals#os-go-runtime`: no
+flags.
+
+Visual review: `pnpm shots` captured the lanes figure at 1280 and 390 px in
+both themes and the page at 390 px without JavaScript; a scratch script
+captured the three disclosures. No overflow. Racing operations were marked
+only by colour; they now also say "(races)".
+
+For the owner: the relay analogy; the model leaves out atomics, RWMutex,
+WaitGroup, Once and select; all three counts were right in this run, so the
+page claims only that the detector reported the missing order; card 02 is
+the memory model's busy-waiting idiom in my own words.
+
+## choosing-a-runtime lesson — 2026-12-03
+
+Drafts `operating-systems-runtime-internals/choosing-a-runtime`, Chapter 10's
+and the subject's last page, with the draft-lesson skill. The learner sizes
+`work`'s load for a platform pool, virtual threads, goroutines and Node.js
+event loops (visible figure from the model), predicts the eight-request burst
+under all four concurrency models with recordings from Node.js and Go, reads
+one line of evidence per runtime from the earlier chapters' recordings, and
+works through four questions for choosing. The concurrency-models page's
+finish-time figure now shows the goroutine recording it said would come from
+the Go chapter, and its text says so; the concurrency-models, go-scheduler
+and jvm-threads pages link here.
+
+Evidence: `work.go` runs the concurrency-models load as goroutines with
+`GOMAXPROCS` 4, calibrating 5 ms of fixed CPU work from the fastest of five
+timed runs. Recorded through the `go` kind as `work-go.json` on 2026-12-03 at
+05:03 UTC in the cloud container (go1.26.8, Linux 6.18.44-fc-v1157, KVM, 4
+vCPUs), not on the owner's WSL2 machine, after the load average fell below
+0.5: 3,200,487 steps; finishes 56, 56, 56, 58, 58, 61, 61, 63 ms against the
+model's 55 ×4 and 60 ×4. A trial run while the gate was busy (55–73 ms) was
+not recorded. The evidence figure reads `models.json`, `threads.json`,
+`hot-jit.json`, both GC logs through their tested parsers, `work-go.json` and
+`gogc100.json`.
+
+Model and tests: `sizing.ts` applies Little's law and the CPU demand to the
+four runtime models with a 70% CPU target. Model tests pass for the expected
+output, card 01's answer and the recording against the concurrency-models
+model. Nine hidden contract cases pass; `pnpm lab
+operating-systems-runtime-internals/choosing-a-runtime` fails all nine against
+the starter. A separate Python implementation with exact fractions agreed
+with the ten value checks and eight refusals.
+
+Sources: the Node.js event-loop guide, JEP 444, Effective Go and the Go GC
+guide, all opened earlier in this subject's drafting and again checked for
+the quoted phrases today. The proposal's Python free-threading paragraph is
+left out: `docs.python.org` is refused by this environment's network proxy,
+so the page could not be opened or registered. No problem in the registered
+bank applies; none is linked.
+
+Checks: `pnpm verify` with the toolchain environment: type check with 0 errors, formatting and lint passed, 1,164 tests passed and 1 skipped (the Docker test) in 158 files, 81 static pages built and validated, 324 browser tests passed; `pnpm lab` fails all 9 hidden cases against the starter; `pnpm shots` and the disclosure captures at 1280 and 390 px in both themes showed no overflow or page errors.
+`pnpm subject:report operating-systems-runtime-internals#os-go-runtime`: four
+lessons, no flags.
+
+Visual review: `pnpm shots` captured the sizing figure for this page and the
+concurrency-models page's figures at 1280 and 390 px in both themes and both
+pages at 390 px without JavaScript; a scratch script captured both
+disclosures. No overflow. The finish-time caption first said the Go run was
+"in the same environment", though the container had restarted onto a newer
+kernel; it now names the Go run's kernel and date. An evidence line said the
+JIT's fastest batch came "after JIT compilation", which the Chapter 9 audit
+found the compile log does not fully explain; it now says "fastest batch".
+
+For the owner: the parcel-delivery analogy; the 70% CPU target and the four
+choosing questions are judgment; the model leaves out memory per thread,
+GC, pinning and bursts; card 02's service is hypothetical; the Python
+paragraph needs a registered, openable source.
+
+## Chapter 10 audit — 2026-12-03
+
+Audits Chapter 10 of Operating Systems & Runtime Internals (`os-go-runtime`)
+at 8353ae6 with the audit-subject skill and records the result in
+`docs/reviews/operating-systems-runtime-internals-chapter-10-audit-2026-12-03.md`;
+adds the chapter's entry to `IMPLEMENTATION.md` and checks off the `work`
+service item, now that `work.go` exists.
+
+Inventory: four lessons, 110 minutes, 36 hidden contract cases, no flags.
+Scores: P0 0, P1 1 found and fixed, P2 0, P3 4 (Python free-threading
+omitted, the new `go` kind to review, small runs and runtime threads in the
+count, recordings across two container boots).
+
+The fix: the capstone's hook reused the parcel-delivery analogy of the
+architecture I/O mechanisms lesson, which the previous entry listed for the
+owner. It is now a taxi firm's rota; a search of every lesson found no other
+taxi analogy.
+
+While checking the audit's claims against the pages, the scheduler page did
+not say what its recorded thread count covers; it now says the count comes
+from `/proc/self/status` and includes every thread in the process.
+
+Checks: `pnpm verify` with the toolchain environment. Results: 0 type errors, warnings or hints; formatting and lint passed; 1,164 tests passed and 1 skipped (the Docker test) in 158 files; 81 static pages built and validated; 324 browser tests passed. The two prose edits change no figure, so I did not re-run `pnpm shots`.

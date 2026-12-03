@@ -180,7 +180,9 @@ scheduler and the work in between; only "never under the lock" carries over.
 
 A common mistake is to fix a race by making each access atomic. Here every
 access already was; what had to become indivisible was the whole check and
-act.
+act. Languages define when one thread's writes are visible to another; the
+[Go memory model lesson](/learn/operating-systems-runtime-internals/go-concurrency/)
+works through Go's rules and its race detector.
 
 <details>
 <summary>Inspect the tested model and expected output</summary>

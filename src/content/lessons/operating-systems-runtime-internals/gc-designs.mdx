@@ -175,7 +175,9 @@ other is to assume a generational collector makes long-lived caches free:
 every object promoted to the old generation is traced by every major
 collection, so a large cache lengthens them. The
 [G1 lesson](/learn/operating-systems-runtime-internals/jvm-g1/) reads these
-collections in a JVM's own log.
+collections in a JVM's own log, and the
+[Go GC lesson](/learn/operating-systems-runtime-internals/go-gc/) works out
+when Go's collector starts.
 
 <details>
 <summary>Inspect the tested model and expected output</summary>

@@ -165,7 +165,10 @@ treats throttling as the quota's saturation reading. The fixes trade differently
 larger quota gives up predictability; fewer threads, matched to the limit,
 give up parallelism; a shorter period gives "a consistent latency response at
 the expense of burst capacity" (kernel: CFS bandwidth control); and a weight
-instead of a quota lets the group use idle CPUs.
+instead of a quota lets the group use idle CPUs. Runtimes size their own
+threads from the CPU count; Go's `GOMAXPROCS`, in the
+[G-M-P scheduler lesson](/learn/operating-systems-runtime-internals/go-scheduler/),
+now reads the quota.
 
 <details>
 <summary>Inspect the tested model and expected output</summary>

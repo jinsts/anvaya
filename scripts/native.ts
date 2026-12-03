@@ -202,6 +202,19 @@ export type Measurement = MeasurementBase &
         parse(recording: StraceRecording): unknown;
       }
     | {
+        // A Go program, built with `go build` (and any build flags, such as
+        // -race) and run in an empty folder with extra environment, such as
+        // GODEBUG=gctrace=1; the parser gets its output, its standard error
+        // (where the Go runtime traces) and the files it wrote. A run may end
+        // with one of `statuses` (default: only 0).
+        kind: 'go';
+        source: Source;
+        buildFlags?: string[];
+        runEnv?: Record<string, string>;
+        statuses?: number[];
+        parse(recording: GoRecording): unknown;
+      }
+    | {
         // A Java program, compiled with javac and run with JVM options
         // (such as -Xlog:gc) in an empty folder; the parser gets its output
         // and the files it wrote there.
@@ -221,6 +234,14 @@ export type Measurement = MeasurementBase &
         parse(recording: NodeRecording): unknown;
       }
   );
+
+/** What a go measurement hands to its parser. */
+export interface GoRecording {
+  stdout: string;
+  stderr: string;
+  status: number;
+  files: Record<string, string>;
+}
 
 /** What a node measurement hands to its parser. */
 export interface NodeRecording {
@@ -295,6 +316,8 @@ export function toolsFor(entry: Artifact | Check | Measurement): Tool[] {
 
 /** Options that change the JVM's behaviour or output, removed for every run. */
 const JAVA_NOISE = ['JAVA_TOOL_OPTIONS', '_JAVA_OPTIONS', 'JDK_JAVA_OPTIONS'];
+/** Go runtime settings a caller's shell could set; removed for every Go run. */
+const GO_NOISE = ['GOGC', 'GOMEMLIMIT', 'GODEBUG', 'GOMAXPROCS'];
 
 function firstLine(text: string): string {
   return text.split('\n')[0]?.trim() ?? '';
@@ -596,7 +619,15 @@ export function runNative(registry: Registry, options: Options = {}): Report {
     for (const name of JAVA_NOISE) delete clean[name];
     return clean;
   };
-  const goEnv = () => ({ ...env, GOTOOLCHAIN: 'local', GOFLAGS: '' });
+  const goEnv = () => {
+    const clean: NodeJS.ProcessEnv = {
+      ...env,
+      GOTOOLCHAIN: 'local',
+      GOFLAGS: '',
+    };
+    for (const name of GO_NOISE) delete clean[name];
+    return clean;
+  };
   const at = (source: Source) => join(root, source);
 
   /** Builds a C program and returns the executable's path. */
@@ -970,6 +1001,48 @@ export function runNative(registry: Registry, options: Options = {}): Report {
           ...args,
         ].join(' ');
         flags = measurement.program.flags;
+      } else if (measurement.kind === 'go') {
+        const folder = workspace();
+        const name = basename(measurement.source);
+        writeFileSync(join(folder, name), readFileSync(at(measurement.source)));
+        run(
+          tools.go.path!,
+          ['build', ...(measurement.buildFlags ?? []), '-o', 'program', name],
+          { cwd: folder, env: goEnv() },
+        );
+        const result = spawnSync(join(folder, 'program'), args, {
+          cwd: folder,
+          encoding: 'utf8',
+          env: { ...goEnv(), ...(measurement.runEnv ?? {}) },
+          maxBuffer: 64 << 20,
+          timeout: 120_000,
+        });
+        const status = result.status ?? -1;
+        if (!(measurement.statuses ?? [0]).includes(status))
+          throw new Error(
+            `${name} exited with ${status}: ${firstLine(result.stderr ?? '')}`,
+          );
+        const files = Object.fromEntries(
+          readdirSync(folder)
+            .filter((file) => file !== name && file !== 'program')
+            .sort()
+            .map((file) => [file, readFileSync(join(folder, file), 'utf8')]),
+        );
+        data = measurement.parse({
+          stdout: result.stdout,
+          stderr: result.stderr,
+          status,
+          files,
+        });
+        command = [
+          ...Object.entries(measurement.runEnv ?? {}).map(
+            ([k, v]) => `${k}=${v}`,
+          ),
+          `go build ${[...(measurement.buildFlags ?? []), name].join(' ')} &&`,
+          './program',
+          ...args,
+        ].join(' ');
+        flags = measurement.buildFlags ?? [];
       } else if (measurement.kind === 'java') {
         const classes = javaBuild(measurement.sources);
         const folder = workspace();
@@ -1032,10 +1105,12 @@ export function runNative(registry: Registry, options: Options = {}): Report {
           ? { runtime: `node ${process.version}` }
           : measurement.kind === 'java'
             ? { runtime: toolchain.java?.runtime ?? null }
-            : {
-                compiler: firstLine(run(cc(), ['--version'])),
-                target: toolchain.cc?.target ?? null,
-              }),
+            : measurement.kind === 'go'
+              ? { runtime: toolchain.go?.version ?? null }
+              : {
+                  compiler: firstLine(run(cc(), ['--version'])),
+                  target: toolchain.cc?.target ?? null,
+                }),
         platform: platform(),
         arch: arch(),
         cpu: cpus()[0]?.model ?? null,

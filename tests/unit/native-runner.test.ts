@@ -489,6 +489,9 @@ describe('the shared native runner', () => {
         parse: () => null,
       }),
     ).toEqual(['java']);
+    expect(
+      toolsFor({ kind: 'go', source: 'a.go', file: 'x', parse: () => null }),
+    ).toEqual(['go']);
   });
 });
 
@@ -619,6 +622,46 @@ describe.skipIf(!process.env.ANVAYA_GO)('with the real Go toolchain', () => {
     runNative(registry, { record: true });
     expect(read('out.txt')).toBe('42\n');
     expect(read('escape.txt')).toContain('./escape.go:5:20: moved to heap: x');
+  }, 300_000);
+
+  it('runs a go measurement with run-time environment, without inherited Go settings, and hands over stderr', () => {
+    const registry = freshLab();
+    writeFileSync(
+      join(lab, 'env.go'),
+      'package main\n\nimport (\n\t"fmt"\n\t"os"\n)\n\nfunc main() {\n\tfmt.Println(os.Getenv("TAG") + "," + os.Getenv("GOGC"))\n\tfmt.Fprintln(os.Stderr, os.Args[1])\n\tos.Exit(3)\n}\n',
+    );
+    registry.checks = [];
+    registry.artifacts = [];
+    registry.measurements = [
+      {
+        kind: 'go',
+        source: 'env.go',
+        runEnv: { TAG: 'hello' },
+        statuses: [3],
+        args: { quick: ['quick'], full: ['full'] },
+        file: 'out/go.json',
+        parse: ({ stdout, stderr, status }) => ({
+          stdout: stdout.trim(),
+          stderr: stderr.trim(),
+          status,
+        }),
+      },
+    ];
+    // A GOGC in the caller's environment does not reach the program.
+    const quick = runNative(registry, {
+      env: { ...process.env, GOGC: '50' },
+    });
+    expect(quick.measurements[0]).toMatchObject({
+      stdout: 'hello,',
+      stderr: 'quick',
+      status: 3,
+    });
+    expect(quick.measurements[0]).toHaveProperty('runtime');
+    runNative(registry, { recordMeasurements: true });
+    expect(JSON.parse(read('out/go.json'))).toMatchObject({
+      command: 'TAG=hello go build env.go && ./program full',
+      stderr: 'full',
+    });
   }, 300_000);
 });
 
