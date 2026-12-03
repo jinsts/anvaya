@@ -1,0 +1,55 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  EXAMPLE,
+  EXAMPLE_CAPACITY,
+  describeEvent,
+  steps,
+} from '../../../labs/operating-systems-runtime-internals/condition-variables/queue';
+// The stepper's events from the tested queue model: what completed, the
+// queue and the blocked threads after each.
+const rows = steps(EXAMPLE, EXAMPLE_CAPACITY).map((s) => ({
+  event: describeEvent(s.event),
+  completed: s.completed.join(', ') || 'nothing: it blocks',
+  queue: s.queue.join(', ') || 'empty',
+  blocked: s.blocked.join(', ') || 'none',
+}));
+---
+
+<DiagramFrame
+  caption={`The stepper's events on a queue of capacity ${EXAMPLE_CAPACITY}, from the tested model: what each event completed, then the queue and the blocked threads.`}
+>
+  <ol class="steps">
+    {rows.map((r) => (
+      <li>
+        <strong>{r.event}</strong>
+        <span>completes: {r.completed}</span>
+        <span class="after">
+          queue {r.queue} · blocked {r.blocked}
+        </span>
+      </li>
+    ))}
+  </ol>
+</DiagramFrame>
+<style>
+  ol.steps {
+    display: grid;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .steps li {
+    display: grid;
+    gap: 2px;
+    margin: 0;
+    padding: var(--space-1) var(--space-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: var(--text-sm);
+  }
+  .after {
+    color: var(--muted);
+    font-size: var(--text-xs);
+  }
+</style>

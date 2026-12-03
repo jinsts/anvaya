@@ -102,6 +102,14 @@ export const ARTIFACTS: Artifact[] = [
     flags: [...C17, '-pthread'],
     file: 'threads/share-output.txt',
   },
+  // deadlock: two JVM threads take two locks in opposite orders, and the
+  // program prints the deadlock section of jcmd Thread.print on itself.
+  {
+    kind: 'java-output',
+    sources: ['deadlock/Transfer.java'],
+    mainClass: 'Transfer',
+    file: 'deadlock/transfer-output.txt',
+  },
 ];
 
 /** share and wake lines from scheduling/fair.c. */
@@ -314,6 +322,143 @@ function heapRecords(csv: string) {
   return { glibc, records };
 }
 
+/** variant,round,trials,oversold,single lines of race-conditions/booking.c. */
+function bookingRecords(csv: string) {
+  return csv
+    .trim()
+    .split('\n')
+    .map((line) => {
+      const [variant, round, trials, oversold, single] = line.split(',');
+      const r = {
+        variant: variant!,
+        round: Number(round),
+        trials: Number(trials),
+        oversold: Number(oversold),
+        single: Number(single),
+      };
+      if (
+        !['adjacent', 'work', 'locked'].includes(r.variant) ||
+        ![r.round, r.trials, r.oversold, r.single].every(
+          (n) => Number.isInteger(n) && n >= 0,
+        ) ||
+        r.oversold + r.single !== r.trials
+      )
+        throw new Error(`Invalid booking line ${line}`);
+      return r;
+    });
+}
+
+/** threads,round,pairs,ns,voluntary,involuntary lines of mutexes/contend.c. */
+function contendRecords(csv: string) {
+  return csv
+    .trim()
+    .split('\n')
+    .map((line) => {
+      const [threads, round, pairs, ns, voluntary, involuntary] = line
+        .split(',')
+        .map(Number);
+      const r = {
+        threads: threads!,
+        round: round!,
+        lockPairs: pairs!,
+        nsPerPair: ns!,
+        voluntary: voluntary!,
+        involuntary: involuntary!,
+      };
+      if (
+        ![1, 2, 4, 8].includes(r.threads) ||
+        !(r.nsPerPair > 0) ||
+        ![r.round, r.lockPairs, r.voluntary, r.involuntary].every(
+          (n) => Number.isInteger(n) && n >= 0,
+        )
+      )
+        throw new Error(`Invalid contention line ${line}`);
+      return r;
+    });
+}
+
+/** The futex row of an strace -c summary: calls and errors. */
+function futexRow(summary: string) {
+  const row = summary
+    .split('\n')
+    .map((l) => l.trim().split(/\s+/))
+    .find((cols) => cols.at(-1) === 'futex');
+  if (!row) return { calls: 0, errors: 0 };
+  // % time, seconds, usecs/call, calls, [errors,] syscall
+  const numbers = row.slice(0, -1).map(Number);
+  return {
+    calls: numbers[3]!,
+    errors: numbers.length > 4 ? numbers[4]! : 0,
+  };
+}
+
+/** round,items,capacity,emptyWakeups,consumerWaits,producerWaits lines. */
+function bufferRecords(csv: string) {
+  return csv
+    .trim()
+    .split('\n')
+    .map((line) => {
+      const [round, items, capacity, empty, consumer, producer] = line
+        .split(',')
+        .map(Number);
+      const r = {
+        round: round!,
+        items: items!,
+        capacity: capacity!,
+        emptyWakeups: empty!,
+        consumerWaits: consumer!,
+        producerWaits: producer!,
+      };
+      if (
+        !Object.values(r).every((n) => Number.isInteger(n) && n >= 0) ||
+        r.emptyWakeups > r.consumerWaits
+      )
+        throw new Error(`Invalid buffer line ${line}`);
+      return r;
+    });
+}
+
+/** semaphore and rwlock lines of semaphores/permits.c. */
+function permitRecords(csv: string) {
+  const semaphore: {
+    round: number;
+    permits: number;
+    threads: number;
+    entries: number;
+    maxInside: number;
+  }[] = [];
+  const rwlock: {
+    round: number;
+    kind: string;
+    readsWhileWriterWaited: number;
+    writerAfterReadersStopped: boolean;
+  }[] = [];
+  for (const line of csv.trim().split('\n')) {
+    const [tag, ...f] = line.split(',');
+    if (tag === 'semaphore') {
+      const [round, permits, threads, entries, maxInside] = f.map(Number);
+      semaphore.push({
+        round: round!,
+        permits: permits!,
+        threads: threads!,
+        entries: entries!,
+        maxInside: maxInside!,
+      });
+    } else if (tag === 'rwlock') {
+      const [round, kind, reads, after] = f;
+      if (!['prefer-reader', 'prefer-writer'].includes(kind!))
+        throw new Error(`Invalid rwlock kind in ${line}`);
+      rwlock.push({
+        round: Number(round),
+        kind: kind!,
+        readsWhileWriterWaited: Number(reads),
+        writerAfterReadersStopped: after === '1',
+      });
+    } else throw new Error(`Invalid permits line ${line}`);
+  }
+  return { semaphore, rwlock };
+}
+
 export const MEASUREMENTS: Measurement[] = [
   // system-calls: serve's whole run, with strace's own summary of it.
   {
@@ -426,6 +571,62 @@ export const MEASUREMENTS: Measurement[] = [
     args: { quick: ['1'], full: ['5'] },
     file: 'allocators/heap.json',
     parse: (csv) => heapRecords(csv),
+  },
+  // race-conditions: two threads pinned to two CPUs book one seat with
+  // check-then-act, with no work, some work or a mutex between check and
+  // act, in rotating blocks. It counts outcomes and times nothing.
+  {
+    source: 'race-conditions/booking.c',
+    flags: [...C17, '-pthread'],
+    args: { quick: ['1000', '1'], full: ['20000', '5'] },
+    file: 'race-conditions/booking.json',
+    parse: (csv) => ({ records: bookingRecords(csv) }),
+  },
+  // mutexes: 1, 2, 4 and 8 threads, started together, take one mutex around
+  // a counter; rotated each round. Then the futex calls strace counts for one
+  // thread and for four, which strace slows down.
+  {
+    source: 'mutexes/contend.c',
+    flags: [...C17, '-pthread'],
+    args: { quick: ['1000', '1'], full: ['200000', '15'] },
+    file: 'mutexes/contend.json',
+    parse: (csv) => ({ records: contendRecords(csv) }),
+  },
+  ...[1, 4].map((threads): Measurement => ({
+    kind: 'strace',
+    program: { sources: ['mutexes/contend.c'], flags: [...C17, '-pthread'] },
+    options: ['-c', '-e', 'trace=futex'],
+    args: {
+      quick: ['1000', '1', String(threads)],
+      full: ['20000', '1', String(threads)],
+    },
+    file: `mutexes/futex-${threads}.json`,
+    parse: ({ summary, stdout }) => ({
+      threads,
+      traced: 'strace -f -c -e trace=futex',
+      run: contendRecords(stdout),
+      futex: futexRow(summary),
+      summary: summary.trimEnd().split('\n'),
+    }),
+  })),
+  // condition-variables: one producer and three consumers share a bounded
+  // queue of four; consumers count wakeups that found the queue empty.
+  {
+    source: 'condition-variables/buffer.c',
+    flags: [...C17, '-pthread'],
+    args: { quick: ['1000', '1'], full: ['200000', '5'] },
+    file: 'condition-variables/buffer.json',
+    parse: (csv) => ({ records: bufferRecords(csv) }),
+  },
+  // semaphores: six threads share a semaphore of two permits; three readers
+  // keep a reader-writer lock busy while one writer asks for it, under
+  // glibc's default (prefer readers) and prefer-writer kinds.
+  {
+    source: 'semaphores/permits.c',
+    flags: [...C17, '-pthread'],
+    args: { quick: ['1'], full: ['5'] },
+    file: 'semaphores/permits.json',
+    parse: (csv) => permitRecords(csv),
   },
 ];
 

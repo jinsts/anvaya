@@ -1,0 +1,89 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  BOOKING,
+  LOCKED_BOOKING,
+  explore,
+} from '../../../labs/operating-systems-runtime-internals/race-conditions/race';
+// Every outcome of the two booking programs, with how many schedules reach
+// it and one example schedule, from the tested model's enumeration.
+const rows = [
+  { name: 'Unlocked', program: BOOKING },
+  { name: 'Locked', program: LOCKED_BOOKING },
+].map(({ name, program }) => {
+  const found = explore(program);
+  return {
+    name,
+    total: found.reduce((n, o) => n + o.schedules, 0),
+    outcomes: found.map((o) => ({
+      ...o,
+      oversold: o.outcome.startsWith('bookedA=1 bookedB=1'),
+      schedule: o.example.map((t) => 'AB'[t]).join(''),
+    })),
+  };
+});
+---
+
+<DiagramFrame caption="Every schedule of the two workers, from the tested model's enumeration, grouped by outcome, with one example schedule in which each letter is one step by that worker. The model counts possible orders, not how likely each is.">
+  <div class="versions">
+    {rows.map((r) => (
+      <section>
+        <p class="name">
+          {r.name}: {r.total} schedules
+        </p>
+        <ul>
+          {r.outcomes.map((o) => (
+            <li class:list={[{ oversold: o.oversold }]}>
+              <code>{o.outcome}</code>
+              {o.oversold && <strong>oversold</strong>}
+              <span>
+                {o.schedules} schedule{o.schedules === 1 ? '' : 's'}, e.g.{' '}
+                <code>{o.schedule}</code>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))}
+  </div>
+</DiagramFrame>
+<style>
+  .versions {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .name {
+    margin: 0 0 var(--space-1);
+    font-size: var(--text-sm);
+    font-weight: 700;
+  }
+  .versions ul {
+    display: grid;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .versions li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-2);
+    margin: 0;
+    padding: var(--space-1) var(--space-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: var(--text-xs);
+  }
+  .versions li.oversold {
+    background: var(--tone-amber-soft);
+  }
+  .versions code {
+    padding: 0;
+    border: 0;
+    background: none;
+    font-size: var(--text-xs);
+  }
+  .versions span {
+    color: var(--muted);
+  }
+</style>

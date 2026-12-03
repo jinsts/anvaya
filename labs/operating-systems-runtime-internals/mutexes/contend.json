@@ -1,0 +1,507 @@
+{
+  "date": "2026-12-02T06:54:47.713Z",
+  "compiler": "gcc-15 (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+  "target": "x86_64-linux-gnu",
+  "platform": "linux",
+  "arch": "x64",
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "caches": "NAME ONE-SIZE ALL-SIZE WAYS TYPE        LEVEL   SETS PHY-LINE COHERENCY-SIZE\nL1d       48K     192K   12 Data            1     64        1             64\nL1i       64K     256K   16 Instruction     1     64        1             64\nL2         2M       8M   16 Unified         2   2048        1             64\nL3       504M     504M   16 Unified         3 516096        1             64\n",
+  "flags": ["-std=c17", "-O2", "-pthread"],
+  "kernel": "6.18.44-fc-v1098",
+  "os": "Ubuntu 24.04.5 LTS",
+  "hypervisor": "KVM",
+  "wsl": false,
+  "cpus": 4,
+  "root": true,
+  "environment": "Claude Code cloud container: a Firecracker microVM under KVM, 4 vCPUs, not the owner's WSL2 machine",
+  "command": "./contend 200000 15",
+  "tools": {
+    "cc": {
+      "version": "(Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+      "target": "x86_64-linux-gnu",
+      "binutils": "GNU objdump (GNU Binutils for Ubuntu) 2.46"
+    }
+  },
+  "records": [
+    {
+      "threads": 1,
+      "round": 0,
+      "lockPairs": 200000,
+      "nsPerPair": 20,
+      "voluntary": 1,
+      "involuntary": 0
+    },
+    {
+      "threads": 2,
+      "round": 0,
+      "lockPairs": 400000,
+      "nsPerPair": 36.7,
+      "voluntary": 739,
+      "involuntary": 0
+    },
+    {
+      "threads": 4,
+      "round": 0,
+      "lockPairs": 800000,
+      "nsPerPair": 39.5,
+      "voluntary": 3505,
+      "involuntary": 3
+    },
+    {
+      "threads": 8,
+      "round": 0,
+      "lockPairs": 1600000,
+      "nsPerPair": 32.9,
+      "voluntary": 7304,
+      "involuntary": 2881
+    },
+    {
+      "threads": 2,
+      "round": 1,
+      "lockPairs": 400000,
+      "nsPerPair": 47.3,
+      "voluntary": 1202,
+      "involuntary": 2
+    },
+    {
+      "threads": 4,
+      "round": 1,
+      "lockPairs": 800000,
+      "nsPerPair": 40.2,
+      "voluntary": 3525,
+      "involuntary": 1
+    },
+    {
+      "threads": 8,
+      "round": 1,
+      "lockPairs": 1600000,
+      "nsPerPair": 33.3,
+      "voluntary": 6912,
+      "involuntary": 2541
+    },
+    {
+      "threads": 1,
+      "round": 1,
+      "lockPairs": 200000,
+      "nsPerPair": 13.9,
+      "voluntary": 1,
+      "involuntary": 0
+    },
+    {
+      "threads": 4,
+      "round": 2,
+      "lockPairs": 800000,
+      "nsPerPair": 34.3,
+      "voluntary": 3295,
+      "involuntary": 1
+    },
+    {
+      "threads": 8,
+      "round": 2,
+      "lockPairs": 1600000,
+      "nsPerPair": 32.7,
+      "voluntary": 7206,
+      "involuntary": 2808
+    },
+    {
+      "threads": 1,
+      "round": 2,
+      "lockPairs": 200000,
+      "nsPerPair": 13.8,
+      "voluntary": 1,
+      "involuntary": 0
+    },
+    {
+      "threads": 2,
+      "round": 2,
+      "lockPairs": 400000,
+      "nsPerPair": 48,
+      "voluntary": 1169,
+      "involuntary": 0
+    },
+    {
+      "threads": 8,
+      "round": 3,
+      "lockPairs": 1600000,
+      "nsPerPair": 36,
+      "voluntary": 7373,
+      "involuntary": 2475
+    },
+    {
+      "threads": 1,
+      "round": 3,
+      "lockPairs": 200000,
+      "nsPerPair": 13.8,
+      "voluntary": 1,
+      "involuntary": 0
+    },
+    {
+      "threads": 2,
+      "round": 3,
+      "lockPairs": 400000,
+      "nsPerPair": 48.2,
+      "voluntary": 1132,
+      "involuntary": 1
+    },
+    {
+      "threads": 4,
+      "round": 3,
+      "lockPairs": 800000,
+      "nsPerPair": 37.3,
+      "voluntary": 3252,
+      "involuntary": 1
+    },
+    {
+      "threads": 1,
+      "round": 4,
+      "lockPairs": 200000,
+      "nsPerPair": 15.3,
+      "voluntary": 1,
+      "involuntary": 0
+    },
+    {
+      "threads": 2,
+      "round": 4,
+      "lockPairs": 400000,
+      "nsPerPair": 47.6,
+      "voluntary": 1274,
+      "involuntary": 0
+    },
+    {
+      "threads": 4,
+      "round": 4,
+      "lockPairs": 800000,
+      "nsPerPair": 35.4,
+      "voluntary": 3145,
+      "involuntary": 2
+    },
+    {
+      "threads": 8,
+      "round": 4,
+      "lockPairs": 1600000,
+      "nsPerPair": 36.1,
+      "voluntary": 7394,
+      "involuntary": 2790
+    },
+    {
+      "threads": 2,
+      "round": 5,
+      "lockPairs": 400000,
+      "nsPerPair": 48.7,
+      "voluntary": 1345,
+      "involuntary": 2
+    },
+    {
+      "threads": 4,
+      "round": 5,
+      "lockPairs": 800000,
+      "nsPerPair": 37.1,
+      "voluntary": 3620,
+      "involuntary": 0
+    },
+    {
+      "threads": 8,
+      "round": 5,
+      "lockPairs": 1600000,
+      "nsPerPair": 33.8,
+      "voluntary": 7533,
+      "involuntary": 2826
+    },
+    {
+      "threads": 1,
+      "round": 5,
+      "lockPairs": 200000,
+      "nsPerPair": 14.2,
+      "voluntary": 1,
+      "involuntary": 0
+    },
+    {
+      "threads": 4,
+      "round": 6,
+      "lockPairs": 800000,
+      "nsPerPair": 34.6,
+      "voluntary": 3398,
+      "involuntary": 4
+    },
+    {
+      "threads": 8,
+      "round": 6,
+      "lockPairs": 1600000,
+      "nsPerPair": 34.8,
+      "voluntary": 7102,
+      "involuntary": 2463
+    },
+    {
+      "threads": 1,
+      "round": 6,
+      "lockPairs": 200000,
+      "nsPerPair": 13.6,
+      "voluntary": 1,
+      "involuntary": 0
+    },
+    {
+      "threads": 2,
+      "round": 6,
+      "lockPairs": 400000,
+      "nsPerPair": 47.5,
+      "voluntary": 1212,
+      "involuntary": 2
+    },
+    {
+      "threads": 8,
+      "round": 7,
+      "lockPairs": 1600000,
+      "nsPerPair": 33.7,
+      "voluntary": 7416,
+      "involuntary": 2860
+    },
+    {
+      "threads": 1,
+      "round": 7,
+      "lockPairs": 200000,
+      "nsPerPair": 14.8,
+      "voluntary": 1,
+      "involuntary": 0
+    },
+    {
+      "threads": 2,
+      "round": 7,
+      "lockPairs": 400000,
+      "nsPerPair": 49,
+      "voluntary": 1273,
+      "involuntary": 1
+    },
+    {
+      "threads": 4,
+      "round": 7,
+      "lockPairs": 800000,
+      "nsPerPair": 33.7,
+      "voluntary": 3132,
+      "involuntary": 2
+    },
+    {
+      "threads": 1,
+      "round": 8,
+      "lockPairs": 200000,
+      "nsPerPair": 13.9,
+      "voluntary": 1,
+      "involuntary": 0
+    },
+    {
+      "threads": 2,
+      "round": 8,
+      "lockPairs": 400000,
+      "nsPerPair": 48.8,
+      "voluntary": 1254,
+      "involuntary": 0
+    },
+    {
+      "threads": 4,
+      "round": 8,
+      "lockPairs": 800000,
+      "nsPerPair": 33.3,
+      "voluntary": 3126,
+      "involuntary": 1
+    },
+    {
+      "threads": 8,
+      "round": 8,
+      "lockPairs": 1600000,
+      "nsPerPair": 33.6,
+      "voluntary": 7244,
+      "involuntary": 2700
+    },
+    {
+      "threads": 2,
+      "round": 9,
+      "lockPairs": 400000,
+      "nsPerPair": 30.9,
+      "voluntary": 544,
+      "involuntary": 0
+    },
+    {
+      "threads": 4,
+      "round": 9,
+      "lockPairs": 800000,
+      "nsPerPair": 35.2,
+      "voluntary": 3418,
+      "involuntary": 6
+    },
+    {
+      "threads": 8,
+      "round": 9,
+      "lockPairs": 1600000,
+      "nsPerPair": 34.5,
+      "voluntary": 7650,
+      "involuntary": 2735
+    },
+    {
+      "threads": 1,
+      "round": 9,
+      "lockPairs": 200000,
+      "nsPerPair": 15,
+      "voluntary": 1,
+      "involuntary": 0
+    },
+    {
+      "threads": 4,
+      "round": 10,
+      "lockPairs": 800000,
+      "nsPerPair": 34.9,
+      "voluntary": 3376,
+      "involuntary": 4
+    },
+    {
+      "threads": 8,
+      "round": 10,
+      "lockPairs": 1600000,
+      "nsPerPair": 34.4,
+      "voluntary": 7718,
+      "involuntary": 2754
+    },
+    {
+      "threads": 1,
+      "round": 10,
+      "lockPairs": 200000,
+      "nsPerPair": 14.2,
+      "voluntary": 1,
+      "involuntary": 0
+    },
+    {
+      "threads": 2,
+      "round": 10,
+      "lockPairs": 400000,
+      "nsPerPair": 48.4,
+      "voluntary": 1270,
+      "involuntary": 1
+    },
+    {
+      "threads": 8,
+      "round": 11,
+      "lockPairs": 1600000,
+      "nsPerPair": 34.3,
+      "voluntary": 7589,
+      "involuntary": 2939
+    },
+    {
+      "threads": 1,
+      "round": 11,
+      "lockPairs": 200000,
+      "nsPerPair": 16.4,
+      "voluntary": 1,
+      "involuntary": 0
+    },
+    {
+      "threads": 2,
+      "round": 11,
+      "lockPairs": 400000,
+      "nsPerPair": 40.9,
+      "voluntary": 718,
+      "involuntary": 0
+    },
+    {
+      "threads": 4,
+      "round": 11,
+      "lockPairs": 800000,
+      "nsPerPair": 36.9,
+      "voluntary": 3234,
+      "involuntary": 3
+    },
+    {
+      "threads": 1,
+      "round": 12,
+      "lockPairs": 200000,
+      "nsPerPair": 13.8,
+      "voluntary": 1,
+      "involuntary": 0
+    },
+    {
+      "threads": 2,
+      "round": 12,
+      "lockPairs": 400000,
+      "nsPerPair": 49.8,
+      "voluntary": 1314,
+      "involuntary": 0
+    },
+    {
+      "threads": 4,
+      "round": 12,
+      "lockPairs": 800000,
+      "nsPerPair": 34.7,
+      "voluntary": 3071,
+      "involuntary": 4
+    },
+    {
+      "threads": 8,
+      "round": 12,
+      "lockPairs": 1600000,
+      "nsPerPair": 35,
+      "voluntary": 7904,
+      "involuntary": 2838
+    },
+    {
+      "threads": 2,
+      "round": 13,
+      "lockPairs": 400000,
+      "nsPerPair": 46.5,
+      "voluntary": 1152,
+      "involuntary": 0
+    },
+    {
+      "threads": 4,
+      "round": 13,
+      "lockPairs": 800000,
+      "nsPerPair": 35.7,
+      "voluntary": 3637,
+      "involuntary": 2
+    },
+    {
+      "threads": 8,
+      "round": 13,
+      "lockPairs": 1600000,
+      "nsPerPair": 34.6,
+      "voluntary": 7531,
+      "involuntary": 2895
+    },
+    {
+      "threads": 1,
+      "round": 13,
+      "lockPairs": 200000,
+      "nsPerPair": 13.5,
+      "voluntary": 1,
+      "involuntary": 0
+    },
+    {
+      "threads": 4,
+      "round": 14,
+      "lockPairs": 800000,
+      "nsPerPair": 40,
+      "voluntary": 3748,
+      "involuntary": 1
+    },
+    {
+      "threads": 8,
+      "round": 14,
+      "lockPairs": 1600000,
+      "nsPerPair": 37.1,
+      "voluntary": 7865,
+      "involuntary": 2797
+    },
+    {
+      "threads": 1,
+      "round": 14,
+      "lockPairs": 200000,
+      "nsPerPair": 13.4,
+      "voluntary": 1,
+      "involuntary": 0
+    },
+    {
+      "threads": 2,
+      "round": 14,
+      "lockPairs": 400000,
+      "nsPerPair": 44.8,
+      "voluntary": 971,
+      "involuntary": 1
+    }
+  ]
+}

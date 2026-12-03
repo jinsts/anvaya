@@ -3599,3 +3599,349 @@ Same command as the previous entry. Results are in the next paragraph.
 Results: zero type errors, warnings or hints; formatting and lint passed; 709
 tests passed and 1 skipped in 95 files (the Docker test); 52 pages; 200
 browser tests.
+
+## Race conditions lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/race-conditions`, the first page of
+Chapter 3 (Concurrency and synchronization), on a branch built on Chapter 2's.
+The learner sees two server workers book the last seat with check-then-act,
+schedules them step by step in an interleaving explorer (unlocked and
+locked), finds the critical section, and reads a real recording in which the
+race is rare. The lost `counter++` stays with architecture's multicore lesson,
+which now links here instead of to the subject overview; the threads lesson
+links here where it says threads share memory. The catalog test's sidebar
+list includes the new chapter.
+
+Evidence: `booking.c` runs two threads pinned to two CPUs, released together
+by a barrier each trial, that book one seat with relaxed C atomic loads and
+stores, so the program has no data race in C's sense. Three variants rotate
+in blocks of 1,000 trials: acting right after the check, spinning 2,000 empty
+iterations between check and act, and doing that under a mutex. Every trial
+is checked to end with one or two bookings and zero seats. It counts outcomes
+and times nothing. Recorded through the shared runner as `booking.json`
+(five rounds of 20,000 trials per variant) on 2026-12-02 at 06:41 UTC in the
+cloud container (Linux 6.18.44-fc-v1098, KVM, 4 vCPUs), not on the owner's
+WSL2 machine, after the load average fell below 0.5. Oversold: adjacent 13 in
+100,000 (2, 1, 2, 5, 3 by round); with work 353 (51, 66, 47, 115, 74); locked 0.
+
+Model and tests: `race.ts` enumerates every schedule of threads made of
+indivisible load, store, write, add, conditional-skip, lock and unlock steps,
+with outcomes grouped and one example schedule each. For the booking, 240 of
+246 unlocked schedules oversell and the two locked schedules never do. Eleven
+model tests pass, including replaying the oversold example schedule, card 01's
+answer, and what the lesson states about the recording: no oversold trial
+under the lock, more with work than without in every round, under 1% either
+way, and about 1 in 8,000 when acting at once (between 1 in 10,000 and 1 in
+6,500). Eleven hidden contract cases pass; `pnpm lab
+operating-systems-runtime-internals/race-conditions` fails all eleven against
+the starter. A separate Python implementation that searches states
+breadth-first agreed with all eleven.
+
+Sources opened on 2026-12-02 before citing: OSTEP chapters 26, 28 and 32;
+pthread_setaffinity_np(3) on man7.org. OSTEP treats "race condition" and
+"data race" as one term, so the lesson does not draw a sharper line between
+them than "no data race in C's sense", which the architecture lesson
+introduced. No problem in the registered bank applies check-then-act; none is
+linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or hints; formatting and lint passed;
+733 tests passed and 1 skipped in 98 files (the Docker test); 53 pages; 206
+browser tests. `pnpm subject:report
+operating-systems-runtime-internals/race-conditions`: no flags.
+
+First-run failures and fixes: `correctness-reasoning` is not a registered
+skill and was replaced. A type check found a destructured pair that could be
+undefined in a test. The explorer first showed "found N of 3", which hinted at
+the number of outcomes before the prediction; it now shows the count found
+and says when all are found. Its version radios rendered oversized under the
+global input styles and became a select. The booking program first counted
+only adjacent check and act, which oversold 6 times in 60,000 trials with one
+round at zero, so a variant with work between check and act was added.
+
+Visual review: `pnpm shots` captured the critical-section figure and the
+explorer at 1280 and 390 px in both themes and the page at 390 px without
+JavaScript; a scratch script captured the explorer mid-schedule, after an
+oversell and in the locked version holding the lock, and both disclosure
+figures, at the same widths and themes, with no overflow or page errors.
+Review turned the outcomes table, which cut off on phones, into a list.
+
+For the owner: the ticket-agents analogy; the model counts possible
+schedules, not likely ones, and the lesson says so; how often the race shows
+depends on the machine, and only "never under the lock" is claimed to carry
+over; card 02's single-flight fix is described, not tested.
+
+## Mutexes lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/mutexes`, the second page of
+Chapter 3, with the draft-lesson skill. The learner follows a three-state
+futex mutex through its fast paths in user space and its slow paths in the
+kernel, counts the system calls three threads make, and reads a recording of
+what contention costs per lock use from one to eight threads. The
+race-conditions lesson now links here where it promised how a lock waits.
+
+Evidence: `contend.c` starts 1, 2, 4 or 8 threads together at a barrier, in
+an order that rotates each round; each locks one pthread mutex, adds one to a
+shared counter and unlocks, 200,000 times. It checks the counter and reads
+the process's context switches with `getrusage`. Recorded through the shared
+runner as `contend.json` (15 rounds), and under `strace -f -c -e trace=futex`
+as `futex-1.json` and `futex-4.json` (one round of 20,000 pairs per thread
+with one and with four threads), on 2026-12-02 at 06:54 UTC in the cloud
+container (Linux 6.18.44-fc-v1098, KVM, 4 vCPUs, unpinned), not on the owner's
+WSL2 machine, after the load average fell below 0.5. Medians per pair: 13.9
+ns alone, 47.6, 35.4 and 34.4 ns with 2, 4 and 8 threads. Median switches per
+run: 1, 1,202, 3,376 and 7,416 voluntary; 0, 0, 2 and 2,797 involuntary.
+futex calls under strace: 2 with one thread, 87 (33 failing) with four. A
+first trial without the barrier made only 2 futex calls with four threads
+under strace, because strace slowed thread creation until the threads no
+longer overlapped; the barrier fixed it.
+
+Model and tests: `mutex.ts` models a futex word with values 0, 1 and 2, fast
+lock and unlock, futex wait and wake, a woken thread taking the lock with the
+word left at 2, and the extra wake at the end of a contended stretch. Nine
+model tests pass, including card 01's answer and what the lesson says about
+the recordings: about 14 ns per pair alone (between 10 and 20) and two to four
+times as long with two, four or eight threads (medians); at most one voluntary
+switch alone, over 100 per run and under 1% of pairs when competing;
+involuntary switches under 20 per run with up to four threads and over 1,000
+with eight on four CPUs; at most two futex calls with one thread under strace
+and over twenty, some failing, with four. Nine hidden contract cases pass;
+`pnpm lab operating-systems-runtime-internals/mutexes` fails all nine against
+the starter. A separate Python implementation written from the contract's
+wording agreed with all nine.
+
+Sources opened on 2026-12-02 before citing: OSTEP chapter 28; futex(7),
+futex(2), FUTEX_WAIT(2const), FUTEX_WAKE(2const) and getrusage(2) on
+man7.org. No problem in the registered bank applies a futex mutex; none is
+linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or hints; formatting and lint passed;
+751 tests passed and 1 skipped in 100 files (the Docker test); 54 pages; 210
+browser tests. `pnpm subject:report
+operating-systems-runtime-internals/mutexes`: no flags.
+
+First-run failures and fixes: a local variable named `start` shadowed the
+barrier in `contend.c`. The test of the contention ratio first used 2.5–3.5,
+which the eight-thread median (2.47 times) missed; the lesson and the test now
+say two to four times. Two phrases were corrected before review: an
+uncontended unlock is "one atomic operation" (OSTEP), not necessarily a plain
+store, and why competing threads slept in under 1% of their lock uses is now
+labelled a likely reason.
+
+Visual review: `pnpm shots` captured the lock-state figure at 1280 and 390 px
+in both themes and the page at 390 px without JavaScript; a scratch script
+captured the trace and the contention chart with their disclosures open at
+the same widths and themes, with no overflow or page errors. Nothing needed
+changing.
+
+For the owner: the meeting-room analogy; the values 0, 1 and 2 are the
+model's encoding, not glibc's, as the model says; two hypotheses are labelled
+in the lesson (why competing threads rarely slept, and why two threads slowed
+about as much as eight); the timings are from an unpinned VM without
+frequency control.
+
+## Condition variables lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/condition-variables`, the third
+page of Chapter 3, with the draft-lesson skill. The learner sees a wait that
+releases the mutex, steps producers and consumers through a one-slot bounded
+queue in a stepper (static list behind "Check after stepping"), compares a
+wait guarded by `if` with one in a while loop under Mesa semantics, and reads
+a recording of how often a woken consumer found the queue empty. The mutexes
+lesson's recap now links here.
+
+Evidence: `buffer.c` moves 200,000 numbers from one producer to three
+consumers through a pthread queue of four slots, with one mutex, two
+condition variables and every wait in a while loop. Consumers count wakeups
+that found the queue still empty, and the program checks that every number
+was taken exactly once. It counts events and times nothing. Recorded through
+the shared runner as `buffer.json` (five rounds) on 2026-12-02 at 07:05 UTC in
+the cloud container (Linux 6.18.44-fc-v1098, KVM, 4 vCPUs), not on the owner's
+WSL2 machine, after the load average fell below 0.5. Empty wakeups per round:
+2,956, 3,006, 2,916, 3,956 and 3,391, 2.0–3.0% of 115,484–143,629 consumer
+waits. A first attempt to record did nothing, because the registry edit had
+not matched after formatting; the entry was added and the recording made.
+
+Model and tests: `queue.ts` models a bounded blocking queue in which blocked
+threads wait in order and items are handed to the longest waiter, plus a
+scripted Mesa-semantics scenario (`mesa`) whose last step computes the
+underflow from the queue. Seven model tests pass, including card 01's answer
+and that in every round 2,500–4,500 wakeups found the queue empty, 2–3.5% of
+consumer waits. Nine hidden contract cases pass; `pnpm lab
+operating-systems-runtime-internals/condition-variables` fails all nine
+against the starter. A separate Python implementation written from the
+contract's wording, with one list of blocked threads, agreed with all nine.
+
+Sources opened on 2026-12-02 before citing: OSTEP chapter 30;
+pthread_cond_wait(3p) and pthread_cond_broadcast(3p) on man7.org
+(pthread_cond_signal(3p) only refers to the latter, so the latter is cited).
+Problems: the proposal named Print FooBar Alternately and Print Zero Even Odd
+on LeetCode, to be checked when drafting. This container's network policy
+refuses leetcode.com (HTTP 403 from the egress proxy), so their titles,
+difficulty and paid-only status could not be checked, and add-problem.md says
+not to guess; none is linked, and they are listed for the owner.
+
+Same command as the previous entry. Results: zero type errors, warnings or hints; formatting and lint passed;
+769 tests passed and 1 skipped in 103 files (the Docker test); 55 pages; 216
+browser tests. `pnpm subject:report
+operating-systems-runtime-internals/condition-variables`: no flags.
+
+First-run failures and fixes: my hand answer for card 01 in the test was
+wrong (it left the third producer blocked); the model showed that the
+consumer's take lets the blocked item in, and the test and the lesson now
+match it. A rounded "120,000 consumer waits" in an interview answer was
+replaced with the recorded range.
+
+Visual review: `pnpm shots` captured the stepper and the Mesa figure at 1280
+and 390 px in both themes and the page at 390 px without JavaScript; a scratch
+script captured the stepper after two and after five events and both
+disclosure figures at the same widths and themes, with no overflow or page
+errors. Nothing needed changing.
+
+For the owner: the pickup-counter analogy; the model's hand-off to the
+longest waiter is a simplification the lesson names; the empty-wakeup count
+cannot tell stolen wakeups from spurious ones, and the lesson says so; card
+02's three-sleepers scenario is OSTEP's, described and not run; the two
+LeetCode problems are unchecked candidates.
+
+## Semaphores lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/semaphores`, the fourth page of
+Chapter 3, with the draft-lesson skill. The learner traces waits and posts on
+a two-permit semaphore guarding a connection pool, sees the three uses its
+starting value gives (lock, bound, ordering), compares a reader–writer lock
+that prefers readers with one that prefers writers step by step, and reads a
+glibc recording of both kinds. The condition-variables recap now links here.
+
+Evidence: `permits.c` has six threads enter a section guarded by a semaphore
+of two permits 2,000 times each, recording the most ever inside; then three
+readers keep a pthread read-write lock busy while a writer asks for it 20 ms
+after they start, with glibc's default kind and with
+`PTHREAD_RWLOCK_PREFER_WRITER_NONRECURSIVE_NP`, alternating each round, and
+counts the reads that finished while the writer waited. Readers stop after
+300 ms. Recorded through the shared runner as `permits.json` (five rounds) on
+2026-12-02 at 07:15 UTC in the cloud container (Linux 6.18.44-fc-v1098, KVM,
+4 vCPUs), not on the owner's WSL2 machine, after the load average fell below
+0.5. Most inside: 2 in every round. Reads past the waiting writer: default 2,
+304, 6,931, 83 and 2,703; writer-preferring 2, 2, 2, 2 and 3. In every
+recorded round the writer got the lock before the readers stopped; a trial
+during a gate run had shown the default writer waiting until they stopped in
+two of three rounds, so the lesson claims starvation only as glibc documents
+it, not from the recording. The session's worker restarted after the
+recording; the files, toolchains and branch were intact and work resumed.
+
+Model and tests: `semaphore.ts` models a POSIX counting semaphore with
+waiters woken in order, and a reader–writer lock under both policies with
+per-event grants. Ten model tests pass, including card 01's answer, the
+writer never granted in the reader-preferring example, and what the lesson
+says about the recording: never more than two threads inside, at most three
+reads past the writer with writer preference, over a thousand in some round
+and over a hundred times as many in all with the default. Nine hidden
+contract cases pass; `pnpm lab operating-systems-runtime-internals/semaphores`
+fails all nine against the starter. A separate Python implementation written
+from the contract's wording agreed with all nine.
+
+Sources opened on 2026-12-02 before citing: OSTEP chapter 31;
+sem_overview(7), sem_wait(3), sem_post(3) and
+pthread_rwlockattr_setkind_np(3) on man7.org. Problems: the proposal named
+Building H2O on LeetCode, to be checked; leetcode.com is refused by this
+container's network policy, so it was not checked or linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 788 tests passed and 1 skipped in 105
+files (the Docker test); 56 pages; 220 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/semaphores`: no flags.
+
+First-run failures and fixes: the first reader–writer example released R3,
+which under writer preference was still queued, and the model refused it; the
+example now ends after R1 and R2 release. An unsourced claim that a plain
+mutex is often as fast as a reader–writer lock became advice to measure.
+
+Visual review: `pnpm shots` captured the semaphore figure at 1280 and 390 px
+in both themes and the page at 390 px without JavaScript; a scratch script
+captured both disclosure figures at the same widths and themes, with no
+overflow or page errors. Nothing needed changing.
+
+For the owner: the club-wristband analogy; the in-order wake-up is the
+model's assumption (POSIX leaves it to the scheduling policy); the recording
+shows readers passing a waiting writer, not indefinite starvation; Building
+H2O is an unchecked candidate.
+
+## Deadlock lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/deadlock`, the last page of
+Chapter 3, with the draft-lesson skill. The learner names the four conditions
+for deadlock, builds wait-for graphs (two transfers, visible; four workers,
+behind a prediction), reads the JVM's own deadlock report from a thread dump,
+and removes the cycle with a global lock order. The semaphores recap now
+links here.
+
+Evidence: `Transfer.java` starts two daemon threads that lock two accounts in
+opposite orders, with a latch so they always deadlock, waits until both are
+BLOCKED, runs `jcmd <its own pid> Thread.print` and prints the dump's deadlock
+section with addresses replaced by `0xADDR`. It is registered as a
+`java-output` artifact, so the shared runner rebuilds and reruns it with
+OpenJDK 21 (javac 21.0.13.1) and fails on any change. Six runs before
+recording gave identical output. `--record` with every toolchain set rewrote
+only the new file; it also added a `cc-arm64` entry to this subject's
+`toolchain.json`, which no artifact here uses, and that change was reverted.
+The first attempt printed "0x…" as "0x?" under the JVM's default output
+encoding, so the placeholder is now ASCII.
+
+Model and tests: `waitfor.ts` builds wait-for edges from holds and waits,
+finds the cycle (canonical rotation, smallest when several), and checks lock
+sequences against an order. Six model tests pass, including card 01's answer,
+no cycle once both transfers take A first, and that the JVM report's two
+threads each wait for the other exactly as the model's cycle says. Ten hidden
+contract cases pass; `pnpm lab operating-systems-runtime-internals/deadlock`
+fails all ten against the starter. A separate Python implementation written
+from the contract's wording agreed with all ten.
+
+Sources opened on 2026-12-02 before citing: OSTEP chapter 32 and the Java SE
+21 jcmd page on docs.oracle.com. Problems: the proposal named The Dining
+Philosophers on LeetCode, to be checked; leetcode.com is refused by this
+container's network policy, so it was not checked or linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 804 tests passed and 1 skipped in 107
+files (the Docker test); 57 pages; 224 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/deadlock`: no flags.
+
+First-run failures and fixes: the test first read the recording through a
+file URL, which the test environment refused; it now reads the repository
+path like the other labs. The style lint required font-size tokens in the
+graph's SVG.
+
+Visual review: `pnpm shots` captured the transfers graph at 1280 and 390 px in
+both themes and the page at 390 px without JavaScript; a scratch script
+captured the workers' graph inside its disclosure at the same widths and
+themes, with no overflow or page errors. Review narrowed both SVGs' viewBoxes,
+whose labels were too small on phones, and bent the W1–W2 arrows further
+apart.
+
+For the owner: the single-lane street analogy; line 38 in the dump is the
+statement inside the inner synchronized block, as the lesson says; the
+interview answer on avoidance ("rare outside special systems") is a judgment;
+The Dining Philosophers is an unchecked candidate.
+
+## Chapter 3 audit — 2026-12-02
+
+Audits Chapter 3 of Operating Systems & Runtime Internals (`os-concurrency`)
+at aac0d69 with the audit-subject skill and records the result in
+`docs/reviews/operating-systems-runtime-internals-chapter-3-audit-2026-12-02.md`;
+adds the chapter's entry to `IMPLEMENTATION.md` and aligns the subject
+overview's concurrency experiments with what the lessons recorded (C7). No
+lesson changes.
+
+Inventory: `pnpm subject:report
+operating-systems-runtime-internals#os-concurrency` at aac0d69: five lessons,
+125 minutes, 48 hidden contract cases, no flags. Scores: P0 0, P1 0, P2 0, P3
+5 (unchecked proposal problems because leetcode.com is unreachable, the
+semaphores recording shows passing rather than starvation, one rare race
+recording, a scripted Mesa figure, owner-machine recordings). With no P0 or
+P1 findings, nothing else was fixed.
+
+Same command as the previous entry. Results are in the next paragraph.
+
+Results: zero type errors, warnings or hints; formatting and lint passed; 804
+tests passed and 1 skipped in 107 files (the Docker test); 57 pages; 224
+browser tests.

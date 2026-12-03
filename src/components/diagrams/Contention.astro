@@ -1,0 +1,129 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import raw from '../../../labs/operating-systems-runtime-internals/mutexes/contend.json?raw';
+import raw1 from '../../../labs/operating-systems-runtime-internals/mutexes/futex-1.json?raw';
+import raw4 from '../../../labs/operating-systems-runtime-internals/mutexes/futex-4.json?raw';
+// contend.c's cost per lock-unlock pair by thread count, every round as a dot
+// and the median as a mark, with the context switches and the futex calls
+// strace counted.
+const run = JSON.parse(raw) as {
+  date: string;
+  kernel: string;
+  cpu: string;
+  cpus: number;
+  environment: string | null;
+  command: string;
+  records: {
+    threads: number;
+    nsPerPair: number;
+    lockPairs: number;
+    voluntary: number;
+    involuntary: number;
+  }[];
+};
+const f1 = JSON.parse(raw1) as { futex: { calls: number; errors: number } };
+const f4 = JSON.parse(raw4) as { futex: { calls: number; errors: number } };
+const median = (xs: number[]) => {
+  const s = [...xs].sort((a, b) => a - b);
+  return s.length % 2
+    ? s[(s.length - 1) / 2]!
+    : (s[s.length / 2 - 1]! + s[s.length / 2]!) / 2;
+};
+const rows = [1, 2, 4, 8].map((threads) => {
+  const records = run.records.filter((r) => r.threads === threads);
+  return {
+    threads,
+    values: records.map((r) => r.nsPerPair),
+    median: median(records.map((r) => r.nsPerPair)),
+    voluntary: Math.round(median(records.map((r) => r.voluntary))),
+    involuntary: Math.round(median(records.map((r) => r.involuntary))),
+    pairs: records[0]?.lockPairs ?? 0,
+  };
+});
+const top = Math.ceil(Math.max(...rows.flatMap((r) => r.values)) / 10) * 10;
+const at = (ns: number) => `${(ns / top) * 100}%`;
+const fmt = (n: number) => n.toLocaleString('en-US');
+const rounds = rows[0]?.values.length ?? 0;
+const caption = `Wall-clock nanoseconds per lock-unlock pair of one pthread mutex, ${rounds} rounds per thread count (dots) with the median (bar), and the median context switches per run of 200,000 pairs per thread. Under strace, the run's futex calls with one thread and with four: ${f1.futex.calls} and ${f4.futex.calls} (${f4.futex.errors} of them returned an error). ${run.command}; Linux ${run.kernel}, ${run.cpu}, ${run.cpus} CPUs, recorded ${run.date.slice(0, 10)} in ${run.environment ?? 'an unnamed environment'}.`;
+---
+
+<DiagramFrame caption={caption}>
+  <div class="chart">
+    {rows.map((r) => (
+      <div class="row">
+        <p>
+          <strong>
+            {r.threads} thread{r.threads === 1 ? '' : 's'}
+          </strong>
+          <span>
+            median {r.median.toFixed(1)} ns · {fmt(r.voluntary)} voluntary,{' '}
+            {fmt(r.involuntary)} involuntary switches
+          </span>
+        </p>
+        <div class="strip" aria-hidden="true">
+          {r.values.map((v) => (
+            <span class="dot" style={`left: ${at(v)}`} />
+          ))}
+          <span class="mark" style={`left: ${at(r.median)}`} />
+        </div>
+      </div>
+    ))}
+    <div class="axis" aria-hidden="true">
+      {Array.from({ length: top / 10 + 1 }, (_, i) => i * 10).map((t) => (
+        <span style={`left: ${at(t)}`}>{t}</span>
+      ))}
+    </div>
+  </div>
+</DiagramFrame>
+<style>
+  .chart {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .row p {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-2);
+    margin: 0 0 var(--space-1);
+    font-size: var(--text-sm);
+  }
+  .row p span {
+    color: var(--muted);
+    font-size: var(--text-xs);
+  }
+  .strip {
+    position: relative;
+    height: 1.2rem;
+    border-radius: var(--radius-sm);
+    background: var(--subtle);
+  }
+  .dot {
+    position: absolute;
+    top: 0.3rem;
+    width: 0.6rem;
+    height: 0.6rem;
+    margin-left: -0.3rem;
+    border-radius: 50%;
+    background: var(--tone-blue);
+    opacity: 0.6;
+  }
+  .mark {
+    position: absolute;
+    top: 0;
+    width: 3px;
+    height: 100%;
+    margin-left: -1px;
+    background: var(--tone-amber);
+  }
+  .axis {
+    position: relative;
+    height: 1.2rem;
+    margin: 0 0.6rem;
+    color: var(--muted);
+    font-size: var(--text-xs);
+  }
+  .axis span {
+    position: absolute;
+    transform: translateX(-50%);
+  }
+</style>

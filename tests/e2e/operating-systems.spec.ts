@@ -116,3 +116,56 @@ test('the allocator stepper takes a prediction and steps by keyboard', async ({
   await expect(status).toContainText('Program finished');
   await expect(status).toContainText('You predicted 0 bytes.');
 });
+
+test('the interleaving explorer schedules workers by keyboard', async ({
+  page,
+}) => {
+  await page.goto(`/learn/${subject}/race-conditions/`);
+  const explorer = page.getByRole('region', {
+    name: 'Interactive interleaving explorer',
+  });
+  await explorer.scrollIntoViewIfNeeded();
+  await expect(page.locator('astro-island').first()).not.toHaveAttribute(
+    'ssr',
+    '',
+  );
+  const status = explorer.getByRole('status');
+  const a = explorer.getByRole('button', { name: 'Step worker A' });
+  const b = explorer.getByRole('button', { name: 'Step worker B' });
+  await a.focus();
+  await page.keyboard.press('Enter');
+  await b.focus();
+  await page.keyboard.press('Enter');
+  await expect(status).toContainText('Schedule so far: AB');
+  await a.focus();
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Enter');
+  await b.focus();
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Enter');
+  await expect(status).toContainText('the seat was sold twice');
+});
+
+test('the queue stepper takes a prediction and steps by keyboard', async ({
+  page,
+}) => {
+  await page.goto(`/learn/${subject}/condition-variables/`);
+  const stepper = page.getByRole('region', {
+    name: 'Interactive queue stepper',
+  });
+  await stepper.scrollIntoViewIfNeeded();
+  await expect(page.locator('astro-island').first()).not.toHaveAttribute(
+    'ssr',
+    '',
+  );
+  const status = stepper.getByRole('status');
+  const prediction = stepper.getByRole('combobox', {
+    name: 'Predict: who is blocked right after C2 takes?',
+  });
+  await prediction.focus();
+  await prediction.selectOption('P');
+  await stepper.getByRole('button', { name: 'Next event' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(status).toContainText('P puts a: completes P put a.');
+  // Focus stays on the button, so Enter keeps stepping.
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Enter');
+  await expect(status).toContainText('You predicted P');
+});

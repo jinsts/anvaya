@@ -1,0 +1,64 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import raw from '../../../labs/operating-systems-runtime-internals/condition-variables/buffer.json?raw';
+// buffer.c's consumer waits and the wakeups that found the queue empty,
+// per round.
+const run = JSON.parse(raw) as {
+  date: string;
+  kernel: string;
+  environment: string | null;
+  command: string;
+  records: {
+    round: number;
+    items: number;
+    capacity: number;
+    emptyWakeups: number;
+    consumerWaits: number;
+    producerWaits: number;
+  }[];
+};
+const fmt = (n: number) => n.toLocaleString('en-US');
+const first = run.records[0]!;
+const caption = `One producer and three consumers moved ${fmt(first.items)} items through a queue of ${first.capacity}, each wait in a while loop. Per round: the consumers' waits, and the wakeups after which the queue was still empty; with if instead of while, each of those would have taken from an empty queue. ${run.command}; Linux ${run.kernel}, recorded ${run.date.slice(0, 10)} in ${run.environment ?? 'an unnamed environment'}.`;
+---
+
+<DiagramFrame caption={caption}>
+  <ul class="rounds">
+    {run.records.map((r) => (
+      <li>
+        <strong>Round {r.round + 1}</strong>
+        <span>{fmt(r.consumerWaits)} consumer waits</span>
+        <span>
+          <b>{fmt(r.emptyWakeups)}</b> woke to an empty queue (
+          {((r.emptyWakeups / r.consumerWaits) * 100).toFixed(1)}%)
+        </span>
+      </li>
+    ))}
+  </ul>
+</DiagramFrame>
+<style>
+  ul.rounds {
+    display: grid;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .rounds li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-3);
+    margin: 0;
+    padding: var(--space-1) var(--space-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+  }
+  .rounds span {
+    color: var(--muted);
+  }
+  .rounds b {
+    color: var(--text);
+  }
+</style>

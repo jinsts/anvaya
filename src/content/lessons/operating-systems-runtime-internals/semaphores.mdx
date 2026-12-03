@@ -1,0 +1,265 @@
+---
+title: Semaphores and reader–writer locks
+shortTitle: Semaphores
+summary: Count permits with a semaphore to bound how many threads use a resource, let readers share a lock that writers hold alone, and see from a recording how a reader-preferring lock keeps a writer waiting.
+subject: operating-systems-runtime-internals
+path: engineering-fundamentals
+difficulty: intermediate
+estimatedMinutes: 20
+learningObjectives:
+  - Trace waits and posts on a counting semaphore to who proceeds, who waits and the permits left
+  - Use a semaphore to bound concurrency, and one that starts at 0 to make one thread wait for another
+  - Explain writer starvation under a reader-preferring lock and how a writer-preferring policy prevents it
+prerequisites:
+  - operating-systems-runtime-internals/condition-variables
+tags: [concurrency, correctness, performance]
+skills: [implementation, trade-off-analysis]
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: What is a semaphore, and how does it differ from a mutex?
+    answer: >-
+      A semaphore is a counter of permits with two operations: wait takes a
+      permit or blocks until one is available, and post returns one, waking a
+      blocked thread if there is one. A mutex is held by the thread that locked
+      it and only that thread unlocks it; a semaphore has no owner, so one
+      thread can post what another waits on. A semaphore of one permit can act
+      as a lock, a semaphore of n bounds how many threads use something at
+      once, and a semaphore of zero makes one thread wait until another signals.
+  - prompt: How would you limit a service to ten concurrent calls to a downstream API?
+    answer: >-
+      Guard the calls with a counting semaphore initialized to ten: wait
+      before each call and post when it finishes, including on errors. The
+      eleventh caller blocks until a call completes, so the downstream never
+      sees more than ten requests from this process. Across several processes
+      or machines the limit has to live somewhere shared instead, such as a
+      connection pool per process sized to a share of the total, or a
+      distributed limiter.
+    followUps:
+      - What should a caller do instead of blocking forever?
+  - prompt: What is a reader–writer lock, and what is writer starvation?
+    answer: >-
+      A reader–writer lock lets any number of readers hold it together, or one
+      writer alone, which suits data that is read far more often than it is
+      written. If new readers may join while a writer waits, a steady stream
+      of overlapping readers can keep the lock busy indefinitely and the
+      writer never gets in; glibc's default kind does exactly that. A
+      writer-preferring policy makes new readers wait once a writer is
+      waiting, trading some read throughput for bounded writer delay.
+sources:
+  - label: 'OSTEP, chapter 31 — semaphores, binary semaphores, ordering, and reader–writer locks that can starve writers'
+    url: https://pages.cs.wisc.edu/~remzi/OSTEP/threads-sema.pdf
+  - label: 'sem_overview(7) — POSIX semaphores as counters that are never negative'
+    url: https://man7.org/linux/man-pages/man7/sem_overview.7.html
+  - label: 'sem_wait(3) — decrement if above zero, otherwise block'
+    url: https://man7.org/linux/man-pages/man3/sem_wait.3.html
+  - label: 'sem_post(3) — increment and wake a blocked thread'
+    url: https://man7.org/linux/man-pages/man3/sem_post.3.html
+  - label: 'pthread_rwlockattr_setkind_np(3) — glibc prefers readers by default; the writer will be starved'
+    url: https://man7.org/linux/man-pages/man3/pthread_rwlockattr_setkind_np.3.html
+---
+
+import RwPolicies from '../../../components/diagrams/RwPolicies.astro';
+import RwRecorded from '../../../components/diagrams/RwRecorded.astro';
+import SemPool from '../../../components/diagrams/SemPool.astro';
+
+import permitsSource from '../../../../labs/operating-systems-runtime-internals/semaphores/permits.c?raw';
+import model from '../../../../labs/operating-systems-runtime-internals/semaphores/semaphore.ts?raw';
+
+## Two connections, many workers
+
+The server's workers share a pool of two database connections. A
+[mutex](/learn/operating-systems-runtime-internals/mutexes/) would let only one
+worker in; a [bounded queue](/learn/operating-systems-runtime-internals/condition-variables/)
+moves items, not permission. What the pool needs is "at most two at a time".
+And the configuration the workers read on every request changes once an hour:
+should a reload wait behind every reader?
+
+Think of the wristbands at a club with a capacity limit: the door hands out
+one per person entering and takes one back from each person leaving, and when
+the box is empty the queue waits. The analogy stops at ownership: a wristband
+belongs to the person wearing it, but a semaphore's permit belongs to nobody,
+so any thread may hand one back, which is what lets one thread signal another.
+
+## Counting permits
+
+A **semaphore** is a count of permits. **wait** takes a permit if one is left
+and otherwise blocks; **post** returns one, waking a blocked thread if any
+(sem_wait(3), sem_post(3)). A POSIX semaphore's value is never negative
+(sem_overview(7)); OSTEP chapter 31 builds one whose negative value counts the
+waiters, the same behaviour seen from inside.
+
+Three uses follow from the starting value. With 1 it is a **binary
+semaphore**, a lock. With n it bounds how many threads use a resource at
+once, such as the connection pool. With 0 it makes one thread wait until
+another posts, an ordering OSTEP uses to make a parent wait for its child.
+
+<SemPool />
+
+C blocks because A and B hold both permits. A's post goes straight to C, so
+the count stays at 0; B's post finds nobody waiting and raises it to 1.
+
+## Readers share, writers wait
+
+A **reader–writer lock** lets any number of readers hold it together, or one
+writer alone. The policy for a reader that arrives while a writer waits
+decides who can starve. If the reader may join the current readers, a stream
+of overlapping readers can hold the lock forever; OSTEP warns that "it would
+be relatively easy for readers to starve writers", and glibc's default kind,
+`PTHREAD_RWLOCK_PREFER_READER_NP`, says "as long as there are readers, the
+writer will be starved" (pthread_rwlockattr_setkind_np(3)). A writer-preferring
+policy makes the new reader wait behind the writer.
+
+Readers R1 and R2 hold the lock; writer W asks for it; then reader R3 arrives,
+and R1 and R2 release. Predict for each policy: does W get the lock before R3?
+
+<details>
+<summary>Check after predicting: both policies, step by step</summary>
+
+<RwPolicies />
+
+Preferring readers, R3 joins at once, and when R1 and R2 leave, R3 still
+holds the lock, so W keeps waiting. Preferring writers, R3 queues behind W,
+and W gets the lock as soon as R1 and R2 release it.
+
+</details>
+
+## The policies on glibc
+
+`permits.c` first has six threads share a semaphore of two permits, 2,000
+entries each, recording the most threads ever inside. Then three readers keep
+a pthread read-write lock busy with overlapping reads while a writer asks for
+it, once with glibc's default kind and once with
+`PTHREAD_RWLOCK_PREFER_WRITER_NONRECURSIVE_NP`, counting the reads that finish
+while the writer waits. Predict: how many reads get past the waiting writer
+under each kind?
+
+<details>
+<summary>Check after predicting: the recorded reads</summary>
+
+<RwRecorded />
+
+Under the default, readers kept passing the waiting writer: from a few reads
+to thousands, depending on how the overlaps fell. Preferring writers, only the
+two or three reads already under way when the writer asked finished; then the
+writer got the lock. The semaphore never let more than two threads in.
+
+</details>
+
+The recording ran on a cloud virtual machine with four virtual CPUs, not the
+owner's WSL2 machine. In every recorded round the writer did get the lock
+before the readers stopped after 300 ms; the lesson claims starvation only as
+glibc documents it, not from this recording.
+
+<details>
+<summary>Inspect permits.c</summary>
+
+<CodeExample title="permits.c" code={permitsSource} language="c" />
+
+</details>
+
+A common mistake is to reach for a reader–writer lock whenever reads
+outnumber writes. It helps only if readers really overlap, which depends on
+how long each read holds it, so measure against a plain mutex; and a
+reader-preferring lock adds the risk of a writer that waits without bound.
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample
+  title="A counting semaphore and a reader–writer lock"
+  code={model}
+  verified
+  output={
+    'semaphore of 2: proceeded A, B, C; waiting none; value 1\nprefer readers: W still waiting after all 6 events; R3 reading\nprefer writers: W granted at event 6; R3 waiting'
+  }
+/>
+
+</details>
+
+The tests check this output exactly, that a semaphore of one excludes a second
+thread, card 01's answer, that readers share and a writer waits, that the
+writer is never granted in the reader-preferring example, that waiting readers
+enter together after a writer, and what the lesson says about the recording:
+never more than two threads inside the semaphore; at most three reads past the
+writer with writer preference, and over a thousand in some round and over a
+hundred times as many in all with the default. A separate Python
+implementation written from the contract's wording agreed with all nine
+hidden cases.
+
+## Practice
+
+<LabCard
+  title="01 / Count the permits"
+  command="pnpm lab operating-systems-runtime-internals/semaphores"
+>
+  Implement `solve(events, permits)` in `starter.ts`: return who proceeded, who
+  is still blocked and the permits left, following the lab's README. Before
+  running the tests, predict the result for a semaphore of three when A, B, C
+  and D wait, then B, A and C post.
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+A, B and C take the three permits and D blocks. B's post goes straight to D.
+A's and C's posts find nobody waiting, so the value ends at 2. Everyone
+proceeded, in the order A, B, C, D.
+
+</details>
+
+<LabCard title="02 / Make B wait for A">
+  Thread A must finish initializing a cache before thread B reads it, and the
+  two start in either order. Using one semaphore and no other synchronization,
+  what starting value do you give it, and where do A and B call wait and post?
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+Start it at 0. A posts after initializing; B waits before reading. If B
+arrives first, its wait blocks until A's post; if A finishes first, its post
+raises the value to 1 and B's wait returns at once. OSTEP chapter 31 uses the
+same pattern for a parent waiting on its child. A semaphore works here because
+it has no owner: A posts a permit B takes.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="semaphores-starvation"
+  question="A cache is guarded by glibc's default reader–writer lock. Readers arrive so often that some reader always holds it. What happens to a thread that wants to update the cache?"
+  options={[
+    {
+      label:
+        'It can wait indefinitely: new readers keep joining while it waits.',
+      correct: true,
+      explanation:
+        'The default kind prefers readers, so a reader that arrives while the writer waits still gets in. As long as readers overlap, the lock is never free. A writer-preferring kind makes new readers wait behind the writer.',
+    },
+    {
+      label: 'It gets the lock after the readers that held it when it asked.',
+      explanation:
+        'That is the writer-preferring policy. Under the default, readers that arrive later also go ahead of the writer.',
+    },
+    {
+      label:
+        'It gets the lock at once, because writers have priority over readers.',
+      explanation:
+        'A writer needs the lock alone, so it must wait for every current reader to leave; under the default, later readers go first too.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- A semaphore counts permits: wait takes one or blocks, post returns one or
+  hands it to a waiter.
+- Starting at 1 it is a lock, at n it bounds concurrency, at 0 it makes one
+  thread wait for another; it has no owner.
+- A reader–writer lock lets readers share and a writer hold it alone.
+- Preferring readers can starve writers, as glibc's default documents;
+  preferring writers bounds a writer's wait at the cost of some readers.
+- Waiting forever has a second cause, threads waiting for each other in a
+  cycle: the [deadlock lesson](/learn/operating-systems-runtime-internals/deadlock/).

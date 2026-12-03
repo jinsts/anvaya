@@ -1,0 +1,272 @@
+---
+title: Condition variables and bounded queues
+shortTitle: Condition variables
+summary: Make threads wait for a condition instead of spinning, step producers and consumers through a bounded blocking queue, and see from a recording why a woken thread must check its condition again in a loop.
+subject: operating-systems-runtime-internals
+path: engineering-fundamentals
+difficulty: intermediate
+estimatedMinutes: 25
+learningObjectives:
+  - Write a correct wait loop with a mutex and a condition variable, and say why it must be a loop
+  - Trace producers and consumers through a bounded blocking queue to the order of completions and the threads left blocked
+  - Explain why a bounded queue uses two condition variables and what back-pressure it gives
+prerequisites:
+  - operating-systems-runtime-internals/mutexes
+tags: [concurrency, correctness, debugging]
+skills: [implementation, debugging]
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: What is a condition variable, and why is it used with a mutex?
+    answer: >-
+      A condition variable lets a thread sleep until another thread says that
+      some shared state may have changed. The state itself, such as a queue's
+      count, is protected by a mutex: the waiter checks it while holding the
+      mutex, and the wait call releases the mutex and sleeps in one step, then
+      reacquires it before returning. Without the mutex, a signal could arrive
+      between the check and the sleep and be lost, and the waiter would sleep
+      forever.
+  - prompt: Why must you wait on a condition variable in a while loop rather than an if?
+    answer: >-
+      A wake-up only says the state may have changed. Under Mesa semantics,
+      which pthreads and virtually every system use, the woken thread runs
+      later, and another thread may take the item first; POSIX also allows
+      spurious wake-ups with no signal at all. So the thread must check its
+      condition again after every wake-up and wait again if it is still
+      false. In this lesson's recording, about 3,000 of the 115,000 to
+      145,000 consumer waits in each run ended with the queue still empty.
+  - prompt: How would you implement a bounded blocking queue?
+    answer: >-
+      Protect the buffer and its count with one mutex and use two condition
+      variables, not full and not empty. A producer waits in a loop while the
+      queue is full, adds the item and signals not empty; a consumer waits in
+      a loop while it is empty, removes an item and signals not full. Two
+      variables make sure a signal reaches a thread of the right kind. The
+      bound gives back-pressure: fast producers block instead of growing the
+      queue without limit.
+    followUps:
+      - When would you use broadcast instead of signal?
+  - prompt: What is back-pressure, and why does a bounded queue provide it?
+    answer: >-
+      Back-pressure is a slow consumer slowing down its producers instead of
+      letting work pile up. A bounded queue does it directly: when it is
+      full, producers block, so memory stays bounded and the delay shows up
+      at the producer, where it can be measured or shed. An unbounded queue
+      hides an overloaded consumer until memory runs out or latency grows
+      without limit. This assumes producers can afford to wait; otherwise they
+      should fail fast or drop work.
+sources:
+  - label: 'OSTEP, chapter 30 — condition variables, producer–consumer, Mesa semantics and why to use while loops'
+    url: https://pages.cs.wisc.edu/~remzi/OSTEP/threads-cv.pdf
+  - label: 'pthread_cond_wait(3p) — waits release the mutex atomically; spurious wakeups may occur'
+    url: https://man7.org/linux/man-pages/man3/pthread_cond_wait.3p.html
+  - label: 'pthread_cond_broadcast(3p) — signal unblocks at least one waiter, broadcast all'
+    url: https://man7.org/linux/man-pages/man3/pthread_cond_broadcast.3p.html
+---
+
+import EmptyWakeups from '../../../components/diagrams/EmptyWakeups.astro';
+import MesaWakeup from '../../../components/diagrams/MesaWakeup.astro';
+import QueueSteps from '../../../components/diagrams/QueueSteps.astro';
+import QueueStepper from '../../../components/interactive/QueueStepper';
+
+import bufferSource from '../../../../labs/operating-systems-runtime-internals/condition-variables/buffer.c?raw';
+import model from '../../../../labs/operating-systems-runtime-internals/condition-variables/queue.ts?raw';
+
+## Waiting for work without burning a CPU
+
+The server's workers now take requests from a queue that an accepting thread
+fills. When the queue is empty, a worker has nothing to do; when it is full,
+the accepting thread should slow down instead of piling up requests. A
+[mutex](/learn/operating-systems-runtime-internals/mutexes/) protects the
+queue, but it cannot make a thread wait until the queue changes. Checking in
+a loop burns a CPU; sleeping a fixed time adds delay. How does a thread sleep
+until there is something to do?
+
+Think of a pickup counter with a buzzer: you sit down, and the buzzer goes
+off when an order is ready. Before taking a plate you still look at the
+counter. The analogy stops at the buzz: a buzzer is tied to your order, but a
+condition variable's signal is not tied to any item, so another waiter may
+take the plate first, and the buzzer may even go off for nothing.
+
+## A wait that releases the lock
+
+A **condition variable** is a queue of sleeping threads, tied by convention to
+a condition on shared state such as "the queue is not empty". A thread that
+finds the condition false calls wait while holding the mutex; wait releases
+the mutex and sleeps as one step, so a signal sent between the check and the
+sleep cannot be lost, and it reacquires the mutex before returning
+(pthread_cond_wait(3p)). A thread that changes the state **signals** to wake
+at least one waiter, or **broadcasts** to wake them all
+(pthread_cond_broadcast(3p)).
+
+OSTEP chapter 30 builds a bounded queue for **producers** and **consumers**
+this way, with one mutex and two condition variables, not full and not empty,
+so that a producer's signal always reaches a consumer and the other way round.
+A full queue makes producers wait, which slows them to the consumers' pace:
+**back-pressure**.
+
+Step through a queue with room for one item. Before you start, predict: who
+is blocked right after C2 tries to take?
+
+<QueueStepper client:visible />
+
+<details>
+<summary>Check after stepping: the same events without JavaScript</summary>
+
+<QueueSteps />
+
+P2 blocks on the full queue until C's take makes room; its item then goes in
+at once. When C2 takes, the queue is empty, so C2 is the one blocked, until
+P's next item goes straight to it. Nobody is blocked at the end.
+
+</details>
+
+The model hands an item straight to the longest waiter so that the events
+alone decide the outcome. Real condition variables do not promise that, which
+the next section is about.
+
+## Why the wait is a loop
+
+A signal makes a waiter runnable; it does not run it. Before it runs, any
+other thread may take the mutex and change the state. OSTEP calls this
+**Mesa semantics**, used by "virtually every system ever built", and draws
+the rule from it: "always use while loops". POSIX adds that spurious wakeups,
+with no signal at all, "may occur" (pthread_cond_wait(3p)).
+
+<MesaWakeup />
+
+`buffer.c` moves 200,000 numbers from one producer to three consumers through
+a pthread queue of four slots, every wait in a while loop. Each consumer
+counts how often it woke and found the queue still empty, which is the moment
+an `if` would have taken from an empty queue. Predict: in a run, how many such
+wakeups happen, a handful or thousands?
+
+<details>
+<summary>Check after predicting: the recorded wakeups</summary>
+
+<EmptyWakeups />
+
+Thousands, in every round: about 3,000 of the 115,000–145,000 consumer waits
+ended with the queue empty. The program checked that every number was taken
+exactly once, which held only because each wait re-checked the count. The
+counter cannot tell a consumer that lost the item to another one, as in the
+figure, from a spurious wakeup; either way the loop handles it.
+
+</details>
+
+The recording ran on a cloud virtual machine with four virtual CPUs, not the
+owner's WSL2 machine; the number of empty wakeups depends on the machine and
+the scheduler, not on anything the program promises.
+
+<details>
+<summary>Inspect buffer.c</summary>
+
+<CodeExample title="buffer.c" code={bufferSource} language="c" />
+
+</details>
+
+A common mistake is a wait guarded by `if`. It passes tests that have one
+consumer, because nothing can get in between, and fails once a second
+consumer arrives.
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample
+  title="A bounded blocking queue"
+  code={model}
+  verified
+  output={
+    'completions: P put a, C took a, P2 put b, C took b, P put c, C2 took c\nqueue: [], blocked: []\nwith if: C1 reacquires the lock and, having checked once, takes: the queue is empty, an underflow\nwith while: C1 reacquires the lock, checks again, finds the queue empty and waits'
+  }
+/>
+
+</details>
+
+The tests check this output exactly, that P2 blocks on the full queue, that
+the queue never holds more than its capacity, card 01's answer, that C2 takes
+the item before the signalled C1 runs under Mesa semantics, and what the
+lesson says about the recording: in every round between 2,500 and 4,500
+wakeups found the queue empty, 2–3.5% of consumer waits. A separate Python
+implementation written from the contract's wording agreed with all nine
+hidden cases.
+
+## Practice
+
+<LabCard
+  title="01 / Run a bounded queue"
+  command="pnpm lab operating-systems-runtime-internals/condition-variables"
+>
+  Implement `solve(events, capacity)` in `starter.ts`: return what completed,
+  the items left and the threads still blocked, following the lab's README.
+  Before running the tests, predict the result for a queue of one slot when C1
+  takes, then P puts x, y and z, then C2 takes.
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+C1 blocks; P's x goes straight to it. P's y fills the slot, and P blocks on
+z. C2 takes y, which frees the slot, so P's z goes in. Completions: P put x,
+C1 took x, P put y, C2 took y, P put z. The queue holds z, and nobody is
+blocked.
+
+</details>
+
+<LabCard title="02 / One condition variable instead of two">
+  A bounded queue uses one condition variable for both producers and consumers,
+  with `signal` and while loops. With one producer and two consumers on a queue
+  of one slot, describe how all three threads can end up asleep.
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+Both consumers wait on the empty queue. The producer puts an item, signals
+(waking consumer 1) and, finding the queue full on its next put, waits.
+Consumer 1 takes the item and signals to say there is room, but the one
+signal may wake consumer 2 instead of the producer. Consumer 2 finds the
+queue empty and waits again; now all three sleep, and no one will signal.
+OSTEP chapter 30 walks through this case. Two condition variables, or
+broadcast, prevent it: a consumer's signal then always reaches a producer.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="condition-variables-loop"
+  question="A consumer waits with: if the queue is empty, wait; then take an item. With one producer and one consumer it never fails. What happens when a second consumer is added?"
+  options={[
+    {
+      label:
+        'A woken consumer can find the queue empty, because the other consumer took the item first, and take from an empty queue.',
+      correct: true,
+      explanation:
+        'A signal only makes the waiter runnable. Another consumer can take the mutex and the item before it runs, and a spurious wakeup can happen with no item at all, so the condition must be checked again in a loop.',
+    },
+    {
+      label:
+        'Nothing: the producer signals once per item, so each wakeup has an item.',
+      explanation:
+        'One signal per item does not reserve the item for the woken thread. In the recording thousands of wakeups found the queue empty.',
+    },
+    {
+      label: 'The two consumers deadlock waiting for each other.',
+      explanation:
+        'Neither consumer waits for the other; both wait for the producer. The danger is taking from an empty queue, not a cycle of waits.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- A condition variable lets a thread sleep until shared state may have
+  changed; wait releases the mutex and sleeps in one step.
+- Always wait in a while loop: a signal is a hint, another thread may get
+  there first, and spurious wakeups are allowed.
+- A bounded queue uses one mutex and two condition variables, not full and not
+  empty.
+- The bound gives back-pressure: producers wait instead of letting work pile
+  up; the [semaphores lesson](/learn/operating-systems-runtime-internals/semaphores/)
+  bounds concurrency the same way with a count of permits.

@@ -138,12 +138,12 @@ sections:
     title: Concurrency and synchronization
     subject: operating-systems-runtime-internals
     # race-conditions, mutexes, condition-variables, semaphores, deadlock
-    planned:
-      - Race conditions and critical sections
-      - Mutexes, futexes and contention
-      - Condition variables and bounded queues
-      - Semaphores and reader–writer locks
-      - Deadlock and lock ordering
+    lessons:
+      - operating-systems-runtime-internals/race-conditions
+      - operating-systems-runtime-internals/mutexes
+      - operating-systems-runtime-internals/condition-variables
+      - operating-systems-runtime-internals/semaphores
+      - operating-systems-runtime-internals/deadlock
   - id: os-files-io
     title: Files and I/O for services
     subject: operating-systems-runtime-internals
