@@ -1,0 +1,244 @@
+---
+title: Bytecode, interpretation and JIT tiers
+shortTitle: JVM execution
+summary: Read the bytecode javac produces for a small method, follow it from the interpreter through HotSpot's tier-3 and tier-4 compilers, predict how its cost per call changes as the JVM warms up, and check against a recorded compilation log and an interpreter-only run.
+subject: operating-systems-runtime-internals
+path: engineering-fundamentals
+difficulty: intermediate
+estimatedMinutes: 25
+learningObjectives:
+  - Read a short javap -c listing as operations on a frame's operand stack and local variables
+  - Explain how HotSpot moves a hot method from the interpreter to tier 3 and tier 4 compiled code, and what -Xint changes
+  - Predict a method's cost per call as it warms up, and explain why JVM benchmarks need warm-up
+prerequisites:
+  - computer-architecture-execution/compilation-and-execution
+  - operating-systems-runtime-internals/flame-graphs
+tags: [runtime, performance, compilers]
+skills: [profiling-measurement, debugging]
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: What happens to a Java method between javac and fast machine code?
+    answer: >-
+      javac compiles it to bytecode, instructions for the JVM's stack
+      machine. HotSpot first interprets that bytecode; with tiered
+      compilation, a method that runs often is compiled by the client
+      compiler with profiling code (tier 3), and once the profile shows it is
+      hot, by the optimizing server compiler (tier 4), which uses the profile
+      to optimize. -XX:+PrintCompilation shows each step. This assumes HotSpot
+      with tiered compilation on, its default.
+  - prompt: Why must a JVM micro-benchmark warm up before measuring?
+    answer: >-
+      Early calls run in the interpreter and then in profiling code; the
+      steady-state, fully optimized code arrives only after the JIT has seen
+      enough calls. Timing from the first call averages slow, transient
+      phases into the result. Run until the compilation log goes quiet, then
+      measure, or use a harness that does so.
+    followUps:
+      - What can make compiled code be thrown away later?
+  - prompt: What is deoptimization?
+    answer: >-
+      Optimized code rests on assumptions from the profile, such as a type
+      that was always the same or a branch never taken. When an assumption
+      breaks, the JVM discards that code ("made not entrant" in the log) and
+      the method runs in the interpreter again until it is recompiled.
+sources:
+  - label: 'The Java Virtual Machine Specification, SE 21, chapter 2 — frames, local variables and the operand stack'
+    url: https://docs.oracle.com/javase/specs/jvms/se21/html/jvms-2.html
+  - label: 'The java command (JDK 21) — -Xint, -Xmixed, -XX:+PrintCompilation and tiered compilation flags'
+    url: https://docs.oracle.com/en/java/javase/21/docs/specs/man/java.html
+  - label: 'Java HotSpot VM performance enhancements (JDK 21) — tiered compilation'
+    url: https://docs.oracle.com/en/java/javase/21/vm/java-hotspot-virtual-machine-performance-enhancements.html
+  - label: 'The javap command (JDK 21)'
+    url: https://docs.oracle.com/en/java/javase/21/docs/specs/man/javap.html
+---
+
+import TierRuns from '../../../components/diagrams/TierRuns.astro';
+import WarmupRecorded from '../../../components/diagrams/WarmupRecorded.astro';
+
+import hotSource from '../../../../labs/operating-systems-runtime-internals/jvm-execution/Hot.java?raw';
+import hotJavap from '../../../../labs/operating-systems-runtime-internals/jvm-execution/hot-javap.txt?raw';
+import model from '../../../../labs/operating-systems-runtime-internals/jvm-execution/tiers.ts?raw';
+
+## Slow for the first few seconds
+
+`work`'s Java version answers its first requests after a deploy noticeably
+more slowly than the same requests a minute later, with no cache or
+connection pool to blame. The
+[compilation-and-execution lesson](/learn/computer-architecture-execution/compilation-and-execution/)
+followed C from source to machine code before the program ran; a JVM does
+much of that work while the program runs, and the program is slow until it
+has.
+
+Think of a new barista who reads each recipe card step by step, then, for
+the drinks ordered most, writes a shorter card with notes on how customers
+like them, and finally makes the favourites from memory. The analogy stops
+at memory: when a regular orders something the notes never covered, the JVM
+throws the memorized version away and goes back to the card.
+
+## Bytecode for a stack machine
+
+`javac` turns `Hot.score` into bytecode, which `javap -c` prints ("the
+javap command disassembles one or more class files", javap). Each frame
+"contains a last-in-first-out (LIFO) stack known as its operand stack"
+(JVM specification, 2.6.2): `lload_2` pushes local variable 2, `lmul`
+pops two longs and pushes their product, `lstore_2` pops into variable 2,
+and `goto 5` loops back to the test. The shared native runner checks that
+this listing does not change.
+
+<details>
+<summary>Inspect Hot.java</summary>
+
+<CodeExample title="Hot.java" code={hotSource} language="java" />
+
+</details>
+
+<CodeExample
+  title="javap -c Hot (hot-javap.txt)"
+  code={hotJavap}
+  language="text"
+/>
+
+## From the interpreter to tier 4
+
+HotSpot "executes all bytecode by the interpreter except for hot methods,
+which are compiled to native code" (`-Xmixed`, on by default), while `-Xint`
+"runs the application in interpreted-only mode" (the java command). With
+tiered compilation, on by default, the server VM "also uses the client
+compiler to generate compiled versions of methods that collect profiling
+information about themselves" (HotSpot performance enhancements); hot methods
+then move on to the optimizing compiler. `-XX:+PrintCompilation` prints "a
+message to the console every time a method is compiled", with the tier.
+
+The tested model counts calls and compiles at two thresholds. With
+illustrative numbers, 2,000 calls:
+
+<TierRuns />
+
+## The recorded warm-up
+
+`Hot.java` calls `score` in 40 batches of 1,000 calls, timing each batch,
+once with the JIT logging its compilations and once with `-Xint`. Predict
+before opening: how does the cost per call change across batches in each
+run, and when does `score` reach tier 4?
+
+<details>
+<summary>Check after predicting: the compilation log and the batches</summary>
+
+<WarmupRecorded />
+
+With the JIT, `score` was compiled at tier 3 and then at tier 4 within the
+first two batches, and the tier-3 code was then "made not entrant", retired
+in favour of tier 4. The first batch was the slowest of the first five, over
+three times the final batches; by the end, calls ran over ten times faster
+than with `-Xint`, whose batches stayed flat. Two things in the JIT run are
+not explained by the log for `score`: one later batch as slow as the first,
+and a second drop around batch 24. Other compilations and the machine's own
+noise are not shown, so the page claims only the relationships above. The recording ran
+in the cloud container, not on the owner's WSL2 machine.
+
+</details>
+
+A common mistake is to benchmark a JVM method from its first call, or to
+read a CPU profile from the first seconds of a process; both measure the
+interpreter and profiling code. The
+[flame-graphs lesson](/learn/operating-systems-runtime-internals/flame-graphs/)
+saw V8 fold functions into their callers; HotSpot's C2 compiler inlines
+small methods too (the java command documents its `-XX:MaxInlineSize`), so a
+profile of warmed-up Java can also charge a callee to its caller.
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample
+  title="Tiers for a method's calls as the JVM warms up"
+  code={model}
+  verified
+  output={
+    'tiered: 1-200 tier 0, 201-1500 tier 3, 1501-2000 tier 4; 212.5 µs in all\ninterpreter only: 1-2000 tier 0; 700 µs in all\ndeoptimized after call 1,800: 1-200 tier 0, 201-1500 tier 3, 1501-1800 tier 4, 1801-2000 tier 0; 277.5 µs in all'
+  }
+/>
+
+</details>
+
+The tests check this output exactly, card 01's answer, that the javap
+listing contains the loop's long arithmetic, and what the lesson says about
+the recording: tier 3 before tier 4 and the tier-3 code made not entrant, no
+compilations with `-Xint`, the first batch the slowest of the first five and over three times
+the final batches, the final batches over ten times faster than `-Xint`, and
+`-Xint`'s batches within a factor of 1.5. A separate Python implementation
+written from the contract agreed with all nine hidden cases.
+
+## Practice
+
+<LabCard
+  title="01 / Warm up a method"
+  command="pnpm lab operating-systems-runtime-internals/jvm-execution"
+>
+  Implement `solve(calls, policy)` in `starter.ts`: return the runs of calls at
+  each tier and their cost, following the lab's README. Before running the
+  tests, predict the runs and cost for 1,000 calls under the lesson's example
+  policy, and the cost with `interpretOnly`.
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+Calls 1–200 interpreted and 201–1,000 at tier 3: 200 × 350 + 800 × 100 =
+150,000 ns, against 350,000 interpreted. A thousand calls never reach tier 4
+here, so a short benchmark would never see the steady state.
+
+</details>
+
+<LabCard title="02 / Fast in staging, slow after every deploy">
+  A Java service's p99 latency is fine in a long-running staging environment but
+  bad for a few minutes after each production deploy, which restarts every
+  instance at once. What explains it, and what could you change?
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+Every instance starts interpreted and warms up under real traffic, so the
+first minutes run slower code, plus class loading. Roll deploys gradually so
+warmed instances carry the load; send a warm-up load before taking traffic;
+or reduce warm-up with ahead-of-time techniques where the JDK offers them.
+Confirm with `-XX:+PrintCompilation` or JFR that compilation activity matches
+the slow period.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="jvm-execution-xint"
+  question="A method's calls take 350 ns each under -Xint and about 25 ns once warmed up without it. What explains most of the difference?"
+  options={[
+    {
+      label:
+        'Without -Xint, HotSpot compiled the hot method to optimized native code.',
+      correct: true,
+      explanation:
+        '-Xint keeps every call in the interpreter; normally a hot method is compiled at tier 3 and then optimized at tier 4.',
+    },
+    {
+      label: 'javac produced better bytecode without -Xint.',
+      explanation:
+        '-Xint is a java (runtime) option; the bytecode is the same in both runs.',
+    },
+    {
+      label: 'The garbage collector ran less often.',
+      explanation:
+        'This method allocates nothing; the difference is how its bytecode is executed.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- javac produces bytecode for a stack machine; javap -c shows it.
+- HotSpot interprets first, compiles hot methods at tier 3 with profiling,
+  then at tier 4 with optimizations; -Xint keeps the interpreter.
+- A method's cost falls as it warms up; benchmark after warm-up.
+- Broken assumptions deoptimize code ("made not entrant") back to the
+  interpreter.

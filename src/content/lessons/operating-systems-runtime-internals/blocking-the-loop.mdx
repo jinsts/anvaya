@@ -1,0 +1,239 @@
+---
+title: "Blocking the loop and V8's garbage collector"
+shortTitle: Blocking the loop
+summary: Measure how late Node's event loop runs with monitorEventLoopDelay, predict what a block of synchronous work does to its percentiles, move the work to a worker thread, and see where V8's collector pauses land, with a recording of all three under --trace-gc.
+subject: operating-systems-runtime-internals
+path: engineering-fundamentals
+difficulty: intermediate
+estimatedMinutes: 25
+learningObjectives:
+  - Measure event-loop delay with monitorEventLoopDelay and read its samples, which include the resolution
+  - Predict the delay percentiles that periodic synchronous work produces
+  - Move CPU work off the main thread with a worker, and say where garbage-collection pauses fall
+prerequisites:
+  - operating-systems-runtime-internals/event-loop
+  - operating-systems-runtime-internals/microtasks
+  - operating-systems-runtime-internals/gc-designs
+tags: [runtime, performance, observability]
+skills: [profiling-measurement, debugging]
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: How do you tell that a Node.js service's event loop is being blocked?
+    answer: >-
+      Measure event-loop delay: a timer that should fire every few
+      milliseconds, and how late it fires. perf_hooks.monitorEventLoopDelay
+      does this and returns a histogram; a p99 or maximum far above its
+      resolution means some callback ran that long without yielding. Then a
+      CPU profile of the main thread names the callback. Request latency
+      that rises for every endpoint at once, while CPU stays modest, is the
+      usual symptom.
+  - prompt: How do you keep CPU-heavy work from hurting a Node.js service's latency?
+    answer: >-
+      Do not run it on the main thread in one piece. Move it to a worker
+      thread (or a pool of them), or split it into chunks that yield to the
+      loop between them, or move it to another service. A worker keeps the
+      main thread's delay near zero, but it costs a thread, message passing
+      and memory for the worker's own JavaScript environment.
+    followUps:
+      - Why would a worker not help work that is mostly waiting on I/O?
+  - prompt: Do V8's garbage-collection pauses block the event loop?
+    answer: >-
+      The parts that stop JavaScript do: a scavenge pauses the thread whose
+      heap it collects, and a major collection has a final pause after
+      marking mostly concurrently. Usually each pause is short, often well
+      under a few milliseconds, so they matter less than long callbacks. In
+      this lesson's recording, work moved to a worker thread was collected
+      on the worker, and the main thread stopped collecting.
+sources:
+  - label: 'Node.js API: perf_hooks — monitorEventLoopDelay, its resolution, and samples that include it'
+    url: https://nodejs.org/api/perf_hooks.html
+  - label: "Node.js: Don't Block the Event Loop (or the Worker Pool) — what blocking costs and how to offload"
+    url: https://nodejs.org/en/learn/asynchronous-work/dont-block-the-event-loop
+  - label: 'Node.js API: worker_threads — workers for CPU-intensive JavaScript'
+    url: https://nodejs.org/api/worker_threads.html
+  - label: 'V8 blog: Trash talk — the Scavenger, concurrent marking and the remaining pauses'
+    url: https://v8.dev/blog/trash-talk
+---
+
+import DelaySamples from '../../../components/diagrams/DelaySamples.astro';
+import DelayRecorded from '../../../components/diagrams/DelayRecorded.astro';
+
+import blockingSource from '../../../../labs/operating-systems-runtime-internals/blocking-the-loop/blocking.mjs?raw';
+import model from '../../../../labs/operating-systems-runtime-internals/blocking-the-loop/delay.ts?raw';
+
+## Every endpoint slows at once
+
+Ten times a second, `work`'s Node.js version rebuilds a small report on the
+main thread: 30 ms of parsing and string building. Its own endpoint is
+fine, but every other endpoint's p99 rises by about 30 ms. The
+[concurrency-models lesson](/learn/operating-systems-runtime-internals/concurrency-models/)
+predicted this from one core and one queue; this lesson measures it in a
+real process, and removes it.
+
+Think of a level crossing on a busy road. Most cars pass without slowing,
+but every car that arrives while a train goes through waits for the whole
+train. The average trip barely changes; the unlucky driver's trip grows by
+the length of the train. The analogy stops at the train: here it is the
+program's own work, and it can be rerouted, to a worker thread, without
+stopping the road.
+
+## Measuring how late the loop runs
+
+`perf_hooks.monitorEventLoopDelay` "creates a histogram object that samples
+and reports the event loop delay over time". By default a timer samples it
+every `resolution` milliseconds, 10 by default, and "with interval-based
+sampling, every sample includes the resolution" (Node.js API: perf_hooks):
+an idle loop reports about 10 ms, not 0. The tested model is that timer: due
+10 ms after its last sample, fired late if the loop is busy, and set again
+from when it fired.
+
+Over 400 ms of a loop that runs 30 ms of work every 100 ms:
+
+<DelaySamples />
+
+The sample that waits for a block records the resolution plus the block,
+about 40 ms; every other sample is 10. "While a thread is blocked working on
+behalf of one client, it cannot handle requests from any other clients"
+(Node.js: Don't Block the Event Loop).
+
+## Three runs of the same work
+
+`blocking.mjs` measures two seconds each of an idle loop, the 30 ms work every
+100 ms on the main thread, and the same work sent to a worker thread
+("useful for performing CPU-intensive JavaScript operations", Node.js API:
+worker_threads), under `node --trace-gc`. The work also allocates many
+short-lived objects. Predict before opening: the p99 and maximum of each run,
+and on which thread the collections happen.
+
+<details>
+<summary>Check after predicting: what blocking.mjs recorded</summary>
+
+<DelayRecorded />
+
+Idle: about 10.5 ms, the resolution. On the main thread: a p99 and maximum
+of about 40 ms, as the model predicts, while the median stayed at 10. On a
+worker: back to the resolution. The main thread ran over a hundred scavenges
+during the inline run, each a few milliseconds at most and inside the work's
+own 30 ms; with the work on the worker, the worker collected instead and the
+main thread did not collect at all.
+V8's Orinoco work made most collection "mostly parallel and concurrent"
+(V8 blog: Trash talk), so here the collector was not what made the loop
+late; the synchronous work was. The recording ran in the cloud container,
+not on the owner's WSL2 machine; only these relationships are claimed.
+
+</details>
+
+<details>
+<summary>Inspect blocking.mjs</summary>
+
+<CodeExample title="blocking.mjs" code={blockingSource} language="js" />
+
+</details>
+
+A common mistake is to watch average latency or CPU: the median delay above
+stayed at the resolution, and the process never looked saturated. Watch the
+delay's p99 and maximum, alert on them, and profile the main thread when they
+rise, as the
+[flame-graphs lesson](/learn/operating-systems-runtime-internals/flame-graphs/)
+showed. Another is to offload work that mostly waits on I/O to a worker; the
+loop already overlaps waits, and the worker only adds a thread.
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample
+  title="What an event-loop delay monitor records"
+  code={model}
+  verified
+  output={
+    'idle: p50 10 ms, p99 10 ms, max 10 ms over 200 samples\n30 ms block every 100 ms: p50 10 ms, p99 40 ms, max 40 ms over 143 samples'
+  }
+/>
+
+</details>
+
+The tests check this output exactly, card 01's answer, and what the lesson
+says about the recording: idle and worker p99 below 13 ms; the inline run's
+median below 13 ms and its p99 and maximum within 4 ms of the model's 40;
+over ten collections on the main thread inline and on the worker when
+offloaded, none on the main thread then, and the main thread's longest pause
+under 10 ms. A separate Python simulation in 1 ms steps, written from the
+contract, agreed with all nine hidden cases.
+
+## Practice
+
+<LabCard
+  title="01 / Read the monitor"
+  command="pnpm lab operating-systems-runtime-internals/blocking-the-loop"
+>
+  Implement `solve(resolution, horizon, blocks)` in `starter.ts`: return the
+  samples and percentiles a delay monitor records, following the lab's README.
+  Before running the tests, predict the samples, p50, p99 and maximum for a 20
+  ms monitor over 400 ms with one 200 ms block starting at 150 ms.
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+Seven samples of 20 ms, then one of 210 (due at 160, fired when the block
+ended at 350), then two of 20: ten samples. The p50 is 20; with only ten
+samples, the nearest-rank p99 is the largest, 210, the same as the maximum.
+One block, one sample: the monitor shows how long the loop was stuck, not
+how often.
+
+</details>
+
+<LabCard title="02 / Where the time goes">
+  A Node.js API shows event-loop delay p99 of 250 ms every few minutes. The team
+  suspects garbage collection. What would you measure to confirm or rule it out,
+  and what would you do in each case?
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+Run with `--trace-gc` (or read GC metrics) and compare pause times with the
+delay spikes: if long Mark-Compact pauses line up with them, reduce the heap
+the main thread keeps, such as large caches, or give the heap more room. If
+the pauses are short and the spikes remain, take a CPU profile during a
+spike: a long synchronous callback, such as a large JSON parse or a sort, is
+the likelier cause; chunk it or move it to a worker.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="blocking-the-loop-median"
+  question="A Node service runs a 50 ms synchronous job once a second. A 10 ms event-loop delay monitor runs for a minute. What does it show?"
+  options={[
+    {
+      label: 'A median near 10 ms and a maximum near 60 ms.',
+      correct: true,
+      explanation:
+        'Almost every sample is the resolution; once a second one sample waits for the job and records resolution plus about 50 ms.',
+    },
+    {
+      label: 'A median near 60 ms, since the loop is blocked every second.',
+      explanation:
+        'The job blocks one sample in about a hundred; the median does not see it.',
+    },
+    {
+      label: 'A median near 0 ms and a maximum near 50 ms.',
+      explanation:
+        'With interval sampling every sample includes the 10 ms resolution, so the floor is about 10 ms.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- Event-loop delay is how late a timer fires; monitorEventLoopDelay's
+  samples include its resolution.
+- A block of synchronous work adds its length to one sample: watch the p99
+  and maximum, not the median.
+- Move CPU work to a worker thread, or chunk it, to keep the main thread's
+  delay near the resolution.
+- Offloaded work is collected on its worker; V8's pauses are usually short
+  next to long callbacks.

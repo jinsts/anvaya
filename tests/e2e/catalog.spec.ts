@@ -116,26 +116,29 @@ test('global search reaches indexed lessons and restores query on reload', async
   await page.goto('/');
   if (info.project.name === 'desktop') {
     const search = page.getByRole('search');
-    await search.getByRole('searchbox').fill('memory');
+    await search.getByRole('searchbox').fill('arrays');
     await search.getByRole('searchbox').press('Enter');
   } else {
     await page
       .getByRole('link', { name: 'Search library', exact: true })
       .click();
-    await page.getByRole('main').getByRole('searchbox').fill('memory');
+    await page.getByRole('main').getByRole('searchbox').fill('arrays');
   }
-  await expect(page).toHaveURL('/concepts/?q=memory');
+  await expect(page).toHaveURL('/concepts/?q=arrays');
   const search = page.getByRole('main').getByRole('searchbox');
   const arraysResult = page
     .locator('#results')
     .getByRole('link', { name: 'Arrays: Think in indices' });
-  await expect(search).toHaveValue('memory');
-  await expect(page.locator('#search-status')).toContainText('for “memory”');
+  await expect(search).toHaveValue('arrays');
+  await expect(page.locator('#search-status')).toContainText('for “arrays”');
   await expect(arraysResult).toBeVisible();
   await page.reload();
-  await expect(search).toHaveValue('memory');
+  await expect(search).toHaveValue('arrays');
   await expect(arraysResult).toBeVisible();
-  await search.fill('zzqqxv');
+  // Pagefind also matches an indexed word that begins the query, so an
+  // empty search needs a first letter that is never a word on its own: a
+  // lone "z" now appears (a zombie's process state), "a" never matches.
+  await search.fill('aqqjjxv');
   await expect(page.locator('#empty')).toBeVisible();
   await page.getByRole('button', { name: 'Clear', exact: true }).click();
   await expect(page).toHaveURL('/concepts/');
@@ -279,7 +282,12 @@ test('a subject with several chapters is grouped on path, subject and lesson pag
   const sidebar = page.locator(
     '[data-path-sidebar="engineering-fundamentals"]',
   );
-  await expect(sidebar.locator('.path-subject')).toHaveText(subject);
+  // Each subject with several chapters gets its label; a chapter appears once
+  // it has a lesson, so Operating Systems shows only its drafted chapters.
+  await expect(sidebar.locator('.path-subject')).toHaveText([
+    subject,
+    'Operating Systems & Runtime Internals',
+  ]);
   await expect(sidebar.locator('.path-section summary')).toHaveText([
     'Machine state and data representation',
     'From source to running process',
@@ -287,7 +295,48 @@ test('a subject with several chapters is grouped on path, subject and lesson pag
     'Inside the processor',
     'Devices and the hardware–software boundary',
     'Performance on real hardware',
+    'The kernel boundary and processes',
+    'Memory',
+    'Concurrency and synchronization',
+    'Files and I/O for services',
+    'Containers and process control',
+    'Linux diagnostics',
+    'Runtime models',
+    'Node.js and V8',
+    'The JVM',
+    'Go and choosing a runtime',
   ]);
+});
+
+test('operating systems is ten chapters from its approved proposal', async ({
+  page,
+}) => {
+  await page.goto('/paths/engineering-fundamentals/');
+  const chapters = page
+    .locator('#subject-operating-systems-runtime-internals')
+    .locator('xpath=ancestor::section[1]')
+    .getByRole('heading', { level: 3 });
+  await expect(chapters).toHaveCount(10);
+  await expect(chapters.first()).toHaveText(
+    /^Chapter 1 The kernel boundary and processes$/,
+  );
+  await expect(chapters.last()).toHaveText(
+    /^Chapter 10 Go and choosing a runtime$/,
+  );
+
+  // The path sections are the only outline: no overview chapter sketch.
+  await page.goto('/subjects/operating-systems-runtime-internals/');
+  await expect(page.locator('#future-chapters')).toHaveCount(0);
+  await page
+    .getByRole('heading', {
+      level: 3,
+      name: 'Chapter 4 Files and I/O for services',
+    })
+    .getByRole('link')
+    .click();
+  await expect(page).toHaveURL(
+    '/paths/engineering-fundamentals/#section-os-files-io',
+  );
 });
 
 test('catalog and subject pages fit both themes and pass accessibility scans', async ({

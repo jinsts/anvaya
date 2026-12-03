@@ -119,7 +119,8 @@ Owner request, proposed in [ADR 0008](docs/adr/0008-subject-chapters-and-lesson-
 - [x] Draft the planned pages, one lesson per change, moving material out of the
       existing lessons named in the path's YAML comments: every planned Computer
       Architecture & Execution page is now an agent draft, merged in PR #9, and
-      no planned entry remains in its chapters (19 lessons).
+      no planned entry remains in its chapters (19 lessons, 22 since the
+      2026-11-28 splits below).
 - [ ] Owner review and promotion of those drafts.
 
 ## Subject standard and agent skills — 2026-11-17
@@ -135,7 +136,209 @@ Owner request, proposed in [ADR 0009](docs/adr/0009-subject-standard-and-authori
       with the standard; add `verify-change.md`.
 - [x] Project skills: `create-subject`, `draft-lesson`, `enhance-lesson`,
       `audit-subject`.
-- [ ] Prove them: outline audits of six subjects, a create-subject dry run, and
-      an audit of Computer Architecture & Execution.
-- [ ] Owner review of the standard, the skills and ADR 0009 (approve by
-      merging).
+- [x] Prove them: outline audits of six subjects and a create-subject dry run
+      (`docs/reviews/*-audit-2026-11-17.md`,
+      `docs/proposals/operating-systems-runtime-internals.md`), and an audit of
+      Computer Architecture & Execution
+      (`docs/reviews/computer-architecture-execution-audit-2026-11-17.md`).
+- [x] Owner review of the standard, the skills and ADR 0009: approved by merging
+      PR #12.
+
+## Computer Architecture & Execution audit fixes — 2026-11-28
+
+Owner request: bring the subject to the standard and record it in one draft PR.
+
+- [x] 2026-11-17 audit: F1, F3 and F4 merged in PRs #13 and #14; F2 and F5–F13
+      fixed, one lesson per commit. F2 split memory, stack and heap, and I/O
+      into three new pages, `access-time-and-translation`, `call-frames` and
+      `polling-interrupts-and-dma`, keeping the original URLs: 22 lessons, each
+      30–40 minutes.
+- [x] Final audit of the whole subject
+      (`docs/reviews/computer-architecture-execution-audit-2026-11-28.md`): P0
+      0, P1 0, P2 2, P3 2. Both P2s fixed: every lab now refuses invalid input
+      in its hidden contract, and no first card predicts a hidden case.
+- [ ] Owner review and promotion of the subject's drafts, and a decision on
+      standard feedback S5.
+
+## Operating Systems & Runtime Internals, Chapter 1 — 2026-11-28
+
+Owner request, from the approved
+[proposal](docs/proposals/operating-systems-runtime-internals.md).
+
+- [x] Planning change: ten chapters with 38 planned pages in the path, the
+      subject overview aligned, eight sources registered.
+- [x] Shared native runner for every subject's native evidence
+      ([ADR 0010](docs/adr/0010-shared-native-runner.md)), with the
+      architecture registry migrated to it.
+- [x] Chapter 1, "The kernel boundary and processes": system calls,
+      processes, threads, scheduling and context switches drafted, one lesson
+      per commit, each with an attempt lab and recorded evidence.
+- [x] Chapter audit:
+      [docs/reviews](docs/reviews/operating-systems-runtime-internals-chapter-1-audit-2026-11-28.md),
+      P0 0, P1 0, P2 1, P3 4.
+- [ ] Owner review and promotion of the five drafts.
+- [ ] Owner-run recordings on the owner's WSL2 machine; every recording so far
+      comes from a cloud VM.
+- [x] Chapter 2, "Memory": page tables, page faults, resident memory and
+      allocators drafted, one lesson per commit (see the next section).
+- [x] Chapter 3, "Concurrency and synchronization", drafted (see below).
+- [x] Chapter 4, "Files and I/O for services", drafted (see below).
+- [x] Chapter 5, "Containers and process control", drafted (see below).
+- [x] Chapter 6, "Linux diagnostics", drafted (see below).
+- [x] Chapter 7, "Runtime models", drafted (see below).
+- [x] Chapter 8, "Node.js and V8", drafted (see below).
+- [x] Chapter 9, "The JVM", drafted (see below).
+- [x] Chapter 10, "Go and choosing a runtime", drafted (see below).
+
+## Operating Systems & Runtime Internals, Chapter 2 — 2026-12-02
+
+Owner request, from the approved
+[proposal](docs/proposals/operating-systems-runtime-internals.md).
+
+- [x] Chapter 2, "Memory": page tables, page faults (with copy-on-write and
+      overcommit), resident memory and the page cache, and allocators
+      drafted, one lesson per commit, each with an attempt lab and recorded
+      evidence whose counts the tests check against the model.
+- [x] Chapter audit:
+      [docs/reviews](docs/reviews/operating-systems-runtime-internals-chapter-2-audit-2026-12-02.md),
+      P0 0, P1 0, P2 0, P3 4; the overview's memory experiment aligned with
+      what the lessons recorded.
+- [ ] Owner review and promotion of the four drafts.
+- [ ] Owner-run recordings on the owner's WSL2 machine.
+
+## Operating Systems & Runtime Internals, Chapter 3 — 2026-12-02
+
+Owner request, from the approved
+[proposal](docs/proposals/operating-systems-runtime-internals.md). Built on
+Chapter 2's branch while its pull request is open.
+
+- [x] Chapter 3, "Concurrency and synchronization": race conditions, mutexes
+      and futexes, condition variables, semaphores and reader–writer locks,
+      and deadlock drafted, one lesson per commit, each with an attempt lab
+      and recorded evidence (four C recordings, one drift-checked JVM thread
+      dump).
+- [x] Chapter audit:
+      [docs/reviews](docs/reviews/operating-systems-runtime-internals-chapter-3-audit-2026-12-02.md),
+      P0 0, P1 0, P2 0, P3 5; the overview's concurrency experiments aligned
+      with what the lessons recorded.
+- [ ] Check and link the proposal's four LeetCode concurrency problems;
+      leetcode.com is not reachable from the agent's container.
+- [ ] Owner review and promotion of the five drafts, and owner-run recordings.
+
+## Operating Systems & Runtime Internals, Chapter 4 — 2026-12-02
+
+Owner request, from the approved
+[proposal](docs/proposals/operating-systems-runtime-internals.md). Built on
+Chapter 3's branch while its pull request is open.
+
+- [x] Chapter 4, "Files and I/O for services": file descriptors, epoll,
+      io_uring and fsync drafted, one lesson per commit, each with an attempt
+      lab and evidence (three drift-checked artifacts, two recordings).
+- [x] Chapter audit:
+      [docs/reviews](docs/reviews/operating-systems-runtime-internals-chapter-4-audit-2026-12-02.md),
+      P0 0, P1 0, P2 0, P3 4.
+- [ ] Owner review and promotion of the four drafts, and owner-run recordings.
+
+## Operating Systems & Runtime Internals, Chapter 5 — 2026-12-02
+
+Owner request, from the approved
+[proposal](docs/proposals/operating-systems-runtime-internals.md). Built on
+Chapter 4's branch while its pull request is open.
+
+- [x] Chapter 5, "Containers and process control": namespaces, cgroup CPU
+      quotas, memory limits and OOM kills, and signals with graceful shutdown
+      drafted, one lesson per commit, each with an attempt lab and a
+      recording through the shared native runner (two without root through
+      user namespaces, two as root to make cgroups).
+- [x] Chapter audit:
+      [docs/reviews](docs/reviews/operating-systems-runtime-internals-chapter-5-audit-2026-12-02.md),
+      P0 0, P1 0, P2 0, P3 4; the overview's container experiment aligned
+      with what the lessons recorded.
+- [ ] Owner-run Docker recordings: `docker-view.sh`, `docker-cpus.sh`,
+      `docker-oom.sh` and `docker-stop.sh`.
+- [ ] Owner review and promotion of the four drafts.
+
+## Operating Systems & Runtime Internals, Chapter 6 — 2026-12-02
+
+Owner request, from the approved
+[proposal](docs/proposals/operating-systems-runtime-internals.md). Built on
+Chapter 5's branch while its pull request is open.
+
+- [x] Chapter 6, "Linux diagnostics": the USE method, diagnosing a stuck
+      process, and CPU profiles with flame graphs drafted, one lesson per
+      commit, each with an attempt lab and recordings through the shared
+      native runner, none needing root.
+- [x] Shared runner: a `node` measurement kind, with a unit test; the Node.js
+      documentation source gains the `nodejs.org/api/` prefix.
+- [x] Chapter audit:
+      [docs/reviews](docs/reviews/operating-systems-runtime-internals-chapter-6-audit-2026-12-02.md),
+      P0 0, P1 0, P2 0, P3 5.
+- [ ] Owner review of the three drafts and of the runner and source changes.
+
+## Operating Systems & Runtime Internals, Chapter 7 — 2026-12-02
+
+Owner request, from the approved
+[proposal](docs/proposals/operating-systems-runtime-internals.md). Built on
+Chapter 6's branch while its pull request is open.
+
+- [x] Chapter 7, "Runtime models": concurrency models (event loop, thread
+      pool, M:N) and garbage-collection designs drafted, one lesson per
+      commit, each with an attempt lab and a Node.js recording; the GC page
+      has the planned tricolor-marking stepper.
+- [x] Chapter audit:
+      [docs/reviews](docs/reviews/operating-systems-runtime-internals-chapter-7-audit-2026-12-02.md),
+      P0 0, P1 0, P2 0, P3 4; one report flag (L6) fixed during the audit.
+- [ ] Owner review of the two drafts.
+
+## Operating Systems & Runtime Internals, Chapter 8 — 2026-12-02
+
+Owner request, from the approved
+[proposal](docs/proposals/operating-systems-runtime-internals.md). Built on
+Chapter 7's branch while its pull request is open.
+
+- [x] Chapter 8, "Node.js and V8": the libuv event loop and thread pool,
+      microtasks and nextTick, and blocking the loop with V8's collector
+      drafted, one lesson per commit; orderings are checked against real Node
+      on every gate run, and timings recorded through the runner's `node`
+      kind.
+- [x] Chapter audit:
+      [docs/reviews](docs/reviews/operating-systems-runtime-internals-chapter-8-audit-2026-12-02.md),
+      P0 0, P1 0, P2 0, P3 4.
+- [x] Build the `work` service (Node, Java, Go) before the comparison lesson.
+- [ ] Owner review of the three drafts.
+
+## Operating Systems & Runtime Internals, Chapter 9 — 2026-12-03
+
+Owner request, from the approved
+[proposal](docs/proposals/operating-systems-runtime-internals.md). Built on
+Chapter 8's branch while its pull request is open.
+
+- [x] Chapter 9, "The JVM": bytecode and JIT tiers, G1, generational ZGC, and
+      virtual threads with thread dumps drafted, one lesson per commit; a
+      drift-checked `javap` listing and recordings through a new `java`
+      measurement kind; `Work.java` is the `work` service's Java request
+      handling, recorded under both collectors.
+- [x] Chapter audit:
+      [docs/reviews](docs/reviews/operating-systems-runtime-internals-chapter-9-audit-2026-12-03.md),
+      P0 0, P1 0, P2 0, P3 4.
+- [ ] Owner review of the four drafts and of the `java` measurement kind.
+
+## Operating Systems & Runtime Internals, Chapter 10 — 2026-12-03
+
+Owner request, from the approved
+[proposal](docs/proposals/operating-systems-runtime-internals.md). Built on
+Chapter 9's branch while its pull request is open.
+
+- [x] Chapter 10, "Go and choosing a runtime": the G-M-P scheduler, the Go
+      collector's heap target with `GOGC` and `GOMEMLIMIT`, the memory model
+      and race detector, and the capstone comparison drafted, one lesson per
+      commit; recordings through a new `go` measurement kind, a drift-checked
+      escape-analysis listing, and `work.go`, the `work` service's Go version,
+      which completes it in all three runtimes.
+- [x] Chapter audit:
+      [docs/reviews](docs/reviews/operating-systems-runtime-internals-chapter-10-audit-2026-12-03.md),
+      P0 0, P1 0 after one fix, P2 0, P3 4.
+- [ ] Owner review of the four drafts, the `go` measurement kind and the Go
+      environment variables the runner now removes.
+- [ ] A registered Python source for free-threading (docs.python.org was
+      unreachable from the cloud container), if the capstone should cover it.

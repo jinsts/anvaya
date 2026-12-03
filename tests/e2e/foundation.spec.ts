@@ -299,11 +299,16 @@ test('full-text search, quiz feedback, and mobile navigation', async ({
   await page.goto('/concepts/');
   const search = page.getByRole('main').getByRole('searchbox');
   const results = page.locator('#results');
-  await search.fill('memory');
+  // A query only one lesson's title matches: broad words such as "memory"
+  // now rank more than the twenty results shown above it.
+  await search.fill('arrays');
   await expect(
     results.getByRole('link', { name: 'Arrays: Think in indices' }),
   ).toBeVisible();
-  await search.fill('zzqqxv');
+  // Pagefind also matches an indexed word that begins the query, so an
+  // empty search needs a first letter that is never a word on its own: a
+  // lone "z" now appears (a zombie's process state), "a" never matches.
+  await search.fill('aqqjjxv');
   await expect(page.locator('#empty')).toBeVisible();
   await search.fill('collision');
   await expect(

@@ -1,0 +1,205 @@
+{
+  "date": "2026-12-02T18:38:18.846Z",
+  "runtime": "openjdk version \"21.0.13.1\" 2026-11-17",
+  "platform": "linux",
+  "arch": "x64",
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+  "caches": "NAME ONE-SIZE ALL-SIZE WAYS TYPE        LEVEL   SETS PHY-LINE COHERENCY-SIZE\nL1d       48K     192K   12 Data            1     64        1             64\nL1i       32K     128K    8 Instruction     1     64        1             64\nL2         2M       8M   16 Unified         2   2048        1             64\nL3       260M     260M   20 Unified         3 212992        1             64\n",
+  "flags": ["-XX:+PrintCompilation"],
+  "kernel": "6.18.44-fc-v1098",
+  "os": "Ubuntu 24.04.5 LTS",
+  "hypervisor": "KVM",
+  "wsl": false,
+  "cpus": 4,
+  "root": true,
+  "environment": "Claude Code cloud container: a Firecracker microVM under KVM, 4 vCPUs, not the owner's WSL2 machine",
+  "command": "java -XX:+PrintCompilation Hot 40 1000",
+  "tools": {
+    "java": {
+      "version": "javac 21.0.13.1",
+      "runtime": "openjdk version \"21.0.13.1\" 2026-11-17"
+    }
+  },
+  "batches": [
+    {
+      "batch": 1,
+      "nsPerCall": 364
+    },
+    {
+      "batch": 2,
+      "nsPerCall": 106
+    },
+    {
+      "batch": 3,
+      "nsPerCall": 66
+    },
+    {
+      "batch": 4,
+      "nsPerCall": 64
+    },
+    {
+      "batch": 5,
+      "nsPerCall": 71
+    },
+    {
+      "batch": 6,
+      "nsPerCall": 73
+    },
+    {
+      "batch": 7,
+      "nsPerCall": 66
+    },
+    {
+      "batch": 8,
+      "nsPerCall": 67
+    },
+    {
+      "batch": 9,
+      "nsPerCall": 392
+    },
+    {
+      "batch": 10,
+      "nsPerCall": 66
+    },
+    {
+      "batch": 11,
+      "nsPerCall": 66
+    },
+    {
+      "batch": 12,
+      "nsPerCall": 71
+    },
+    {
+      "batch": 13,
+      "nsPerCall": 65
+    },
+    {
+      "batch": 14,
+      "nsPerCall": 91
+    },
+    {
+      "batch": 15,
+      "nsPerCall": 72
+    },
+    {
+      "batch": 16,
+      "nsPerCall": 72
+    },
+    {
+      "batch": 17,
+      "nsPerCall": 65
+    },
+    {
+      "batch": 18,
+      "nsPerCall": 68
+    },
+    {
+      "batch": 19,
+      "nsPerCall": 93
+    },
+    {
+      "batch": 20,
+      "nsPerCall": 67
+    },
+    {
+      "batch": 21,
+      "nsPerCall": 71
+    },
+    {
+      "batch": 22,
+      "nsPerCall": 67
+    },
+    {
+      "batch": 23,
+      "nsPerCall": 73
+    },
+    {
+      "batch": 24,
+      "nsPerCall": 41
+    },
+    {
+      "batch": 25,
+      "nsPerCall": 24
+    },
+    {
+      "batch": 26,
+      "nsPerCall": 25
+    },
+    {
+      "batch": 27,
+      "nsPerCall": 24
+    },
+    {
+      "batch": 28,
+      "nsPerCall": 29
+    },
+    {
+      "batch": 29,
+      "nsPerCall": 24
+    },
+    {
+      "batch": 30,
+      "nsPerCall": 25
+    },
+    {
+      "batch": 31,
+      "nsPerCall": 25
+    },
+    {
+      "batch": 32,
+      "nsPerCall": 25
+    },
+    {
+      "batch": 33,
+      "nsPerCall": 29
+    },
+    {
+      "batch": 34,
+      "nsPerCall": 25
+    },
+    {
+      "batch": 35,
+      "nsPerCall": 25
+    },
+    {
+      "batch": 36,
+      "nsPerCall": 24
+    },
+    {
+      "batch": 37,
+      "nsPerCall": 24
+    },
+    {
+      "batch": 38,
+      "nsPerCall": 24
+    },
+    {
+      "batch": 39,
+      "nsPerCall": 25
+    },
+    {
+      "batch": 40,
+      "nsPerCall": 25
+    }
+  ],
+  "compiles": [
+    {
+      "ms": 31,
+      "tier": 3,
+      "osr": false,
+      "madeNotEntrant": false
+    },
+    {
+      "ms": 53,
+      "tier": 4,
+      "osr": false,
+      "madeNotEntrant": false
+    },
+    {
+      "ms": 55,
+      "tier": 3,
+      "osr": false,
+      "madeNotEntrant": true
+    }
+  ]
+}

@@ -1,0 +1,264 @@
+---
+title: Blocking, non-blocking and readiness with epoll
+shortTitle: Readiness with epoll
+summary: See why one blocked thread per connection stops scaling, make descriptors non-blocking, and trace a readiness loop under level- and edge-triggered epoll, including the edge-triggered handler that strands data it never reads.
+subject: operating-systems-runtime-internals
+path: engineering-fundamentals
+difficulty: intermediate
+estimatedMinutes: 30
+learningObjectives:
+  - Explain what blocking, non-blocking and readiness-based I/O each ask of a thread
+  - Trace a readiness loop under level- and edge-triggered epoll to the reports and reads it makes
+  - Explain the edge-triggered bug that strands unread data, and write the handler that avoids it
+prerequisites:
+  - operating-systems-runtime-internals/file-descriptors
+tags: [io, kernel, performance]
+skills: [implementation, debugging, trade-off-analysis]
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: Why does a thread-per-connection server stop scaling, and what does epoll change?
+    answer: >-
+      With blocking I/O, each connection needs a thread that sleeps in `read`
+      until its data arrives, so ten thousand mostly idle connections cost ten
+      thousand stacks and the context switches between them. With epoll, one
+      thread registers all the descriptors, sleeps in one `epoll_wait`, and is
+      told which are ready; it then reads only those, with non-blocking calls
+      that never sleep. The work per event stays the same, but idle
+      connections cost almost nothing. epoll(7) describes it as scaling well
+      to large numbers of watched descriptors.
+  - prompt: What is the difference between level- and edge-triggered epoll?
+    answer: >-
+      Level-triggered, the default, reports a descriptor every time
+      `epoll_wait` is called while it is still readable, like a faster `poll`.
+      Edge-triggered reports it only when its state changes, for example when
+      new data arrives, however much old data is still unread. Edge-triggered
+      saves repeated reports but obliges the handler to read until `EAGAIN`;
+      a handler that reads only part leaves data that may never be reported
+      again.
+    followUps:
+      - Why must edge-triggered descriptors be non-blocking?
+  - prompt: What does a non-blocking descriptor return when there is nothing to read?
+    answer: >-
+      `read` returns -1 with `errno` set to `EAGAIN` (or `EWOULDBLOCK`) at
+      once instead of sleeping. That is what lets one thread serve many
+      descriptors: it tries, and on `EAGAIN` goes back to `epoll_wait` for the
+      next readiness report. A blocking descriptor in an event loop is a bug,
+      because one slow peer then stalls every other connection the thread
+      serves.
+  - prompt: An edge-triggered server drains one busy connection completely on every event. What can go wrong?
+    answer: >-
+      Draining one connection that receives data faster than it can be read
+      keeps the loop on that connection, so the others wait: starvation, which
+      epoll(7) notes is not specific to epoll. The fix is to read a bounded
+      amount per turn and remember which descriptors are still ready, in a
+      ready list the loop visits round robin, while treating them as ready
+      until a read returns `EAGAIN`.
+sources:
+  - label: 'epoll(7) — level- vs edge-triggered, the 2 kB pipe example, non-blocking descriptors and starvation'
+    url: https://man7.org/linux/man-pages/man7/epoll.7.html
+  - label: 'epoll_wait(2) — waiting for events with a timeout'
+    url: https://man7.org/linux/man-pages/man2/epoll_wait.2.html
+  - label: 'fcntl(2) — O_NONBLOCK on an open file description'
+    url: https://man7.org/linux/man-pages/man2/fcntl.2.html
+---
+
+import ReadinessTicks from '../../../components/diagrams/ReadinessTicks.astro';
+
+import readySource from '../../../../labs/operating-systems-runtime-internals/epoll/ready.c?raw';
+import readyOutput from '../../../../labs/operating-systems-runtime-internals/epoll/ready-output.txt?raw';
+import model from '../../../../labs/operating-systems-runtime-internals/epoll/readiness.ts?raw';
+
+## Ten thousand connections, a few with data
+
+The server's workers each block in `read` on one client connection. With a
+handful of clients that is fine. With ten thousand, most of them idle, it means
+ten thousand threads, each with a stack, and the
+[context switches](/learn/operating-systems-runtime-internals/context-switches/)
+between them. Since a connection is a
+[descriptor](/learn/operating-systems-runtime-internals/file-descriptors/),
+could one thread ask the kernel which of its descriptors have data, and read
+only those?
+
+Think of a restaurant waiter. Standing at one table until it orders (blocking)
+needs one waiter per table; a waiter who glances at a board that lights up a
+table number whenever a guest raises a hand can serve the whole room. The
+analogy stops at the light: under the second policy below it flashes once when
+a hand goes up and then goes dark, even if the guest still has more to order.
+
+## Three ways to wait
+
+A **blocking** read sleeps until data arrives. A **non-blocking** read, on a
+descriptor whose open file has `O_NONBLOCK` set (fcntl(2)), returns at once,
+with `EAGAIN` when there is nothing to read. **Readiness** APIs combine them:
+one thread registers many descriptors with an **epoll** instance, sleeps in
+`epoll_wait` until at least one is ready, and then reads the ready ones without
+blocking. epoll "scales well to large numbers of watched file descriptors"
+(epoll(7)).
+
+epoll reports readiness in one of two ways (epoll(7)). **Level-triggered**,
+the default, reports a descriptor on every `epoll_wait` while it is readable;
+it "is simply a faster poll(2)". **Edge-triggered** (`EPOLLET`) "delivers
+events only when changes occur on the monitored file descriptor", for example
+when new data arrives.
+
+Two client connections share one loop. In the first tick 3,000 bytes arrive on
+a and 500 on b; later 500 more arrive on b. Each handler reads at most 1,000
+bytes per report. Level-triggered, it looks like this:
+
+<ReadinessTicks modes={['level']} />
+
+## Predict the edge-triggered loop
+
+Now the same loop with edge-triggered reports and the same handlers. Predict
+before opening: in which ticks is a reported, and how many of its bytes are
+left at the end?
+
+<details>
+<summary>Check after predicting: both modes side by side</summary>
+
+<ReadinessTicks modes={['level', 'edge']} />
+
+Edge-triggered, a is reported once, in the tick its 3,000 bytes arrived; the
+handler reads 1,000 and the remaining 2,000 are never reported again, because
+nothing new arrives on a. b is fine only because new data arrived on it in
+tick 3. epoll(7) describes exactly this with a pipe: the next `epoll_wait`
+"might block indefinitely" while data sits in the buffer.
+
+</details>
+
+The fix epoll(7) suggests: with edge-triggered epoll, use non-blocking
+descriptors and wait for another event "only after read(2) or write(2) return
+EAGAIN", that is, drain the descriptor on each report.
+
+## The same rules on a real pipe
+
+`ready.c` writes 10 KiB into a non-blocking pipe at once and runs the loop
+with a handler that reads 1 KiB per report: level-triggered, edge-triggered,
+and edge-triggered reading until `EAGAIN`. Each run stops when `epoll_wait`
+waits 50 ms with nothing to report. The counts follow from epoll's rules, not
+from timing, so the output is the same on every run and the shared native
+runner fails if it changes:
+
+<CodeExample
+  title="ready.c's output (ready-output.txt): mode, reports, bytes read, bytes left"
+  code={readyOutput}
+  language="text"
+/>
+
+Level-triggered reported ten times and read everything. Edge-triggered
+reported once, read 1,024 bytes and left 9,216 in the pipe. Draining on the one
+report read all 10,240. The tests check each line against the model's run of
+the same loop.
+
+<details>
+<summary>Inspect ready.c</summary>
+
+<CodeExample title="ready.c" code={readySource} language="c" />
+
+</details>
+
+A common mistake is to switch to edge-triggered for speed and keep a handler
+written for level-triggered, reading one buffer per event. It works in tests
+where each message fits in one read and loses data under load. The opposite
+mistake is draining one busy descriptor forever: epoll(7) warns this can
+starve the others and suggests a ready list visited round robin. The
+[concurrency-models lesson](/learn/operating-systems-runtime-internals/concurrency-models/)
+compares a readiness loop with threads and goroutines under the same load.
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample
+  title="A readiness loop, level- or edge-triggered"
+  code={model}
+  verified
+  output={
+    'level: t1 a:1000 b:500, t2 a:1000, t3 a:1000 b:500, t4 -; left a=0 b=0\nedge: t1 a:1000 b:500, t2 -, t3 b:500, t4 -; left a=2000 b=0'
+  }
+/>
+
+</details>
+
+The tests check this output exactly, every line `ready.c` printed against the
+model's run of the same loop, card 01's answer, and that a handler never reads
+more than is there. A separate Python implementation written from the
+contract's wording agreed with all nine hidden cases.
+
+## Practice
+
+<LabCard
+  title="01 / Run the readiness loop"
+  command="pnpm lab operating-systems-runtime-internals/epoll"
+>
+  Implement `solve(ticks, mode, chunk)` in `starter.ts`: return each tick's
+  reports and reads and the bytes left, following the lab's README. Before
+  running the tests, predict the edge-triggered result with a chunk of 1,000
+  when 1,500 bytes arrive on c, then 0, then 700, then nothing.
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+c is reported in tick 1 (reads 1,000, leaving 500) and in tick 3, when 700 new
+bytes arrive (reads 1,000 of the 1,200, leaving 200). The zero-byte tick and
+the last one report nothing. 200 bytes are stranded.
+
+</details>
+
+<LabCard title="02 / Make it fair">
+  An edge-triggered server drains each ready connection until `EAGAIN`. One
+  client uploads a large file as fast as the network allows, and the other
+  clients' requests start to time out. Why, and how would you change the loop?
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+Draining the uploading connection never reaches `EAGAIN` while data keeps
+coming, so the loop stays on it and the other ready connections wait. Read a
+bounded amount per connection per turn, keep connections that have not yet
+returned `EAGAIN` on a ready list, and visit that list round robin, going back
+to `epoll_wait` for new events in between; epoll(7) describes this ready list.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="epoll-edge"
+  question="An edge-triggered handler reads one 4 KiB buffer per event. A client sends 10 KiB in one burst and then waits for a reply. What happens?"
+  options={[
+    {
+      label:
+        'The server reads 4 KiB, then waits for an event that never comes, and the client waits for a reply forever.',
+      correct: true,
+      explanation:
+        'Edge-triggered epoll reported the arrival once. With 6 KiB still unread and nothing new arriving, the descriptor is not reported again, so both sides wait.',
+    },
+    {
+      label: 'The server gets three events, one per 4 KiB, and reads it all.',
+      explanation:
+        'That is level-triggered behaviour. Edge-triggered reports a change, not each read the data would need.',
+    },
+    {
+      label: 'The read blocks until the rest is read.',
+      explanation:
+        'With a non-blocking descriptor, as edge-triggered use requires, reads never block; the problem is that the handler stops reading too early.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- Blocking I/O needs a thread per waiting descriptor; non-blocking I/O returns
+  `EAGAIN` instead of sleeping.
+- epoll lets one thread sleep on many descriptors and read only the ready
+  ones.
+- Level-triggered reports a descriptor while it is readable; edge-triggered
+  reports it only when new data arrives.
+- With edge-triggered epoll, read until `EAGAIN`; bound each turn and keep a
+  ready list so one busy client cannot starve the others.
+- Readiness still leaves one system call per read; the
+  [io_uring lesson](/learn/operating-systems-runtime-internals/io-uring/)
+  batches the operations themselves.

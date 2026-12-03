@@ -1,0 +1,4 @@
+# command-line-arguments
+./escape.go:20:2: moved to heap: p
+./escape.go:29:2: moved to heap: p
+./escape.go:36:13: p does not escape

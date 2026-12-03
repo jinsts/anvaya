@@ -1,0 +1,96 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  BOOKING,
+  LOCKED_BOOKING,
+  describeStep,
+} from '../../../labs/operating-systems-runtime-internals/race-conditions/race';
+// The two booking workers' steps from the tested model, unlocked and locked,
+// with the steps that touch the shared seat count marked.
+const versions = [
+  { name: 'Unlocked', program: BOOKING },
+  { name: 'Locked with m', program: LOCKED_BOOKING },
+].map(({ name, program }) => ({
+  name,
+  threads: program.threads.map((steps, t) => ({
+    name: `Worker ${'AB'[t]}`,
+    steps: steps.map((s) => ({
+      text: describeStep(s),
+      critical:
+        ('var' in s && s.var === 'seats') ||
+        s.op === 'skipIfLess' ||
+        s.op === 'add',
+      lock: s.op === 'lock' || s.op === 'unlock',
+    })),
+  })),
+}));
+---
+
+<DiagramFrame caption="Each worker's steps as the tested model runs them: r is the worker's own register, seats, bookedA and bookedB are shared. Shaded steps read or act on the seat count and must run without the other worker in between: they are the critical section. The locked version brackets them with a lock.">
+  <div class="versions">
+    {versions.map((v) => (
+      <section>
+        <p class="name">{v.name}</p>
+        <div class="threads">
+          {v.threads.map((t) => (
+            <ol aria-label={`${v.name}: ${t.name}`}>
+              <li class="who">{t.name}</li>
+              {t.steps.map((s) => (
+                <li class:list={[{ critical: s.critical, lock: s.lock }]}>
+                  <code>{s.text}</code>
+                </li>
+              ))}
+            </ol>
+          ))}
+        </div>
+      </section>
+    ))}
+  </div>
+</DiagramFrame>
+<style>
+  .versions {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+    gap: var(--space-3);
+  }
+  .name {
+    margin: 0 0 var(--space-2);
+    font-size: var(--text-sm);
+    font-weight: 700;
+  }
+  .threads {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+  .threads ol {
+    display: grid;
+    align-content: start;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .threads li {
+    margin: 0;
+    padding: 2px var(--space-1);
+    border-radius: var(--radius-sm);
+    font-size: var(--text-xs);
+  }
+  .threads li.who {
+    font-weight: 700;
+  }
+  .threads li.critical {
+    background: var(--tone-amber-soft);
+  }
+  .threads li.lock {
+    border: 1px dashed var(--tone-blue);
+  }
+  .threads code {
+    padding: 0;
+    border: 0;
+    background: none;
+    font-size: var(--text-xs);
+    overflow-wrap: anywhere;
+  }
+</style>

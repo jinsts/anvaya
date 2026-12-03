@@ -1,0 +1,91 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  EXAMPLE,
+  summarize,
+} from '../../../labs/operating-systems-runtime-internals/jvm-g1/g1log';
+// The example log's pauses in order, with heap use before and after.
+const s = summarize(EXAMPLE);
+const heap = 64;
+const pct = (mb: number) => `${(mb / heap) * 100}%`;
+const words = {
+  young: 'Young (Normal)',
+  'concurrent-start': 'Young (Concurrent Start)',
+  'prepare-mixed': 'Young (Prepare Mixed)',
+  mixed: 'Young (Mixed)',
+  remark: 'Remark',
+  cleanup: 'Cleanup',
+  full: 'Full',
+};
+---
+
+<DiagramFrame
+  caption={`An illustrative G1 log in a ${heap} MB heap, read by the tested model: each row is one pause, its bar heap use before (light) and after (dark), and its pause time. Concurrent marking runs between Concurrent Start and Remark without stopping the program.`}
+>
+  <ol class="pauses">
+    {s.pauses.map((p) => (
+      <li>
+        <span class="kind">{words[p.kind]}</span>
+        <span class="track" aria-hidden="true">
+          <span class="before" style={`width: ${pct(p.beforeMb)}`} />
+          <span class="after" style={`width: ${pct(p.afterMb)}`} />
+        </span>
+        <span class="value">
+          {p.beforeMb} → {p.afterMb} MB, {p.pauseMs} ms
+        </span>
+      </li>
+    ))}
+  </ol>
+</DiagramFrame>
+<style>
+  .pauses {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  li {
+    display: grid;
+    grid-template-columns: 11rem minmax(0, 1fr);
+    gap: var(--space-1) var(--space-2);
+    align-items: center;
+    font-size: var(--text-sm);
+  }
+  .kind {
+    font-weight: 700;
+  }
+  .track {
+    position: relative;
+    height: 1rem;
+    border-radius: var(--radius-sm);
+    background: var(--subtle);
+  }
+  .before,
+  .after {
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 100%;
+    border-radius: var(--radius-sm);
+  }
+  .before {
+    background: var(--tone-blue-soft);
+  }
+  .after {
+    background: var(--tone-blue);
+  }
+  .value {
+    grid-column: 2;
+    color: var(--muted);
+    font-size: var(--text-xs);
+  }
+  @media (max-width: 30rem) {
+    li {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .value {
+      grid-column: 1;
+    }
+  }
+</style>

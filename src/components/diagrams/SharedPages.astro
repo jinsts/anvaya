@@ -1,0 +1,84 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  EXAMPLE,
+  usage,
+} from '../../../labs/operating-systems-runtime-internals/resident-memory/rss';
+// The lesson's launcher and two workers: each resident page, how many
+// processes map it, and the RSS, PSS and USS the tested model computes.
+const u = usage(EXAMPLE);
+const sharers = new Map<string, number>();
+for (const pages of Object.values(EXAMPLE))
+  for (const p of pages) sharers.set(p, (sharers.get(p) ?? 0) + 1);
+const rows = Object.entries(EXAMPLE).map(([name, pages]) => ({
+  name,
+  pages: pages.map((p) => ({ id: p, n: sharers.get(p)! })),
+  ...u[name]!,
+}));
+---
+
+<DiagramFrame caption="An illustrative launcher and two workers forked from it, each 4 KiB page labelled with how many of the three processes map it, and the RSS, PSS and USS the tested model computes. The code and library pages are shared by all three; each heap page belongs to one process.">
+  <div class="procs">
+    {rows.map((r) => (
+      <div class="proc">
+        <p class="name">
+          <strong>{r.name}</strong>
+          <span>
+            RSS {r.rss} KiB · PSS {r.pss} KiB · USS {r.uss} KiB
+          </span>
+        </p>
+        <ul aria-label={`Pages of ${r.name}`}>
+          {r.pages.map((p) => (
+            <li class={p.n > 1 ? 'shared' : 'own'}>
+              <span>{p.id}</span>
+              <span class="n">{p.n === 1 ? 'own' : `× ${p.n}`}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    ))}
+  </div>
+</DiagramFrame>
+<style>
+  .procs {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .name {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-2);
+    margin: 0 0 var(--space-1);
+    font-size: var(--text-sm);
+  }
+  .name span {
+    color: var(--muted);
+  }
+  .proc ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .proc li {
+    display: grid;
+    min-width: 4.25rem;
+    margin: 0;
+    padding: var(--space-1) var(--space-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: var(--text-xs);
+  }
+  .proc li.shared {
+    border: 2px dashed var(--tone-amber);
+    background: var(--tone-amber-soft);
+  }
+  .proc li.own {
+    background: var(--tone-blue-soft);
+  }
+  .n {
+    font-weight: 700;
+  }
+</style>

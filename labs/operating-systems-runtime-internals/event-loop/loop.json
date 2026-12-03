@@ -1,0 +1,37 @@
+{
+  "date": "2026-12-02T17:55:58.058Z",
+  "runtime": "node v24.14.0",
+  "platform": "linux",
+  "arch": "x64",
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+  "caches": "NAME ONE-SIZE ALL-SIZE WAYS TYPE        LEVEL   SETS PHY-LINE COHERENCY-SIZE\nL1d       48K     192K   12 Data            1     64        1             64\nL1i       32K     128K    8 Instruction     1     64        1             64\nL2         2M       8M   16 Unified         2   2048        1             64\nL3       260M     260M   20 Unified         3 212992        1             64\n",
+  "flags": [],
+  "kernel": "6.18.44-fc-v1098",
+  "os": "Ubuntu 24.04.5 LTS",
+  "hypervisor": "KVM",
+  "wsl": false,
+  "cpus": 4,
+  "root": true,
+  "environment": "Claude Code cloud container: a Firecracker microVM under KVM, 4 vCPUs, not the owner's WSL2 machine",
+  "command": "node loop.mjs 50 400000",
+  "tools": {},
+  "orders": {
+    "in-io": "immediate timeout",
+    "nested": "A C B",
+    "timers": "1ms 5ms 10ms"
+  },
+  "mainRace": {
+    "timeoutFirst": 3,
+    "immediateFirst": 47
+  },
+  "pool": [
+    {
+      "size": 4,
+      "finishes": [57, 65, 65, 69, 114, 122, 124, 133]
+    },
+    {
+      "size": 8,
+      "finishes": [88, 133, 145, 145, 168, 168, 183, 189]
+    }
+  ]
+}

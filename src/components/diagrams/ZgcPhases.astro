@@ -1,0 +1,59 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  EXAMPLE,
+  summarizeZ,
+} from '../../../labs/operating-systems-runtime-internals/jvm-zgc/zgclog';
+// The example log's pauses and concurrent work, read by the tested model.
+const s = summarizeZ(EXAMPLE);
+const words = {
+  'mark-start': 'Pause Mark Start',
+  'mark-end': 'Pause Mark End',
+  'relocate-start': 'Pause Relocate Start',
+};
+---
+
+<DiagramFrame
+  caption={`An illustrative generational ZGC log, read by the tested model: ${s.major} major collection (young and old generations) and ${s.minor} minor (young only). Every pause is a few hundredths of a millisecond, ${s.totalMs} ms in all, while the concurrent phases between them took ${s.concurrentMs} ms with the program running.`}
+>
+  <ol class="pauses">
+    {s.pauses.map((p) => (
+      <li class={p.generation}>
+        <span class="gc">GC({p.gc})</span>
+        <span class="gen">{p.generation}</span>
+        <span class="kind">{words[p.kind]}</span>
+        <span class="ms">{p.ms} ms</span>
+      </li>
+    ))}
+  </ol>
+</DiagramFrame>
+<style>
+  .pauses {
+    display: grid;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--text-sm);
+  }
+  li {
+    display: grid;
+    grid-template-columns: 3.5rem 3.5rem minmax(0, 1fr) auto;
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-2);
+    border-left: 3px solid var(--tone-teal);
+    background: var(--subtle);
+  }
+  li.old {
+    border-left-color: var(--tone-violet);
+  }
+  .gc,
+  .ms {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+  }
+  .gen {
+    color: var(--muted);
+    font-size: var(--text-xs);
+  }
+</style>

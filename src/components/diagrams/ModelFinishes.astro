@@ -1,0 +1,136 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  EIGHT,
+  MODELS,
+  serve,
+} from '../../../labs/operating-systems-runtime-internals/concurrency-models/serve';
+import raw from '../../../labs/operating-systems-runtime-internals/concurrency-models/models.json?raw';
+import goRaw from '../../../labs/operating-systems-runtime-internals/choosing-a-runtime/work-go.json?raw';
+// Eight requests' finish times under each model, from the tested model,
+// optionally beside the recording.
+interface Props {
+  which: 'loop' | 'all';
+  recorded?: boolean;
+}
+const { which, recorded = false } = Astro.props;
+const run = JSON.parse(raw) as {
+  date: string;
+  kernel: string;
+  environment: string | null;
+  runtime: string;
+  models: { model: string; finishes: number[] }[];
+};
+const goRun = JSON.parse(goRaw) as {
+  finishes: number[];
+  runtime: string;
+  kernel: string;
+  date: string;
+};
+const rows = [
+  {
+    name: 'Event loop',
+    key: 'loop-async',
+    times: serve(MODELS.eventLoop, EIGHT),
+  },
+  ...(which === 'all'
+    ? [
+        {
+          name: 'Blocking loop',
+          key: 'loop-sync',
+          times: serve(MODELS.blockingLoop, EIGHT),
+        },
+        {
+          name: '4 threads, 4 cores',
+          key: 'pool-4',
+          times: serve(MODELS.threadPool(4, 4), EIGHT),
+        },
+        {
+          name: 'Goroutines, 4 cores',
+          key: 'go',
+          times: serve(MODELS.goroutines(4), EIGHT),
+        },
+      ]
+    : []),
+].map((r) => ({
+  ...r,
+  measured: recorded
+    ? r.key === 'go'
+      ? goRun.finishes
+      : run.models.find((m) => m.model === r.key)?.finishes
+    : undefined,
+}));
+const max = Math.max(
+  ...rows.flatMap((r) => [...r.times, ...(r.measured ?? [])]),
+);
+const pct = (x: number) => `${(x / max) * 100}%`;
+const caption =
+  `Eight requests arrive together, each needing ${EIGHT[0]!.cpu} ms of CPU and then a ${EIGHT[0]!.wait} ms wait; each tick marks one request's finish time, from the tested model` +
+  (recorded
+    ? `, with the recording's times (hollow) beside it where it has one. Recorded by models.mjs, ${run.runtime}, Linux ${run.kernel}, ${run.date.slice(0, 10)}, ${run.environment ?? 'an unnamed environment'}; goroutines by work.go, ${goRun.runtime}, Linux ${goRun.kernel}, ${goRun.date.slice(0, 10)}, in the same cloud container after a restart.`
+    : '.');
+---
+
+<DiagramFrame caption={caption}>
+  <div class="rows">
+    {rows.map((r) => (
+      <section>
+        <p class="name">
+          {r.name}: last at {Math.max(...r.times)} ms
+          {r.measured && ` (recorded ${Math.max(...r.measured)} ms)`}
+        </p>
+        <div class="track" aria-hidden="true">
+          {r.times.map((t) => (
+            <span class="tick" style={`left: ${pct(t)}`} />
+          ))}
+          {r.measured?.map((t) => (
+            <span class="tick measured" style={`left: ${pct(t)}`} />
+          ))}
+        </div>
+        <p class="values">
+          model {r.times.join(', ')} ms
+          {r.measured && `; recorded ${r.measured.join(', ')} ms`}
+        </p>
+      </section>
+    ))}
+  </div>
+</DiagramFrame>
+<style>
+  .rows {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .name {
+    margin: 0 0 var(--space-1);
+    font-size: var(--text-sm);
+    font-weight: 700;
+  }
+  .track {
+    position: relative;
+    height: 1.25rem;
+    border-radius: var(--radius-sm);
+    background: var(--subtle);
+  }
+  .tick {
+    position: absolute;
+    top: 2px;
+    width: 4px;
+    height: calc(100% - 4px);
+    margin-left: -2px;
+    border-radius: 1px;
+    background: var(--tone-violet);
+  }
+  .tick.measured {
+    top: 0;
+    height: 100%;
+    background: transparent;
+    border: 1px solid var(--tone-amber);
+  }
+  .values {
+    margin: var(--space-1) 0 0;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    overflow-wrap: anywhere;
+  }
+</style>

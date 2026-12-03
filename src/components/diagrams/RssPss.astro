@@ -1,0 +1,127 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import raw from '../../../labs/operating-systems-runtime-internals/resident-memory/rss.json?raw';
+// RSS and PSS of rss.c's two mappings in each of its four processes, as the
+// kernel reported them in /proc/<pid>/smaps.
+const run = JSON.parse(raw) as {
+  date: string;
+  kernel: string;
+  environment: string | null;
+  command: string;
+  records: {
+    process: string;
+    mapping: string;
+    rss: number;
+    pss: number;
+    privateClean: number;
+    privateDirty: number;
+  }[];
+};
+const top = Math.max(...run.records.map((r) => r.rss));
+const NAME: Record<string, string> = {
+  file: 'shared file, 256 pages',
+  anon: 'anonymous, 256 pages',
+};
+const groups = ['file', 'anon'].map((mapping) => ({
+  mapping: NAME[mapping],
+  rows: run.records
+    .filter((r) => r.mapping === mapping)
+    .map((r) => ({ ...r, own: r.privateClean + r.privateDirty })),
+}));
+const pct = (kib: number) => `${(kib / top) * 100}%`;
+const caption = `RSS and PSS of each mapping in each process, in KiB, from /proc/<pid>/smaps while all four processes were alive; "own" is the private part. ${run.command}; Linux ${run.kernel}, recorded ${run.date.slice(0, 10)} in ${run.environment ?? 'an unnamed environment'}.`;
+---
+
+<DiagramFrame caption={caption}>
+  <div class="groups">
+    {groups.map((g) => (
+      <section>
+        <p class="mapping">{g.mapping}</p>
+        {g.rows.map((r) => (
+          <div class="row">
+            <p>
+              <strong>{r.process}</strong>{' '}
+              <span>
+                RSS {r.rss} · PSS {r.pss} · own {r.own}
+              </span>
+            </p>
+            <div class="track" aria-hidden="true">
+              <span class="rss" style={`width: ${pct(r.rss)}`} />
+              <span class="pss" style={`width: ${pct(r.pss)}`} />
+            </div>
+          </div>
+        ))}
+      </section>
+    ))}
+    <p class="key">
+      <span>
+        <span class="swatch rss"></span>RSS
+      </span>
+      <span>
+        <span class="swatch pss"></span>PSS
+      </span>
+    </p>
+  </div>
+</DiagramFrame>
+<style>
+  .groups {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .groups section {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .mapping {
+    margin: 0;
+    font-size: var(--text-sm);
+    font-weight: 700;
+  }
+  .row p {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-2);
+    margin: 0 0 var(--space-1);
+    font-size: var(--text-xs);
+  }
+  .row p span {
+    color: var(--muted);
+  }
+  .track {
+    position: relative;
+    height: 0.9rem;
+    border-radius: var(--radius-sm);
+    background: var(--subtle);
+  }
+  .track span {
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 100%;
+    border-radius: var(--radius-sm);
+  }
+  .rss {
+    background: var(--tone-teal-soft);
+    outline: 1px solid var(--tone-teal);
+  }
+  .pss {
+    background: var(--tone-blue);
+  }
+  .key {
+    display: flex;
+    gap: var(--space-3);
+    margin: 0;
+    font-size: var(--text-xs);
+  }
+  .key > span {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+  .swatch {
+    display: inline-block;
+    width: 0.9rem;
+    height: 0.9rem;
+    border-radius: 3px;
+  }
+</style>

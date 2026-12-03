@@ -1,0 +1,7 @@
+open gives 3, dup gives 4, open again gives 5
+read 5 bytes through 3: offset 5 through 3, 5 through 4, 0 through 5
+a child read 3 bytes through its copy of 4: offset 8 through 3 in the parent
+after closing 3, the next open gives 3
+before exec, descriptors from 3: 3=data.txt 4=data.txt 5=data.txt
+after exec, descriptors from 3: 3=data.txt 4=data.txt
+with a limit of 16 descriptors: 10 more opens, then EMFILE (highest descriptor 15)

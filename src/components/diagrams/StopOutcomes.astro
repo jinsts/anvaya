@@ -1,0 +1,98 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  STOP,
+  deliver,
+  type Process,
+} from '../../../labs/operating-systems-runtime-internals/signals/signals';
+// A stop command's SIGTERM, then SIGKILL, sent from outside to three
+// processes, from the tested model.
+const cases: [string, Process][] = [
+  ['Ordinary process, no handler', { init: false, dispositions: {} }],
+  ['PID 1, no handler', { init: true, dispositions: {} }],
+  [
+    'PID 1 that handles SIGTERM',
+    { init: true, dispositions: { SIGTERM: 'exit' } },
+  ],
+];
+const words = {
+  dropped: 'not delivered',
+  ignored: 'ignored',
+  handled: 'handled',
+  exited: 'handler cleans up, exits 0',
+  killed: 'killed',
+};
+const rows = cases.map(([label, p]) => {
+  const r = deliver(p, STOP);
+  return {
+    label,
+    steps: STOP.map((d, i) => ({
+      signal: d.signal,
+      what: r.outcomes[i] ? words[r.outcomes[i]!.outcome] : 'not needed',
+    })),
+    status: r.status,
+  };
+});
+---
+
+<DiagramFrame caption="SIGTERM, then SIGKILL if the process is still running, sent from the parent namespace as a stop command does, from the tested model. PID 1 of a namespace receives only signals it has a handler for, so without one only SIGKILL ends it.">
+  <div class="cases">
+    {rows.map((r) => (
+      <section>
+        <p class="label">{r.label}</p>
+        <ol>
+          {r.steps.map((s) => (
+            <li class={s.what === 'not needed' ? 'skip' : ''}>
+              <span class="sig">{s.signal}</span>
+              <span>{s.what}</span>
+            </li>
+          ))}
+        </ol>
+        <p class="status">status {r.status}</p>
+      </section>
+    ))}
+  </div>
+</DiagramFrame>
+<style>
+  .cases {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+    gap: var(--space-3);
+  }
+  section {
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+  }
+  .label {
+    margin: 0 0 var(--space-2);
+    font-size: var(--text-sm);
+    font-weight: 700;
+  }
+  ol {
+    display: grid;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--text-sm);
+  }
+  li {
+    display: grid;
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+  .skip {
+    color: var(--muted);
+  }
+  .sig {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+  }
+  .status {
+    margin: var(--space-2) 0 0;
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    font-weight: 700;
+  }
+</style>

@@ -1,0 +1,29 @@
+Found one Java-level deadlock:
+=============================
+"transfer-A-to-B":
+  waiting to lock monitor 0xADDR (object 0xADDR, a Transfer$Account),
+  which is held by "transfer-B-to-A"
+
+"transfer-B-to-A":
+  waiting to lock monitor 0xADDR (object 0xADDR, a Transfer$Account),
+  which is held by "transfer-A-to-B"
+
+Java stack information for the threads listed above:
+===================================================
+"transfer-A-to-B":
+	at Transfer.lambda$transfer$0(Transfer.java:38)
+	- waiting to lock <0xADDR> (a Transfer$Account)
+	- locked <0xADDR> (a Transfer$Account)
+	at Transfer$$Lambda/0xADDR.run(Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+"transfer-B-to-A":
+	at Transfer.lambda$transfer$0(Transfer.java:38)
+	- waiting to lock <0xADDR> (a Transfer$Account)
+	- locked <0xADDR> (a Transfer$Account)
+	at Transfer$$Lambda/0xADDR.run(Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+Found 1 deadlock.
+

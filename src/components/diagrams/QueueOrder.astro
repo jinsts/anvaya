@@ -1,0 +1,46 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  EXAMPLE,
+  order,
+} from '../../../labs/operating-systems-runtime-internals/microtasks/queues';
+// The example's log order as CommonJS and as an ES module, from the tested
+// model; node.test.ts checks real Node prints the same.
+const runs = [
+  { name: 'CommonJS (.cjs)', lines: order(EXAMPLE, 'commonjs') },
+  { name: 'ES module (.mjs)', lines: order(EXAMPLE, 'esm') },
+];
+---
+
+<DiagramFrame caption="The example's output in each module type, from the tested model; a test in the quality gate runs the same program in real Node and finds the same order.">
+  <div class="runs">
+    {runs.map((r) => (
+      <section>
+        <p class="name">{r.name}</p>
+        <ol>
+          {r.lines.map((l) => (
+            <li>{l}</li>
+          ))}
+        </ol>
+      </section>
+    ))}
+  </div>
+</DiagramFrame>
+<style>
+  .runs {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+    gap: var(--space-3);
+  }
+  .name {
+    margin: 0 0 var(--space-1);
+    font-size: var(--text-sm);
+    font-weight: 700;
+  }
+  ol {
+    margin: 0;
+    padding-left: var(--space-5);
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+  }
+</style>

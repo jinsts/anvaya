@@ -1,0 +1,132 @@
+{
+  "date": "2026-12-02T06:42:09.215Z",
+  "compiler": "gcc-15 (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+  "target": "x86_64-linux-gnu",
+  "platform": "linux",
+  "arch": "x64",
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "caches": "NAME ONE-SIZE ALL-SIZE WAYS TYPE        LEVEL   SETS PHY-LINE COHERENCY-SIZE\nL1d       48K     192K   12 Data            1     64        1             64\nL1i       64K     256K   16 Instruction     1     64        1             64\nL2         2M       8M   16 Unified         2   2048        1             64\nL3       504M     504M   16 Unified         3 516096        1             64\n",
+  "flags": ["-std=c17", "-O2", "-pthread"],
+  "kernel": "6.18.44-fc-v1098",
+  "os": "Ubuntu 24.04.5 LTS",
+  "hypervisor": "KVM",
+  "wsl": false,
+  "cpus": 4,
+  "root": true,
+  "environment": "Claude Code cloud container: a Firecracker microVM under KVM, 4 vCPUs, not the owner's WSL2 machine",
+  "command": "./booking 20000 5",
+  "tools": {
+    "cc": {
+      "version": "(Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+      "target": "x86_64-linux-gnu",
+      "binutils": "GNU objdump (GNU Binutils for Ubuntu) 2.46"
+    }
+  },
+  "records": [
+    {
+      "variant": "adjacent",
+      "round": 0,
+      "trials": 20000,
+      "oversold": 2,
+      "single": 19998
+    },
+    {
+      "variant": "work",
+      "round": 0,
+      "trials": 20000,
+      "oversold": 51,
+      "single": 19949
+    },
+    {
+      "variant": "locked",
+      "round": 0,
+      "trials": 20000,
+      "oversold": 0,
+      "single": 20000
+    },
+    {
+      "variant": "adjacent",
+      "round": 1,
+      "trials": 20000,
+      "oversold": 1,
+      "single": 19999
+    },
+    {
+      "variant": "work",
+      "round": 1,
+      "trials": 20000,
+      "oversold": 66,
+      "single": 19934
+    },
+    {
+      "variant": "locked",
+      "round": 1,
+      "trials": 20000,
+      "oversold": 0,
+      "single": 20000
+    },
+    {
+      "variant": "adjacent",
+      "round": 2,
+      "trials": 20000,
+      "oversold": 2,
+      "single": 19998
+    },
+    {
+      "variant": "work",
+      "round": 2,
+      "trials": 20000,
+      "oversold": 47,
+      "single": 19953
+    },
+    {
+      "variant": "locked",
+      "round": 2,
+      "trials": 20000,
+      "oversold": 0,
+      "single": 20000
+    },
+    {
+      "variant": "adjacent",
+      "round": 3,
+      "trials": 20000,
+      "oversold": 5,
+      "single": 19995
+    },
+    {
+      "variant": "work",
+      "round": 3,
+      "trials": 20000,
+      "oversold": 115,
+      "single": 19885
+    },
+    {
+      "variant": "locked",
+      "round": 3,
+      "trials": 20000,
+      "oversold": 0,
+      "single": 20000
+    },
+    {
+      "variant": "adjacent",
+      "round": 4,
+      "trials": 20000,
+      "oversold": 3,
+      "single": 19997
+    },
+    {
+      "variant": "work",
+      "round": 4,
+      "trials": 20000,
+      "oversold": 74,
+      "single": 19926
+    },
+    {
+      "variant": "locked",
+      "round": 4,
+      "trials": 20000,
+      "oversold": 0,
+      "single": 20000
+    }
+  ]
+}

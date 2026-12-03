@@ -1,0 +1,92 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import raw from '../../../labs/operating-systems-runtime-internals/resident-memory/cache.json?raw';
+// The machine's MemFree, MemAvailable and Cached around reading a 64 MiB
+// file and dropping it, as changes from the moment before the read.
+const run = JSON.parse(raw) as {
+  date: string;
+  kernel: string;
+  environment: string | null;
+  command: string;
+  records: {
+    round: number;
+    moment: string;
+    memFree: number;
+    memAvailable: number;
+    cached: number;
+  }[];
+};
+const rounds = [...new Set(run.records.map((r) => r.round))];
+const at = (round: number, moment: string) =>
+  run.records.find((r) => r.round === round && r.moment === moment)!;
+const FIELDS = [
+  ['cached', 'Cached'],
+  ['memFree', 'MemFree'],
+  ['memAvailable', 'MemAvailable'],
+] as const;
+const mib = (kib: number) => {
+  const v = kib / 1024;
+  return `${v > 0 ? '+' : v < 0 ? '−' : '±'}${Math.abs(v).toFixed(1)} MiB`;
+};
+const range = (values: number[]) => {
+  const lo = Math.min(...values);
+  const hi = Math.max(...values);
+  return lo === hi ? mib(lo) : `${mib(lo)} to ${mib(hi)}`;
+};
+const rows = FIELDS.map(([key, label]) => ({
+  label,
+  read: range(rounds.map((r) => at(r, 'read')[key] - at(r, 'before')[key])),
+  dropped: range(
+    rounds.map((r) => at(r, 'dropped')[key] - at(r, 'before')[key]),
+  ),
+}));
+const caption = `Changes in /proc/meminfo, machine-wide, from just before reading a 64 MiB file with read(), over ${rounds.length} rounds: after the read, and after dropping the file's pages from the page cache. ${run.command}; Linux ${run.kernel}, recorded ${run.date.slice(0, 10)} in ${run.environment ?? 'an unnamed environment'}.`;
+---
+
+<DiagramFrame caption={caption}>
+  <ul class="cache">
+    {rows.map((r) => (
+      <li>
+        <strong>{r.label}</strong>
+        <span>
+          after the read <b>{r.read}</b>
+        </span>
+        <span>
+          after dropping it <b>{r.dropped}</b>
+        </span>
+      </li>
+    ))}
+  </ul>
+</DiagramFrame>
+<style>
+  ul.cache {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .cache li {
+    display: grid;
+    grid-template-columns: 8rem repeat(2, minmax(0, 1fr));
+    gap: var(--space-1) var(--space-3);
+    margin: 0;
+    padding: var(--space-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: var(--text-sm);
+  }
+  .cache span {
+    color: var(--muted);
+  }
+  .cache b {
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  @media (max-width: 760px) {
+    .cache li {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

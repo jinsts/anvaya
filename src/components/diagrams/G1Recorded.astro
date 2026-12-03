@@ -1,0 +1,75 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import raw from '../../../labs/operating-systems-runtime-internals/jvm-g1/work-g1.json?raw';
+import { summarize } from '../../../labs/operating-systems-runtime-internals/jvm-g1/g1log';
+// Work.java under G1: the tested model's summary of the recorded log.
+const run = JSON.parse(raw) as {
+  date: string;
+  kernel: string;
+  environment: string | null;
+  runtime: string;
+  requests: number;
+  latencyUs: { p50: number; p99: number; max: number };
+  gc: string[];
+};
+const s = summarize(run.gc);
+const rows = Object.entries(s.counts).map(([kind, count]) => {
+  const of = s.pauses.filter((p) => p.kind === kind).map((p) => p.pauseMs);
+  return { kind, count, max: Math.max(...of) };
+});
+const ms = (us: number) => (us / 1000).toFixed(1);
+const caption = `java -Xmx64m -Xlog:gc Work 6: eight threads handling requests for six seconds; the table is the tested model's summary of the recorded log. ${run.requests.toLocaleString('en')} requests, latency p50 ${ms(run.latencyUs.p50)} ms, p99 ${ms(run.latencyUs.p99)} ms, max ${ms(run.latencyUs.max)} ms. ${run.runtime}, Linux ${run.kernel}, recorded ${run.date.slice(0, 10)} in ${run.environment ?? 'an unnamed environment'}.`;
+---
+
+<DiagramFrame caption={caption}>
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">Pause</th>
+        <th scope="col">Count</th>
+        <th scope="col">Longest (ms)</th>
+      </tr>
+    </thead>
+    <tbody>
+      {rows.map((r) => (
+        <tr>
+          <th scope="row">{r.kind}</th>
+          <td>{r.count}</td>
+          <td>{r.max}</td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+  <p class="summary">
+    {s.pauses.length} pauses: median {s.medianMs} ms, p99 {s.p99Ms} ms,{' '}
+    {s.totalMs} ms in all over six seconds.
+  </p>
+</DiagramFrame>
+<style>
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--text-sm);
+  }
+  th,
+  td {
+    padding: var(--space-1) var(--space-2);
+    border-bottom: 1px solid var(--border);
+    text-align: right;
+  }
+  th:first-child {
+    text-align: left;
+  }
+  td {
+    font-family: var(--font-mono);
+  }
+  thead th {
+    color: var(--muted);
+    font-size: var(--text-xs);
+  }
+  .summary {
+    margin: var(--space-2) 0 0;
+    font-size: var(--text-sm);
+    font-weight: 700;
+  }
+</style>

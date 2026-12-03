@@ -1,0 +1,76 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import raw from '../../../labs/operating-systems-runtime-internals/allocators/heap.json?raw';
+// heap.c's resident size after each step under glibc's malloc, from the
+// first recorded round (the tests check every round agrees).
+const run = JSON.parse(raw) as {
+  date: string;
+  kernel: string;
+  environment: string | null;
+  command: string;
+  glibc: string;
+  records: { step: string; round: number; residentKiB: number }[];
+};
+const LABEL: Record<string, string> = {
+  start: 'start',
+  allocated: '200,000 blocks of 64 bytes written',
+  'kept-one-in-64': 'all but one in 64 freed',
+  'trimmed-one-in-64': 'malloc_trim(0)',
+  'freed-all': 'the rest freed',
+  'trimmed-all': 'malloc_trim(0) again',
+  'large-written': 'one 8 MiB block written',
+  'large-freed': 'the 8 MiB block freed',
+};
+const first = run.records.filter((r) => r.round === 0);
+const top = Math.max(...first.map((r) => r.residentKiB));
+const mib = (kib: number) => `${(kib / 1024).toFixed(1)} MiB`;
+const rounds = new Set(run.records.map((r) => r.round)).size;
+const caption = `Resident size of heap.c after each step, with glibc ${run.glibc}'s malloc, in the first of ${rounds} rounds, each in a fresh process. ${run.command}; Linux ${run.kernel}, recorded ${run.date.slice(0, 10)} in ${run.environment ?? 'an unnamed environment'}.`;
+---
+
+<DiagramFrame caption={caption}>
+  <ol class="rss">
+    {first.map((r) => (
+      <li>
+        <p>
+          <span>{LABEL[r.step] ?? r.step}</span>{' '}
+          <strong>{mib(r.residentKiB)}</strong>
+        </p>
+        <div class="track" aria-hidden="true">
+          <span style={`width: ${(r.residentKiB / top) * 100}%`} />
+        </div>
+      </li>
+    ))}
+  </ol>
+</DiagramFrame>
+<style>
+  ol.rss {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .rss li {
+    margin: 0;
+  }
+  .rss p {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 var(--space-2);
+    margin: 0 0 var(--space-1);
+    font-size: var(--text-sm);
+  }
+  .track {
+    height: 0.8rem;
+    border-radius: var(--radius-sm);
+    background: var(--subtle);
+  }
+  .track span {
+    display: block;
+    height: 100%;
+    border-radius: var(--radius-sm);
+    background: var(--tone-blue);
+  }
+</style>

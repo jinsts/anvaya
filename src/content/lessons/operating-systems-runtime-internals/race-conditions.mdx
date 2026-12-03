@@ -1,0 +1,285 @@
+---
+title: Race conditions and critical sections
+shortTitle: Race conditions
+summary: Enumerate the interleavings of two workers that check and then act on shared data, find the critical section that must not be interleaved, and see a real check-then-act race oversell a seat rarely enough to pass a test.
+subject: operating-systems-runtime-internals
+path: engineering-fundamentals
+difficulty: foundation
+estimatedMinutes: 25
+learningObjectives:
+  - Enumerate the interleavings of two short threads and the outcomes they reach
+  - Find the critical section in a check-then-act sequence and make it mutually exclusive
+  - Explain why a race that most interleavings allow can still be rare on a real machine, and what that means for testing
+prerequisites:
+  - computer-architecture-execution/multicore-coherence-and-atomics
+  - operating-systems-runtime-internals/threads
+tags: [concurrency, debugging, correctness]
+skills: [debugging, implementation]
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: What is a race condition, and what is a critical section?
+    answer: >-
+      A race condition is a bug whose result depends on the timing of threads:
+      some orders of their steps give a wrong outcome. A critical section is
+      the code that touches shared data and must not run in more than one
+      thread at a time, such as reading a seat count and writing back one
+      fewer. Making the critical section mutually exclusive, usually with a
+      lock, removes the bad orders. This applies to threads sharing memory,
+      and equally to processes sharing a file or a database row.
+  - prompt: Give an example of a check-then-act race and how to fix it.
+    answer: >-
+      Two workers each check that a seat is free and then book it. If both
+      check before either books, both see the seat free and both book it. The
+      check and the act must be one indivisible step: hold a lock around both,
+      or use an operation that does both at once, such as an atomic
+      compare-and-swap or a conditional update in the database. Making each
+      access atomic on its own is not enough, because the bug is the gap
+      between them.
+    followUps:
+      - How would you make the same booking safe across several servers?
+  - prompt: Why do tests often miss race conditions?
+    answer: >-
+      A race needs a particular interleaving, and on a real machine a thread
+      usually runs many steps before another gets in between, so the bad
+      window is hit rarely. In this lesson's recording, two threads racing for
+      one seat oversold in about 1 of every 8,000 trials when they acted at
+      once. A test that passes a thousand times proves little. Reasoning about
+      every interleaving, as the lab does, or stress tests that widen the
+      window find more than ordinary tests.
+  - prompt: If every read and write is atomic, can a program still have a race condition?
+    answer: >-
+      Yes. Atomic reads and writes stop a single access from being torn or
+      from being a data race in the language's sense, but a decision built
+      from two accesses, such as check-then-act or read-modify-write, can still
+      be split by another thread. The booking recording in this lesson used
+      only atomic loads and stores and still sold one seat twice. The fix is to
+      make the whole sequence indivisible, with a lock or a single atomic
+      operation that does it all.
+sources:
+  - label: 'OSTEP, chapter 26 — race condition, critical section, indeterminate and mutual exclusion'
+    url: https://pages.cs.wisc.edu/~remzi/OSTEP/threads-intro.pdf
+  - label: 'OSTEP, chapter 28 — locks provide mutual exclusion for a critical section'
+    url: https://pages.cs.wisc.edu/~remzi/OSTEP/threads-locks.pdf
+  - label: 'OSTEP, chapter 32 — atomicity-violation bugs, a check separated from its use'
+    url: https://pages.cs.wisc.edu/~remzi/OSTEP/threads-bugs.pdf
+  - label: 'pthread_setaffinity_np(3) — pinning each thread to its own CPU in the recording'
+    url: https://man7.org/linux/man-pages/man3/pthread_setaffinity_np.3.html
+---
+
+import BookingOutcomes from '../../../components/diagrams/BookingOutcomes.astro';
+import BookingRecorded from '../../../components/diagrams/BookingRecorded.astro';
+import CriticalSection from '../../../components/diagrams/CriticalSection.astro';
+import InterleavingExplorer from '../../../components/interactive/InterleavingExplorer';
+
+import bookingSource from '../../../../labs/operating-systems-runtime-internals/race-conditions/booking.c?raw';
+import model from '../../../../labs/operating-systems-runtime-internals/race-conditions/race.ts?raw';
+
+## Two workers, one seat
+
+The launcher's workers from the
+[processes lesson](/learn/operating-systems-runtime-internals/processes/)
+now run as threads of one server, as in the
+[threads lesson](/learn/operating-systems-runtime-internals/threads/), and
+share its memory. Two requests arrive at once for the last seat of a show. Each
+worker checks that a seat is left and, if so, books it. Can both succeed?
+
+Think of two ticket agents on the phone, each looking at the same paper seating
+chart. Both see seat 14 free, both promise it to their caller, and only then
+does either pencil it in. The analogy stops at speed: agents take seconds
+between looking and writing, so a clash is common, while a thread takes
+nanoseconds, so the same clash is rare, hard to reproduce and easy to miss in
+a test.
+
+## Interleavings and the critical section
+
+A thread's code is a sequence of steps, and a scheduler may run another
+thread between any two of them. The order the steps of all threads run in is
+an **interleaving**, or schedule. When some interleavings give a wrong result,
+the program has a **race condition**: its outcome depends on timing, and OSTEP
+chapter 26 calls such a program **indeterminate**. The
+[multicore lesson](/learn/computer-architecture-execution/multicore-coherence-and-atomics/)
+showed the smallest example, two `counter++` that lose an update, and fixed it
+with one atomic instruction.
+
+Booking has the same shape at a larger scale: read the seat count, decide,
+write back one fewer, record the booking. The steps that read and act on the
+shared count form a **critical section**, code that "must not be concurrently
+executed by more than one thread", and preventing that is **mutual exclusion**
+(OSTEP chapter 26). A lock is the usual tool: a thread takes it before the
+critical section and releases it after, and a thread that finds it taken waits
+(OSTEP chapter 28; the
+[mutexes lesson](/learn/operating-systems-runtime-internals/mutexes/) opens
+up how).
+
+<CriticalSection />
+
+OSTEP chapter 32 names this kind of bug an **atomicity violation**: a check
+and the action that relies on it are meant to happen together, and another
+thread runs in between.
+
+## Be the scheduler
+
+Each step below is indivisible, and you decide which worker takes the next
+one. Before you start, predict: can both workers book the one seat? If you
+think so, find a schedule that does it; then switch to the locked version and
+try again.
+
+<InterleavingExplorer client:visible />
+
+<details>
+<summary>Check after exploring: every schedule, grouped by outcome</summary>
+
+<BookingOutcomes />
+
+Both workers book the seat whenever both read the count before either writes
+it back, and most schedules do exactly that: 240 of the 246. Only schedules in
+which one worker finishes its check-and-act before the other reads give a
+correct sale. With the lock, the second worker cannot read until the first has
+released it, so only two schedules remain, and both sell the seat once.
+
+</details>
+
+The model counts possible orders, not likely ones. A real scheduler runs a
+thread for many steps at a time, so the interleavings that split a short
+critical section are rare in practice.
+
+## How often does it happen?
+
+`booking.c` runs the booking on real threads: two threads, each pinned to its
+own CPU, are released together by a barrier and race for one seat, many
+thousands of times. Every shared access is a C atomic load or store, so the
+program has no data race in C's sense, yet the check and the act are still two
+separate steps. One variant acts right after the check; one does some work in
+between, as a real booking would; one holds a mutex around check, work and act.
+Predict: how often does each variant sell the seat twice?
+
+<details>
+<summary>Check after predicting: the recorded trials</summary>
+
+<BookingRecorded />
+
+Acting right after the check, the seat was sold twice only rarely, in some
+rounds not at all. With work between check and act the window is wider, and
+it happened more often in every round, though still in under one trial in a
+hundred. Under the lock it never happened. A test that books the seat a
+thousand times would usually pass.
+
+</details>
+
+The recording ran on a cloud virtual machine with four virtual CPUs, not on
+the owner's WSL2 machine. How often the race shows depends on the CPUs, the
+scheduler and the work in between; only "never under the lock" carries over.
+
+<details>
+<summary>Inspect booking.c</summary>
+
+<CodeExample title="booking.c" code={bookingSource} language="c" />
+
+</details>
+
+A common mistake is to fix a race by making each access atomic. Here every
+access already was; what had to become indivisible was the whole check and
+act. Languages define when one thread's writes are visible to another; the
+[Go memory model lesson](/learn/operating-systems-runtime-internals/go-concurrency/)
+works through Go's rules and its race detector.
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample
+  title="Every interleaving of a few short threads"
+  code={model}
+  verified
+  output={
+    'unlocked: bookedA=0 bookedB=1 seats=0 (3 schedules, e.g. BBBBAAB); bookedA=1 bookedB=0 seats=0 (3 schedules, e.g. AAAAABB); bookedA=1 bookedB=1 seats=0 (240 schedules, e.g. AAABAABBBB)\nlocked: bookedA=0 bookedB=1 seats=0 (1 schedule, e.g. BBBBBBBAAAA); bookedA=1 bookedB=0 seats=0 (1 schedule, e.g. AAAAAAABBBB)'
+  }
+/>
+
+</details>
+
+The tests check this output exactly, that replaying the oversold example
+schedule really sells the seat twice, that a lock blocks the other worker,
+that every schedule is counted once, that impossible programs are refused, and
+what the lesson says about the recording: no oversold trial under the lock in
+any round, more oversold trials with work between check and act than without
+in every round, and under 1% either way. A separate Python implementation that
+searches states breadth-first agreed with all eleven hidden cases.
+
+## Practice
+
+<LabCard
+  title="01 / Enumerate the outcomes"
+  command="pnpm lab operating-systems-runtime-internals/race-conditions"
+>
+  Implement `solve(program)` in `starter.ts`: run every interleaving and return
+  the distinct outcomes, following the lab's README. Before running the tests,
+  predict the outcomes when x starts at 0, one thread loads x into r, adds 1 and
+  stores r into x, and the other writes 10 into x.
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+Three: x=11 when the write comes before the load, x=1 when it comes between
+the load and the store (the store overwrites the 10 with 0 + 1), and x=10 when
+it comes after the store.
+
+</details>
+
+<LabCard title="02 / Find the critical section">
+  Two threads share a cache. Each runs: if the cache has no entry for key k,
+  load the value from the database and put it in the cache. Which steps form the
+  critical section, what can go wrong without a lock, and when is that harmless?
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+The check for the entry, the load and the put. Without a lock both threads can
+miss, both load from the database and both put a value. If the load is
+idempotent and returns the same value, that is only wasted work. It becomes a
+bug when the load has side effects, such as reserving something or counting
+loads, or when the two values differ and the slower write overwrites a newer
+one. Holding a lock per key across all three, or marking the key as being
+loaded so the second thread waits for the first, removes the race.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="race-conditions-testing"
+  question="A test books the last seat from two threads 1,000 times without a lock, and the seat is never sold twice. What does that show?"
+  options={[
+    {
+      label:
+        'Little: the bad interleaving is possible but rare, and 1,000 runs can easily miss it.',
+      correct: true,
+      explanation:
+        'In the recording, acting right after the check oversold in about 1 of 8,000 trials, so most runs of 1,000 would pass. Only making check and act indivisible removes the possibility.',
+    },
+    {
+      label:
+        'The code is safe on this machine, because the scheduler never splits the check from the act.',
+      explanation:
+        'The scheduler can split them at any step, and different load, CPUs or timing change how often it does. The model shows most possible schedules oversell.',
+    },
+    {
+      label: 'The accesses must already be atomic, so there is no race.',
+      explanation:
+        'Atomic accesses prevent torn reads and writes, not the gap between two of them. The recording used atomic accesses and still oversold.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- An interleaving is one order of all threads' steps; a race condition is an
+  outcome that depends on which order runs.
+- The critical section is the code that reads and acts on shared data; it
+  must run in one thread at a time.
+- Check-then-act races survive atomic accesses: the gap between check and act
+  is the bug, and a lock or one combined atomic operation closes it.
+- A race that most interleavings allow can still be rare on real hardware, so
+  passing tests prove little.

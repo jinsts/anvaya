@@ -1,0 +1,261 @@
+---
+title: Deadlock and lock ordering
+shortTitle: Deadlock
+summary: Find a deadlock as a cycle in a wait-for graph, read the JVM's own report of one in a thread dump, and remove it by taking locks in one global order.
+subject: operating-systems-runtime-internals
+path: engineering-fundamentals
+difficulty: intermediate
+estimatedMinutes: 25
+learningObjectives:
+  - Build a wait-for graph from what each thread holds and wants, and find a deadlock cycle in it
+  - Name the four conditions a deadlock needs and say which one lock ordering removes
+  - Read a JVM thread dump's deadlock report and map it to the code's lock order
+prerequisites:
+  - operating-systems-runtime-internals/semaphores
+tags: [concurrency, debugging, correctness]
+skills: [debugging, implementation]
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: What conditions must hold for a deadlock?
+    answer: >-
+      Four, as OSTEP lists them: mutual exclusion (a resource is held by one
+      thread at a time), hold-and-wait (threads hold resources while waiting
+      for more), no preemption (a resource cannot be taken away), and circular
+      wait (a chain of threads each waiting for the next). Remove any one and
+      deadlock cannot happen. In practice the easiest to remove is circular
+      wait, by taking locks in an agreed order.
+  - prompt: Two threads transfer money between the same two accounts in opposite directions and sometimes hang. Why, and how do you fix it?
+    answer: >-
+      Each transfer locks its source account and then its destination, so one
+      thread holds A and wants B while the other holds B and wants A: a cycle
+      of two waits, and neither can move. Fix it by taking the two locks in a
+      fixed global order, for example by account number, whichever direction
+      the money goes. Then both threads try the same lock first, one waits
+      before holding anything, and the cycle cannot form.
+    followUps:
+      - How would you order locks that have no natural key?
+  - prompt: How do you find a deadlock in a running Java service?
+    answer: >-
+      Take a thread dump, for example with `jcmd <pid> Thread.print` or
+      jstack. The JVM checks its threads for cycles of monitor waits and, when
+      it finds one, ends the dump with "Found one Java-level deadlock" and the
+      threads involved, which lock each waits for and which thread holds it,
+      with their stacks. Comparing the stack lines tells you which code
+      acquired the locks in opposite orders. Locks from java.util.concurrent
+      appear with the `-l` option.
+  - prompt: What is the difference between deadlock prevention, avoidance and detection?
+    answer: >-
+      Prevention removes one of the four conditions by design, most often
+      circular wait through a lock order. Avoidance decides at run time not to
+      grant a request that could lead to deadlock, which needs to know what
+      threads will ask for and is rare outside special systems. Detection lets
+      deadlocks happen, finds the cycle in a wait-for graph, as databases and
+      the JVM's thread dump do, and then breaks it, for example by aborting one
+      transaction.
+sources:
+  - label: 'OSTEP, chapter 32 — the four conditions for deadlock, lock ordering, and detection'
+    url: https://pages.cs.wisc.edu/~remzi/OSTEP/threads-bugs.pdf
+  - label: 'jcmd (Java SE 21) — Thread.print prints all threads with stack traces; -l adds java.util.concurrent locks'
+    url: https://docs.oracle.com/en/java/javase/21/docs/specs/man/jcmd.html
+---
+
+import WaitForGraph from '../../../components/diagrams/WaitForGraph.astro';
+
+import transferSource from '../../../../labs/operating-systems-runtime-internals/deadlock/Transfer.java?raw';
+import transferOutput from '../../../../labs/operating-systems-runtime-internals/deadlock/transfer-output.txt?raw';
+import model from '../../../../labs/operating-systems-runtime-internals/deadlock/waitfor.ts?raw';
+
+## A server that stops without crashing
+
+One night the server stops answering. CPU use is zero, nothing is in the
+logs, and the process is still running. Two workers each needed two locks, a
+[mutex](/learn/operating-systems-runtime-internals/mutexes/) per account, and
+took them in different orders; now each holds one and waits forever for the
+other.
+
+Think of two cars that meet head-on in a single-lane street with a parked car
+on each side: each needs the space the other occupies, and neither will back
+up. The analogy stops at backing up: a driver can reverse, but a thread waiting
+for a lock cannot give back the lock it holds unless the code was written to,
+so the street stays blocked until someone kills a thread.
+
+## Four conditions and a cycle
+
+OSTEP chapter 32 names four conditions that must all hold for a **deadlock**:
+**mutual exclusion** (a lock has one holder), **hold-and-wait** (threads keep
+the locks they have while waiting for more), **no preemption** (a lock cannot
+be taken away), and **circular wait** (a chain of threads, each waiting for a
+lock the next one holds). Locks give the first three by design, so the one to
+attack is the fourth.
+
+A **wait-for graph** makes circular wait visible: one node per thread, and an
+arrow from each waiting thread to the holder of the lock it wants. A deadlock
+is a cycle of arrows. Two transfers that take accounts A and B in opposite
+orders:
+
+<WaitForGraph which="transfers" />
+
+## Find the cycle
+
+Four workers are stuck. W1 holds the cache lock and wants the database lock;
+W2 holds the database lock and wants the cache lock; W3 holds the log lock and
+wants the cache lock; W4 wants the log lock. Predict before opening the graph:
+which workers are deadlocked, and which are only waiting?
+
+<details>
+<summary>Check after predicting: the workers' wait-for graph</summary>
+
+<WaitForGraph which="workers" />
+
+Only W1 and W2 are deadlocked: they wait for each other. W3 waits for W1 and
+W4 waits for W3; they are stuck because the cycle is, but they are not part of
+it, and breaking the cycle frees them too. When each thread waits for at most
+one lock, following the arrows from any thread either stops at a thread that
+is running or comes round in a loop, which is all a detector has to do.
+
+</details>
+
+## The JVM reports its own deadlocks
+
+`Transfer.java` runs the two transfers on the JVM, with a latch so that each
+takes its first account lock before either asks for the second, and then asks
+the JVM for a thread dump of itself with `jcmd <pid> Thread.print`, which
+"prints all threads with stacktraces" (jcmd). The end of the dump, with
+addresses replaced so the output is the same on every run (for thousands of
+virtual threads, the
+[virtual-threads lesson](/learn/operating-systems-runtime-internals/jvm-threads/)
+uses the newer JSON dump):
+
+<CodeExample
+  title="Transfer.java's output (transfer-output.txt), OpenJDK 21"
+  code={transferOutput}
+  language="text"
+/>
+
+The report is the wait-for graph in words: each thread "waiting to lock
+monitor", which "is held by" the other. Both stacks point at line 38, the
+first statement inside the inner `synchronized (to)` block, and the source
+shows why: each thread locks `from` first, and the two threads have `from`
+and `to` the other way round. The runner
+rebuilds the program with OpenJDK 21 and fails if this output changes.
+
+<details>
+<summary>Inspect Transfer.java</summary>
+
+<CodeExample title="Transfer.java" code={transferSource} language="java" />
+
+</details>
+
+## Prevent it with a lock order
+
+If every thread takes locks in one global **lock order**, circular wait
+cannot form: the thread holding the lower lock can always get the higher one
+eventually, because nobody holding a higher lock waits for a lower one. OSTEP
+calls this a total ordering, and notes that a partial order, among the locks
+that are taken together, is enough. For the transfers, order the accounts by
+name or number and lock the lower one first, whatever the direction of the
+money.
+
+A common mistake is to order locks by the role they play in one function,
+"source first", which differs between callers. The order must be a property
+of the locks themselves.
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample
+  title="Wait-for graphs and lock order"
+  code={model}
+  verified
+  output={
+    'transfers: transfer-A-to-B → transfer-B-to-A (B), transfer-B-to-A → transfer-A-to-B (A); cycle transfer-A-to-B → transfer-B-to-A\nworkers: W1 → W2 (db), W2 → W1 (cache), W3 → W1 (cache), W4 → W3 (log); cycle W1 → W2\norder A before B: transfer-B-to-A takes A after B'
+  }
+/>
+
+</details>
+
+The tests check this output exactly, that threads waiting on a cycle are left
+out of it, that no cycle remains once both transfers take A first, card 01's
+answer, the refusals, and that the JVM's recorded report names the same two
+threads, each waiting for the other, as the model's cycle. A separate Python
+implementation written from the contract's wording agreed with all ten hidden
+cases.
+
+## Practice
+
+<LabCard
+  title="01 / Find the deadlock"
+  command="pnpm lab operating-systems-runtime-internals/deadlock"
+>
+  Implement `solve(snapshot)` in `starter.ts`: return the deadlock cycle, or
+  null, following the lab's README. Before running the tests, predict the result
+  when T1 holds orders and wants stock, T2 holds stock and wants audit, T3 holds
+  audit and wants orders, and T4 wants stock.
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+T1 waits for T2 (stock), T2 for T3 (audit), T3 for T1 (orders): the cycle
+T1 → T2 → T3. T4 waits for T2 but is not in the cycle.
+
+</details>
+
+<LabCard title="02 / Choose a lock order">
+  A service updates a user's profile and their team, each guarded by its own
+  lock. One code path locks the user and then the team; another, which renames a
+  team, locks the team and then each member. Propose a lock order that removes
+  the deadlock, and say what the rename path must change.
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+Pick one order for the two kinds, for example team before user, and make
+every path follow it. The profile path then locks the team first, then the
+user. The rename path already locks the team first; when it locks several
+members, it should lock them in a fixed order too, such as by user ID, so two
+renames of overlapping teams cannot form a cycle among the users. Either
+order of the two kinds works, as long as every path uses the same one.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="deadlock-order"
+  question="Every thread in a program takes lock A before lock B whenever it needs both. Which deadlock condition does that remove?"
+  options={[
+    {
+      label:
+        'Circular wait: no thread holding B ever waits for A, so no cycle can form.',
+      correct: true,
+      explanation:
+        'A cycle needs some thread to hold a later lock and wait for an earlier one. With one order, every wait points from a lower lock to a higher one, so the arrows can never come round.',
+    },
+    {
+      label:
+        'Hold-and-wait: threads no longer hold one lock while waiting for another.',
+      explanation:
+        'A thread that holds A still waits for B. Ordering does not stop holding and waiting; it stops the waits from forming a loop.',
+    },
+    {
+      label:
+        'Mutual exclusion: A and B can now be held by several threads at once.',
+      explanation:
+        'Each lock still has one holder at a time. Only the order in which they are taken changed.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- A deadlock needs mutual exclusion, hold-and-wait, no preemption and circular
+  wait; removing any one prevents it.
+- A wait-for graph has an arrow from each waiting thread to the lock's holder;
+  a deadlock is a cycle, and threads waiting on it are stuck but not in it.
+- The JVM finds monitor cycles itself: a thread dump ends with "Found one
+  Java-level deadlock" and the threads' stacks.
+- Take locks in one global order, a property of the locks themselves, to make
+  circular wait impossible.

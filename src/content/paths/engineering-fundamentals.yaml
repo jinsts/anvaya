@@ -52,18 +52,29 @@ sections:
       - computer-architecture-execution/cpu-registers-and-instructions
       - computer-architecture-execution/reading-assembly
       - computer-architecture-execution/compilation-and-execution
+      - computer-architecture-execution/call-frames
       - computer-architecture-execution/stack-and-heap
+    # On 2026-11-26 (audit F2; owner decision S1: split above 45 minutes)
+    # call-frames took call frames, the stack pointer, the calling
+    # convention's stack rules (alignment, the red zone) and stack overflow
+    # from stack-and-heap, which keeps independent allocation lifetimes,
+    # failure modes, allocator costs and garbage collection.
   - id: architecture-memory-hierarchy
     title: The memory hierarchy
     subject: computer-architecture-execution
     lessons:
       - computer-architecture-execution/memory-hierarchy-and-caches
+      - computer-architecture-execution/access-time-and-translation
       - computer-architecture-execution/cache-organization
       - computer-architecture-execution/dram-ssd-and-disks
     # cache-organization took associativity and write policies from
-    # memory-hierarchy-and-caches, which keeps the hierarchy, locality and
-    # access costs. The storage page completes the approved topic "Memory
-    # hierarchy, caches, RAM, and storage".
+    # memory-hierarchy-and-caches. On 2026-11-26 (audit F2; owner decision S1:
+    # split above 45 minutes) access-time-and-translation took average access
+    # time (additional against total penalty, local and global miss rates) and
+    # the TLB, page walks and page faults from it; memory-hierarchy-and-caches
+    # keeps the layers, lines, direct-mapped placement and locality. The
+    # storage page completes the approved topic "Memory hierarchy, caches,
+    # RAM, and storage".
   - id: architecture-processor
     title: Inside the processor
     subject: computer-architecture-execution
@@ -84,29 +95,114 @@ sections:
     subject: computer-architecture-execution
     lessons:
       - computer-architecture-execution/hardware-software-interaction
+      - computer-architecture-execution/polling-interrupts-and-dma
       - computer-architecture-execution/io-mechanisms
+    # On 2026-11-28 (audit F2; owner decision S1: split above 45 minutes)
+    # polling-interrupts-and-dma took programmed I/O against DMA, polling
+    # against interrupts, coalescing and the latency, throughput and CPU costs
+    # from io-mechanisms, which keeps the request lifecycle: buffer ownership,
+    # completion, cancellation and durability.
   - id: architecture-performance
     title: Performance on real hardware
     subject: computer-architecture-execution
     lessons:
       - computer-architecture-execution/architecture-and-performance
       - computer-architecture-execution/measuring-performance
-  - id: operating-systems-runtime-internals
-    title: Operating Systems & Runtime Internals
+  # Operating Systems & Runtime Internals, divided into ten chapters on
+  # 2026-11-26 from the owner-approved proposal
+  # (docs/proposals/operating-systems-runtime-internals.md, approved
+  # 2026-11-25). Planned titles are the approved pages in drafting order, and
+  # each chapter's comment gives their lesson slugs. Privilege entry, the TLB,
+  # coherence and atomic instructions, and tracing GC basics stay with
+  # Computer Architecture & Execution; these chapters link to it.
+  - id: os-kernel-boundary
+    title: The kernel boundary and processes
     subject: operating-systems-runtime-internals
-    planned:
-      - Operating system architecture
-      - Kernel and user space
-      - Processes, threads, and scheduling
-      - System calls and I/O
-      - Virtual memory and memory management
-      - Concurrency and synchronization
-      - Race conditions, deadlocks, and resource contention
-      - Filesystems and resource management
-      - Linux fundamentals and diagnostics
-      - Language runtime internals
-      - Node.js, V8, and the event loop
-      - JVM internals, garbage collection, and threading
+    # system-calls, processes, threads, scheduling, context-switches
+    lessons:
+      - operating-systems-runtime-internals/system-calls
+      - operating-systems-runtime-internals/processes
+      - operating-systems-runtime-internals/threads
+      - operating-systems-runtime-internals/scheduling
+      - operating-systems-runtime-internals/context-switches
+  - id: os-memory
+    title: Memory
+    subject: operating-systems-runtime-internals
+    # page-tables, page-faults, resident-memory, allocators
+    lessons:
+      - operating-systems-runtime-internals/page-tables
+      - operating-systems-runtime-internals/page-faults
+      - operating-systems-runtime-internals/resident-memory
+      - operating-systems-runtime-internals/allocators
+  - id: os-concurrency
+    title: Concurrency and synchronization
+    subject: operating-systems-runtime-internals
+    # race-conditions, mutexes, condition-variables, semaphores, deadlock
+    lessons:
+      - operating-systems-runtime-internals/race-conditions
+      - operating-systems-runtime-internals/mutexes
+      - operating-systems-runtime-internals/condition-variables
+      - operating-systems-runtime-internals/semaphores
+      - operating-systems-runtime-internals/deadlock
+  - id: os-files-io
+    title: Files and I/O for services
+    subject: operating-systems-runtime-internals
+    # file-descriptors, epoll, io-uring, fsync
+    lessons:
+      - operating-systems-runtime-internals/file-descriptors
+      - operating-systems-runtime-internals/epoll
+      - operating-systems-runtime-internals/io-uring
+      - operating-systems-runtime-internals/fsync
+  - id: os-containers
+    title: Containers and process control
+    subject: operating-systems-runtime-internals
+    # namespaces, cgroups-cpu, memory-limits, signals
+    lessons:
+      - operating-systems-runtime-internals/namespaces
+      - operating-systems-runtime-internals/cgroups-cpu
+      - operating-systems-runtime-internals/memory-limits
+      - operating-systems-runtime-internals/signals
+  - id: os-diagnostics
+    title: Linux diagnostics
+    subject: operating-systems-runtime-internals
+    # use-method, stuck-processes, flame-graphs
+    lessons:
+      - operating-systems-runtime-internals/use-method
+      - operating-systems-runtime-internals/stuck-processes
+      - operating-systems-runtime-internals/flame-graphs
+  - id: os-runtime-models
+    title: Runtime models
+    subject: operating-systems-runtime-internals
+    # concurrency-models, gc-designs
+    lessons:
+      - operating-systems-runtime-internals/concurrency-models
+      - operating-systems-runtime-internals/gc-designs
+  - id: os-nodejs
+    title: Node.js and V8
+    subject: operating-systems-runtime-internals
+    # event-loop, microtasks, blocking-the-loop
+    lessons:
+      - operating-systems-runtime-internals/event-loop
+      - operating-systems-runtime-internals/microtasks
+      - operating-systems-runtime-internals/blocking-the-loop
+  - id: os-jvm
+    title: The JVM
+    subject: operating-systems-runtime-internals
+    # jvm-execution, jvm-g1, jvm-zgc, jvm-threads
+    lessons:
+      - operating-systems-runtime-internals/jvm-execution
+      - operating-systems-runtime-internals/jvm-g1
+      - operating-systems-runtime-internals/jvm-zgc
+      - operating-systems-runtime-internals/jvm-threads
+  - id: os-go-runtime
+    title: Go and choosing a runtime
+    subject: operating-systems-runtime-internals
+    # go-scheduler, go-gc, go-concurrency, choosing-a-runtime
+    lessons:
+      - operating-systems-runtime-internals/go-scheduler
+      - operating-systems-runtime-internals/go-gc
+      - operating-systems-runtime-internals/go-concurrency
+      - operating-systems-runtime-internals/choosing-a-runtime
   - id: computer-networking
     title: Computer Networking
     subject: computer-networking

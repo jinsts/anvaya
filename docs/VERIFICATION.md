@@ -1552,3 +1552,3883 @@ together: zero type errors, warnings or hints; formatting and lint passed; 421
 tests passed and 1 skipped in 65 files (the native drift check, which needs
 `ANVAYA_CC`); 39 pages; 142 browser tests. No figure changed, so no
 screenshots were taken.
+
+## Memory hierarchy: a hidden cache contract — 2026-11-25
+
+Fixes finding F5 of the 2026-11-17 architecture audit for this lesson with the
+enhance-lesson skill (standard P2, P5). The attempt lab's contract grows from
+two cases to seven: the two existing streams, a line boundary (addresses 15 and
+16, 31 and 32), an empty stream, a conflict in slot 0 while slot 1 keeps its
+line, and two refusals that expect a `RangeError` (a negative address after a
+valid one; a fractional address and 2⁵³). The practice card now states the
+contract, including the refusal, and names the kinds of hidden case without
+their inputs; the learner traces a new stream, 32, 36, 0, 48, 32, by hand. Its
+reveal is now a "Check after attempting" disclosure (the summary read "Check
+the reasoning after attempting", which the subject report did not count) and
+explains that trace and the 4×4 matrix addresses it already gave. Two new model
+tests assert the trace's blocks, slots and results, and the matrix addresses
+and line counts.
+
+Cross-check: a separate Python implementation of a cold two-slot, 16-byte
+direct-mapped cache, written from the definition, gives every contract value and
+the practice trace, refuses the three invalid addresses, and reproduces the
+lesson's displayed trace (miss hit hit hit miss miss); each value was also
+traced by hand. `pnpm vitest run
+labs/computer-architecture-execution/memory-hierarchy-and-caches/` passes 15
+tests in 3 files, and `pnpm lab
+computer-architecture-execution/memory-hierarchy-and-caches` fails all 7 cases
+against the starter (the refusal cases because the starter's `Error` is not a
+`RangeError`). `pnpm subject:report` now counts 7 cases and one check-after
+reveal and no longer raises P2 for the lesson. Its other flags belong to later
+findings (C4, L3, L9, L10), and its L6 flag is the audit's known false signal
+at "…to predict whole-program time".
+
+The gate's toolchain was rebuilt in this container, which runs Ubuntu 24.04,
+with the scripts from verify-change.md, unmodified. `APT_CONFIG` pointed
+`apt-get download` at private package lists: noble for
+`scripts/setup-browser-deps.sh`, and Ubuntu 26.04 (`resolute`), which has
+`gcc-15 15.2.0-16ubuntu1`, for both GCC setup scripts. Both compilers report
+`(Ubuntu 15.2.0-16ubuntu1) 15.2.0`. `toolchain.json` also records binutils 2.46,
+the system binutils where the artifacts were recorded, while this container's
+is 2.42, so the runner would have reported every x86-64 comparison as
+skipped. Binutils 2.46 from the same archive was therefore extracted into
+`/tmp/anvaya-binutils` and put first on `PATH`: GCC then assembles and links
+with it (`-print-prog-name`, `-Wl,-v`), and the runner's `objdump` and `nm`
+report 2.46. The native runner on its own found all 28 artifacts the same,
+checked 8 programs and validated 5 measurements, and the unchanged branch
+passed the full gate (422 tests in 65 files, none skipped; 39 pages; 142
+browser tests).
+
+`PLAYWRIGHT_PORT=4371`, `LD_LIBRARY_PATH`, `ANVAYA_CC`, `ANVAYA_CC_ARM64` and
+binutils 2.46 on `PATH`, then `pnpm verify`: zero type errors, warnings or
+hints; formatting and lint passed; 429 tests in 65 files, none skipped,
+including the native drift check; 39 pages; 142 browser tests. No figure
+changed, so no screenshots were taken.
+
+## Program execution: a hidden instruction-count contract — 2026-11-25
+
+Fixes finding F5 of the 2026-11-17 architecture audit for this lesson with the
+enhance-lesson skill (standard P2, P5). The attempt lab's contract grows from
+four cases to eight: the existing 3, 7, 19 and 0, both ends of the byte range
+(1, where the branch is never taken, and 255), and refusals that expect a
+`RangeError` for 256, −1 and 2.5. The practice card no longer names hidden
+inputs ("Try 7 and 19"): it states the contract, including the refusal, and
+asks for a hand count from 5. The reveal now explains that count (12
+instructions, four taken branches and one untaken), keeps the 2n + 2 rule and
+the wrap of zero to 255, and no longer prints a hidden case's expected count.
+A new model test asserts the count from 5 and the order of taken and untaken
+branches.
+
+Cross-check: a separate Python simulation of the four-instruction machine gives
+every contract value (8, 16, 40, 514, 4, 512), the practice count of 12 and the
+lesson's 6 instructions from 2, and refuses the three invalid values; the
+counts were also derived by hand from 2n + 2. `pnpm vitest run
+labs/computer-architecture-execution/how-computers-execute-programs/` passes 18
+tests, and `pnpm lab computer-architecture-execution/how-computers-execute-programs`
+fails all 8 cases against the starter. `pnpm subject:report` counts 8 cases and
+no longer raises P2 for the lesson; its remaining flags belong to later findings
+(L9, L10) or the audit's C4 and L6 judgments.
+
+Same command and environment as the previous entry: zero type errors, warnings
+or hints; formatting and lint passed; 434 tests in 65 files, none skipped,
+including the native drift check; 39 pages; 142 browser tests. No figure
+changed, so no screenshots were taken.
+
+## Binary representation: a hidden two's complement contract — 2026-11-25
+
+Fixes finding F5 of the 2026-11-17 architecture audit for this lesson with the
+enhance-lesson skill (standard P2, P5). The attempt lab's contract grows from
+four cases to seven: the existing 0, 128, 173 and 250, the top of the signed
+range (127), and refusals that expect a `RangeError` for 256, −1 and 1.5. The
+first practice card asked the learner to predict 173 and 250, two hidden cases,
+and its reveal named the other two. It now states the contract, including the
+refusal, names the kinds of hidden case, and asks for 156 and 100, which no
+hidden case uses; the reveal explains those two and why values outside 0–255
+are refused rather than wrapped. A new model test asserts both practice
+answers, and the existing test still checks every byte against the
+weighted-bit definition.
+
+Cross-check: Python's `struct` module, packing each value as an unsigned byte
+and unpacking it as a signed one, gives every contract value and both practice
+answers and refuses 256, −1 and 1.5; each was also computed by hand as raw −
+256 for patterns with the top bit set. `pnpm vitest run
+labs/computer-architecture-execution/binary-and-data-representation/` passes
+15 tests, and `pnpm lab computer-architecture-execution/binary-and-data-representation`
+fails all 7 cases against the starter. `pnpm subject:report` raises no flag for
+the lesson.
+
+Same command and environment as the first entry of 2026-11-25: zero type
+errors, warnings or hints; formatting and lint passed; 438 tests in 65 files,
+none skipped, including the native drift check; 39 pages; 142 browser tests.
+No figure changed, so no screenshots were taken.
+
+## Architecture and performance: Amdahl bars from the model — 2026-11-25
+
+Fixes finding F6 of the 2026-11-17 architecture audit for this lesson with the
+enhance-lesson skill (standard V2). `AmdahlBars` wrote 0.25, 0.75, 0.1875,
+0.4375 and 2.286 as literals, and its segment widths as fixed percentages. A new
+`amdahlTimes(serial, speedup)` in the performance lab returns the unchanged and
+improvable parts of a normalized baseline time, the improved part, the new
+total and `amdahl()`'s speedup. The figure keeps only the lesson's illustrative
+inputs (a quarter serial, four times faster) and computes every number, label,
+accessible name and segment width from it. The caption now reads "making 75% of
+baseline time 4× faster" instead of "improving 75% of baseline time fourfold";
+nothing else the learner sees changed. A new test asserts the five values for
+0.25 and 4, that the total is the reciprocal of `amdahl()` for four other
+inputs, and that invalid inputs are refused through `amdahl()`.
+
+Cross-check: by hand, 0.75 ÷ 4 = 0.1875, 0.25 + 0.1875 = 0.4375 and
+1 ÷ 0.4375 = 2.2857…, which the existing verified output already prints as
+2.286x. `pnpm vitest run labs/computer-architecture-execution/architecture-and-performance/`
+passes 29 tests, and `pnpm lab computer-architecture-execution/architecture-and-performance`
+still fails all 9 cases. `pnpm subject:report` no longer raises V2 for the
+lesson; its other flags are C4 (40 minutes, one mechanism) and L9, which F13
+addresses.
+
+Same command and environment as the first entry of 2026-11-25: zero type
+errors, warnings or hints; formatting and lint passed; 439 tests in 65 files,
+none skipped, including the native drift check; 39 pages; 142 browser tests.
+
+Visual review: `pnpm shots` with a selector for the figure, at 1280 and 390 px
+in light and dark themes, plus the page without JavaScript; report.json shows
+no overflow or console errors. The bars match the old widths (25% and 75%, then
+25% and 18.75%); at 390 px "0.1875" fits its segment as before.
+
+## CPU, registers and instructions: instruction fields from the decoder — 2026-11-25
+
+Fixes finding F6 of the 2026-11-17 architecture audit for this lesson with the
+enhance-lesson skill (standard V2). `InstructionFields` hard-coded the bits of
+0x2311, the field widths, the meaning of each field and the ranges. The CPU lab
+now exports the format's field layout, `FIELDS` (opcode 4 bits, register 4,
+immediate 8, most significant first), and its assigned opcodes, `OPCODES`
+(1 set, 2 add). The figure encodes the lesson's worked instruction with
+`encode`, decodes it with `decode` and computes the bit slices, labels, ranges,
+accessible name and column proportions from those exports. The learner sees the
+same figure; "(two assigned here)" now reads "(2 assigned here)". A new test
+checks, for all 8,192 valid words, that shifting and masking by `FIELDS`
+recovers exactly what `decode` returns, that the widths fill 16 bits, and that
+`decode` refuses every opcode `OPCODES` leaves unassigned.
+
+Cross-check: by hand, 0x2311 is 0010 0011 00010001, which is opcode 2, register
+3 and immediate 17, the values the existing verified output prints.
+`pnpm vitest run labs/computer-architecture-execution/cpu-registers-and-instructions/`
+passes 12 tests, and `pnpm lab computer-architecture-execution/cpu-registers-and-instructions`
+still fails all 6 cases. `pnpm subject:report` no longer raises V2 for the
+lesson; its other flags are C4 (35 minutes, one mechanism) and L9, which F13
+addresses.
+
+Same command and environment as the first entry of 2026-11-25: zero type
+errors, warnings or hints; formatting and lint passed; 440 tests in 65 files,
+none skipped, including the native drift check; 39 pages; 142 browser tests.
+
+Visual review: `pnpm shots` with a selector for the figure, at 1280 and 390 px
+in light and dark themes, plus the page without JavaScript; report.json shows
+no overflow or console errors. The figure matches the previous layout,
+including the 1 : 1 : 2 field columns and the wrapped field labels at 390 px.
+
+## Cache organization: placement figure from the cache model — 2026-11-25
+
+Fixes finding F6 of the 2026-11-17 architecture audit for this lesson with the
+enhance-lesson skill (standard V2). `CachePlacement` recomputed the block, tag,
+set and offset of address 64 inline. It now checks each of its three
+geometries with the cache lab's `checkGeometry`, takes the field widths from
+`fieldBits` and the tag, set, offset and block from `splitAddress`, and its
+caption and list label compute the address, its block and the address width
+instead of typing them. The learner sees the same figure. A new test asserts
+the widths and splits the figure draws for address 64 in the direct-mapped,
+2-way and fully associative arrangements of four 16-byte lines (tags 1, 2 and
+4; set 0; offset 0; block 4).
+
+Cross-check: by hand, 64 = 0100 0000, so with four offset bits the block is 4;
+4 mod 4, 4 mod 2 and 4 mod 1 put it in set 0 each time, and the remaining tag
+bits read 1, 2 and 4. `pnpm vitest run labs/computer-architecture-execution/cache-organization/`
+passes 21 tests, and `pnpm lab computer-architecture-execution/cache-organization`
+still fails all 5 cases. `pnpm subject:report` no longer raises V2 for the
+lesson; its other flags are C4 (40 minutes, one mechanism) and L10, which F8
+addresses.
+
+Same command and environment as the first entry of 2026-11-25: zero type
+errors, warnings or hints; formatting and lint passed; 441 tests in 65 files,
+none skipped, including the native drift check; 39 pages; 142 browser tests.
+
+Visual review: `pnpm shots` with a selector for the figure, at 1280 and 390 px
+in light and dark themes, plus the page without JavaScript; report.json shows
+no overflow or console errors, and the figure matches its previous rendering.
+
+For owner review: while reading this lesson, the audit's follow-up noticed that
+the first practice card asks for two streams that are hidden contract cases (3
+and 4), and that the replacement section works the first of them in the body.
+That is outside F6 and is recorded for the final audit of this branch.
+
+## Reading assembly: a verified interpreter output — 2026-11-25
+
+Fixes finding F7 of the 2026-11-17 architecture audit with the enhance-lesson
+skill (standard L9, E2). The x86-64 interpreter was the only tested model shown
+without an output. A new `x86Example()` takes the four committed listings as
+text, so the model still reads no files, runs them on {3, 5, 7, 9} and prints
+what the tests already asserted: `sum_to` with four values executes 58
+instructions at -O0 and 23 at -O2 and returns 24; with no values it returns 0
+at both levels; `scale_sum` with factor 2 returns 48 at both. A new test reads
+the listings and compares the output exactly. The lesson's model disclosure is
+now titled "Inspect the tested model and expected output" and shows the
+interpreter with that verified output; the -O0 listings and `main.c` moved to
+their own disclosure, "Inspect the -O0 listings and the native program's
+checks". The paragraph after them now begins "The tests check the output
+above exactly", so the lesson also meets F13. The example leaves out the
+`jne` count the stepper asks the learner to predict and practice 02's
+`scale_sum` result for factor 3.
+
+Cross-check: every printed value was already asserted by existing tests (58
+and 23 instructions, 24, 0, 48), and a separate script ran the same listings
+through the interpreter to confirm them before the test was written.
+`pnpm vitest run labs/computer-architecture-execution/reading-assembly/`
+passes 21 tests, and `pnpm lab computer-architecture-execution/reading-assembly`
+still fails all 9 cases. `pnpm subject:report` now counts one verified output
+asserted by a test and raises only C4 (35 minutes, one mechanism).
+
+Same command and environment as the first entry of 2026-11-25: zero type
+errors, warnings or hints; formatting and lint passed; 442 tests in 65 files,
+none skipped, including the native drift check, which also confirmed the four
+listings unchanged; 39 pages; 142 browser tests, including the per-lesson check
+that opens the model disclosure by keyboard. No figure changed, so no
+screenshots were taken.
+
+## Program execution: what the tests check — 2026-11-25
+
+Fixes finding F13 of the 2026-11-17 architecture audit for this lesson with the
+enhance-lesson skill (standard L9). The datapath model's disclosure is now
+followed by a paragraph that says what `datapath.test.ts` asserts: the output
+exactly, which state each instruction changes, the shared fetch and decode
+path, data memory used only by the load and the store in their own directions,
+32-bit wraparound, and the three refusals (an address holding no data, a fifth
+register, a negative address). The sentence avoids naming which instruction
+changes memory, since the stepper above asks the learner to predict that. The
+accumulator model's existing sentence about its tests now starts its own
+paragraph. `pnpm subject:report` no longer raises L9 for the lesson; its L6 flag
+is the "predict both the new accumulator…" prompt, which is followed by the
+program's instruction table, not by its trace (the trace is in the "Check after
+predicting" disclosure), so it is not a reveal.
+
+Same command and environment as the first entry of 2026-11-25: zero type
+errors, warnings or hints; formatting and lint passed; 442 tests in 65 files,
+none skipped, including the native drift check; 39 pages; 142 browser tests.
+No figure changed, so no screenshots were taken.
+
+## CPU, registers and instructions: what the tests check — 2026-11-25
+
+Fixes finding F13 of the 2026-11-17 architecture audit for this lesson with the
+enhance-lesson skill (standard L9). The paragraph after the decoder model began
+"The tests round-trip"; it now begins "The tests check the output above
+exactly", keeps the round trip of all 8,192 valid instructions, and adds the
+layout test from the F6 change (the figure's fields recover exactly what
+`decode` returns) beside the refusals of out-of-range fields and reserved
+opcodes. `pnpm subject:report` no longer raises L9 for the lesson; C4 remains
+(35 minutes, one mechanism).
+
+Same command and environment as the first entry of 2026-11-25: zero type
+errors, warnings or hints; formatting and lint passed; 442 tests in 65 files,
+none skipped, including the native drift check; 39 pages; 142 browser tests.
+No figure changed, so no screenshots were taken.
+
+## Compilation and execution: what the tests check — 2026-11-25
+
+Fixes finding F13 of the 2026-11-17 architecture audit for this lesson with the
+enhance-lesson skill (standard L9). After the teaching linker's disclosure, a
+paragraph now says what `example.test.ts` asserts: the output exactly, a
+backward reference, an empty image and a symbol at address 0, and the refusal
+of undefined and duplicate symbols, invalid offsets, words and load bases, and
+overlapping patches without changing the inputs. The relocation test of the
+real call was already described in the body. `pnpm subject:report` no longer
+raises L9 for the lesson; C4 remains (40 minutes, one mechanism).
+
+Same command and environment as the first entry of 2026-11-25: zero type
+errors, warnings or hints; formatting and lint passed; 442 tests in 65 files,
+none skipped, including the native drift check; 39 pages; 142 browser tests.
+No figure changed, so no screenshots were taken.
+
+## Stack and heap: what the tests check — 2026-11-25
+
+Fixes finding F13 of the 2026-11-17 architecture audit for this lesson with the
+enhance-lesson skill (standard L9). After the lifetime model's disclosure, a
+paragraph now says what `example.test.ts` asserts (the output exactly, reverse
+call order without releasing what a call allocated, the exact stack limit and
+an overflowing call that changes nothing, release in any order but not twice,
+and the refusal of invalid sizes and of totals beyond the safe integer range)
+and that `trace.test.ts` and `frames.test.ts` check the stepper's story and the
+figure's real -O0 frames. It names no number that practice 02 asks the learner
+to predict. `pnpm subject:report` no longer raises L9 for the lesson; C4, L3
+and L10 belong to F2, F9 and F8.
+
+Same command and environment as the first entry of 2026-11-25: zero type
+errors, warnings or hints; formatting and lint passed; 442 tests in 65 files,
+none skipped, including the native drift check; 39 pages; 142 browser tests.
+No figure changed, so no screenshots were taken.
+
+## Memory hierarchy: what the tests check — 2026-11-25
+
+Fixes finding F13 of the 2026-11-17 architecture audit for this lesson with the
+enhance-lesson skill (standard L9). After the cache model's disclosure, a
+paragraph now says what the lab's tests assert: the output exactly, the block,
+slot and result of every access in a trace that crosses a line boundary and
+conflicts in one slot, cold and empty traces, the average at the all-hit and
+all-miss extremes, the refusal of invalid geometry, addresses, times and miss
+rates, and, in `traversal.test.ts`, the lines the traversal figure marks.
+`pnpm subject:report` no longer raises L9 for the lesson; C4, L3 and L10 belong
+to F2, F9 and F8, and L6 is the audit's known false signal.
+
+Same command and environment as the first entry of 2026-11-25: zero type
+errors, warnings or hints; formatting and lint passed; 442 tests in 65 files,
+none skipped, including the native drift check; 39 pages; 142 browser tests.
+No figure changed, so no screenshots were taken.
+
+## Hardware-software interaction: what the tests check — 2026-11-26
+
+Fixes finding F13 of the 2026-11-17 architecture audit for this lesson with the
+enhance-lesson skill (standard L9). After the privilege model's disclosure, a
+paragraph now says what `example.test.ts` asserts: the output exactly, that a
+fault or an interrupt saves the current instruction index without changing its
+input state, that instruction zero survives entry and return, and that nested
+entry, a return with no saved location and invalid or unrepresentable indexes
+are refused. The model follows the predict prompt's "Check after predicting"
+disclosure, so naming the saved indexes reveals nothing new. `pnpm
+subject:report` no longer raises L9 for the lesson; C4 remains (40 minutes, one
+mechanism).
+
+The worker restarted between this entry and the previous one; the `/tmp`
+toolchains survived, and the gate ran with the same command and environment as
+the first entry of 2026-11-25: zero type errors, warnings or hints; formatting
+and lint passed; 442 tests in 65 files, none skipped, including the native
+drift check; 39 pages; 142 browser tests. No figure changed, so no screenshots
+were taken.
+
+## I/O mechanisms: what the tests check — 2026-11-26
+
+Fixes finding F13 of the 2026-11-17 architecture audit for this lesson with the
+enhance-lesson skill (standard L9). After the buffer model's disclosure, a
+paragraph now says what `example.test.ts` asserts: the output exactly, every
+allowed transition and a set of refused ones, completion sizes at and beyond
+the buffer's limits, malformed byte counts, and that no transition changes an
+earlier state, plus the separate tests of the polling timeline. It is worded so
+that it does not answer practice 01, which asks the learner to predict which
+completion sizes are accepted. `pnpm subject:report` no longer raises L9 for
+the lesson; C4 (55 minutes) is F2's split.
+
+Same command and environment as the first entry of 2026-11-25: zero type
+errors, warnings or hints; formatting and lint passed; 442 tests in 65 files,
+none skipped, including the native drift check; 39 pages; 142 browser tests.
+No figure changed, so no screenshots were taken.
+
+## Architecture and performance: what the tests check — 2026-11-26
+
+Fixes finding F13 of the 2026-11-17 architecture audit for this lesson with the
+enhance-lesson skill (standard L9). The paragraph after the model began "The
+lab tests these calculations and invalid inputs"; it now begins "The tests
+check this output exactly" and names what `example.test.ts` asserts: CPU time
+scaling with work and inversely with frequency, Amdahl's serial and parallel
+limits, the parts the Amdahl bars draw (added by the F6 change), and the
+refusal of invalid counts, CPIs, frequencies, fractions and overflowing
+estimates. "Both arithmetic helpers" became "Each arithmetic helper", since the
+F6 change added a third. The serial-limit values that practice 02 asks for are
+not named. `pnpm subject:report` no longer raises L9; C4 remains (40 minutes,
+one mechanism).
+
+Same command and environment as the first entry of 2026-11-25: zero type
+errors, warnings or hints; formatting and lint passed; 442 tests in 65 files,
+none skipped, including the native drift check; 39 pages; 142 browser tests.
+No figure changed, so no screenshots were taken. With this entry F13 is done
+for all nine lessons it named (reading assembly met it in the F7 change).
+
+## Program execution: a numbered Practice section — 2026-11-26
+
+Fixes finding F8 of the 2026-11-17 architecture audit for this lesson with the
+enhance-lesson skill (standard L10). The heading "Attempt the control-flow
+contract" is now "Practice", and the attempt card is titled "01 / Count executed
+instructions" instead of "Independent execution attempt"; its text and command
+are unchanged. `pnpm subject:report` no longer raises L10 for the lesson.
+
+Same command and environment as the first entry of 2026-11-25: zero type
+errors, warnings or hints; formatting and lint passed; 442 tests in 65 files,
+none skipped, including the native drift check; 39 pages; 142 browser tests.
+No figure changed, so no screenshots were taken.
+
+## Memory hierarchy: a numbered Practice section — 2026-11-26
+
+Fixes finding F8 of the 2026-11-17 architecture audit for this lesson with the
+enhance-lesson skill (standard L10). The heading "Predict unfamiliar accesses"
+is now "Practice", and the attempt card is titled "01 / Trace a direct-mapped
+cache" instead of "Independent cache attempt"; its text and command are
+unchanged. `pnpm subject:report` no longer raises L10 for the lesson.
+
+Same command and environment as the first entry of 2026-11-25: zero type
+errors, warnings or hints; formatting and lint passed; 442 tests in 65 files,
+none skipped, including the native drift check; 39 pages; 142 browser tests.
+No figure changed, so no screenshots were taken.
+
+## Cache organization: a numbered Practice section — 2026-11-26
+
+Fixes finding F8 of the 2026-11-17 architecture audit for this lesson with the
+enhance-lesson skill (standard L10). The three practice cards sat at the end of
+"Layout decides which sets you use", after its prose. They now follow a
+"Practice" heading, and the first card is titled "01 / Simulate an LRU cache"
+instead of "Independent cache attempt", so the cards run 01, 02, 03; their
+text and commands are unchanged. `pnpm subject:report` no longer raises L10
+for the lesson; C4 remains (40 minutes, one mechanism).
+
+Same command and environment as the first entry of 2026-11-25: zero type
+errors, warnings or hints; formatting and lint passed; 442 tests in 65 files,
+none skipped, including the native drift check; 39 pages; 142 browser tests.
+No figure changed, so no screenshots were taken.
+
+## Stack and heap: a Practice section — 2026-11-26
+
+Fixes finding F8 of the 2026-11-17 architecture audit for this lesson with the
+enhance-lesson skill (standard L10). The two numbered practice cards sat inside
+"Test lifetimes without inspecting the runtime", after the model disclosures.
+They now follow their own "Practice" heading; the model stays in its section,
+and the cards' titles, text and commands are unchanged. `pnpm subject:report`
+no longer raises L10 for the lesson; C4 and L3 belong to F2 and F9.
+
+Same command and environment as the first entry of 2026-11-25: zero type
+errors, warnings or hints; formatting and lint passed; 442 tests in 65 files,
+none skipped, including the native drift check; 39 pages; 142 browser tests.
+No figure changed, so no screenshots were taken.
+
+## Memory hierarchy: the analogy's limit in the standard form — 2026-11-26
+
+Fixes finding F9 of the 2026-11-17 architecture audit for this lesson with the
+enhance-lesson skill (standard L3). The hook's limit read "It stops being exact
+because hardware transfers fixed blocks…"; it now reads "The analogy stops at
+choice: hardware moves fixed-size lines rather than chosen items, places each
+line by fixed rules and can overlap requests, and a cache does not know which
+application values you consider useful". The claims are the ones the sentence
+already made. `pnpm subject:report` no longer raises L3 for the lesson.
+
+Same command and environment as the first entry of 2026-11-25: zero type
+errors, warnings or hints; formatting and lint passed; 442 tests in 65 files,
+none skipped, including the native drift check; 39 pages; 142 browser tests.
+No figure changed, so no screenshots were taken.
+
+## Stack and heap: the analogy's limit in the standard form — 2026-11-26
+
+Fixes finding F9 of the 2026-11-17 architecture audit for this lesson with the
+enhance-lesson skill (standard L3). The hook's limit read "These analogies
+explain lifetime order, but they do not specify…"; it now reads "The analogy
+stops at placement: it explains the order in which lifetimes end, not physical
+addresses, allocation algorithms or where a language places its objects". The
+claims are unchanged. `pnpm subject:report` no longer raises L3 for the lesson;
+C4 (50 minutes) is F2's split.
+
+Same command and environment as the first entry of 2026-11-25: zero type
+errors, warnings or hints; formatting and lint passed; 442 tests in 65 files,
+none skipped, including the native drift check; 39 pages; 142 browser tests.
+No figure changed, so no screenshots were taken.
+
+## Multicore coherence and atomics: the analogy in the hook — 2026-11-26
+
+Fixes finding F9 of the 2026-11-17 architecture audit for this lesson with the
+enhance-lesson skill (standard L3). The first section had no concrete scenario,
+and the document-editing analogy with its limit sat in the coherence section.
+The hook now opens with two threads that each increment only their own counter
+yet run at different speeds depending on how far apart the counters are, asks
+why, and follows with the analogy and "The analogy stops at granularity", moved
+unchanged from the coherence section. The hook names no ratio; the false-sharing
+section answers it from the recording, and `models.test.ts` asserts the
+recorded adjacent layout is more than three times slower than the padded one.
+`pnpm subject:report` no longer raises L3 for the lesson; C4 (35 minutes) and
+the documented P1 folder exception remain.
+
+Same command and environment as the first entry of 2026-11-25: zero type
+errors, warnings or hints; formatting and lint passed; 442 tests in 65 files,
+none skipped, including the native drift check; 39 pages; 142 browser tests.
+No figure changed, so no screenshots were taken.
+
+## DRAM, SSDs and disks: an analogy of its own — 2026-11-26
+
+Fixes finding F9 of the 2026-11-17 architecture audit for this lesson with the
+enhance-lesson skill (standard L3: analogies are not reused). The hook's book
+fetched from a desk, a shelf, a library basement or another city repeated the
+memory hierarchy lesson's desk, shelf and warehouse. It now answers a question
+at work: from what you know, your notes, a colleague on the phone or an archive.
+Each is a different mechanism rather than a longer walk, and follow-up questions
+are quick once the colleague is on the line, which mirrors the lesson's open DRAM
+row and sequential disk reads. The limit is unchanged: "The analogy stops at
+overlap". A search of the subject's lessons finds no other use of this
+analogy. `pnpm subject:report` raises only C4 (35 minutes, one mechanism).
+
+Same command and environment as the first entry of 2026-11-25: zero type
+errors, warnings or hints; formatting and lint passed; 442 tests in 65 files,
+none skipped, including the native drift check; 39 pages; 142 browser tests.
+No figure changed, so no screenshots were taken.
+
+## Program execution: the pipeline link points at its lesson — 2026-11-26
+
+Fixes finding F10 of the 2026-11-17 architecture audit for this lesson with the
+enhance-lesson skill (standard L13, W9). "The performance lesson works the
+latency, throughput and dependency timeline" was stale: that timeline moved to
+`pipelining-and-hazards` when the processor chapter was split. The sentence now
+links the pipelining lesson, whose "Five stages, overlapped" section defines
+throughput against per-instruction latency and whose hazard sections step the
+dependency timeline.
+
+Same command and environment as the first entry of 2026-11-25: zero type
+errors, warnings or hints; formatting and lint passed; 442 tests in 65 files,
+none skipped, including the native drift check; 39 pages, with every internal
+link validated; 142 browser tests. No figure changed, so no screenshots were
+taken.
+
+## Compilation and execution: what `bump` connects to — 2026-11-26
+
+Fixes finding F10 of the 2026-11-17 architecture audit for this lesson with the
+enhance-lesson skill (standard L13, W9). "The same `bump` function connects this
+build to the CPU and stack lessons" was stale: the stack lesson uses
+`scale_sum` and `sum_to`, not `bump`. The sentence now links the registers
+lesson, which imports `bump-O2.txt` and reads its listing, and says that
+`scale_sum` and `sum_to` connect the build to the assembly lesson, which reads
+their listings.
+
+Same command and environment as the first entry of 2026-11-25: zero type
+errors, warnings or hints; formatting and lint passed; 442 tests in 65 files,
+none skipped, including the native drift check; 39 pages, with every internal
+link validated; 142 browser tests. No figure changed, so no screenshots were
+taken.
+
+## Multicore coherence and atomics: links to what it builds on — 2026-11-26
+
+Fixes finding F10 of the 2026-11-17 architecture audit for this lesson with the
+enhance-lesson skill (standard L13). The lesson had no `/learn` links. The
+first section now links its prerequisite cache organization lesson ("followed
+lines through one core's cache"), the compiled listings link its other
+prerequisite, the assembly lesson, and the closing note on locks, condition
+variables and deadlock links the operating systems subject. Because that
+subject has no lessons yet, the note now says it "plans lessons on them"
+(its path section lists "Concurrency and synchronization" and "Race
+conditions, deadlocks, and resource contention") instead of "covers them".
+
+Same command and environment as the first entry of 2026-11-25: zero type
+errors, warnings or hints; formatting and lint passed; 442 tests in 65 files,
+none skipped, including the native drift check; 39 pages, with every internal
+link validated; 142 browser tests. No figure changed, so no screenshots were
+taken.
+
+## Measuring performance: the lab's README — 2026-11-26
+
+Fixes finding F11 of the 2026-11-17 architecture audit for this lab with the
+enhance-lesson skill (standard P1, P6). `labs/computer-architecture-execution/measuring-performance/`
+had no README. The new "Independent practice" README states the contract
+(median and nearest-rank p90 without changing the input, and a `RangeError`
+for an empty list or a non-finite value), one worked case that no hidden case
+uses (`[4, 2, 8]` gives median 4 and p90 8), the run command, and what to
+explain before opening the reference. It records the provenance of `timing.c`
+and `timing.json` (flags `-std=c17 -O2`, checked sums, the fields the native
+runner records, `--record-measurements`) and that `perf-counters.sh` is
+owner-run, with its tested exit status 2 when `perf` is missing. Each of these
+was checked against `verify-native.mjs`, `timing.json` and `stats.test.ts`.
+`pnpm subject:report` no longer raises P1 for the lesson; its V2 flag is the
+audit's known false signal (`MeasureWorkflow` is a concept figure with nothing
+to compute).
+
+Same command and environment as the first entry of 2026-11-25: zero type
+errors, warnings or hints; formatting and lint passed; 442 tests in 65 files,
+none skipped, including the native drift check; 39 pages; 142 browser tests.
+No figure changed, so no screenshots were taken.
+
+## Binary representation: the lab README states its contract — 2026-11-26
+
+Fixes finding F11 of the 2026-11-17 architecture audit for this lab with the
+enhance-lesson skill (standard P6). The README was generic. It now states the
+contract (read a pattern 0–255 as two's complement, refuse anything else with a
+`RangeError`), one worked case that is the lesson's own (255 reads as −1) and
+no hidden case, the run command, and what to explain before opening the
+reference.
+
+Same command and environment as the first entry of 2026-11-25: zero type
+errors, warnings or hints; formatting and lint passed; 442 tests in 65 files,
+none skipped, including the native drift check; 39 pages; 142 browser tests.
+No figure changed, so no screenshots were taken.
+
+## Program execution: the lab README states its contract — 2026-11-26
+
+Fixes finding F11 of the 2026-11-17 architecture audit for this lab with the
+enhance-lesson skill (standard P6). The README was generic. It now states the
+contract (count every executed instruction of set/add 255/branch/halt, refuse a
+value that is not an unsigned byte with a `RangeError`), one worked case that is
+the lesson's own trace (six instructions from 2), the run command, the state
+invariant to explain, and what `datapath.ts` is for.
+
+Same command and environment as the first entry of 2026-11-25: zero type
+errors, warnings or hints; formatting and lint passed; 442 tests in 65 files,
+none skipped, including the native drift check; 39 pages; 142 browser tests.
+No figure changed, so no screenshots were taken.
+
+## Memory hierarchy: the lab README states its contract — 2026-11-26
+
+Fixes finding F11 of the 2026-11-17 architecture audit for this lab with the
+enhance-lesson skill (standard P6). The README was generic. It now states the
+contract (one hit or miss per address through a cold direct-mapped cache of two
+16-byte lines, and a `RangeError` for an address that is not a nonnegative safe
+integer), how a block and its slot are found, one worked case that is the
+lesson's own trace (0, 4, 8, 12, 32, 0), the run command, what to explain, and
+what `traversal.ts` is for. It names no hidden input.
+
+Same command and environment as the first entry of 2026-11-25: zero type
+errors, warnings or hints; formatting and lint passed; 442 tests in 65 files,
+none skipped, including the native drift check; 39 pages; 142 browser tests.
+No figure changed, so no screenshots were taken.
+
+## Cache organization: the lab README states its contract — 2026-11-26
+
+Fixes finding F11 of the 2026-11-17 architecture audit for this lab with the
+enhance-lesson skill (standard P6). The README was generic. It now states the
+contract (one hit or miss per read through a cold cache of 16-byte lines with
+`sets` sets of `ways` lines and exact LRU), how a block's set is chosen and a
+victim picked, one worked case that no hidden case uses (0, 16, 0 in one set of
+two ways), the run command, what to explain, and what `lscpu-caches.txt` and
+`lscpu.test.ts` are for. With this entry F11 is done; the three lab folders
+whose names differ from their lessons' slugs stay as documented exceptions
+(owner decision S4).
+
+Same command and environment as the first entry of 2026-11-25: zero type
+errors, warnings or hints; formatting and lint passed; 442 tests in 65 files,
+none skipped, including the native drift check; 39 pages; 142 browser tests.
+No figure changed, so no screenshots were taken.
+
+## DRAM, SSDs and disks: the sweep's cache labels in a key at 390 px — 2026-11-26
+
+Fixes finding F12 of the 2026-11-17 architecture audit with the enhance-lesson
+skill (standard V3). At narrow widths `WorkingSetSweep` turned its cache-size
+labels vertical, and "L3 24 MiB" overlapped the measured points. Below 560 px
+the labels beside the dashed lines are now hidden and a key under the plot
+names the lines, left to right, as the roofline chart does: "L1d 48 KiB, L2 3
+MiB, L3 24 MiB", computed from the recorded `lscpu --caches` text with the same
+`parseCaches` and `formatBytes` as the labels, each entry kept on one line. At
+wider widths the figure is unchanged and the key is hidden.
+
+Same command and environment as the first entry of 2026-11-25: zero type
+errors, warnings or hints; formatting and lint passed; 442 tests in 65 files,
+none skipped, including the native drift check; 39 pages; 142 browser tests.
+
+Visual review: `pnpm shots` with a selector for the sweep at 1280 and 390 px in
+light and dark themes, plus the page without JavaScript; report.json shows no
+overflow or console errors. The first 390 px capture showed "24" and "MiB."
+breaking across lines in the key; non-breaking spaces fixed that, and the
+second capture shows no label touching a point. The 1280 px captures match the
+previous figure.
+
+## Plan three pages split from the oversized architecture lessons — 2026-11-26
+
+Planning change for finding F2 of the 2026-11-17 architecture audit, following
+add-subject-or-path.md and owner decision S1 (split pages above 45 minutes).
+Three planned pages join their chapters in
+`src/content/paths/engineering-fundamentals.yaml`, each with a YAML comment
+naming its intended position and the material it takes over, using the audit's
+candidate split points:
+
+- "Average access time and address translation", after
+  memory-hierarchy-and-caches (55 minutes), which keeps the layers, lines,
+  direct-mapped placement and locality.
+- "Call frames and the stack pointer", before stack-and-heap (50 minutes),
+  which keeps allocation lifetimes, failure modes, allocator costs and garbage
+  collection.
+- "Polling, interrupts and DMA", between hardware-software-interaction and
+  io-mechanisms (55 minutes), which keeps the request lifecycle.
+
+No lesson changed; existing lessons keep their URLs, and the chapter count is
+unchanged, so `tests/e2e/catalog.spec.ts` needs no update. The titles appear in
+no other path or proposal. `pnpm subject:report computer-architecture-execution`
+lists the three as planned in the right chapters and raises no duplicate-title
+flag. The owner asked for this split in the task that produced this branch; the
+pages are drafted in the following changes, one per commit.
+
+Same command and environment as the first entry of 2026-11-25: zero type
+errors, warnings or hints; formatting and lint passed; 442 tests in 65 files,
+none skipped, including the native drift check; 39 pages; 142 browser tests.
+
+## Access time and translation: a page split from the memory hierarchy — 2026-11-26
+
+Drafts the planned page "Average access time and address translation" with
+the draft-lesson skill (audit finding F2, owner decision S1), as
+`access-time-and-translation`, placed after `memory-hierarchy-and-caches` in
+the memory chapter, and moves that material out of the 55-minute memory
+lesson. The new page teaches the average access time with an additional miss
+penalty (and the total-penalty pitfall), nested levels with local and global
+miss rates, translation through a TLB with page walks and reach, and the
+difference between TLB misses, cache misses and page faults. It has a hook
+with a delayed-flight analogy and its limit, two figures, a predict prompt with
+a "Check after predicting" reveal, a verified model output, two practice cards,
+a concept check, a six-point recap, four interview questions (two moved from
+the memory lesson) and two sources.
+
+Lab `labs/computer-architecture-execution/access-time-and-translation/`:
+`accessTime.ts` models the nested average, its per-level parts, translation in
+front of a physically indexed access, a cold fully associative LRU TLB and its
+reach; `accessTime.test.ts` checks the additional and total penalties, the
+nesting, that the parts always sum to the nested formula, the extremes, LRU
+order, reach and every refusal, and the displayed output exactly. The contract
+has seven hidden cases (one level, three levels, no levels, a level that always
+hits, a level that always misses, and two refusals expecting a `RangeError`).
+Cross-check: a separate Python implementation in exact fractions, summing each
+level's time weighted by its reach rather than nesting, gives every contract
+value (5, 7.2, 80, 1 and 5 ns), the example's 6, 3.4 and 4.3 ns and the practice
+answer of 3.5 ns, and an `OrderedDict` LRU TLB reproduces both traces. Case 2 was
+changed from a first draft whose answer, 4.3 ns, matched an unrelated line of the
+example output. `pnpm vitest run` on the lab passes 16 tests, and `pnpm lab
+computer-architecture-execution/access-time-and-translation` fails all 7 cases.
+
+Figures: `AccessTimeParts` draws each level's share of the 3.4 ns average and
+`TlbPasses` the two TLB loops; both compute every value with the lab's model,
+and both captions say the parameters are illustrative. `TlbPasses` sits inside
+the "Check after predicting" disclosure, because it shows the answer.
+
+Material moved out of `memory-hierarchy-and-caches`: the sections on average
+access time and on translation, the AMAT and TLB interview questions, the
+OSTEP TLB source, two objectives and two recap points. A paragraph at the end of
+its locality section now links the new page. Its model loses
+`averageAccessTime`, now in the new lab, and its verified output now lists each
+access of the lesson's trace with its block and slot, asserted exactly. Removing
+the sections took away the lesson's only predict prompt (the report raised
+L5), so the traversal figure now follows a prediction (lines touched by the
+first eight reads in each order, which `traversal.test.ts` asserts: two and
+four) and sits in a "Check after predicting" disclosure with the sentence that
+answered it. The DRAM lesson's mention of TLB misses links the new page.
+
+Minutes: both pages are now 30. The memory lesson's 55-minute estimate was high
+for its length: before the split it ran about 1,750 words of body with one
+practice card, while the subject's other pages of 1,550–1,700 words with two
+practice tasks are estimated at 30 minutes. After the split it has about 1,600
+words and the new page about 1,700, so both are estimated at 30 by that
+calibration. This is a judgment, listed for owner review.
+
+Sources: the environment's network policy blocked the source hosts at first;
+`diveintosystems.org` and `computationstructures.org` were added to the
+environment's allowed hosts (the change was saved), and the pages were then
+downloaded and read: MIT Computation Structures L14, The Memory Hierarchy
+(average memory access time as hit time plus miss ratio times the additional
+miss penalty, applied recursively across levels), and OSTEP chapter 19 (TLB as
+a cache of translations, hardware-walked page tables on x86, the cost of the
+extra memory reference, coverage, LRU with one page more than entries,
+physically indexed caches translating first, larger pages for large randomly
+accessed data). No problem fits this page, so none is linked.
+
+`pnpm subject:report` raises no flag for either page; the memory lesson now
+counts 30 minutes, 3 objectives, 3 interview questions and one predict prompt.
+
+Same command and environment as the first entry of 2026-11-25: zero type
+errors, warnings or hints; formatting and lint passed; 457 tests in 67 files,
+none skipped, including the native drift check; 40 pages; 146 browser tests,
+including the per-lesson checks for the new page.
+
+Visual review: `pnpm shots` on the new page at 1280 and 390 px in both themes
+and the page without JavaScript (no overflow or console errors), plus a
+scratch Playwright script that opened the disclosures to capture `TlbPasses`
+in the same four combinations. Review changed `TlbPasses` twice: the two passes
+were first one run of cells told apart only by dashed and solid borders, and
+are now labelled rows; at 390 px the cells wrapped "page" above the number, so
+narrow screens now show the number alone. "16 KiB" no longer breaks in the
+caption.
+
+For owner review: the 30-minute estimates; the delayed-flight analogy; the
+illustrative parameters (1 ns, 10%, 4 ns, 25%, 80 ns; a 0.5 ns TLB lookup, 1%
+TLB misses and a 40 ns walk), which are chosen for arithmetic and are not
+measurements.
+
+## Call frames: a page split from stack and heap — 2026-11-28
+
+Drafts the planned page "Call frames and the stack pointer" with the
+draft-lesson skill (audit finding F2, owner decision S1), as `call-frames`,
+placed before `stack-and-heap`, and moves that material out of the 50-minute
+stack lesson. The page teaches what a frame holds, how `call`, `ret`, `push`,
+`pop`, `subq`/`addq`, `movq %rsp, %rbp` and `leave` move rsp, the System V
+rules (callee-saved registers, rsp 16-byte aligned at every call, the red zone)
+and stack overflow from depth × frame size. It has a hook (a backtrace) with a
+bookmarks analogy and its limit, two figures, a predict prompt with a reveal, a
+verified output, two practice cards, a concept check, a recap, four interview
+questions (two moved from the stack lesson) and two sources.
+
+Lab `labs/computer-architecture-execution/call-frames/`: `stackPointer.ts`
+tracks one function's depth below its entry rsp and refuses a misaligned call,
+rsp above its entry value, a `ret` with bytes still pushed, a `leave` without a
+frame, events after `ret` and malformed events; `stackSteps` reads the stack
+instructions of a GCC listing; `maxDepth` counts equal frames that fit.
+`frames.ts` and its test (the real -O0 frames) moved here from the stack lab
+with `RealFrames`. The contract has eight hidden cases. Cross-checks: the
+model's depth after every stack instruction of GCC's -O0 and -O2 `scale_sum`
+equals the reading-assembly interpreter's rsp (and `rspAtCall` at the call), an
+independent implementation of x86-64 stack arithmetic; and a separate Python
+tracker, which tests alignment as rsp's residue modulo 16 rather than depth − 8,
+gives every contract value and the practice answers. `pnpm vitest run` on the
+lab passes 16 tests, and `pnpm lab computer-architecture-execution/call-frames`
+fails all 8 cases.
+
+Figures: `RealFrames` (moved, unchanged) and `StackDepth`, new, which shows the
+depth after each stack instruction of both `scale_sum` listings from the model,
+inside the "Check after predicting" disclosure because it answers the
+prediction.
+
+Material moved out of `stack-and-heap`: the frames section and figure, the
+stack-overflow and recursion paragraphs (a one-sentence reminder links the new
+page), the stack-limit practice card, two interview questions, the frames
+objective, two recap points, and the Dive into Systems functions and psABI
+sources. Its prerequisite is now `call-frames` instead of `reading-assembly`,
+its hook links the new page, and its second card is now "Find the leak", a
+handle dropped on return, backed by a new test in `trace.test.ts`. The registers
+lesson's link for "the frames they build" now points at the new page, and the
+stack lab's README no longer lists `frames.ts`.
+
+First-run failure: the full gate failed four browser tests, the per-lesson
+checks for `stack-and-heap` on desktop and mobile, because moving `RealFrames`
+left the lesson without a visible figure (V1). The call-stack stepper is now
+wrapped in a `DiagramFrame`, as the execution lesson's datapath stepper is; its
+initial state renders without JavaScript.
+
+Minutes: `call-frames` 30 (about 1,630 words, two practice cards) and
+`stack-and-heap` 35 (about 1,700 words, two cards, a stepper and an extra
+alias exercise), by the calibration recorded for the access-time page. `pnpm
+subject:report` raises no flag for `call-frames` and only C4 (35 minutes, one
+mechanism) for `stack-and-heap`.
+
+Sources opened for this page: Dive into Systems section 7.5 (rsp and rbp,
+activation records, `call`/`ret`/`leave` equivalences, the stack growing toward
+lower addresses), and the System V AMD64 psABI 1.0 PDF of 12 March 2025,
+fetched from the repository's build artifact (sections 3.2.1 and 3.2.2:
+callee-saved rbx, rbp and r12–r15, 16-byte alignment immediately before a call
+with (%rsp + 8) a multiple of 16 at entry, and the 128-byte red zone leaf
+functions may use).
+
+`pnpm verify` with the same environment, after the fix: zero type errors,
+warnings or hints; formatting and lint passed; 472 tests in 69 files, none
+skipped, including the native drift check; 41 pages; 150 browser tests.
+
+Visual review: `pnpm shots` on `call-frames` (RealFrames) and on
+`stack-and-heap` (the framed stepper), and the scratch script for `StackDepth`
+inside its disclosure, at 1280 and 390 px in both themes; no overflow or console
+errors. Review rebuilt `StackDepth` once: its first version showed reconstructed
+instruction names without operands, squeezed its bars into a narrow middle
+column beside a second panel, and wrapped the alignment note; it now shows the
+listing's own instruction text, stacks the panels, and puts the note on its own
+line.
+
+For owner review: the bookmarks analogy, the 30- and 35-minute estimates, and
+the replacement of "Find the stack limit" with "Find the leak" in the stack
+lesson.
+
+## Polling, interrupts and DMA: a page split from I/O mechanisms — 2026-11-28
+
+Drafts the planned page "Polling, interrupts and DMA" with the draft-lesson
+skill (audit finding F2, owner decision S1), as `polling-interrupts-and-dma`,
+between `hardware-software-interaction` and `io-mechanisms`, and moves that
+material out of the 55-minute I/O lesson. The page separates who moves the
+bytes (programmed I/O, DMA) from how software notices (polling, interrupts),
+counts the checks, handler entries and delays of polling, per-completion
+interrupts and coalescing, and covers NAPI and busy polling. It has a hook with
+a kettle analogy and its limit, three figures, a predict prompt with a reveal,
+a verified output, two practice cards, a concept check, a recap, four interview
+questions (two moved from the I/O lesson) and two sources.
+
+Lab `labs/computer-architecture-execution/polling-interrupts-and-dma/`:
+`notification.ts` takes over `pollingDetection` and `interruptDetection` (with
+their tests) from the I/O lab and adds `pollCompletions`, `interruptEach`,
+`coalescedInterrupts` and `transferTimeline`; `notification.test.ts` checks
+every one, the refusals and the displayed output exactly. The contract has
+seven hidden cases. Cross-check: a separate Python simulation that steps poll by
+poll (the model rounds each ready time up to the next poll instead) gives every
+contract value and the practice answer (three checks, one empty, delays 1, 0,
+2, 1, 0 for completions at 5–9 polled every 3); the coalescing delays were
+traced by hand. `pnpm vitest run` on the lab passes, and `pnpm lab
+computer-architecture-execution/polling-interrupts-and-dma` fails all 7 cases.
+
+Figures: `TransferTimeline` (new; CPU and DMA engine per time unit for eight
+words), `PollingTimeline` (moved; now imports the new lab), and
+`CompletionBurst` (new; the burst under three policies, inside the "Check after
+predicting" disclosure because it answers the prediction). All compute from
+the model and say their units are illustrative.
+
+Material moved out of `io-mechanisms`: the movement and notification section
+with its table, the latency, throughput and CPU-cost section with the polling
+figure, two interview questions, two objectives, the paper card "Choose a
+notification policy" and a recap point. Its prerequisite is now the new page,
+which a sentence in its first section links. It gained an objective on unsafe
+reuse after a timeout, a recap point on the same, and an interview question on
+ordering descriptor writes, from the kernel DMA guide's coherent-memory note
+(the CPU may reorder stores even to coherent memory; a `wmb()` goes between
+filling a descriptor and marking it valid). Its practice card named three
+hidden cases (completions of 0, 8 and 9 bytes, and reclaiming after submit); it
+now states the contract and asks for a 16-byte buffer filled exactly and a
+completion after a failure, which no hidden case uses, backed by a new model
+test. Its stepper is now wrapped in a `DiagramFrame`, since the polling figure
+was its only visible figure. Minutes: 30 for each page by the calibration
+recorded earlier (about 1,560 and 1,400 words).
+
+Sources opened for this page: OSTEP chapter 36 (polling wastes CPU time,
+interrupts overlap computation and I/O, a fast device may be better polled, the
+two-phase hybrid, livelock, coalescing's latency cost, PIO copying word by
+word, and DMA programmed with where, how much and which device, interrupting
+when done), and the kernel's NAPI page (interrupt then poll with interrupts
+masked, a per-poll budget, unmasking when the work is done, device IRQ
+coalescing, busy polling trading CPU cycles for latency). The kernel DMA guide
+was reopened for the new I/O interview question.
+
+`pnpm subject:report` raises no flag for either page. The linked problem
+Design Circular Queue stays on `io-mechanisms`, whose submission and completion
+queues it models.
+
+Same command and environment as the first entry of 2026-11-25: zero type
+errors, warnings or hints; formatting and lint passed; 485 tests in 71 files,
+none skipped, including the native drift check; 42 pages; 154 browser tests.
+
+Visual review: `pnpm shots` on the new page (three figures) and on
+`io-mechanisms` (the framed stepper), and the scratch script for
+`CompletionBurst` inside its disclosure, at 1280 and 390 px in both themes; no
+overflow or console errors. Review changed `TransferTimeline`: its rows first
+had different column counts, so a PIO unit was wider than a DMA unit; every
+lane now shares one time scale.
+
+For owner review: the kettle analogy, the 30-minute estimates, the illustrative
+units, and the new interview question on descriptor ordering.
+
+## Hardware-software interaction: the next lesson is the polling page — 2026-11-28
+
+Standard W9 and L13, found while preparing the final audit: "The next lesson
+follows I/O submission and completion" still linked `io-mechanisms`, but since
+the split the next lesson is `polling-interrupts-and-dma`. The sentence now
+links the polling page for moving bytes and noticing completion, then the I/O
+mechanisms lesson for one request from submission to completion.
+
+Same command and environment as the first entry of 2026-11-25: zero type
+errors, warnings or hints; formatting and lint passed; 485 tests in 71 files,
+none skipped, including the native drift check; 42 pages, every internal link
+validated; 154 browser tests. No figure changed.
+
+## Computer Architecture & Execution: subject audit — 2026-11-28
+
+The audit-subject skill on the whole subject at `99faf4e`, written to
+`docs/reviews/computer-architecture-execution-audit-2026-11-28.md`: P0 0, P1 0,
+P2 2, P3 2. The P2s are seven contracts without an invalid-input case (A1) and
+thirteen first cards that predict a hidden case (A2). The 2026-11-17 audit
+gains a dated correction for both, which it missed (E10).
+
+`pnpm subject:report computer-architecture-execution` (Markdown and JSON): 22
+lessons in 6 chapters, 735 minutes, 62 imported figures and widgets (60 from
+`labs/`), 23 verified outputs, 5–9 hidden cases per lab, 14 problems, and 18
+flags, each read at its line and judged in the audit.
+
+`pnpm shots` on all 22 lessons after a fresh build: 282 captures, no page
+overflow, no offending elements and no console errors in any report.
+
+Same command and environment as the first entry of 2026-11-25: zero type
+errors, warnings or hints; formatting and lint passed; 485 tests in 71 files,
+none skipped, including the native drift check; 42 pages; 154 browser tests.
+
+For owner review: the audit's judgments, and standard feedback S5 on whether a
+predicted hidden case can count as P5's "one worked case".
+
+## Cache organization: refusal cases and a fresh prediction — 2026-11-28
+
+Audit 2026-11-28 A1 and A2 (standard P2 and P5). The contract gains three
+refusal cases: a set count that is not a power of two, zero ways and a negative
+address, each expecting a `RangeError` the model already throws. Card 01 and the
+README state the refusals. Card 01 predicted hidden cases 3 and 4; it now
+predicts 0, 64, 128, 64, 0 in one set of two ways and 0, 16, 64, 0, 16 in two
+sets of two ways, which no case uses, and its reveal explains both. Case 1
+repeated the lesson's static trace; its last read is now 64, a hit, instead of 0. The new predictions and refusals were run through the reference model before
+writing the reveal: miss, miss, miss, hit, miss; miss, miss, miss, hit, hit;
+three `RangeError`s.
+
+`pnpm lab computer-architecture-execution/cache-organization` fails all 8
+cases; the reference passes them (24 tests in the lab folder). `pnpm
+subject:report` raises no new flag. No figure changed.
+
+Same command and environment as the first entry of 2026-11-25: zero type
+errors, warnings or hints; formatting and lint passed; 488 tests in 71 files,
+none skipped, including the native drift check; 42 pages; 154 browser tests.
+
+## Floating point: refusal cases and a fresh prediction — 2026-11-28
+
+Audit 2026-11-28 A1 and A2 (standard P2 and P5). The contract gains three
+refusal cases, 2³², −1 and 0.5, each expecting the `RangeError` the reference
+`fromBits` already throws. Card 01 and the README state the refusal. Card 01
+predicted hidden cases 2 and 5; it now predicts `0xbe200000` and `0x00000001`,
+which no case uses, and its reveal no longer names case 7's pattern. Python's
+`struct` decoded both independently: −0.15625 and 1.401298464324817e-45, which
+is 2⁻¹⁴⁹.
+
+`pnpm lab computer-architecture-execution/floating-point-representation` fails
+all 12 cases; the reference passes them (22 tests in the lab folder). `pnpm
+subject:report` raises no new flag. No figure changed.
+
+Same command and environment as the first entry of 2026-11-25: zero type
+errors, warnings or hints; formatting and lint passed; 491 tests in 71 files,
+none skipped, including the native drift check; 42 pages; 154 browser tests.
+
+## Multicore: refusal cases and a fresh prediction — 2026-11-28
+
+Audit 2026-11-28 A1 and A2 (standard P2 and P5). The reference adapter read any
+first letter other than `A` as core B and any operation other than `w` as a
+read, so it could not refuse bad input. A new `parseAccesses` in `models.ts`
+accepts only `A` or `B` followed by `r` or `w` and throws a `RangeError`
+otherwise; `models.test.ts` tests it, and `practice.test.ts` now uses it. The
+contract gains two refusal cases, a third core and an unknown operation, and
+card 01 and the README state the rule. Card 01 traced hidden case 7; it now
+traces `'Br Bw Ar Aw'`, which no case uses and which shows Exclusive becoming
+Modified without a message. The reveal follows the model's output, which the
+new test asserts: `IE`, `IM`, `SS`, `MI`.
+
+`pnpm lab computer-architecture-execution/multicore` fails all 9 cases; the
+reference passes them (18 tests in the lab folder). `pnpm subject:report`
+raises no new flag. No figure changed.
+
+Same command and environment as the first entry of 2026-11-25: zero type
+errors, warnings or hints; formatting and lint passed; 494 tests in 71 files,
+none skipped, including the native drift check; 42 pages; 154 browser tests.
+
+## Branch prediction: refusal cases and a fresh prediction — 2026-11-28
+
+Audit 2026-11-28 A1 and A2 (standard P2 and P5). `predict` accepted any value
+as an outcome; it now throws a `RangeError` for one that is not a boolean, and
+`predictor.test.ts` tests it for both predictors. The contract gains two refusal
+cases, and card 01, the README and the "tests check" paragraph state the rule.
+Card 01 traced hidden case 6; it now traces not taken, taken, taken, not taken,
+taken, taken, which no case uses. The reference model gives states 1, 0, 1, 2,
+1, 2 and four mispredictions, which the reveal follows and which I traced by
+hand first.
+
+`pnpm lab computer-architecture-execution/branch-prediction` fails all 8 cases;
+the reference passes them (14 tests in the lab folder). `pnpm subject:report`
+raises no new flag. No figure changed.
+
+Same command and environment as the first entry of 2026-11-25: zero type
+errors, warnings or hints; formatting and lint passed; 496 tests in 71 files,
+none skipped, including the native drift check; 42 pages; 154 browser tests.
+
+## Pipelining: refusal case and a fresh prediction — 2026-11-28
+
+Audit 2026-11-28 A1 and A2 (standard P2 and P5). `schedule` accepted any
+instruction kind; it now throws a `RangeError` for one it does not know, and
+`pipeline.test.ts` tests it. The contract gains a refusal case, and card 01 and
+the README state the rule. Card 01 predicted cases 1 and 2, whose program the
+lesson's load-use figure also shows with one more instruction. Those cases now
+use an ALU result, a load whose address depends on it, and an ALU use of the
+load. Card 01 predicts two dependent loads feeding a store, which no case uses.
+By hand and from the reference: 2 bubbles with forwarding, 4 without; the new
+cases give 1 and 4.
+
+`pnpm lab computer-architecture-execution/pipelining-and-hazards` fails all 9
+cases; the reference passes them (15 tests in the lab folder). `pnpm
+subject:report` raises no new flag. No figure changed.
+
+Same command and environment as the first entry of 2026-11-25: zero type
+errors, warnings or hints; formatting and lint passed; 497 tests in 71 files,
+none skipped, including the native drift check; 42 pages; 154 browser tests.
+
+## Reading assembly: refusal cases and a fresh prediction — 2026-11-28
+
+Audit 2026-11-28 A1 and A2 (standard P2 and P5). `jumpTaken` threw a plain
+`Error` from the parser for an unknown jump and accepted operands outside 32
+bits; it now throws a `RangeError` for an unknown jump or an operand that is
+not an integer from −2³¹ to 2³¹ − 1, and `x86.test.ts` tests both, including
+the extreme operands that remain valid. The contract gains two refusal cases,
+and card 01, the README and the "tests check" paragraph state the rule. Card 01
+predicted hidden cases 1 and 3; it now predicts `jle` with 2³¹ − 1 and −2³¹ and
+`jb` with −1 and 1, which no case uses. Both were worked by hand from the flags
+before running them through the interpreter: neither jumps.
+
+`pnpm lab computer-architecture-execution/reading-assembly` fails all 11 cases;
+the reference passes them (23 tests in the lab folder). `pnpm subject:report`
+raises no new flag. No figure changed.
+
+Same command and environment as the first entry of 2026-11-25: zero type
+errors, warnings or hints; formatting and lint passed; 499 tests in 71 files,
+none skipped, including the native drift check; 42 pages; 154 browser tests.
+
+## SIMD: refusal cases and a fresh prediction — 2026-11-28
+
+Audit 2026-11-28 A1 and A2 (standard P2 and P5). `sumByLanes` converted a
+string such as `'2'` to a number and turned a finite value too large for
+binary32 into infinity; it now throws a `RangeError` for both, while infinity
+and NaN, which are binary32 values, still propagate. `lanes.test.ts` tests all
+four. The contract gains two refusal cases, and card 01, the README and the
+"tests check" paragraph state the rule. Card 01 predicted hidden case 5; it now
+predicts 1, 2²⁴ and six ones, which no case uses: 2²⁴ + 6 in lanes and 2²⁴ in
+source order, worked by hand and matched by the reference and a `Math.fround`
+loop in source order.
+
+The audit's A1 said `sumByLanes` returns `null` for `NaN`. That was wrong: the
+probe printed `NaN` through `JSON.stringify`. The audit now states the real
+gaps and says it was corrected.
+
+`pnpm lab computer-architecture-execution/simd` fails all 8 cases; the
+reference passes them (12 tests in the lab folder). `pnpm subject:report`
+raises no new flag. No figure changed.
+
+Same command and environment as the first entry of 2026-11-25: zero type
+errors, warnings or hints; formatting and lint passed; 501 tests in 71 files,
+none skipped, including the native drift check; 42 pages; 154 browser tests.
+
+## Architecture and performance: a prediction no hidden case uses — 2026-11-28
+
+Audit 2026-11-28 A2 (standard P5). Card 01 predicted hidden case 2 (1,000
+instructions at CPI 1 against 500 at CPI 3); it now predicts 2,000 at CPI 1
+against 800 at CPI 3, which no case uses. Worked by hand (2,000 cycles against
+2,400) and from the reference `cpuSeconds`: 0.8333333333333334, 5/6. The reveal
+follows. The contract is unchanged.
+
+`pnpm lab computer-architecture-execution/architecture-and-performance` still
+fails all 9 cases. `pnpm subject:report` raises no new flag. No figure changed.
+
+Same command and environment as the first entry of 2026-11-25: zero type
+errors, warnings or hints; formatting and lint passed; 501 tests in 71 files,
+none skipped, including the native drift check; 42 pages; 154 browser tests.
+
+## Compilation and execution: a prediction no hidden case uses — 2026-11-28
+
+Audit 2026-11-28 A2 (standard P5). Card 01 predicted hidden case 1 (a call to
+0x2100 with its displacement at 0x2001); it now predicts a call to 0x3080 with
+its displacement at 0x3001, which no case uses. By hand, 0x3080 − 4 − 0x3001 =
+0x7b, and the reference `pc32` returns the bytes 7b 00 00 00. The reveal
+follows. The contract is unchanged.
+
+`pnpm lab computer-architecture-execution/compilation-and-execution` still
+fails all 5 cases. `pnpm subject:report` raises no new flag. No figure changed.
+
+Same command and environment as the first entry of 2026-11-25: zero type
+errors, warnings or hints; formatting and lint passed; 501 tests in 71 files,
+none skipped, including the native drift check; 42 pages; 154 browser tests.
+
+## CPU registers and instructions: a prediction no hidden case uses — 2026-11-28
+
+Audit 2026-11-28 A2 (standard P5). Card 01 predicted hidden cases 3 and 4
+(`0x2a0b` and `0x3000`); it now asks for `0x1c42` and `0xf000`, which no case
+uses. The reference `decode` returns opcode 1, register 12 and immediate 66 for
+the first and throws a `RangeError` for the second, as worked by hand. The
+reveal follows. The contract is unchanged.
+
+`pnpm lab computer-architecture-execution/cpu-registers-and-instructions` still
+fails all 6 cases. `pnpm subject:report` raises no new flag. No figure changed.
+
+Same command and environment as the first entry of 2026-11-25: zero type
+errors, warnings or hints; formatting and lint passed; 501 tests in 71 files,
+none skipped, including the native drift check; 42 pages; 154 browser tests.
+
+## Hardware-software interaction: hidden cases the lesson does not show — 2026-11-28
+
+Audit 2026-11-28 A2 (standard P5). Hidden cases 1–3 were the three events at
+index 12, which the body predicts and the verified output prints, and card 01
+predicted cases 4, 5 and 8. Cases 1–5 now use indexes 41 and 7 and the largest
+safe resume points (a system call one below `Number.MAX_SAFE_INTEGER`, an
+interrupt at it). Card 01 keeps index 0 and now asks about a fault at the
+largest safe integer, which no case uses; case 8, the refused system call
+there, stays hidden. Every new expected value was run through the reference
+`enterKernel` and `returnToUser` before writing it.
+
+`pnpm lab computer-architecture-execution/hardware-software-interaction` fails
+all 8 cases; the reference passes them (18 tests in the lab folder). `pnpm
+subject:report` raises no new flag. No figure changed.
+
+Same command and environment as the first entry of 2026-11-25: zero type
+errors, warnings or hints; formatting and lint passed; 501 tests in 71 files,
+none skipped, including the native drift check; 42 pages; 154 browser tests.
+
+## Measuring performance: a prediction no hidden case uses — 2026-11-28
+
+Audit 2026-11-28 A2 (standard P5). Card 01 predicted hidden case 6
+(`[10, 1, 1, 1, 1]`); it now asks for `[4, 9, 2, 7]`, which no case uses and
+which needs the even-count median. By hand and from the reference `summarize`:
+median 5.5, p90 9. The reveal follows. The contract is unchanged.
+
+`pnpm lab computer-architecture-execution/measuring-performance` still fails
+all 9 cases. `pnpm subject:report` raises no new flag. No figure changed.
+
+Same command and environment as the first entry of 2026-11-25: zero type
+errors, warnings or hints; formatting and lint passed; 501 tests in 71 files,
+none skipped, including the native drift check; 42 pages; 154 browser tests.
+
+## Stack and heap: hidden cases the card does not trace — 2026-11-28
+
+Audit 2026-11-28 A2 (standard P5). Card 01 asks learners to trace a caller that
+keeps a handle while the callee frees the object through its copy, which was
+hidden cases 1 and 2 (before and after the return). Case 1 now also returns and
+then allocates into a second local, so a new object is live while the old
+handle dangles; case 2 passes the handle through a middle frame, so three
+locals dangle. The reference `lifetimeReport` gave the expected values:
+`{ live: [2], dangling: ['main.p'] }` and
+`{ live: [], dangling: ['main.p', 'mid.m', 'release.q'] }`. The card is
+unchanged.
+
+`pnpm lab computer-architecture-execution/stack-and-heap` fails all 5 cases;
+the reference passes them (20 tests in the lab folder). `pnpm subject:report`
+raises no new flag. No figure changed.
+
+Same command and environment as the first entry of 2026-11-25: zero type
+errors, warnings or hints; formatting and lint passed; 501 tests in 71 files,
+none skipped, including the native drift check; 42 pages; 154 browser tests.
+
+## Text encoding: a prediction no hidden case uses — 2026-11-28
+
+Audit 2026-11-28 A2 (standard P5). Card 01 predicted hidden cases 2 and 4
+(U+00A3 and U+0939); it now asks for U+00E9 and U+20AC, which no case uses. By
+hand from RFC 3629's templates and from Python's encoder: `C3 A9` and
+`E2 82 AC`, which the reference `utf8Bytes` also returns. The reveal follows.
+The contract is unchanged.
+
+`pnpm lab computer-architecture-execution/text-encoding-and-memory-layout`
+still fails all 8 cases. `pnpm subject:report` raises no new flag. No figure
+changed.
+
+Same command and environment as the first entry of 2026-11-25: zero type
+errors, warnings or hints; formatting and lint passed; 501 tests in 71 files,
+none skipped, including the native drift check; 42 pages; 154 browser tests.
+
+## Implementation record: ADR 0009 and the architecture audit fixes — 2026-11-28
+
+`IMPLEMENTATION.md` ticks the ADR 0009 proof items (the six outline audits,
+the create-subject dry run and the architecture audit) and its owner review,
+merged in PR #12, and adds an entry for this branch's audit fixes. Owner review
+and promotion stay open. The 2026-11-28 audit gains a resolution note: both of
+its P2 findings were fixed afterwards on this branch.
+
+Same command and environment as the first entry of 2026-11-25: zero type
+errors, warnings or hints; formatting and lint passed; 501 tests in 71 files,
+none skipped, including the native drift check; 42 pages; 154 browser tests.
+
+## Operating Systems & Runtime Internals planning change — 2026-11-26
+
+Applies the proposal the owner approved on 2026-11-25, with create-subject
+Phase 4. The subject's single path section becomes ten chapter sections
+(`os-kernel-boundary` through `os-go-runtime`) whose planned lists are the 38
+approved page titles in drafting order; a YAML comment on each chapter keeps
+the proposal's lesson slugs. The subject overview loses its six-chapter
+sketch (C8) and now matches the planned pages (C7): Go joins Node.js and the
+JVM as a case study, containers, signals and diagnostics are named, and three
+claims no page teaches (JVM class loading, actors, heap dumps) are gone. The
+proposal is marked approved, with the owner's final decisions in a dated
+section; its original text is kept. No lesson exists yet, so no competency or
+experiment is recorded as done.
+
+Eight sources were registered for the pages the proposal marked ☐. Pages
+opened on 2026-11-26, each read for its title, publisher and the section a
+later lesson will cite: Brendan Gregg's USE Method and Flame Graphs, the
+Node.js event-loop and "Don't Block the Event Loop" guides, libuv's design
+overview, V8's "Trash talk", the contents of the JVM Specification SE 21, the
+HotSpot GC Tuning Guide (Release 21) index, the JDK 21 `jcmd` manual, JEPs 439
+and 444, Go's `runtime/proc.go` scheduler comment, the `runtime` package
+documentation, the GC guide and the memory model. Claim-level reading happens
+when each lesson cites them.
+
+This run is not on the owner's WSL2 machine. It is a Claude Code cloud
+container: a Firecracker microVM (KVM) with Linux 6.18.44-fc-v880, Ubuntu
+24.04.5 and 4 vCPUs of an "Intel(R) Xeon(R) Processor @ 2.10GHz", working as
+root. Its network proxy refused the documentation hosts until the owner
+approved adding nine to the environment's allowed hosts (`man7.org`,
+`pages.cs.wisc.edu`, `docs.kernel.org`, `www.brendangregg.com`,
+`docs.libuv.org`, `v8.dev`, `docs.oracle.com`, `openjdk.org`, `go.dev`).
+GCC 15.2.0-16ubuntu1 and binutils 2.46 were extracted from Ubuntu 26.04
+packages with the setup scripts the next change adds; `PATH` put their
+`objdump` and `nm` ahead of this host's binutils 2.42 for the unchanged
+architecture runner. Chromium's libraries are all present here, so
+`LD_LIBRARY_PATH` was not needed.
+
+```sh
+PLAYWRIGHT_PORT=4371 PATH=/tmp/anvaya-cc/bin:$PATH \
+  ANVAYA_CC=/tmp/anvaya-cc/compiler ANVAYA_CC_ARM64=/tmp/anvaya-cc-arm64/compiler \
+  pnpm verify
+```
+
+Zero type errors, warnings or hints; formatting and lint passed; 422 tests in
+65 files, none skipped (the architecture native drift test ran); 39 pages;
+144 browser tests, including the new chapter test on desktop and mobile. The
+native drift check, run on its own, reported all 28 artifacts unchanged.
+`pnpm subject:report operating-systems-runtime-internals`: 10 chapters, 38
+planned pages, no flags. The change adds no figure; the built path and
+subject pages were inspected for the ten chapter headings and their anchors,
+and the existing catalog test scans the path page in both themes.
+
+For the owner: the rewritten overview objectives, mechanisms, experiments
+and competencies are agent drafts, and the ten `os-…` section IDs become
+the chapters' anchors.
+
+## Shared native runner — 2026-11-26
+
+The platform change the owner decided on 2026-11-25, recorded in
+[ADR 0010](adr/0010-shared-native-runner.md). `scripts/native.ts` is one
+runner for every subject's native lab: it finds each tool from its variable,
+generates twelve kinds of artifact (the architecture's six plus `strace`
+traces, `javap` listings, Java and Go output, Go escape analysis and container
+output), runs C, Java and Go checks, validates measurements, and reports every
+tool as present or absent and every skipped item with its reason.
+`verify-native.mjs` keeps its path and command and is now only the
+architecture's registry; its `toolchain.json` moved to one entry per tool,
+with the same identities. `labs/operating-systems-runtime-internals/native/`
+holds the new subject's registry (empty until lesson 1), its toolchain record,
+test and README. The two GCC setup scripts moved to `scripts/`, beside new
+ones for strace, the JDK and Go, which share `scripts/ubuntu-packages.sh`.
+
+Same container as the previous entry (Ubuntu 24.04, not the owner's 26.04).
+All five setup scripts recreated their toolchains from empty folders:
+GCC 15.2.0-16ubuntu1 with binutils 2.46 and the ARM64 cross-compiler,
+strace 6.19 and Go 1.26.8 from Ubuntu 26.04 (`ANVAYA_UBUNTU_SUITE=resolute`),
+and OpenJDK 21.0.13.1 from this host's own 24.04 suite
+(`ANVAYA_UBUNTU_SUITE=noble`), because the 26.04 build needs glibc 2.42.
+The first GCC folder reproduced 27 of the 28 artifacts: Ubuntu's GCC runs
+`/usr/bin/x86_64-linux-gnu-as` and `-ld` by absolute path, so the host's
+binutils 2.42 linked `scale-linked.txt` with its alignment NOPs in another
+order. A specs file in the folder now points GCC at the extracted binutils
+2.46; `-v` shows the 2.46 `as` and `ld` running, and all 28 compare the same.
+
+The runner's tests (`tests/unit/native-runner.test.ts`) use stand-in tools,
+so they run in every gate: tool detection and skip reasons, a `ptrace`
+refusal, recording then comparing every artifact kind, a changed artifact, a
+version mismatch that skips only the artifacts needing that tool, an absent
+tool's recorded identity kept on `--record`, quick and recorded measurements
+with their provenance, trace normalization and the listing helpers. Three
+more run against the real JDK (`javap` shows `imul`; the program prints 42),
+Go (`moved to heap: x`) and strace (process IDs become P1) when their
+variables are set. The architecture registry run on its own: 28 artifacts
+same, 8 checks, 5 measurements validated. With a tool removed it reports, for
+example, `cc-arm64 is absent (ANVAYA_CC_ARM64 is not set)`; with this host's
+`objdump` (2.42) on `PATH` instead of `ANVAYA_BINUTILS`, all 28 are skipped
+with the differing identity. Docker's command line is installed here but no
+daemon runs, so the runner reports Docker absent with the daemon's error.
+
+```sh
+PLAYWRIGHT_PORT=4371 \
+  ANVAYA_CC=/tmp/anvaya-cc/compiler ANVAYA_BINUTILS=/tmp/anvaya-cc/bin \
+  ANVAYA_CC_ARM64=/tmp/anvaya-cc-arm64/compiler \
+  ANVAYA_STRACE=/tmp/anvaya-strace/strace \
+  ANVAYA_JAVA_HOME=/tmp/anvaya-jdk/root/usr/lib/jvm/java-21-openjdk-amd64 \
+  ANVAYA_GO=/tmp/anvaya-go/root/usr/lib/go-1.26/bin/go \
+  pnpm verify
+```
+
+Zero type errors, warnings or hints; formatting and lint passed; 442 tests
+passed and 1 skipped in 67 files (the skip is the Docker test, with
+`ANVAYA_DOCKER` unset because no daemon runs here); 39 pages; 144 browser
+tests. No content or figure changed, so no screenshots were taken.
+
+For the owner: the moved GCC scripts now also extract binutils 2.46, so the
+compiler wrapper no longer uses the system's `as` and `ld` on your machine
+either (the same version there). Set `ANVAYA_BINUTILS=/tmp/anvaya-cc/bin`
+with `ANVAYA_CC`, or the architecture listings are skipped if your system
+binutils is not 2.46. Docker recordings need your machine.
+
+## System calls lesson — 2026-11-26
+
+Drafts `operating-systems-runtime-internals/system-calls`, the first page of
+Chapter 1, with the draft-lesson skill; it moves from the chapter's planned
+list to its lessons. The page follows a C library call through the kernel's
+system-call table and back, shows the vDSO answering `clock_gettime` in the
+process, and counts serve's system calls the way `strace -c` does. It
+introduces `serve` (`labs/operating-systems-runtime-internals/native/serve.c`),
+the subject's running example. The architecture hardware–software lesson now
+links forward to it, and the catalog test's sidebar list includes the new
+chapter.
+
+Evidence, registered in `native/registry.ts` and run by the shared runner
+with GCC 15.2 and strace 6.19: `numbers.txt` (system-call numbers from
+`<sys/syscall.h>`), `serve-trace.txt` and `serve-missing-trace.txt` (serve's
+own calls from its first `openat`, with and without its request file) are
+drift-checked; `serve-strace.json` (`strace -f -C` of the whole run, with
+strace's summary), `cost.json` and `cost-traced.json` (`cost.c`, fifteen
+alternated rounds of `getpid` and `clock_gettime`, without and under strace)
+are recordings. Each stores its date, tools, kernel, CPU and command; all were
+made on 2026-11-26 in this Claude Code cloud container (Linux 6.18.44-fc-v880,
+"Intel(R) Xeon(R) Processor @ 2.10GHz", KVM, 4 vCPUs, unpinned, as root),
+not on the owner's WSL2 machine. The run counted 35 calls, 29 of them before
+serve's own code and 1 error (`access` of `/etc/ld.so.preload`); `exit_group`
+is in the trace but not in strace's summary; no `clock_gettime` appears.
+Medians: `getpid` 90.4 ns and `clock_gettime` 29.1 ns; under strace 52.6 µs
+and 29.6 ns. The tests assert only what the lesson says: `getpid` slower in
+every round, a median ratio between 2.5 and 3.5 ("about three times"), every
+traced `getpid` round over 100 times the slowest untraced one ("hundreds of
+times"), and traced `clock_gettime` within 0.8–1.25 of untraced.
+
+Model and tests: `trace.ts` parses the strace line forms the lesson uses
+(returned, failed, unreturned, unfinished and resumed calls, signal and exit
+lines) and refuses others with the line number, counts as `strace -c` does,
+reads strace's summary table, and gives the call paths the figure draws.
+Twelve model tests and nine hidden contract cases pass; `pnpm lab
+operating-systems-runtime-internals/system-calls` fails all nine against the
+starter. Independent checks: the model's count of serve's recorded run equals
+strace's own summary row by row (calls and errors), and a separate Python
+implementation written from the contract's wording agreed with all nine
+hidden cases.
+
+Sources opened on 2026-11-26 before citing: syscall(2), intro(2), vdso(7),
+getpid(2), open(2), read(2), exit_group(2), stdin(3), ld.so(8), strace(1)
+and ptrace(2) on man7.org (man-pages 6.19); the kernel documentation's
+"Adding a New System Call" and "Kernel Entries"; OSTEP chapter 6. The
+proposal found no fitting problem, and none is linked.
+
+Same command as the previous entry, with `ANVAYA_STRACE`, `ANVAYA_JAVA_HOME`
+and `ANVAYA_GO` set: zero type errors, warnings or hints; formatting and lint
+passed; 464 tests passed and 1 skipped in 69 files (the Docker test); 41
+pages; 148 browser tests, including the per-lesson checks with and without
+JavaScript for this page. `pnpm subject:report
+operating-systems-runtime-internals/system-calls`: no flags.
+
+First-run failures and fixes: `perror` added `dup`, `fcntl` and `close`
+calls whose behaviour belongs to the host's C library, so serve reports errors
+with one `write`. serve first printed its process ID, which made the `write`
+length depend on the ID's digits; it now uses `getpid` only to check for
+PID 1. After a session restart, four-digit process IDs exposed that strace
+pads the ID column to five characters, which the runner's normalization kept
+(`P1  openat`); the runner now writes the label and one space, with a unit
+test. The model first rejected the runner's `P1` labels, and said rax where
+syscall(2) names eax for the number. The runner gained an expected exit
+status for traced programs (serve's failure path exits 1) and names a
+measured program in its recorded command. The study sidebar test expected one
+subject label.
+
+Visual review: `pnpm shots` captured the visible call-path figure at 1280 and
+390 px in both themes and the page at 390 px without JavaScript; a scratch
+script captured all three figures with every disclosure open. Review changed:
+each call-path step on its own row with elbows where the call crosses into and
+out of the kernel; the trace chart's names lost the prose inline-code boxes
+and its bars stack under their labels on phones; the cost chart shows every
+other axis label on phones; long trace lines in a disclosure widened the
+chart's grid and overflowed the page until the grid's column was constrained.
+
+For the owner: the bank-counter analogy comes from the approved proposal and
+is close in spirit to the architecture lesson's service desk, though it is
+used for the vDSO's limit rather than privilege. All timings are from a
+virtual machine; the lesson gives ratios and says so. The statement that
+strace -c leaves out `exit_group` is what the recording shows; the lesson
+does not claim why.
+
+## Processes lesson — 2026-11-26
+
+Drafts `operating-systems-runtime-internals/processes`, Chapter 1's second
+page, with the draft-lesson skill. The learner predicts the processes a
+program builds with `fork`, `exec` and `wait`, steps through a launcher that
+starts `serve`, and sees why every exited child is a zombie until its parent,
+or whoever adopts it, waits. Figures: a lifecycle diagram drawn from the
+model's `LIFECYCLE` table, the `ForkStepper` island over the model's events
+(with a prediction of which process init adopts), and its events as a table
+in a "Check after stepping" disclosure.
+
+Evidence: `launcher.c` runs the model's `LAUNCHER` program on Linux, with
+`serve` built beside it. It catches P3 as a zombie (`WNOWAIT`, then state `Z`
+in `/proc/<pid>/stat`), shows `/proc/<pid>` gone after the reap, and makes
+itself a child subreaper so the orphaned P5 comes to it. It prints P1 to P5,
+not process IDs; the shared runner drift-checks `launcher-output.txt`, which
+was the same on three consecutive runs. The runner's `output` kind gained
+`programs`, other C programs built into the working folder, with a unit test.
+
+Model and tests: `process.ts` simulates fork, exec (successful or missing),
+wait (oldest unreaped child), exit and pause, names children in reading order
+so the result does not depend on the scheduler, and refuses statuses outside
+0–255 and unknown actions. Nine model tests (including the practice card's
+answer) and ten hidden contract cases pass; `pnpm lab
+operating-systems-runtime-internals/processes` fails all ten against the
+starter. Independent checks: the model's statuses and ends agree with the
+recorded launcher, and a separate Python implementation that runs the newest
+process first passed all ten hidden cases through the contracts themselves.
+Two component tests cover the stepper (a zombie before its reap, the scored
+adoption prediction, reset), and a new `tests/e2e/operating-systems.spec.ts`
+steps it by keyboard.
+
+Sources opened on 2026-11-26 before citing: OSTEP chapter 5 (the process
+API); fork(2) (including its copy-on-write note), execve(2), \_exit(2),
+wait(2), PR_SET_CHILD_SUBREAPER(2const), proc_pid_stat(5) and
+pid_namespaces(7) on man7.org. No fitting problem exists in the registered
+bank; none is linked.
+
+Same command as the previous entry: zero type errors, warnings or hints;
+formatting and lint passed; 486 tests passed and 1 skipped in 72 files (the
+Docker test); 42 pages; 154 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/processes`: no flags.
+
+First-run failures and fixes: the first gate run failed four search tests on
+both projects. Pagefind also matches an indexed word that begins the query,
+and the lesson's zombie state, a lone "Z", made the tests' empty query
+`zzqqxv` match it; probing every first letter showed that a query starting
+with "a" never matches, so both tests now search for `aqqjjxv`, with a comment
+saying why. Earlier, the model left an adopted child that exited later as a
+zombie and P1 unreaped; both are reaped now, as in Linux.
+
+Visual review: `pnpm shots` captured the lifecycle figure and the stepper at
+1280 and 390 px in both themes and the page without JavaScript; a scratch
+script captured the stepper after the first zombie and after the adoption,
+and the event table, in both widths and themes. No overflow; the review found
+nothing to change.
+
+For the owner: the model sends orphans to init, while the recording uses a
+subreaper; the lesson says so. "Exits with 127 after a failed exec" is
+`launcher.c`'s own choice, not a rule the lesson states. Whether a container
+runtime starts a small init as PID 1 is left to the containers chapter.
+
+## Threads lesson — 2026-11-26
+
+Drafts `operating-systems-runtime-internals/threads`, Chapter 1's third page,
+with the draft-lesson skill. The learner says what two threads of one process
+share and what each keeps, contrasts it with what a forked child copies, and
+reads a process's threads from `/proc`. Figures: two address-space panels
+(threads against parent and child) and the full sharing table, both drawn
+from the model's `RESOURCES`; the table sits in the first practice card's
+"Check after attempting" disclosure so it does not give the answers away.
+
+Evidence: `share.c` starts a second thread T and, while T still runs, forks
+a child. Each reads `/proc/thread-self/status` and uses a global and a file
+descriptor. It prints comparisons and counts, never IDs, so
+`share-output.txt` is the same on every run; the shared runner builds it with
+`-pthread` and drift-checks it. It shows T with the main thread's process ID
+and its own thread ID, the main thread reading T's 42, descriptor 7 shared by
+the threads and copied into the child, the child's 7 and descriptor 8
+staying in the child, and the child having one thread.
+
+Model and tests: `sharing.ts` classifies twelve resources as shared, copied
+or separate for a new thread and for a forked child, each with the manual
+page that says so, and throws a `RangeError` for anything else. Six model
+tests pass, including one that checks the model against `share-output.txt`
+and the practice card's answer; nine hidden contract cases pass; `pnpm lab
+operating-systems-runtime-internals/threads` fails all nine against the
+starter. Independent checks: the recorded program for memory, descriptors,
+process and thread IDs; pthreads(7), pthread_create(3), fork(2) and signal(7)
+for the rest.
+
+Sources opened on 2026-11-26 before citing: pthreads(7), clone(2),
+pthread_create(3), fork(2), signal(7), gettid(2), proc_pid_status(5) and
+proc_pid_task(5) on man7.org. No fitting problem exists in the registered
+bank; none is linked.
+
+Same command as the previous entry: zero type errors, warnings or hints;
+formatting and lint passed; 501 tests passed and 1 skipped in 74 files (the
+Docker test); 43 pages; 158 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/threads`: no flags.
+
+Visual review: `pnpm shots` captured both figures at 1280 and 390 px in both
+themes and the page without JavaScript; a scratch script captured the table
+inside its disclosure. No page overflow; on phones the table scrolls inside
+its labelled, focusable region.
+
+For the owner: the office analogy; the twelve resources chosen; "CPU time
+used" classed as shared for threads (the process's total) and separate for a
+child; NPTL's per-thread nice value, which the lesson mentions and the
+scheduling lesson uses.
+
+## Scheduling lesson — 2026-11-28
+
+Drafts `operating-systems-runtime-internals/scheduling`, Chapter 1's fourth
+page, with the draft-lesson skill. The learner computes the order and CPU
+shares a weighted fair scheduler gives busy and sleeping tasks, sees nice
+values become weights, and compares the model with what Linux did on one
+pinned CPU. Figures: the `SchedStepper` island over the model's decisions
+for the running example (a prediction before each decision), the same
+decisions as a table in a "Check after stepping" disclosure, a
+millisecond-by-millisecond timeline computed by the model, and the
+recording's shares and wake-up delays.
+
+Evidence: `fair.c` pins its children to one CPU (`sched_setaffinity`, no
+privilege), runs busy pairs at nice 0/0 and 0/5 for 2 s each and reads
+their CPU time with `wait4`, then times 100 wake-ups of a process that sleeps
+until every 10 ms mark (timer slack 1 ns), alone and beside a busy process.
+Five rounds, orders swapped each round, recorded through the shared runner as
+`fair.json` on 2026-11-28 in the cloud container (Linux 6.18.44, KVM, 4
+vCPUs), not on the owner's WSL2 machine. The second busy process received
+24.67–24.76% at nice 5 (model 24.65%) and 49.94–50.07% at nice 0. Alone, the
+median wake-up was 114 µs late and none reached 1 ms; beside the busy
+process the median was 36 µs, and 128 of 500 waited 2–5 ms (one 9 ms). An
+earlier exploratory run during a gate showed the same pattern with more
+noise and was discarded.
+
+Model and tests: `fair.ts` runs tasks millisecond by millisecond: weights
+from the kernel table in OSTEP chapter 9, vruntime in whole nanoseconds,
+decisions at slice ends, sleeps and idle wake-ups, lowest vruntime first with
+ties to the task that ran longest ago, and a waking task placed at the
+larger of its own vruntime and the lowest runnable one. Eight model tests
+pass, including a decision sequence for nice 0 against nice 5 computed by
+hand in the test (the independent check), convergence to the weights' shares
+over 3 s, and agreement with the recording's shares and the shape of its
+wake-ups; eleven hidden contract cases pass; `pnpm lab
+operating-systems-runtime-internals/scheduling` fails all eleven against the
+starter. Two component tests cover the stepper and a keyboard test in
+`tests/e2e/operating-systems.spec.ts` steps it.
+
+Sources opened on 2026-11-26 and 2026-11-28 before citing: OSTEP chapters 7
+and 9; sched(7), getpriority(2), sched_setaffinity(2) and
+PR_SET_TIMERSLACK(2const) on man7.org; the kernel's EEVDF and CFS pages on
+docs.kernel.org. No fitting problem exists in the registered bank; none is
+linked.
+
+Same command as the previous entry: zero type errors, warnings or hints;
+formatting and lint passed; 522 tests passed and 1 skipped in 77 files (the
+Docker test); 44 pages; 164 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/scheduling`: no flags.
+
+First-run failures and fixes: `astro check` failed on `FairRecording.astro`
+because a comment with an odd number of apostrophes and a non-null assertion
+before a division (`x! / y`) made the compiler misread the frontmatter; the
+comment was reworded and the divisions rewritten. The lesson first listed a
+skill (`performance`) that is not in the catalog; the build named it.
+
+Visual review: `pnpm shots` captured the stepper, the timeline and the
+recording at 1280 and 390 px in both themes and the page without
+JavaScript; a scratch script captured the stepper after three decisions at
+both widths. No overflow; the intro text of the stepper was rewritten after
+review.
+
+For the owner: the kitchen analogy; the model's wake rule follows OSTEP's
+CFS description, not EEVDF, and the lesson says so; "an idle CPU probably
+first had to leave a power-saving state" is a hypothesis, marked as such;
+the 2–5 ms waits are described, not explained, because explaining which
+wake-ups wait needs the kernel source; the recording comes from a VM.
+
+## Context switches lesson — 2026-11-28
+
+Drafts `operating-systems-runtime-internals/context-switches`, the last page
+of Chapter 1, with the draft-lesson skill. The learner says what a switch
+saves and restores and what it costs indirectly, tells voluntary from
+involuntary switches in `/proc`, and estimates one switch's cost from a
+recorded ping-pong. Figures: one round trip of the ping-pong from the
+model's `ROUND_TRIP` steps, and the recorded per-switch estimates for two
+processes and two threads with the model's median and p90, inside the
+prediction's "Check after predicting" disclosure.
+
+Evidence: `switch.c` follows OSTEP chapter 6's lmbench method. Pinned to one
+CPU, it times 15 batches of 100,000 round trips of the pipe work alone, a
+parent and forked child, and two threads, rotating the order every batch,
+checks every byte, and reads the measuring thread's switch counts from
+`/proc/thread-self/status`. Recorded through the shared runner as
+`switch.json` on 2026-11-28 in the cloud container (Linux 6.18.44, KVM, 4
+vCPUs), not on the owner's WSL2 machine. Per switch: processes median
+1,211 ns, p90 1,464 ns; threads median 1,022 ns, p90 1,253 ns; batches
+spread over 680–1,480 ns. Voluntary plus involuntary switches equalled the
+round trips (to within 1) in every batch, 56% voluntary. A smoke run during
+the scheduling gate showed the same split and was discarded.
+
+Model and tests: `switches.ts` turns each batch into (ping-pong − pipe) / 2
+and summarizes with the measuring-performance lab's `summarize`, so the
+median and nearest-rank p90 follow that convention. Five model tests pass,
+including a hand computation on the first three recorded batches (the
+independent check) and the recording's one-switch-per-trip relationship;
+nine hidden contract cases pass; `pnpm lab
+operating-systems-runtime-internals/context-switches` fails all nine against
+the starter. The scheduling lesson now links here.
+
+Sources opened on 2026-11-28 before citing: OSTEP chapters 6, 19 and 26;
+proc_pid_status(5) and sched_setaffinity(2) on man7.org. No fitting problem
+exists in the registered bank; none is linked.
+
+Same command as the previous entry: zero type errors, warnings or hints;
+formatting and lint passed; 536 tests passed and 1 skipped in 79 files (the
+Docker test); 45 pages; 168 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/context-switches`: no flags.
+
+Visual review: `pnpm shots` captured the round-trip figure at 1280 and 390 px
+in both themes and the page without JavaScript; a scratch script captured
+both figures with disclosures open. No overflow. Review fixed the step
+badges, which stretched over two-line steps, and the cost figure's key,
+which wrapped apart on phones.
+
+For the owner: the shared-desk analogy; "the likely reason" for involuntary
+switches (the woken partner preempting the writer before its read) is a
+hypothesis; the thread-versus-process gap is small and from a VM; the
+ConceptCheck's unpinned result is described, not measured.
+
+## Chapter 1 audit — 2026-11-28
+
+Audits Chapter 1 of Operating Systems & Runtime Internals (`os-kernel-boundary`)
+at 0189335 with the audit-subject skill and records the result in
+`docs/reviews/operating-systems-runtime-internals-chapter-1-audit-2026-11-28.md`;
+adds the chapter's entry to `IMPLEMENTATION.md`. No lesson changes.
+
+Inventory: `pnpm subject:report
+operating-systems-runtime-internals#os-kernel-boundary` reported five lessons
+(20–30 minutes each, 48 hidden contract cases, every figure computed from a
+lab) and no flags. The audit read all five lessons, labs, READMEs and their
+verification entries, and scored every standard ID: P0 0, P1 0, P2 1 (the
+running thread fades after the processes page), P3 4 (a close analogy, no
+checksum field in the measurements, one loosely rounded interview answer,
+owner-machine recordings still to do). With no P0 or P1 findings, nothing was
+fixed; the rest is listed for the owner. One standard feedback item proposes
+that E4 accept an asserted result in place of a checksum.
+
+Same command as the previous entry, run on this change: zero type errors,
+warnings or hints;
+formatting and lint passed; 536 tests passed and 1 skipped; 45 pages; 168
+browser tests.
+
+## Merge main into the architecture branch — 2026-12-02
+
+Merges `origin/main` at `4fee9b0` (PR #15, Operating Systems Chapter 1 and the
+shared native runner) into `claude/keen-cori-fhut8i` for PR #16. Only
+`IMPLEMENTATION.md` and this file conflicted, because both branches appended
+sections. Both sides are kept: this branch's ticked ADR 0009 items and audit
+fixes section come first, then main's Operating Systems Chapter 1 section, and
+here every entry from both branches. No lesson, lab or component conflicted.
+
+`pnpm verify` with `PLAYWRIGHT_PORT`, `LD_LIBRARY_PATH`, `ANVAYA_CC`,
+`ANVAYA_CC_ARM64` and `ANVAYA_BINUTILS` (binutils 2.46), plus the tools main
+added: `ANVAYA_STRACE` (strace 6.19), `ANVAYA_JAVA_HOME` (OpenJDK 21) and
+`ANVAYA_GO` (Go 1.26), set up with the scripts in `verify-change.md`. Results:
+zero type errors, warnings or hints; formatting and lint passed; 615 tests
+passed and 1 skipped in 85 files; 48 pages; 180 browser tests. The skipped test
+is the Operating Systems native lab's Docker check: this container has no
+Docker daemon, so `ANVAYA_DOCKER` is unset and the runner skipped the artifacts
+that need Docker. No drift comparison was skipped.
+
+## Page tables lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/page-tables`, the first page of
+Chapter 2 (Memory), with the draft-lesson skill; it moves from the chapter's
+planned list to its lessons. The learner splits an x86-64 address into four
+9-bit indices and an offset, steps a four-level walk to a physical address or
+a fault, and counts the tables a set of pages needs, to see why a sparse
+128 TiB address space costs kilobytes of tables. The page owns the
+multi-level walk; the TLB and its cost stay with architecture's
+access-time-and-translation lesson, which now links here instead of to the
+subject overview, and the context-switches lesson links here where it says
+the page tables change. The catalog test's sidebar list includes the Memory
+chapter.
+
+Evidence: `tables.c` maps a fresh region at 16 TiB with
+`MAP_FIXED_NOREPLACE`, far from every other mapping, sets `MADV_NOHUGEPAGE`,
+writes one byte in each of 512 pages spaced 4 KiB, 2 MiB and 1 GiB apart,
+checks every byte, and reads `VmPTE` from `/proc/self/status` before and
+after, rotating the order each round. It reads counters and times nothing.
+Recorded through the shared runner as `tables.json` (five rounds) on
+2026-12-02 in the cloud container (Linux 6.18.44-fc-v1098, "Intel(R) Xeon(R)
+Processor @ 2.30GHz", KVM, 4 vCPUs, no five-level paging, transparent huge
+pages in `madvise` mode, run as root although nothing in it needs root), not
+on the owner's WSL2 machine. Every round added 12, 2,056 and 4,100 KiB, from
+48 KiB before. A first trial without a fixed address added 4 KiB for the
+packed layout, because its region shared a page directory with nearby
+libraries; the fixed address removed that.
+
+Model and tests: `paging.ts` splits addresses, walks tables with rights
+combined across levels (user checked before write), maps 2 MiB and 1 GiB
+pages at levels 2 and 3, refuses malformed tables, and counts the tables a
+set of pages needs (`tablesFor`). Fifteen model tests pass, including the
+split of 0x7fffffffe010 worked by hand, practice card 02's answer (eleven
+tables), and that every recorded round added exactly `tablesFor`'s count
+× 4 KiB (the independent check against the kernel). Ten hidden contract cases
+pass; `pnpm lab operating-systems-runtime-internals/page-tables` fails all
+ten against the starter. A separate Python implementation written from the
+contract's wording, indexing with bit masks rather than division, agreed with
+all ten.
+
+Sources opened on 2026-12-02 before citing: OSTEP chapters 18, 19 and 20;
+the kernel's Page Tables, memory concepts and x86-64 memory map pages;
+proc_pid_status(5), mmap(2) and madvise(2) on man7.org. No problem in the
+registered bank applies a page walk; none is linked.
+
+Command: `pnpm verify` with `PLAYWRIGHT_PORT=4371`, `ANVAYA_CC`,
+`ANVAYA_BINUTILS`, `ANVAYA_CC_ARM64`, `ANVAYA_STRACE`, `ANVAYA_JAVA_HOME` and
+`ANVAYA_GO` set (toolchains extracted with the setup scripts; Chromium needed
+no extra libraries here). `ANVAYA_DOCKER` is unset: the Docker client is
+installed but no daemon runs in this container, so the Docker test is
+skipped. Results are in the next paragraph.
+
+Results: zero type errors, warnings or hints; formatting and lint passed; 643
+tests passed and 1 skipped in 88 files (the Docker test); 49 pages; 186
+browser tests, including the per-lesson checks with and without JavaScript
+for this page and the stepper's keyboard test. `pnpm subject:report
+operating-systems-runtime-internals/page-tables`: no flags.
+
+First-run failures and fixes: the first gate failed formatting on lesson 7
+files in progress, which were moved out of the tree for this commit. The
+stepper first listed only the levels a walk would read, which gave away
+where a fault would stop; it now always shows four levels and marks unread
+ones after the walk. The prose first credited the context-switches lesson
+with changing CR3, which it never named; it now says what that lesson found.
+
+Visual review: `pnpm shots` captured the address-split figure and the
+stepper at 1280 and 390 px in both themes and the page at 390 px without
+JavaScript; a scratch script captured both disclosure figures and three
+finished walks (a write to read-only code, a huge page, a missing level) at
+the same widths and themes, with no overflow or page errors. Review kept
+each bit range on one line in the split figure and stopped the walk table's
+cells wrapping into fragments on phones, so the labelled region scrolls
+instead.
+
+For the owner: the company-desk analogy; the address space in the stepper
+and its frame numbers are illustrative (said in the caption); the claim that
+a fault on an allowed access is filled in and retried, and that others
+become segmentation faults, is stated at OSTEP's level of detail and
+previews the next page; the recording is from a VM whose kernel differs from
+WSL2's.
+
+## Page faults lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/page-faults`, the second page of
+Chapter 2, with the draft-lesson skill. The learner sorts faults on private
+memory into demand zero, copy-on-write and file pages, counts minor and major
+faults for a sequence of reads, writes and forks, follows copy-on-write
+through a fork in a figure of page-to-frame snapshots from the model, and sees
+why overcommit lets an allocation succeed and the OOM killer fail the process
+later. The page-tables lesson now links here for the faults it previews, and
+the processes lesson links here where its hook promised copy-on-write.
+
+Evidence: `faults.c` runs the model's steps on 64 pages for three rounds and
+counts its own faults with getrusage: reading new pages, writing them,
+writing other new pages twice, a child reading and writing inherited pages,
+the parent writing after the child exits, and reading a 64-page file after
+dropping its cached pages with `POSIX_FADV_DONTNEED`, readahead off with
+`MADV_RANDOM`. Every step reads the counters through one function, twice,
+before it starts. `overcommit.c` asks for one region of twice the RAM and four
+of three quarters each and touches none. Both read counters and time nothing.
+Recorded through the shared runner as `faults.json` and `overcommit.json` on
+2026-12-02 at 05:55 UTC in the cloud container (Linux 6.18.44-fc-v1098, KVM,
+4 vCPUs, 15.7 GiB RAM, no swap, `vm.overcommit_memory` 0, ext4), not on the
+owner's WSL2 machine, after waiting for the load average to fall below 0.5
+(an earlier recording made just after a gate was replaced). Every round: 64,
+64, 64, 0, 0, 64 and 64 minor faults and 64 major faults for the file;
+overcommit refused twice the RAM, granted all four regions (47.1 GiB, three
+times the RAM) with 1.6 MiB resident.
+
+Model and tests: `faults.ts` models the zero page, new frames, copies and
+reuse after fork, fork's write-protection of both processes, exit, and file
+pages from the page cache, and records each event's page-to-frame snapshot for
+the figure. Seventeen model tests pass, including card 01's and card 02's
+answers, that every recorded step of every round took exactly the model's
+counts (the independent check against the kernel), and the overcommit
+recording's refused and granted requests, its threefold reservation and its
+resident size under 2 MiB. Eleven hidden contract cases pass; `pnpm lab
+operating-systems-runtime-internals/page-faults` fails all eleven against the
+starter. A separate Python implementation that tracks each frame's holders
+instead of a count agreed with all eleven.
+
+Sources opened on 2026-12-02 before citing: OSTEP chapters 21 and 23; the
+kernel's memory concepts, Overcommit Accounting and vm sysctl pages; fork(2),
+getrusage(2), proc_pid_stat(5), ps(1), proc_sys_vm(5), posix_fadvise(2) and
+madvise(2) on man7.org. No problem in the registered bank applies copy-on-write
+or fault counting; none is linked.
+
+Same command as the previous entry. Results are in the next paragraph.
+
+Results: zero type errors, warnings or hints; formatting and lint passed; 666
+tests passed and 1 skipped in 90 files (the Docker test); 50 pages; 190
+browser tests. `pnpm subject:report
+operating-systems-runtime-internals/page-faults`: no flags.
+
+First-run failures and fixes: the first trial of `faults.c` counted one extra
+fault after each fork, from the copy-on-write stack and counters; reading the
+counters through one shared function twice before each step removed it, and
+child output needed `fflush` before `_exit`. The first gate failed two search
+tests (desktop and mobile each): "memory" now matches more than the twenty
+results the search page shows, so the Arrays lesson fell off the list. Both
+tests now search for "arrays", which still proves that search reaches an
+indexed lesson. The copy-on-write figure first picked P1's write from before
+the fork.
+
+Visual review: `pnpm shots` captured the copy-on-write figure at 1280 and 390
+px in both themes and the page at 390 px without JavaScript; a scratch script
+captured the fault-count table and the overcommit bars with their disclosures
+open at the same widths and themes, with no overflow or page errors. Review
+widened the fault table's row headers, which wrapped to one word per line on
+phones; the table scrolls in its labelled region.
+
+For the owner: the recipe-binder analogy; the statement that fork copies no
+file-page entries is what the model assumes and what an exploratory run
+showed (a child faulted cached file pages in again), not a cited claim; the
+lesson notes, without measuring, that readahead would lower the major count;
+the ConceptCheck's outcome (the OOM killer, not an error) follows the cited
+documentation and was not run, to avoid exhausting the machine.
+
+## Resident memory lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/resident-memory`, the third page of
+Chapter 2, with the draft-lesson skill. The learner computes RSS, PSS and USS
+for processes that share pages, reads a process's smaps to see what it really
+costs, and reads MemFree, MemAvailable and Cached in `/proc/meminfo` to see
+where read file data goes. Figures: an illustrative launcher and two workers
+page by page with the model's three totals; the recorded smaps of four
+processes; and the recorded meminfo changes, the last two inside "Check after
+predicting" disclosures. The page-tables and page-faults lessons now link
+here where they mention virtual size and resident memory.
+
+Evidence: `rss.c` maps a 256-page file in P1 and reads it, writes 256
+anonymous pages, forks P2 to P4, has each child read both mappings and P4
+write the first 128 anonymous pages, and reads both mappings' smaps counters
+for all four processes while they are alive. `cache.c` writes a 64 MiB file,
+drops it from the page cache, reads it with `read()` and drops it again,
+reading `/proc/meminfo` at each moment, five rounds. Both read counters and
+time nothing. Recorded through the shared runner as `rss.json` and
+`cache.json` on 2026-12-02 at 06:08 UTC in the cloud container (Linux
+6.18.44-fc-v1098, KVM, 4 vCPUs, ext4), not on the owner's WSL2 machine,
+after the load average fell below 0.5. smaps: every process 1,024 KiB RSS for
+both mappings; PSS 256 KiB for the file, 298 KiB for P1 to P3's anonymous
+pages and 640 KiB for P4, whose 512 KiB of copies were private dirty. meminfo:
+every round Cached rose by 64.0 MiB, MemFree fell by 62.0–63.2 MiB,
+MemAvailable rose by 0.8–2.0 MiB, and dropping the file restored Cached
+exactly. A trial of `cache.c` during a gate run showed one round's Cached rise
+short by 15%, which is why the recording waited for an idle machine.
+
+Model and tests: `rss.ts` computes RSS, PSS (the exact total rounded down
+once) and USS from page lists. Nine model tests pass, including card 01's
+answer, PSS summing to the pages in memory less rounding, the model's RSS, PSS
+and USS against every smaps record (the independent check against the
+kernel), and the meminfo relationships the lesson states: Cached up and
+MemFree down by 90–110% of the file, MemAvailable within 5% of it, and Cached
+back within 5% after the drop. Nine hidden contract cases pass; `pnpm lab
+operating-systems-runtime-internals/resident-memory` fails all nine against
+the starter. A separate Python implementation using exact fractions agreed
+with all nine.
+
+Sources opened on 2026-12-02 before citing: the kernel's The /proc
+filesystem and memory concepts pages; proc_pid_smaps(5), proc_pid_status(5),
+proc_meminfo(5) and posix_fadvise(2) on man7.org. No problem in the
+registered bank applies these counters; none is linked.
+
+Same command as the previous entry. Results are in the next paragraph.
+
+Results: zero type errors, warnings or hints; formatting and lint passed; 684
+tests passed and 1 skipped in 92 files (the Docker test); 51 pages; 194
+browser tests. `pnpm subject:report
+operating-systems-runtime-internals/resident-memory`: no flags.
+
+Visual review: `pnpm shots` captured the shared-pages figure at 1280 and 390
+px in both themes and the page at 390 px without JavaScript; a scratch script
+captured the smaps bars and the meminfo changes with their disclosures open at
+the same widths and themes, with no overflow or page errors. Review replaced
+the meminfo table, which a global minimum table width pushed past the column
+on phones, with a list that stacks.
+
+For the owner: the shared-flat analogy; "USS" is a common name, not a kernel
+field (the lesson says so); the launcher-and-workers figure is illustrative;
+MemAvailable's behaviour is shown on an idle VM with no swap, and the
+ConceptCheck's server is described, not measured.
+
+## Allocators lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/allocators`, the last page of
+Chapter 2, with the draft-lesson skill. The learner traces malloc and free
+through a toy size-class allocator in a stepper (static table behind "Check
+after stepping"), sees one live block keep its page, and reads a glibc
+recording in which freeing nearly every block leaves the resident size
+unchanged until `malloc_trim`. Fragmentation's definitions stay with
+architecture's stack-and-heap lesson, which now links here; the page-faults
+lesson's forward reference to this page is now a link.
+
+Evidence: `heap.c` measures glibc's own `malloc`, not the model. In each of
+five fresh child processes it writes 200,000 blocks of 64 bytes, frees all but
+every 64th, calls `malloc_trim(0)`, frees the rest, trims again, then writes
+and frees one 8 MiB block, reading its resident size from `/proc/self/statm`
+after each step. It reads counters and times nothing; the C library's version
+(2.39, the host's) is part of the recording. Recorded through the shared
+runner as `heap.json` on 2026-12-02 at 06:17 UTC in the cloud container
+(Linux 6.18.44-fc-v1098, KVM, 4 vCPUs), not on the owner's WSL2 machine, after
+the load average fell below 0.5. Every round: 0.9 MiB at the start, 18.1 MiB
+after the allocations and after freeing 63 of 64, 15.0 MiB after the first
+trim and after freeing the rest, 2.8 MiB after the second trim, 10.9 MiB with
+the 8 MiB block and 2.9 MiB after freeing it.
+
+Model and tests: `heap.ts` rounds requests to power-of-two classes, carves
+4 KiB pages in address order, reuses the newest freed slot, returns an
+emptied page (dropping its slots from the free list) and reuses the lowest
+returned address, maps large requests on their own pages, and fails requests
+past a page limit with null. Thirteen model tests pass, including card 01's
+answer and the glibc relationships the lesson states: the resident size
+unchanged after freeing 63 of 64 blocks and after freeing the rest, over 75%
+of the growth kept until the second trim and under 25% after it, and the
+8 MiB block's pages added within 5% and returned within 5%, every round. Ten
+hidden contract cases pass; `pnpm lab
+operating-systems-runtime-internals/allocators` fails all ten against the
+starter. A separate Python implementation written from the contract's
+wording agreed with all ten.
+
+Sources opened on 2026-12-02 before citing: OSTEP chapter 17; malloc(3),
+mallopt(3), malloc_trim(3) and brk(2) on man7.org. No problem in the
+registered bank applies a size-class allocator; none is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or hints; formatting and lint passed;
+709 tests passed and 1 skipped in 95 files (the Docker test); 52 pages; 200
+browser tests. `pnpm subject:report
+operating-systems-runtime-internals/allocators`: no flags.
+
+First-run failures and fixes: the first gate failed the per-lesson browser
+checks for this page (four tests, desktop and mobile, with and without
+JavaScript), because both of its figures sat inside disclosures and none was
+visible; a size-class figure computed with the model's `classFor` now sits in
+the mechanism section, with request sizes that card 01 does not use. The
+model's first example labelled the reused
+slot r126; it was r127's, and the label is now computed. A parameter property
+in the model's class was not erasable syntax for Node's type stripping. Two
+interview and code-comment mentions of named production allocators had no
+opened source and were removed.
+
+Visual review: `pnpm shots` captured the size-class figure and the stepper at 1280 and 390 px in both
+themes and the page at 390 px without JavaScript; a scratch script captured
+the stepper after eight calls and at the end, and the call table and glibc
+chart with their disclosures open, at the same widths and themes, with no
+overflow or page errors. Review gave the slot grid eight columns on phones and
+taller cells, so slot letters no longer crowd, and made the size-class
+figure say "1 byte".
+
+For the owner: the car-park analogy; the toy allocator's rules are chosen for
+teaching and say so; why glibc returned nothing after every block was freed
+is labelled a hypothesis (small freed blocks held in caches not yet merged
+into the top of the heap); the glibc recording is from glibc 2.39 on a VM, and
+other versions or allocators may return memory at different steps.
+
+## Page tables: an analogy of its own — 2026-12-02
+
+Replaces the page-tables hook's company-desk analogy with a library
+catalogue number (floor, aisle, shelf, book), found in this chapter's
+self-review: the threads and context-switches lessons already use desks, the
+overlap Chapter 1's audit flagged (F2). The "stops at" sentence keeps the
+same limit, the cost of reading each level's table from memory. No other
+change.
+
+Same command as the previous entry. Results are in the next paragraph.
+
+Results: zero type errors, warnings or hints; formatting and lint passed; 709
+tests passed and 1 skipped in 95 files (the Docker test); 52 pages; 200
+browser tests.
+
+## Chapter 2 audit — 2026-12-02
+
+Audits Chapter 2 of Operating Systems & Runtime Internals (`os-memory`) at
+d9b10a4 with the audit-subject skill and records the result in
+`docs/reviews/operating-systems-runtime-internals-chapter-2-audit-2026-12-02.md`;
+adds the chapter's entry to `IMPLEMENTATION.md` and aligns the subject
+overview's memory experiment, which named `mmap` and `vmstat`, with what the
+lessons recorded (C7). No lesson changes.
+
+Inventory: `pnpm subject:report
+operating-systems-runtime-internals#os-memory` at d9b10a4: four lessons, 100
+minutes, 40 hidden contract cases, 14 figures all computed from labs, four
+verified outputs all asserted, no flags. The audit read every lesson, lab,
+README and verification entry of the chapter and scored every standard ID:
+P0 0, P1 0, P2 0, P3 4 (the running thread loosens on the allocators page,
+the allocator lab has no coalescing case the proposal named, one file-page
+detail rests on an exploratory run, owner-machine recordings still to do).
+With no P0 or P1 findings, nothing else was fixed; the rest is listed for the
+owner.
+
+Same command as the previous entry. Results are in the next paragraph.
+
+Results: zero type errors, warnings or hints; formatting and lint passed; 709
+tests passed and 1 skipped in 95 files (the Docker test); 52 pages; 200
+browser tests.
+
+## Race conditions lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/race-conditions`, the first page of
+Chapter 3 (Concurrency and synchronization), on a branch built on Chapter 2's.
+The learner sees two server workers book the last seat with check-then-act,
+schedules them step by step in an interleaving explorer (unlocked and
+locked), finds the critical section, and reads a real recording in which the
+race is rare. The lost `counter++` stays with architecture's multicore lesson,
+which now links here instead of to the subject overview; the threads lesson
+links here where it says threads share memory. The catalog test's sidebar
+list includes the new chapter.
+
+Evidence: `booking.c` runs two threads pinned to two CPUs, released together
+by a barrier each trial, that book one seat with relaxed C atomic loads and
+stores, so the program has no data race in C's sense. Three variants rotate
+in blocks of 1,000 trials: acting right after the check, spinning 2,000 empty
+iterations between check and act, and doing that under a mutex. Every trial
+is checked to end with one or two bookings and zero seats. It counts outcomes
+and times nothing. Recorded through the shared runner as `booking.json`
+(five rounds of 20,000 trials per variant) on 2026-12-02 at 06:41 UTC in the
+cloud container (Linux 6.18.44-fc-v1098, KVM, 4 vCPUs), not on the owner's
+WSL2 machine, after the load average fell below 0.5. Oversold: adjacent 13 in
+100,000 (2, 1, 2, 5, 3 by round); with work 353 (51, 66, 47, 115, 74); locked 0.
+
+Model and tests: `race.ts` enumerates every schedule of threads made of
+indivisible load, store, write, add, conditional-skip, lock and unlock steps,
+with outcomes grouped and one example schedule each. For the booking, 240 of
+246 unlocked schedules oversell and the two locked schedules never do. Eleven
+model tests pass, including replaying the oversold example schedule, card 01's
+answer, and what the lesson states about the recording: no oversold trial
+under the lock, more with work than without in every round, under 1% either
+way, and about 1 in 8,000 when acting at once (between 1 in 10,000 and 1 in
+6,500). Eleven hidden contract cases pass; `pnpm lab
+operating-systems-runtime-internals/race-conditions` fails all eleven against
+the starter. A separate Python implementation that searches states
+breadth-first agreed with all eleven.
+
+Sources opened on 2026-12-02 before citing: OSTEP chapters 26, 28 and 32;
+pthread_setaffinity_np(3) on man7.org. OSTEP treats "race condition" and
+"data race" as one term, so the lesson does not draw a sharper line between
+them than "no data race in C's sense", which the architecture lesson
+introduced. No problem in the registered bank applies check-then-act; none is
+linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or hints; formatting and lint passed;
+733 tests passed and 1 skipped in 98 files (the Docker test); 53 pages; 206
+browser tests. `pnpm subject:report
+operating-systems-runtime-internals/race-conditions`: no flags.
+
+First-run failures and fixes: `correctness-reasoning` is not a registered
+skill and was replaced. A type check found a destructured pair that could be
+undefined in a test. The explorer first showed "found N of 3", which hinted at
+the number of outcomes before the prediction; it now shows the count found
+and says when all are found. Its version radios rendered oversized under the
+global input styles and became a select. The booking program first counted
+only adjacent check and act, which oversold 6 times in 60,000 trials with one
+round at zero, so a variant with work between check and act was added.
+
+Visual review: `pnpm shots` captured the critical-section figure and the
+explorer at 1280 and 390 px in both themes and the page at 390 px without
+JavaScript; a scratch script captured the explorer mid-schedule, after an
+oversell and in the locked version holding the lock, and both disclosure
+figures, at the same widths and themes, with no overflow or page errors.
+Review turned the outcomes table, which cut off on phones, into a list.
+
+For the owner: the ticket-agents analogy; the model counts possible
+schedules, not likely ones, and the lesson says so; how often the race shows
+depends on the machine, and only "never under the lock" is claimed to carry
+over; card 02's single-flight fix is described, not tested.
+
+## Mutexes lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/mutexes`, the second page of
+Chapter 3, with the draft-lesson skill. The learner follows a three-state
+futex mutex through its fast paths in user space and its slow paths in the
+kernel, counts the system calls three threads make, and reads a recording of
+what contention costs per lock use from one to eight threads. The
+race-conditions lesson now links here where it promised how a lock waits.
+
+Evidence: `contend.c` starts 1, 2, 4 or 8 threads together at a barrier, in
+an order that rotates each round; each locks one pthread mutex, adds one to a
+shared counter and unlocks, 200,000 times. It checks the counter and reads
+the process's context switches with `getrusage`. Recorded through the shared
+runner as `contend.json` (15 rounds), and under `strace -f -c -e trace=futex`
+as `futex-1.json` and `futex-4.json` (one round of 20,000 pairs per thread
+with one and with four threads), on 2026-12-02 at 06:54 UTC in the cloud
+container (Linux 6.18.44-fc-v1098, KVM, 4 vCPUs, unpinned), not on the owner's
+WSL2 machine, after the load average fell below 0.5. Medians per pair: 13.9
+ns alone, 47.6, 35.4 and 34.4 ns with 2, 4 and 8 threads. Median switches per
+run: 1, 1,202, 3,376 and 7,416 voluntary; 0, 0, 2 and 2,797 involuntary.
+futex calls under strace: 2 with one thread, 87 (33 failing) with four. A
+first trial without the barrier made only 2 futex calls with four threads
+under strace, because strace slowed thread creation until the threads no
+longer overlapped; the barrier fixed it.
+
+Model and tests: `mutex.ts` models a futex word with values 0, 1 and 2, fast
+lock and unlock, futex wait and wake, a woken thread taking the lock with the
+word left at 2, and the extra wake at the end of a contended stretch. Nine
+model tests pass, including card 01's answer and what the lesson says about
+the recordings: about 14 ns per pair alone (between 10 and 20) and two to four
+times as long with two, four or eight threads (medians); at most one voluntary
+switch alone, over 100 per run and under 1% of pairs when competing;
+involuntary switches under 20 per run with up to four threads and over 1,000
+with eight on four CPUs; at most two futex calls with one thread under strace
+and over twenty, some failing, with four. Nine hidden contract cases pass;
+`pnpm lab operating-systems-runtime-internals/mutexes` fails all nine against
+the starter. A separate Python implementation written from the contract's
+wording agreed with all nine.
+
+Sources opened on 2026-12-02 before citing: OSTEP chapter 28; futex(7),
+futex(2), FUTEX_WAIT(2const), FUTEX_WAKE(2const) and getrusage(2) on
+man7.org. No problem in the registered bank applies a futex mutex; none is
+linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or hints; formatting and lint passed;
+751 tests passed and 1 skipped in 100 files (the Docker test); 54 pages; 210
+browser tests. `pnpm subject:report
+operating-systems-runtime-internals/mutexes`: no flags.
+
+First-run failures and fixes: a local variable named `start` shadowed the
+barrier in `contend.c`. The test of the contention ratio first used 2.5–3.5,
+which the eight-thread median (2.47 times) missed; the lesson and the test now
+say two to four times. Two phrases were corrected before review: an
+uncontended unlock is "one atomic operation" (OSTEP), not necessarily a plain
+store, and why competing threads slept in under 1% of their lock uses is now
+labelled a likely reason.
+
+Visual review: `pnpm shots` captured the lock-state figure at 1280 and 390 px
+in both themes and the page at 390 px without JavaScript; a scratch script
+captured the trace and the contention chart with their disclosures open at
+the same widths and themes, with no overflow or page errors. Nothing needed
+changing.
+
+For the owner: the meeting-room analogy; the values 0, 1 and 2 are the
+model's encoding, not glibc's, as the model says; two hypotheses are labelled
+in the lesson (why competing threads rarely slept, and why two threads slowed
+about as much as eight); the timings are from an unpinned VM without
+frequency control.
+
+## Condition variables lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/condition-variables`, the third
+page of Chapter 3, with the draft-lesson skill. The learner sees a wait that
+releases the mutex, steps producers and consumers through a one-slot bounded
+queue in a stepper (static list behind "Check after stepping"), compares a
+wait guarded by `if` with one in a while loop under Mesa semantics, and reads
+a recording of how often a woken consumer found the queue empty. The mutexes
+lesson's recap now links here.
+
+Evidence: `buffer.c` moves 200,000 numbers from one producer to three
+consumers through a pthread queue of four slots, with one mutex, two
+condition variables and every wait in a while loop. Consumers count wakeups
+that found the queue still empty, and the program checks that every number
+was taken exactly once. It counts events and times nothing. Recorded through
+the shared runner as `buffer.json` (five rounds) on 2026-12-02 at 07:05 UTC in
+the cloud container (Linux 6.18.44-fc-v1098, KVM, 4 vCPUs), not on the owner's
+WSL2 machine, after the load average fell below 0.5. Empty wakeups per round:
+2,956, 3,006, 2,916, 3,956 and 3,391, 2.0–3.0% of 115,484–143,629 consumer
+waits. A first attempt to record did nothing, because the registry edit had
+not matched after formatting; the entry was added and the recording made.
+
+Model and tests: `queue.ts` models a bounded blocking queue in which blocked
+threads wait in order and items are handed to the longest waiter, plus a
+scripted Mesa-semantics scenario (`mesa`) whose last step computes the
+underflow from the queue. Seven model tests pass, including card 01's answer
+and that in every round 2,500–4,500 wakeups found the queue empty, 2–3.5% of
+consumer waits. Nine hidden contract cases pass; `pnpm lab
+operating-systems-runtime-internals/condition-variables` fails all nine
+against the starter. A separate Python implementation written from the
+contract's wording, with one list of blocked threads, agreed with all nine.
+
+Sources opened on 2026-12-02 before citing: OSTEP chapter 30;
+pthread_cond_wait(3p) and pthread_cond_broadcast(3p) on man7.org
+(pthread_cond_signal(3p) only refers to the latter, so the latter is cited).
+Problems: the proposal named Print FooBar Alternately and Print Zero Even Odd
+on LeetCode, to be checked when drafting. This container's network policy
+refuses leetcode.com (HTTP 403 from the egress proxy), so their titles,
+difficulty and paid-only status could not be checked, and add-problem.md says
+not to guess; none is linked, and they are listed for the owner.
+
+Same command as the previous entry. Results: zero type errors, warnings or hints; formatting and lint passed;
+769 tests passed and 1 skipped in 103 files (the Docker test); 55 pages; 216
+browser tests. `pnpm subject:report
+operating-systems-runtime-internals/condition-variables`: no flags.
+
+First-run failures and fixes: my hand answer for card 01 in the test was
+wrong (it left the third producer blocked); the model showed that the
+consumer's take lets the blocked item in, and the test and the lesson now
+match it. A rounded "120,000 consumer waits" in an interview answer was
+replaced with the recorded range.
+
+Visual review: `pnpm shots` captured the stepper and the Mesa figure at 1280
+and 390 px in both themes and the page at 390 px without JavaScript; a scratch
+script captured the stepper after two and after five events and both
+disclosure figures at the same widths and themes, with no overflow or page
+errors. Nothing needed changing.
+
+For the owner: the pickup-counter analogy; the model's hand-off to the
+longest waiter is a simplification the lesson names; the empty-wakeup count
+cannot tell stolen wakeups from spurious ones, and the lesson says so; card
+02's three-sleepers scenario is OSTEP's, described and not run; the two
+LeetCode problems are unchecked candidates.
+
+## Semaphores lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/semaphores`, the fourth page of
+Chapter 3, with the draft-lesson skill. The learner traces waits and posts on
+a two-permit semaphore guarding a connection pool, sees the three uses its
+starting value gives (lock, bound, ordering), compares a reader–writer lock
+that prefers readers with one that prefers writers step by step, and reads a
+glibc recording of both kinds. The condition-variables recap now links here.
+
+Evidence: `permits.c` has six threads enter a section guarded by a semaphore
+of two permits 2,000 times each, recording the most ever inside; then three
+readers keep a pthread read-write lock busy while a writer asks for it 20 ms
+after they start, with glibc's default kind and with
+`PTHREAD_RWLOCK_PREFER_WRITER_NONRECURSIVE_NP`, alternating each round, and
+counts the reads that finished while the writer waited. Readers stop after
+300 ms. Recorded through the shared runner as `permits.json` (five rounds) on
+2026-12-02 at 07:15 UTC in the cloud container (Linux 6.18.44-fc-v1098, KVM,
+4 vCPUs), not on the owner's WSL2 machine, after the load average fell below
+0.5. Most inside: 2 in every round. Reads past the waiting writer: default 2,
+304, 6,931, 83 and 2,703; writer-preferring 2, 2, 2, 2 and 3. In every
+recorded round the writer got the lock before the readers stopped; a trial
+during a gate run had shown the default writer waiting until they stopped in
+two of three rounds, so the lesson claims starvation only as glibc documents
+it, not from the recording. The session's worker restarted after the
+recording; the files, toolchains and branch were intact and work resumed.
+
+Model and tests: `semaphore.ts` models a POSIX counting semaphore with
+waiters woken in order, and a reader–writer lock under both policies with
+per-event grants. Ten model tests pass, including card 01's answer, the
+writer never granted in the reader-preferring example, and what the lesson
+says about the recording: never more than two threads inside, at most three
+reads past the writer with writer preference, over a thousand in some round
+and over a hundred times as many in all with the default. Nine hidden
+contract cases pass; `pnpm lab operating-systems-runtime-internals/semaphores`
+fails all nine against the starter. A separate Python implementation written
+from the contract's wording agreed with all nine.
+
+Sources opened on 2026-12-02 before citing: OSTEP chapter 31;
+sem_overview(7), sem_wait(3), sem_post(3) and
+pthread_rwlockattr_setkind_np(3) on man7.org. Problems: the proposal named
+Building H2O on LeetCode, to be checked; leetcode.com is refused by this
+container's network policy, so it was not checked or linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 788 tests passed and 1 skipped in 105
+files (the Docker test); 56 pages; 220 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/semaphores`: no flags.
+
+First-run failures and fixes: the first reader–writer example released R3,
+which under writer preference was still queued, and the model refused it; the
+example now ends after R1 and R2 release. An unsourced claim that a plain
+mutex is often as fast as a reader–writer lock became advice to measure.
+
+Visual review: `pnpm shots` captured the semaphore figure at 1280 and 390 px
+in both themes and the page at 390 px without JavaScript; a scratch script
+captured both disclosure figures at the same widths and themes, with no
+overflow or page errors. Nothing needed changing.
+
+For the owner: the club-wristband analogy; the in-order wake-up is the
+model's assumption (POSIX leaves it to the scheduling policy); the recording
+shows readers passing a waiting writer, not indefinite starvation; Building
+H2O is an unchecked candidate.
+
+## Deadlock lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/deadlock`, the last page of
+Chapter 3, with the draft-lesson skill. The learner names the four conditions
+for deadlock, builds wait-for graphs (two transfers, visible; four workers,
+behind a prediction), reads the JVM's own deadlock report from a thread dump,
+and removes the cycle with a global lock order. The semaphores recap now
+links here.
+
+Evidence: `Transfer.java` starts two daemon threads that lock two accounts in
+opposite orders, with a latch so they always deadlock, waits until both are
+BLOCKED, runs `jcmd <its own pid> Thread.print` and prints the dump's deadlock
+section with addresses replaced by `0xADDR`. It is registered as a
+`java-output` artifact, so the shared runner rebuilds and reruns it with
+OpenJDK 21 (javac 21.0.13.1) and fails on any change. Six runs before
+recording gave identical output. `--record` with every toolchain set rewrote
+only the new file; it also added a `cc-arm64` entry to this subject's
+`toolchain.json`, which no artifact here uses, and that change was reverted.
+The first attempt printed "0x…" as "0x?" under the JVM's default output
+encoding, so the placeholder is now ASCII.
+
+Model and tests: `waitfor.ts` builds wait-for edges from holds and waits,
+finds the cycle (canonical rotation, smallest when several), and checks lock
+sequences against an order. Six model tests pass, including card 01's answer,
+no cycle once both transfers take A first, and that the JVM report's two
+threads each wait for the other exactly as the model's cycle says. Ten hidden
+contract cases pass; `pnpm lab operating-systems-runtime-internals/deadlock`
+fails all ten against the starter. A separate Python implementation written
+from the contract's wording agreed with all ten.
+
+Sources opened on 2026-12-02 before citing: OSTEP chapter 32 and the Java SE
+21 jcmd page on docs.oracle.com. Problems: the proposal named The Dining
+Philosophers on LeetCode, to be checked; leetcode.com is refused by this
+container's network policy, so it was not checked or linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 804 tests passed and 1 skipped in 107
+files (the Docker test); 57 pages; 224 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/deadlock`: no flags.
+
+First-run failures and fixes: the test first read the recording through a
+file URL, which the test environment refused; it now reads the repository
+path like the other labs. The style lint required font-size tokens in the
+graph's SVG.
+
+Visual review: `pnpm shots` captured the transfers graph at 1280 and 390 px in
+both themes and the page at 390 px without JavaScript; a scratch script
+captured the workers' graph inside its disclosure at the same widths and
+themes, with no overflow or page errors. Review narrowed both SVGs' viewBoxes,
+whose labels were too small on phones, and bent the W1–W2 arrows further
+apart.
+
+For the owner: the single-lane street analogy; line 38 in the dump is the
+statement inside the inner synchronized block, as the lesson says; the
+interview answer on avoidance ("rare outside special systems") is a judgment;
+The Dining Philosophers is an unchecked candidate.
+
+## Chapter 3 audit — 2026-12-02
+
+Audits Chapter 3 of Operating Systems & Runtime Internals (`os-concurrency`)
+at aac0d69 with the audit-subject skill and records the result in
+`docs/reviews/operating-systems-runtime-internals-chapter-3-audit-2026-12-02.md`;
+adds the chapter's entry to `IMPLEMENTATION.md` and aligns the subject
+overview's concurrency experiments with what the lessons recorded (C7). No
+lesson changes.
+
+Inventory: `pnpm subject:report
+operating-systems-runtime-internals#os-concurrency` at aac0d69: five lessons,
+125 minutes, 48 hidden contract cases, no flags. Scores: P0 0, P1 0, P2 0, P3
+5 (unchecked proposal problems because leetcode.com is unreachable, the
+semaphores recording shows passing rather than starvation, one rare race
+recording, a scripted Mesa figure, owner-machine recordings). With no P0 or
+P1 findings, nothing else was fixed.
+
+Same command as the previous entry. Results are in the next paragraph.
+
+Results: zero type errors, warnings or hints; formatting and lint passed; 804
+tests passed and 1 skipped in 107 files (the Docker test); 57 pages; 224
+browser tests.
+
+## File descriptors lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/file-descriptors`, the first page
+of Chapter 4 (Files and I/O for services), on a branch built on Chapter 3's.
+The learner follows descriptors to the open-file descriptions they share
+through open, dup, fork and exec, predicts the offsets in a real run, and
+diagnoses a descriptor leak that ends in `EMFILE`. The threads lesson said a
+child's descriptor table copies "go their own ways"; it now adds that each
+copied descriptor still shares its open file and offset, and links here. The
+catalog test's sidebar list includes the new chapter.
+
+Evidence: `fds.c` opens a file, dups it, opens it again with `O_CLOEXEC`,
+reads 5 bytes, has a forked child read 3 through its copy of the duplicate,
+closes and reopens, lists its descriptors before and after an `exec` of
+itself, and lowers `RLIMIT_NOFILE` to 16 and opens until `EMFILE`. It prints
+descriptor numbers and offsets only, and three runs gave identical output, so
+it is registered as an `output` artifact, drift-checked by the shared runner
+(`fds-output.txt`). `--record` again added an unused `cc-arm64` entry to this
+subject's `toolchain.json`, which was reverted.
+
+Model and tests: `fds.ts` models per-process tables, descriptions with
+offsets, lowest-free allocation under a limit, dup without close-on-exec,
+fork and exec. Seven model tests pass, including card 01's answer and every
+number `fds.c` printed, computed from the model's run of the same steps (the
+independent check against the kernel). Ten hidden contract cases pass; `pnpm
+lab operating-systems-runtime-internals/file-descriptors` fails all ten
+against the starter. A separate Python implementation in which descriptions
+are shared lists agreed with all ten.
+
+Sources opened on 2026-12-02 before citing: open(2), dup(2), fork(2),
+getrlimit(2) and proc_pid_fd(5) on man7.org. No problem in the registered
+bank applies descriptor tables; none is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 821 tests passed and 1 skipped in 109
+files (the Docker test); 58 pages; 228 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/file-descriptors`: no flags.
+
+First-run failures and fixes: the model's limit line first opened from an
+empty table (13 opens) instead of after the recorded steps (10, as `fds.c`
+found); the example now runs the recorded steps first. A sentence saying
+epoll instances count against the limit went beyond getrlimit(2)'s wording
+and now names the calls it lists.
+
+Visual review: `pnpm shots` captured the descriptor-table figure at 1280 and
+390 px in both themes and the page at 390 px without JavaScript; a scratch
+script captured the recorded output in its disclosure. No overflow; nothing
+needed changing. The figure shows the state before any read, so it does not
+answer the offset prediction.
+
+For the owner: the cloakroom analogy; the model ignores file sizes (reads
+always succeed); the threads lesson's wording was corrected in this change.
+
+## Epoll lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/epoll`, the second page of Chapter
+4, with the draft-lesson skill. The learner compares blocking, non-blocking
+and readiness-based waiting, traces two connections through a level-triggered
+loop (visible) and an edge-triggered one (behind a prediction), and reads a
+real pipe's reports under both modes and with a draining handler. The
+file-descriptors recap now links here.
+
+Evidence: `ready.c` writes 10 KiB into a non-blocking pipe at once and runs an
+`epoll_wait` loop with a 50 ms timeout and a handler that reads 1 KiB per
+report, level-triggered, edge-triggered and edge-triggered until `EAGAIN`, and
+reads an empty non-blocking pipe. Its counts follow from epoll's rules, and
+three runs gave identical output, so it is an `output` artifact compared by
+the shared runner (`ready-output.txt`): level 10 reports, 10,240 bytes read;
+edge 1 report, 1,024 read, 9,216 left; edge with drain 1 report, 10,240 read;
+the empty read returned -1 with `EAGAIN`. The unused `cc-arm64` entry that
+`--record` adds to `toolchain.json` was reverted again.
+
+Model and tests: `readiness.ts` runs ticks of arrivals and reports under
+either mode with a per-report read bound. Five model tests pass, including
+every line of `ready.c`'s output against the model's run of the same loop and
+card 01's answer. Nine hidden contract cases pass; `pnpm lab
+operating-systems-runtime-internals/epoll` fails all nine against the
+starter. A separate Python implementation written from the contract's wording
+agreed with all nine.
+
+Sources opened on 2026-12-02 before citing: epoll(7), epoll_wait(2) and
+fcntl(2) on man7.org. No problem in the registered bank applies readiness
+loops; none is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 835 tests passed and 1 skipped in 111
+files (the Docker test); 59 pages; 232 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/epoll`: no flags.
+
+First-run failures and fixes: my hand answer for card 01 in the test was
+wrong (1,200 bytes left instead of 200); the model's count is right and the
+test and the reveal now use it. A stray `<inspect>` tag in one disclosure was
+removed before the build.
+
+Visual review: `pnpm shots` captured the level-triggered timeline at 1280 and
+390 px in both themes and the page at 390 px without JavaScript; a scratch
+script captured the side-by-side timeline in its disclosure. No overflow;
+nothing needed changing.
+
+For the owner: the waiter analogy; the proposal suggested a stepper for this
+page, and a static tick-by-tick timeline was used instead, because the loop
+has four ticks and a stepper would add clicks without showing more state; the
+two-connection byte counts are illustrative (said in the caption).
+
+## io_uring lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/io-uring`, the third page of
+Chapter 4, with the draft-lesson skill. The learner sees io_uring's shared
+submission and completion rings, a recorded raw io_uring program that submits
+five operations in one system call, and a timeline of four reads as blocking
+calls and as one batch behind a prediction, and contrasts readiness with
+completion. The epoll recap now links here. The proposal asked to check
+io_uring's availability first: `/proc/sys/kernel/io_uring_disabled` is 0 in
+this container, so the lesson has real evidence rather than being model-only.
+
+Evidence: `ring.c` calls `io_uring_setup`, maps the rings and calls
+`io_uring_enter` directly (no liburing is installed). It sets up 8 submission
+entries, writes a 16 KiB file, queues four reads and a no-op, submits all five
+with one call waiting for five completions, checks the bytes read, and then
+fills the submission queue. On a kernel that refuses io_uring it prints one
+`unavailable` line. It is a measurement, recorded with kernel provenance as
+`ring.json` on 2026-12-02 in the cloud container (Linux 6.18.44-fc-v1098,
+KVM, 4 vCPUs), not on the owner's WSL2 machine, so the owner's kernel cannot
+make a drift check fail. Recorded: 8 submission and 16 completion entries,
+one `io_uring_enter` submitting 5, completions 4,096, 4,096, 4,096, 100 and 0
+in submission order, and a full submission queue at 8.
+
+Model and tests: `ring.ts` models batches on a submission queue of fixed
+size, completion by time with ties in submission order, peak operations in
+flight, and the same operations as blocking calls. Six model tests pass,
+including card 01's answer and what the lesson says about the recording (CQ
+twice the SQ, one call for five operations, each result, a full SQ at its
+size). Nine hidden contract cases pass; `pnpm lab
+operating-systems-runtime-internals/io-uring` fails all nine against the
+starter. A separate Python implementation that simulates tick by tick agreed
+with all nine.
+
+Sources opened on 2026-12-02 before citing: io_uring(7), io_uring_setup(2),
+io_uring_enter(2) and epoll_ctl(2) on man7.org. No problem in the registered
+bank applies io_uring; none is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 850 tests passed and 1 skipped in 113
+files (the Docker test); 60 pages; 236 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/io-uring`: no flags.
+
+First-run failures and fixes: the first `ring.c` used a GNU statement
+expression for queuing entries, which needed `-std=gnu17`; it is now a plain
+function and builds with the runner's `-std=c17`. Two claims were replaced
+before review: that some systems disable io_uring (no opened source; the
+lesson now says only what the program does on a refusing kernel) and that
+regular files are always "ready" (replaced by epoll_ctl(2)'s `EPERM` for
+regular files).
+
+Visual review: `pnpm shots` captured the ring figure at 1280 and 390 px in
+both themes and the page at 390 px without JavaScript; a scratch script
+captured the timeline in its disclosure. No overflow; nothing needed changing.
+
+For the owner: the print-shop analogy; the CQ size of twice the SQ is what
+this kernel reported, not a documented default the lesson claims; the
+recorded completions came in order, and the lesson says that is not
+promised; ticks in the model are illustrative.
+
+## fsync lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/fsync`, the last page of Chapter
+4, with the draft-lesson skill. The learner separates what `write`, `fsync`
+and a directory fsync each make durable, works out what a crash after each
+step of a file replacement leaves (the safe sequence visible, the shortcut
+without fsync behind a prediction), reads a traced durable save, and reads a
+measurement of what fsync costs. The resident-memory lesson's page-cache
+section now links here.
+
+Evidence: `save.c` writes `config.txt.tmp`, fsyncs it, renames it over
+`config.txt` and fsyncs the directory, printing with one plain `write` so its
+trace contains only its own calls. It is registered as an `strace` artifact
+from its first `openat` (`save-trace.txt`), drift-checked with strace 6.19.
+`save.c --cost` writes 4 KiB 200 times with and without fsync after each,
+alternating, 15 rounds; recorded as `cost.json` on 2026-12-02 at 12:45 UTC in
+the cloud container (Linux 6.18.44-fc-v1098, KVM, 4 vCPUs, ext4 on a virtual
+disk), not on the owner's WSL2 machine, after the load average fell below 0.5.
+Medians: 2.1 µs per write, 226.1 µs per write with fsync, a ratio of about 110. `--record` again added the unused `cc-arm64` toolchain entry, reverted.
+A trial printed through stdio, which added C-library calls to the trace; the
+program now writes its one line with `write`.
+
+Model and tests: `durability.ts` keeps a durable and an in-memory copy of the
+directory and file contents, with fsync of a file, of the directory, atomic
+rename and crash at any point. Six model tests pass, including that every
+crash point of the safe sequence leaves the old or new contents, that the
+shortcut can leave the file empty, card 01's answer, the traced order of
+calls, and the cost relationships the lesson states (median ratio between 50
+and 200, fsync more than 30 times slower in every round). Ten hidden contract
+cases pass; `pnpm lab operating-systems-runtime-internals/fsync` fails all ten
+against the starter. A separate Python implementation that keeps durable and
+volatile copies agreed with all ten.
+
+Sources opened on 2026-12-02 before citing: fsync(2) and rename(2) on
+man7.org; OSTEP chapters 39 and 42; the kernel's memory concepts page. No
+problem in the registered bank applies durability; none is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 866 tests passed and 1 skipped in 115
+files (the Docker test); 61 pages; 240 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/fsync`: no flags.
+
+Visual review: `pnpm shots` captured the safe crash-point figure at 1280 and
+390 px in both themes and the page at 390 px without JavaScript; a scratch
+script captured the shortcut's crash points and the cost chart in their
+disclosures. No overflow; nothing needed changing.
+
+For the owner: the whiteboard-and-notebook analogy; no crash was performed,
+so durability claims rest on fsync(2), rename(2) and OSTEP and the model
+reports what a program can count on, not what a particular crash leaves; the
+fsync cost is from a virtual disk with unknown caching and only the ratio is
+claimed; torn writes are named as out of the model.
+
+## Chapter 4 audit — 2026-12-02
+
+Audits Chapter 4 of Operating Systems & Runtime Internals (`os-files-io`) at
+51df0e3 with the audit-subject skill and records the result in
+`docs/reviews/operating-systems-runtime-internals-chapter-4-audit-2026-12-02.md`;
+adds the chapter's entry to `IMPLEMENTATION.md`. No lesson changes.
+
+Inventory: `pnpm subject:report operating-systems-runtime-internals#os-files-io`
+at 51df0e3: four lessons, 95 minutes, 38 hidden contract cases, no flags.
+Scores: P0 0, P1 0, P2 0, P3 4 (a static timeline where the proposal planned
+a stepper, crash outcomes from the model rather than an observed crash,
+io_uring completions recorded only in order, a thinner running thread in the
+io_uring page). With no P0 or P1 findings, nothing else was fixed.
+
+Same command as the previous entry. Results are in the next paragraph.
+
+Results: zero type errors, warnings or hints; formatting and lint passed; 866
+tests passed and 1 skipped in 115 files (the Docker test); 61 pages; 240
+browser tests.
+
+## namespaces lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/namespaces`, the first page of
+Chapter 5, with the draft-lesson skill, on branch
+`claude/focused-thompson-44w0t5-chapter-5`, which starts from Chapter 4's
+branch because that chapter's pull request has not merged. The learner sees a
+container as processes in their own namespaces, predicts the PIDs a host and a
+container each see (answer behind a disclosure), and reads what a program saw
+after making namespaces itself. The processes lesson's recap now links here.
+
+Evidence: `ns.c` forks a helper that unshares a user namespace (mapping its
+user ID to 0, setgroups denied), then PID, UTS, mount and network namespaces,
+and forks the new PID namespace's first process, which sets a hostname,
+mounts a fresh `/proc` and reports; the original process reports what it
+still sees. It is a measurement in the shared native runner, not a drift-
+checked artifact, so a kernel that forbids unprivileged user namespaces
+prints "unavailable" instead of failing the gate. Recorded as `ns.json` on
+2026-12-02 at 13:02 UTC in the cloud container (Linux 6.18.44-fc-v1098, KVM,
+4 vCPUs), not on the owner's WSL2 machine, after the load average fell below
+0.5, as root. Run again as `nobody` with `setpriv`, it printed the same nine
+lines; root is not needed. The first trial let the original process unshare
+itself; it now forks a helper so the original stays outside. The owner-run
+`docker-view.sh` records a real Docker container's view; Docker has no daemon
+here, so only its refusal (exit 2 with a message when `docker` is missing) is
+tested and no output is shown.
+
+Model and tests: `view.ts` numbers each process in its own PID namespace and
+every ancestor, in creation order, and reports the viewer's hostname and
+interfaces. Model tests pass for the expected output, the entrypoint's PIDs
+(1 inside, 3 on the host), card 01's answer, every recorded line the lesson
+describes and the Docker script's refusal. Nine hidden contract cases pass;
+`pnpm lab operating-systems-runtime-internals/namespaces` fails all nine
+against the starter. A separate Python implementation written from the
+contract agreed with all nine.
+
+Sources opened on 2026-12-02 before citing: namespaces(7),
+pid_namespaces(7), user_namespaces(7), unshare(2), network_namespaces(7) and
+uts_namespaces(7) on man7.org. No problem in the registered bank applies; none
+is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 880 tests passed and 1 skipped in 117
+files (the Docker test); 62 pages; 244 browser tests. `pnpm subject:report
+operating-systems-runtime-internals#os-containers`: one lesson, no flags. A
+first gate run failed type checking (the recording figure read `root`
+without declaring it); fixed and rerun.
+
+Visual review: `pnpm shots` captured the namespace boxes at 1280 and 390 px in
+both themes and the page at 390 px without JavaScript; a scratch script
+captured the numbered boxes and the recording in their disclosures. No
+overflow. The recording's caption said "made without root" although this run
+was root; it now says the program needs no root and which user the recording
+ran as.
+
+For the owner: the one-way-glass office analogy; the claim that a container is
+not a security boundary like a virtual machine's is stated without a cited
+incident; the Docker view awaits `docker-view.sh` on your machine; whether
+your WSL2 kernel allows unprivileged user namespaces is unknown.
+
+## cgroups-cpu lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/cgroups-cpu`, Chapter 5's second
+page, with the draft-lesson skill. The learner sees a CPU quota per period
+and throttling for one thread (visible), predicts when four threads under one
+CPU finish (answer behind a disclosure), and compares the model with recorded
+throttling. The scheduling lesson's paper answer now links here.
+
+Evidence: `throttle.c` makes a child of its cgroup in the cgroup v1 `cpu`
+controller (this container mounts v1 for `cpu`; its v2 hierarchy has only
+`hugetlb`), moves itself in, and for each of four cases (one thread and four
+threads, each with no limit and with a quota of 50 or 100 ms per 100 ms)
+spins until each thread has used its share of 200 ms of CPU, printing wall
+time and the change in `cpu.stat`. It needs root to make a cgroup, which is
+why it ran as root; run as `nobody` with `setpriv` it printed
+`unavailable,mkdir cgroup,Permission denied`. It removes its cgroup (checked:
+no `anvaya-throttle-*` directory left after the recording or the gate). It is
+a measurement, so a machine without a v1 `cpu` controller or root records
+"unavailable" instead of failing the gate. Recorded as `throttle.json` on
+2026-12-02 at 13:15 UTC in the cloud container (Linux 6.18.44-fc-v1098, KVM,
+4 vCPUs), not on the owner's WSL2 machine, after the load average fell below
+0.5, five rounds. Medians: 205 ms with no limit and 395 ms at half a CPU for
+one thread (model 200 and 350); 52 ms and 145 ms for four threads (model 50
+and 125). Throttled periods: 3–4 and 2 per round; none without a limit. The
+owner-run `docker-cpus.sh` records Docker's quota for `--cpus 0.5`; only its
+refusal is tested and no output is shown.
+
+Model and tests: `quota.ts` runs threads, each on its own CPU, through
+periods, spending quota at one millisecond per running thread per
+millisecond. Model tests pass for the expected output, finish times of 350,
+125 and 50 ms, card 01's answer (215 ms), the recording's relationships the
+lesson states (limited rounds throttled at least as often as the model,
+unlimited never, every limited case slower than its unlimited one in every
+round, medians between the model's finish and 25% above it) and the Docker
+script's refusal. Nine hidden contract cases pass;
+`pnpm lab operating-systems-runtime-internals/cgroups-cpu` fails all nine
+against the starter. A separate Python simulation in half-millisecond steps,
+written from the contract, agreed with the seven value cases and refused the
+five invalid inputs of cases 8 and 9.
+
+Sources opened on 2026-12-02 before citing: the kernel's CFS bandwidth
+control and Control Group v2 pages on docs.kernel.org, and cgroups(7) on
+man7.org. No problem in the registered bank applies; none is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 897 tests passed and 1 skipped in 119
+files (the Docker test); 63 pages; 248 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/cgroups-cpu`: no flags. The first build
+failed on an unregistered skill (`estimation`); replaced with
+`profiling-measurement`.
+
+Visual review: `pnpm shots` captured the one-thread periods figure at 1280
+and 390 px in both themes and the page at 390 px without JavaScript; a
+scratch script captured the four-thread figure and the recording table. The
+table wrapped every cell at 390 px; units moved to the headers and labels
+shortened, recaptured without overflow.
+
+For the owner: the data-allowance analogy; the claim that runtimes with many
+threads (collectors, pools sized to the machine) spend quota in bursts is
+reasoning from the model, not a recording of such a runtime; card 02's Java
+service is hypothetical; the recording is cgroup v1, and how Docker sets
+`cpu.max` on your machine awaits `docker-cpus.sh`.
+
+## memory-limits lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/memory-limits`, Chapter 5's third
+page, with the draft-lesson skill. The learner sees allocations charged to a
+cgroup against `memory.high` and `memory.max` (first four steps visible),
+predicts the last two (throttle, then OOM kill, behind a disclosure), and
+predicts which of two recorded children is killed. The page-faults and
+resident-memory lessons now link here.
+
+Evidence: `oom.c` makes two cgroups in the cgroup v1 `memory` controller,
+each with `memory.limit_in_bytes` 64 MiB, on a machine with no swap (`free`
+shows 0), and forks a child into each: one writes 192 MiB to an unlinked file
+in `/tmp`, the other touches anonymous memory 8 MiB at a time, writing each
+completed step unbuffered. The parent reports the signal, the shell-style
+status, `memory.failcnt`, `memory.max_usage_in_bytes` and `oom_kill`. It
+needs root to make a cgroup, which is why it ran as root; as `nobody` it
+printed `unavailable,mkdir cgroup,Permission denied`. No cgroup or file was
+left after the trial, the recording or the gate. Recorded as `oom.json` on
+2026-12-02 at 13:28 UTC in the cloud container (Linux 6.18.44-fc-v1098, KVM,
+4 vCPUs), not on the owner's WSL2 machine, after the load average fell below
+0.5. Page cache: status 0, no signal, limit hit 131 times, peak 64 MiB, no
+OOM kill. Anonymous: last step 56 MiB, signal 9, status 137, limit hit 99
+times, one OOM kill. During the trial run `dmesg` showed "Memory cgroup out of
+memory: Killed process … anon-rss:65280kB" naming the cgroup; that log is not
+part of the recording. The owner-run `docker-oom.sh` records a kill under
+Docker's `--memory 64m`; only its refusal is tested and no output is shown.
+
+Model and tests: `charge.ts` charges anonymous memory and page cache against
+`max` (reclaim cache, else kill and stop) and then `high` (reclaim cache,
+else throttle), counting `memory.events`. Model tests pass for the expected
+output, every outcome in the example, the recording's two cases under the
+model, card 01's answer and the recorded relationships the lesson states
+(cache: limit hit, peak at most the limit, not killed; anonymous: signal 9,
+status 137, one OOM kill, last step at least 56 and below 64 MiB), and the
+Docker script's refusal. Nine hidden contract cases pass;
+`pnpm lab operating-systems-runtime-internals/memory-limits` fails all nine
+against the starter. A separate Python implementation that charges one MiB
+at a time agreed with the seven value cases and the five refusals.
+
+Sources opened on 2026-12-02 before citing: Control Group v2 and the cgroup
+v1 memory controller on docs.kernel.org; signal(7) and bash(1) on man7.org.
+No problem in the registered bank applies; none is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 914 tests passed and 1 skipped in 121
+files (the Docker test); 64 pages; 252 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/memory-limits`: no flags.
+
+Visual review: `pnpm shots` captured the first four steps at 1280 and 390 px
+in both themes and the page at 390 px without JavaScript; a scratch script
+captured all six steps and the recording table. The page-cache colour was
+nearly invisible in the dark theme and the key's markers split from their
+labels at 390 px; both fixed and recaptured.
+
+For the owner: the desk analogy; that dirty cache must be written back before
+it is reclaimed is stated in an interview answer but not modelled; the
+recording is cgroup v1, which has no `memory.high`, so throttling rests on
+the cgroup v2 documentation and the model; card 02's worker is hypothetical;
+Docker's report of an OOM kill awaits `docker-oom.sh` on your machine.
+
+## signals lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/signals`, Chapter 5's last page,
+with the draft-lesson skill. The learner reads dispositions, default actions
+and the 128 + n status (signal table visible), predicts what a stop's
+SIGTERM-then-SIGKILL does to an ordinary process and two kinds of PID 1
+(behind a disclosure), predicts the recording, and designs a graceful
+shutdown. The processes, namespaces and file-descriptors lessons now link
+here. Chapter 5's path section has no planned topics left.
+
+Evidence: `stop.c` sends SIGTERM to an ordinary child; makes a user and a PID
+namespace (no root) and sends SIGTERM from the parent namespace to the new
+namespace's first process with no handler, then SIGKILL, and with a handler
+that cleans up and exits 0; and writes to a pipe with no reader, with
+SIGPIPE's default action and ignored. Children report readiness through
+pipes so no signal races its handler. It prints relations only, and is a
+measurement so a kernel that refuses unprivileged user namespaces records
+"unavailable" lines instead of failing the gate. Recorded as `stop.json` on
+2026-12-02 at 13:39 UTC in the cloud container (Linux 6.18.44-fc-v1098, KVM,
+4 vCPUs), not on the owner's WSL2 machine, after the load average fell below
+0.5, as root; run as `nobody` with `setpriv`, the output was byte-identical
+(same MD5). Results: ordinary child, signal 15, status 143; PID 1 without a
+handler still running 200 ms after SIGTERM, no cleanup, then signal 9,
+status 137; PID 1 with a handler, cleanup ran, exit 0; pipe, signal 13,
+status 141; ignored, `write` failed with EPIPE. The owner-run
+`docker-stop.sh` stops two real containers with `docker stop -t 3`; only its
+refusal is tested and no output is shown.
+
+Model and tests: `signals.ts` applies dispositions, default actions and
+pid_namespaces(7)'s rule for init to a sequence of signals. Model tests pass
+for the expected output, SIGPIPE's status and the ignored case, card 01's
+answer, every recorded case against the model and the lesson's statements,
+and the Docker script's refusal. Nine hidden contract cases pass;
+`pnpm lab operating-systems-runtime-internals/signals` fails all nine
+against the starter. A separate Python implementation written from the
+contract agreed with the eight value cases and four refusals.
+
+Sources opened on 2026-12-02 before citing: signal(7), sigaction(2),
+pid_namespaces(7), pipe(7) and bash(1) on man7.org. No problem in the
+registered bank applies; none is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 932 tests passed and 1 skipped in 123
+files (the Docker test); 65 pages; 256 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/signals`: no flags.
+
+Visual review: `pnpm shots` captured the signal table at 1280 and 390 px in
+both themes and the page at 390 px without JavaScript; a scratch script
+captured the three stop outcomes and the recording. No overflow; nothing
+needed changing.
+
+For the owner: the fire-alarm analogy; that a stop sends SIGTERM and then
+SIGKILL after ten seconds is Docker behaviour stated as an assumption, to be
+checked by `docker-stop.sh`; the shell-script-as-PID-1 mistake follows from
+the model (a shell without a trap drops SIGTERM) and was not recorded; card
+02's timings are hypothetical.
+
+## Chapter 5 audit — 2026-12-02
+
+Audits Chapter 5 of Operating Systems & Runtime Internals (`os-containers`) at
+221207e with the audit-subject skill and records the result in
+`docs/reviews/operating-systems-runtime-internals-chapter-5-audit-2026-12-02.md`;
+adds the chapter's entry to `IMPLEMENTATION.md` and aligns the overview's
+container experiment with what was recorded (cgroups and a PID namespace, not
+a container runtime). No lesson changes.
+
+Inventory: `pnpm subject:report operating-systems-runtime-internals#os-containers`
+at 221207e: four lessons, 100 minutes, 36 hidden contract cases, no flags.
+Scores: P0 0, P1 0, P2 0, P3 4 (Docker evidence awaits the owner, recordings
+on cgroup v1, Docker behaviour stated as assumptions, two recordings needing
+root). With no P0 or P1 findings, nothing else was fixed.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 932 tests passed and 1 skipped in 123
+files (the Docker test); 65 pages; 256 browser tests.
+
+## use-method lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/use-method`, the first page of
+Chapter 6, with the draft-lesson skill, on branch
+`claude/focused-thompson-44w0t5-chapter-6`, which starts from Chapter 5's
+branch because that chapter's pull request (jinsts/anvaya#25) has not
+merged. The learner reads utilization, saturation and errors, walks a host's
+checklist (readings visible, verdicts behind a prediction), and tells a busy
+CPU from a saturated one in a recording. The cgroups-cpu lesson now links
+here; the catalog sidebar test lists the new chapter.
+
+Evidence: `use.c` spins 0, 2 and 8 threads on this 4-CPU host and over a
+window reads utilization from `/proc/stat`'s `cpu` line, the average of
+`procs_running` sampled every 20 ms (which counts its own sampler), and the
+share of time in `/proc/pressure/cpu`'s `some` total, clamped to 100%. It
+needs no root. Recorded as `use.json` on 2026-12-02 at 13:57 UTC in the
+cloud container (Linux 6.18.44-fc-v1098, KVM, 4 vCPUs), not on the owner's
+WSL2 machine, after the load average fell below 0.5, two seconds per phase:
+0% / 1.0 runnable / 0%; 51% / 3.0 / 0%; 100% / 9.0 / 99%. Two trial runs
+(1 s and 2 s windows) gave the same picture.
+
+Model and tests: `use.ts` checks each resource's average and peak and gives
+the first verdict of errors, saturated, busy (peak 100%), high (peak 70%) or
+ok, and the first problem in checklist order. Model tests pass for the
+expected output, card 01's answer and the recording (half the CPUs busy: ok;
+twice as many threads: saturated, with the bounds the lesson states). Nine
+hidden contract cases pass; `pnpm lab operating-systems-runtime-internals/use-method`
+fails all nine against the starter. A separate Python implementation written
+from the contract agreed with the seven value cases and six refusals.
+
+Sources opened on 2026-12-02 before citing: Brendan Gregg's USE Method page
+and Linux checklist; the kernel's PSI page; proc_stat(5) and proc_loadavg(5)
+on man7.org (the last not cited). No problem in the registered bank applies;
+none is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 944 tests passed and 1 skipped in 125
+files (the Docker test); 66 pages; 260 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/use-method`: no flags.
+
+Visual review: `pnpm shots` flagged the checklist table as wide at 390 px; it
+became a list, and the recording's table got shorter headers and tighter
+cells at narrow widths. Recaptured at 1280 and 390 px in both themes and
+without JavaScript, with both disclosures open: no overflow.
+
+For the owner: the inspection-sheet analogy; the example host's readings are
+illustrative; CPU errors are not measured; the verdict thresholds (70%, 100%,
+any saturation) follow Gregg's suggested interpretations, not a hard rule.
+
+## stuck-processes lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/stuck-processes`, Chapter 6's
+second page, with the draft-lesson skill. The learner reads a task's state
+letter, CPU over a sample, `wchan` and blocked system call (serve's threads
+visible, diagnoses behind a prediction), predicts the states of five
+processes stuck on purpose, and picks the next step for each diagnosis. The
+use-method and mutexes lessons now link here.
+
+Evidence: `stuck.c` starts a spinning loop, a `read` from a pipe nobody
+writes, a `pthread_mutex_lock` on a mutex another thread holds, a parent
+inside `vfork` while its child sleeps, and an unreaped zombie, and reads each
+from `/proc/<pid>/stat`, `wchan` and `syscall`. It needs no root; as
+`nobody` it gave the same states and calls. The proposal planned traces of
+`serve` in each state; these purpose-built processes give the same readings
+without timing races, and `/proc/<pid>/syscall` stands in for `strace -p`,
+which the page describes from strace(1). The `wchan` names are kernel
+specific, so it is a measurement. Recorded as `stuck.json` on 2026-12-02 at
+14:08 UTC in the cloud container (Linux 6.18.44-fc-v1098, KVM, 4 vCPUs), not
+on the owner's WSL2 machine, after the load average fell below 0.5: spin R,
+20 ticks, `running`; pipe S, `anon_pipe_read`, `read`; lock S,
+`futex_do_wait`, `futex`; vfork D, `kernel_clone`, `vfork`; zombie Z, no call.
+The first version's `vfork` child slept 5 s and outlived the program; it now
+sleeps 2 s. No stuck process or zombie was left after the recording or gate.
+
+Model and tests: `diagnose.ts` maps state, CPU, `wchan` and call to cpu-spin,
+cpu-starved, lock-wait, waiting-for-child, blocked-io, sleeping, zombie,
+stopped or unknown. Model tests pass for the expected output, card 01's
+answer and every recorded case (states and calls as described, and the
+model's five diagnoses). Nine hidden contract cases pass;
+`pnpm lab operating-systems-runtime-internals/stuck-processes` fails all nine
+against the starter. A separate Python implementation written from the
+contract agreed with the ten value checks and three refusals.
+
+Sources opened on 2026-12-02 before citing: proc_pid_stat(5),
+proc_pid_wchan(5), proc_pid_syscall(5), strace(1), vfork(2) and
+proc_loadavg(5) on man7.org. No problem in the registered bank applies; none
+is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 956 tests passed and 1 skipped in 127
+files (the Docker test); 67 pages; 264 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/stuck-processes`: no flags.
+
+Visual review: `pnpm shots` captured serve's threads at 1280 and 390 px in
+both themes and the page at 390 px without JavaScript; a scratch script
+captured the diagnoses and the recording. No overflow; nothing needed
+changing.
+
+For the owner: the assembly-line analogy; using `vfork` to show D without
+disk or root is a judgment call, explained on the page; serve's thread
+snapshot and card 02's Java service are illustrative; the page describes
+`strace -p` without a recording of it.
+
+## flame-graphs lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/flame-graphs`, Chapter 6's last
+page, with the draft-lesson skill. The learner reads a flame graph's axes,
+widths and top edges (example visible, self time behind a prediction),
+predicts and reads two real Node.js profiles of the same code, and sees what
+a CPU profile cannot show. The stuck-processes lesson now links here.
+Chapter 6's path section has no planned topics left.
+
+Runner change: `scripts/native.ts` gains a `node` measurement kind, which
+runs a script under the gate's own Node with given options in an empty
+folder and passes its output and the files it wrote to the parser; it needs
+no toolchain variable and records `runtime` instead of `compiler`. A new
+unit test in `tests/unit/native-runner.test.ts` runs one quickly with no
+tool variables and records it, and the tools-per-kind test covers it. The
+subject's native README describes it. No existing artifact changed; the
+gate's drift checks passed.
+
+Source change: the registered Node.js documentation source gains the prefix
+`https://nodejs.org/api/` beside `https://nodejs.org/en/learn/`, so the
+command-line options page can be cited; the build had rejected it.
+
+Evidence: `work.mjs` handles requests for 1.5 s (`parseQuery`, `renderPage`,
+`checksum`) and then waits 0.5 s on a timer. It is profiled twice with
+`node --cpu-prof --cpu-prof-interval 500`, as usual and with
+`--no-opt --no-sparkplug --no-maglev`, and each `.cpuprofile` is folded into
+stacks of `work.mjs`'s functions plus V8's entries. Recorded as
+`profile-default.json` and `profile-interpreted.json` on 2026-12-02 in the
+cloud container (Node v24.14.0, Linux 6.18.44-fc-v1098, KVM, 4 vCPUs), not
+on the owner's WSL2 machine, after the load average fell below 0.5. Default:
+3,151 samples, 4,731 requests; most busy samples in `(module)`, `main` and
+`handle` themselves, and a `(module);main;renderPage` stack; `(idle)` 25%.
+Interpreter only: 3,092 samples, 734 requests; nearly every busy sample under
+`handle`, `checksum` the widest top edge; `(idle)` 25%. Trial runs showed the
+same shapes; one with `--no-turbo-inlining` alone still put most samples in
+`handle`, so the lesson compares the default with the interpreter only. That
+the default profile's shape comes from inlining is stated as the likeliest
+reading, not as documented fact.
+
+Model and tests: `fold.ts` merges folded stacks into rectangles (depth,
+start, width, self) with siblings sorted alphabetically, and lists the widest
+top edges. Model tests pass for the expected output, card 01's answer and the
+recordings' relationships the lesson states (idle between 15% and 35%; more
+busy samples in callers than callees and a `main` to `renderPage` stack by
+default; over 95% under `handle` and `checksum` widest when interpreted; the
+default handling more than three times as many requests). Nine hidden
+contract cases pass; `pnpm lab operating-systems-runtime-internals/flame-graphs`
+fails all nine against the starter. A separate Python implementation written
+from the contract agreed with the seven value cases and four refusals.
+
+Sources opened on 2026-12-02 before citing: Brendan Gregg's Flame Graphs and
+Off-CPU Analysis pages; Node.js's command-line options page; the V8 blog's
+Sparkplug and Maglev posts. No problem in the registered bank applies; none
+is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 973 tests passed and 1 skipped in 129
+files (the Docker test); 68 pages; 268 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/flame-graphs`: no flags. The first build
+failed on the unregistered Node.js API prefix, fixed as above.
+
+Visual review: `pnpm shots` captured the example and interpreter-only flame
+graphs at 1280 and 390 px in both themes and the page at 390 px without
+JavaScript; a scratch script captured the self-time and default-profile
+disclosures. No overflow; nothing needed changing.
+
+For the owner: the glancing-teacher analogy; the inlining explanation is a
+hypothesis; the proposal said "a recorded Node `--cpu-prof` profile of
+`work`", and `work` (the Node service of later chapters) does not exist yet,
+so `work.mjs` stands in for its request handler; the source-prefix and
+runner changes need your review.
+
+## Chapter 6 audit — 2026-12-02
+
+Audits Chapter 6 of Operating Systems & Runtime Internals (`os-diagnostics`)
+at f3937d7 with the audit-subject skill and records the result in
+`docs/reviews/operating-systems-runtime-internals-chapter-6-audit-2026-12-02.md`;
+adds the chapter's entry to `IMPLEMENTATION.md`. No lesson changes; the
+overview lists no experiment for this chapter, so it needed no alignment.
+
+Inventory: `pnpm subject:report operating-systems-runtime-internals#os-diagnostics`
+at f3937d7: three lessons, 70 minutes, 27 hidden contract cases, no flags.
+Scores: P0 0, P1 0, P2 0, P3 5 (evidence adapted from the proposal, the
+inlining explanation as a hypothesis, a CPU-only USE recording, runner and
+source changes to review, interpreter-only proportions). With no P0 or P1
+findings, nothing else was fixed.
+
+Same command as the previous entry. Results are in the next paragraph.
+
+Results: zero type errors, warnings or hints; formatting and lint passed; 973
+tests passed and 1 skipped in 129 files (the Docker test); 68 pages; 268
+browser tests.
+
+## concurrency-models lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/concurrency-models`, the first
+page of Chapter 7, with the draft-lesson skill, on branch
+`claude/focused-thompson-44w0t5-chapter-7`, which starts from Chapter 6's
+branch because that chapter's pull request (jinsts/anvaya#26) has not
+merged. The learner sees what a waiting request holds under an event loop, a
+thread pool and goroutines, predicts finish times for one load under four
+runtimes (the event loop visible, the rest with the recording behind a
+disclosure), and sizes a thread pool. The epoll lesson now links here; the
+catalog sidebar test lists the new chapter.
+
+Evidence: `models.mjs` serves eight requests that arrive together (5 ms of
+CPU, then a 50 ms wait) on one event loop with a timer wait, on the same loop
+with `Atomics.wait` blocking the thread, and on four worker threads that each
+block during the wait. Recorded through the runner's `node` kind as
+`models.json` on 2026-12-02 at 17:16 UTC in the cloud container (Node
+v24.14.0, Linux 6.18.44-fc-v1098, KVM, 4 vCPUs), not on the owner's WSL2
+machine, after the load average fell below 0.5: last finishes 91, 443 and
+115 ms against the model's 90, 440 and 110. Two trial runs gave the same
+shapes. Goroutines are modelled only; the Go chapter records them.
+
+Model and tests: `serve.ts` simulates cores, slots and whether a wait holds a
+core, first come first served. Model tests pass for the expected output, card
+01's answer, every recorded finish within 5% below and 15% above the model,
+and the blocked loop's last finish four to six times the free loop's. Nine
+hidden contract cases pass; `pnpm lab operating-systems-runtime-internals/concurrency-models`
+fails all nine against the starter. A separate Python simulation in 1 ms
+steps, written from the contract, agreed with the seven value cases and five
+refusals.
+
+Sources opened on 2026-12-02 before citing: Node.js's "Don't Block the Event
+Loop" and "The Node.js Event Loop" guides (their `/en/learn/` addresses
+redirect to `/learn/`), the `worker_threads` API page, and Effective Go. No
+problem in the registered bank applies; none is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 986 tests passed and 1 skipped in 131
+files (the Docker test); 69 pages; 272 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/concurrency-models`: no flags. The first
+lint caught an unregistered skill (`estimation`), replaced. Two analogies were
+replaced before committing because the epoll lesson uses a waiter and the
+architecture pipelining lesson uses laundry.
+
+Visual review: `pnpm shots` captured the event-loop chart at 1280 and 390 px
+in both themes and the page at 390 px without JavaScript; a scratch script
+captured the four-model chart with the recording. No overflow.
+
+For the owner: the call-centre analogy; the pool-sizing formula is derived
+from the model, not cited; the `work` service the hook mentions is planned in
+the proposal and not built yet; goroutines are not recorded here.
+
+## gc-designs lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/gc-designs`, Chapter 7's second
+and last page, with the draft-lesson skill. The learner reads tricolor
+marking, steps through a pointer moving during marking with the write
+barrier off and on (an interactive stepper with a prediction, and both runs
+as lists behind a disclosure), and reads a recorded V8 trace of young and
+whole-heap collections. The allocators lesson now links here. Chapter 7's
+path section has no planned topics left.
+
+Evidence: `gc.mjs` allocates two million short-lived objects and keeps one in
+twenty, run with `node --trace-gc` through the runner's `node` kind; the
+parser keeps each collection's kind, heap sizes, pause and, where V8 reports
+it, incremental marking steps. Recorded as `gc.json` on 2026-12-02 at 17:28
+UTC in the cloud container (Node v24.14.0, Linux 6.18.44-fc-v1098, KVM, 4
+vCPUs), not on the owner's WSL2 machine, after the load average fell below
+0.5: 30 scavenges (median pause 0.55 ms, longest 3.79 ms) and one
+Mark-Compact (6.24 ms final pause after 2.4 ms of marking in 40 steps). Three
+trial runs gave 30 scavenges and one Mark-Compact each.
+
+Model and tests: `mark.ts` marks with three colours from a first-in,
+first-out worklist, applies the program's writes between scans, and
+optionally runs a Dijkstra-style barrier. Model tests pass for the expected
+output, the barrier shading C at the write, card 01's answer and the
+recording's relationships (at least ten scavenges, more than ten per
+Mark-Compact, median scavenge pause below every Mark-Compact pause, marking
+partly in steps). The stepper has unit tests for both runs and a browser test
+that toggles the barrier, predicts and steps by keyboard. Nine hidden
+contract cases pass; `pnpm lab operating-systems-runtime-internals/gc-designs`
+fails all nine against the starter. A separate Python implementation written
+from the contract agreed with the seven value cases and four refusals.
+
+Sources opened on 2026-12-02 before citing: the V8 blog's "Concurrent
+marking in V8" and "Trash talk", and Node.js's command-line options page. No
+problem in the registered bank applies; none is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 1,001 tests passed and 1 skipped in 134
+files (the Docker test); 70 pages; 278 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/gc-designs`: no flags. The first gate
+failed four browser tests (two pages, two viewports) because the page had no
+figure visible outside a disclosure; a static figure of the example heap now
+sits above the stepper.
+
+Visual review: `pnpm shots` captured the heap figure and, with `--select`, the
+stepper at 1280 and 390 px in both themes, and the page at 390 px without
+JavaScript; a scratch script captured both step lists and the GC table. The
+barrier checkbox rendered oversized above its label and the table wrapped its
+units at 390 px; both fixed and recaptured.
+
+For the owner: the warehouse-audit analogy; the model's worklist order and
+step granularity are simplifications; the recorded counts depend on the heap
+sizes V8 chose here.
+
+## Chapter 7 audit — 2026-12-02
+
+Audits Chapter 7 of Operating Systems & Runtime Internals
+(`os-runtime-models`) at a148d5c with the audit-subject skill and records the
+result in
+`docs/reviews/operating-systems-runtime-internals-chapter-7-audit-2026-12-02.md`;
+adds the chapter's entry to `IMPLEMENTATION.md`. The report raised one L6
+flag on gc-designs: the prediction before the stepper was followed by the
+heap figure. The figure now comes before the prediction; the report then
+showed no flags. No other lesson change.
+
+Inventory: two lessons, 60 minutes, 18 hidden contract cases. Scores: P0 0,
+P1 0, P2 0, P3 4 (goroutines modelled not recorded, threads recorded with
+Node workers, pool sizing derived, one barrier design).
+
+Same command as the previous entry. Results are in the next paragraph.
+
+Results: zero type errors, warnings or hints; formatting and lint passed;
+1,001 tests passed and 1 skipped in 134 files (the Docker test); 70 pages;
+278 browser tests.
+
+## event-loop lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/event-loop`, the first page of
+Chapter 8, with the draft-lesson skill, on branch
+`claude/focused-thompson-44w0t5-chapter-8`, which starts from Chapter 7's
+branch because that chapter's pull request (jinsts/anvaya#27) has not
+merged. The learner reads the loop's phases (visible), predicts timeout
+against immediate inside an I/O callback and from the main module (model and
+Node behind a disclosure), and predicts whether a bigger thread pool finishes
+CPU-bound work sooner (recording behind a disclosure). The
+concurrency-models lesson now links here; the catalog sidebar test lists the
+new chapter.
+
+Evidence: `loop.mjs` runs three orderings Node documents as fixed, the
+main-module race in fresh processes, and eight `pbkdf2` hashes with
+`UV_THREADPOOL_SIZE` 4 and 8. The runner's parser throws if Node runs a fixed
+ordering differently, so every gate run (quick mode: 3 races, small hashes)
+checks them against real Node, as the proposal asked. Recorded as
+`loop.json` on 2026-12-02 at 17:55 UTC in the cloud container (Node v24.14.0,
+Linux 6.18.44-fc-v1098, KVM, 4 vCPUs), not on the owner's WSL2 machine, after
+the load average fell below 0.5: fixed orders as documented; main-module race
+47 immediate-first and 3 timeout-first of 50; pool of 4 finished at 57–69 ms
+and 114–133 ms, pool of 8 at 88–189 ms. Trial runs gave the same shapes.
+
+Model and tests: `phases.ts` runs timers, poll (blocking only when nothing
+else waits), check and close, with a 1 ms minimum timeout and a loop start
+time. Model tests pass for the expected output, card 01's answer, Node's
+recorded orders against the model, the race going both ways, and the pool's
+two waves and no earlier finish at 8. Nine hidden contract cases pass;
+`pnpm lab operating-systems-runtime-internals/event-loop` fails all nine
+against the starter. A separate Python simulation written from the contract
+agreed with the eight value checks and three refusals.
+
+Sources opened on 2026-12-02 before citing: Node.js's event-loop guide (its
+`/en/learn/` address redirects), libuv's design overview, and Node.js's
+command-line options (UV_THREADPOOL_SIZE, its default and the APIs that use
+the pool). No problem in the registered bank applies; none is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 1,014 tests passed and 1 skipped in 136
+files (the Docker test); 71 pages; 282 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/event-loop`: no flags.
+
+Visual review: `pnpm shots` captured the phases figure at 1280 and 390 px in
+both themes and the page at 390 px without JavaScript; a scratch script
+captured the ordering and pool figures. No overflow; nothing needed changing.
+
+For the owner: the museum-guard analogy; the model leaves out the pending and
+idle phases and the pool's limit; the main-module race's split depends on the
+machine.
+
+## microtasks lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/microtasks`, Chapter 8's second
+page, with the draft-lesson skill. The learner sees what the example's main
+body leaves in each queue (visible), predicts its order as CommonJS and as an
+ES module (behind a disclosure), and learns how the nextTick and promise
+queues alternate and can starve the loop. The event-loop lesson now links
+here.
+
+Evidence: as the proposal planned, the hidden cases are checked against real
+Node in the gate rather than recorded. `cases.ts` holds the nine ordering
+cases; `node.test.ts` renders each with `toJavaScript`, runs it as `.cjs` or
+`.mjs` under the gate's Node (v24.14.0 here) and checks the printed order, as
+it does for the card's program and the example (`example.cjs`, shown on the
+page, is checked to equal the rendered example). A first trial compared the
+model with real Node on ten programs in both module types: all matched.
+
+Model and tests: `queues.ts` runs the main body, empties nextTick then
+promise queues until both are empty (promises first once after an ES module's
+body), then runs immediates in order with the same emptying after each.
+Model tests pass for the expected output, card 01's answer (also run in real
+Node) and the rendering. Ten hidden contract cases pass (nine orders and the
+refusals); `pnpm lab operating-systems-runtime-internals/microtasks` fails all
+ten against the starter. The real-Node runs are the independent cross-check.
+
+Sources opened on 2026-12-02 before citing: Node.js's `process` API page
+(nextTick, queueMicrotask and the CommonJS and ES module difference) and the
+event-loop guide. The proposal also named ECMA-262's job queues; tc39.es was
+refused by this environment's network policy, so it is not cited. No problem
+in the registered bank applies; none is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 1,038 tests passed and 1 skipped in 139
+files (the Docker test); 72 pages; 286 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/microtasks`: no flags, after the contract
+titles were written out literally (the report counts them; a loop had hidden
+them).
+
+Visual review: `pnpm shots` captured the queue snapshot at 1280 and 390 px in
+both themes and the page at 390 px without JavaScript; a scratch script
+captured the order figure. No overflow.
+
+For the owner: the editor's sticky-notes analogy; await's extra steps and
+rejections are left out of the model; ECMA-262 is not cited because it could
+not be opened here.
+
+## blocking-the-loop lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/blocking-the-loop`, Chapter 8's
+last page, with the draft-lesson skill. The learner reads what an event-loop
+delay monitor records (the model's samples visible), predicts the
+percentiles and collector activity of three recorded runs (behind a
+disclosure), and learns to offload CPU work. The event-loop lesson now links
+here. Chapter 8's path section has no planned topics left.
+
+Evidence: `blocking.mjs` measures `monitorEventLoopDelay` (10 ms resolution)
+for two seconds idle, with 30 ms of CPU work and short-lived allocations
+every 100 ms on the main thread, and with the same work on a worker, under
+`node --trace-gc`; it prints a marker as each phase starts so the parser
+attributes collections to phases and threads. Recorded as `blocking.json` on
+2026-12-02 at 18:18 UTC in the cloud container (Node v24.14.0, Linux
+6.18.44-fc-v1098, KVM, 4 vCPUs), not on the owner's WSL2 machine, after the
+load average fell below 0.5: idle p99 10.5 ms; inline p50 10.2, p99 39.5,
+max 40.5 ms, 148 main-thread collections (longest 3.98 ms); worker p99 10.9
+ms, 0 main-thread and 119 worker collections. Two trial runs gave the same
+picture.
+
+Model and tests: `delay.ts` is the monitor's timer, set again from when it
+fires, with nearest-rank percentiles; it predicts 40 ms for the inline run's
+p99 and maximum. Model tests pass for the expected output, card 01's answer
+and the recording's relationships the lesson states. Nine hidden contract
+cases pass; `pnpm lab operating-systems-runtime-internals/blocking-the-loop`
+fails all nine against the starter. A separate Python simulation in 1 ms
+steps, written from the contract, agreed with the eight value cases and three
+refusals. My first hand answer for card 01 was wrong (nine samples instead of
+ten); the model test caught it.
+
+Sources opened on 2026-12-02 before citing: Node.js's `perf_hooks` and
+`worker_threads` pages, the "Don't Block the Event Loop" guide, and the V8
+blog's "Trash talk". "Each worker has its own heap" was removed while
+drafting because no opened page states it; the page says what the recording
+showed instead. No problem in the registered bank applies; none is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 1,051 tests passed and 1 skipped in 141
+files (the Docker test); 73 pages; 290 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/blocking-the-loop`: no flags.
+
+Visual review: `pnpm shots` captured the model's samples at 1280 and 390 px
+in both themes and the page at 390 px without JavaScript; a scratch script
+captured the recording table. No overflow. The analogy was changed before
+committing because the SIMD lesson uses a cashier.
+
+For the owner: the level-crossing analogy; the monitor model leaves out timer
+jitter and histogram rounding; the GC attribution to threads relies on V8's
+isolate addresses in `--trace-gc` lines.
+
+## Chapter 8 audit — 2026-12-02
+
+Audits Chapter 8 of Operating Systems & Runtime Internals (`os-nodejs`) at
+bcd5a03 with the audit-subject skill and records the result in
+`docs/reviews/operating-systems-runtime-internals-chapter-8-audit-2026-12-02.md`;
+adds the chapter's entry to `IMPLEMENTATION.md`. No lesson changes; the
+overview's Node.js experiment is the one the blocking-the-loop page runs.
+
+Inventory: three lessons, 75 minutes, 28 hidden contract cases, no flags.
+Scores: P0 0, P1 0, P2 0, P3 4 (a simplified phase model, ECMA-262 not
+cited, stand-in scripts instead of `work`, collections attributed to threads
+by isolate).
+
+Same command as the previous entry. Results are in the next paragraph.
+
+Results: zero type errors, warnings or hints; formatting and lint passed;
+1,051 tests passed and 1 skipped in 141 files (the Docker test); 73 pages;
+290 browser tests.
+
+## jvm-execution lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/jvm-execution`, the first page of
+Chapter 9, with the draft-lesson skill, on branch
+`claude/focused-thompson-44w0t5-chapter-9`, which starts from Chapter 8's
+branch because that chapter's pull request (jinsts/anvaya#28) has not
+merged. The learner reads `javap -c` output for a small method, sees the
+model's tiers for 2,000 calls (visible), and predicts the recorded warm-up
+with and without the JIT (behind a disclosure). The flame-graphs lesson now
+links here; the catalog sidebar test lists the new chapter.
+
+Runner change: `scripts/native.ts` gains a `java` measurement kind, which
+compiles sources with the existing `javaBuild`, runs `java` with options in
+an empty folder with `JAVA_TOOL_OPTIONS`, `_JAVA_OPTIONS` and
+`JDK_JAVA_OPTIONS` removed, and passes the parser its output and the files
+it wrote; it records `runtime` (the JDK's version line) instead of
+`compiler`. A new test in `tests/unit/native-runner.test.ts` runs one with
+the real JDK (skipped where `ANVAYA_JAVA_HOME` is unset), and the
+tools-per-kind test covers it.
+
+Evidence: `Hot.java` calls `score` in 40 batches of 1,000 calls. Its
+`javap -c` listing is a new drift-checked artifact, `hot-javap.txt`; `--record`
+rewrote no other artifact (it added the unused `cc-arm64` toolchain entry
+again, reverted). Recorded through the `java` kind as `hot-jit.json`
+(`-XX:+PrintCompilation`) and `hot-interpreted.json` (`-Xint`) on 2026-12-02
+in the cloud container (OpenJDK 21.0.13.1, Linux 6.18.44-fc-v1098, KVM, 4
+vCPUs), not on the owner's WSL2 machine, after the load average fell below
+0.5: `score` compiled at tier 3 at 31 ms and tier 4 at 53 ms, tier-3 code
+made not entrant at 55 ms; batches from 364 ns a call to 25; `-Xint` 331–374
+ns throughout. The JIT run has a later batch at 392 ns and a second drop near
+batch 24 that `score`'s log does not explain; the page says so and claims
+only the relationships below.
+
+Model and tests: `tiers.ts` counts calls through tier thresholds with
+optional deoptimization and costs per tier, all illustrative. Model tests
+pass for the expected output, card 01's answer, the javap listing's
+operations, and the recording's relationships (tier 3 before tier 4, tier-3
+code retired, no `-Xint` compilations, the first batch the slowest of the
+first five and over three times the final ten's median, the final ten over
+ten times faster than `-Xint`, `-Xint` within a factor of 1.5). Nine hidden
+contract cases pass; `pnpm lab operating-systems-runtime-internals/jvm-execution`
+fails all nine against the starter. A separate Python implementation written
+from the contract agreed with the six value cases and five refusals.
+
+Sources opened on 2026-12-02 before citing: the JVM specification's chapter
+2, the `java` and `javap` manual pages for JDK 21, and Oracle's HotSpot
+performance enhancements page. No problem in the registered bank applies;
+none is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 1,066 tests passed and 1 skipped in 143
+files (the Docker test); 74 pages; 294 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/jvm-execution`: no flags.
+
+Visual review: `pnpm shots` captured the tier bands at 1280 and 390 px in
+both themes and the page at 390 px without JavaScript; a scratch script
+captured the recorded batches. Reviewing them showed the first batch was not
+the slowest overall, which the draft had said; the text was corrected.
+
+For the owner: the barista analogy; the thresholds and costs are
+illustrative, not HotSpot's; the deoptimization explanation in an interview
+answer is general knowledge, not from an opened page; the runner change needs
+your review.
+
+## jvm-g1 lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/jvm-g1`, Chapter 9's second
+page, with the draft-lesson skill. The learner reads G1's two phases and
+their pauses (an illustrative log, read by the model, visible), predicts the
+pause kinds and share of a recorded run (behind a disclosure), and learns
+which signs in a log matter. The gc-designs lesson now links here.
+
+Evidence: `Work.java` is the proposal's `work` service's request handling
+without the network (eight threads; short-lived responses; one in four kept
+in a cache of the 5,000 most recent; a 1 ms sleep as the blocking call). A
+first trial with 1,000,000-entry latency arrays per thread could not run in a
+64 MB heap; the arrays were cut to 200,000. At 128 MB only young pauses
+appeared, so the recording uses 64 MB, where whole cycles happen within
+seconds. Recorded through the `java` kind as `work-g1.json` (`-Xmx64m
+-Xlog:gc`, six seconds) on 2026-12-02 at 18:54 UTC in the cloud container
+(OpenJDK 21.0.13.1, Linux 6.18.44-fc-v1098, KVM, 4 vCPUs), not on the owner's
+WSL2 machine, after the load average fell below 0.5: 41,690 requests (p50
+1.1 ms, p99 1.8 ms, max 22.5 ms); 59 pauses (15 young, 9 each of concurrent
+start, remark, cleanup and prepare mixed, 8 mixed), median 1.39 ms, longest
+2.56 ms, 73.2 ms in all.
+
+Model and tests: `g1log.ts` parses `-Xlog:gc` pause lines into kinds, heap
+before and after, and pause, with nearest-rank median and p99, maximum and
+total. Model tests pass for the expected output, card 01's answer and the
+recording's relationships the lesson states. Nine hidden contract cases
+pass; `pnpm lab operating-systems-runtime-internals/jvm-g1` fails all nine
+against the starter. A separate Python implementation written from the
+contract agreed with the eight value cases and the refusal.
+
+Sources opened on 2026-12-02 before citing: the JDK 21 GC tuning guide's G1
+chapter and the `java` manual page. No problem in the registered bank
+applies; none is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 1,079 tests passed and 1 skipped in 145
+files (the Docker test); 75 pages; 298 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/jvm-g1`: no flags.
+
+Visual review: `pnpm shots` captured the cycle figure at 1280 and 390 px in
+both themes and the page at 390 px without JavaScript; a scratch script
+captured the recorded summary. No overflow. The analogy was changed before
+committing because the page-tables lesson uses a library.
+
+For the owner: the restaurant-kitchen analogy; `Work.java` stands in for the
+planned `work` service's handler (no network); the 64 MB heap is chosen to
+show whole cycles quickly; that the collector did not set request p99 is an
+inference from the pause lengths, not a correlation of pauses with requests.
+
+## jvm-zgc lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/jvm-zgc`, Chapter 9's third page,
+with the draft-lesson skill. The learner reads generational ZGC's pauses and
+concurrent phases (an illustrative log, read by the model, visible) and
+predicts how the same recorded workload compares under G1 and ZGC (behind a
+disclosure). The G1 lesson now links here.
+
+Evidence: the G1 lesson's `Work.java` again, six seconds in a 64 MB heap,
+with `-XX:+UseZGC -XX:+ZGenerational -Xlog:gc,gc+phases`, through the `java`
+kind as `work-zgc.json`. The first recording kept no collection lines: the
+registry's filter matched `[gc]` and `[gc,…]` but not ZGC's padded
+`[gc       ]`; the filter now also accepts whitespace, and the run was
+recorded again on 2026-12-02 at 19:06 UTC in the cloud container (OpenJDK
+21.0.13.1, Linux 6.18.44-fc-v1098, KVM, 4 vCPUs), not on the owner's WSL2
+machine, after the load average fell below 0.5: 41,694 requests (p99 1.5
+ms); 20 major and 151 minor collections, 559 pauses, longest 0.072 ms, 7.6 ms
+paused in all, 1,239 ms of concurrent phases logged. The G1 recording was not
+re-recorded; the wider filter selects the same lines from G1's log.
+
+Model and tests: `zgclog.ts` parses pauses by generation (`y:`, `Y:`, `O:`)
+and kind, counts collections on their closing lines, and sums concurrent
+phases. A first version knew only `Y:` and `O:`; the real log's `y:` (minor
+collections) made it throw, and the parser and contract now cover it. Model
+tests pass for the expected output, card 01's answer and the comparisons the
+lesson states between the two recordings. Nine hidden contract cases pass;
+`pnpm lab operating-systems-runtime-internals/jvm-zgc` fails all nine against
+the starter. A separate Python implementation written from the contract
+agreed with the eight value cases and the refusal.
+
+Sources opened on 2026-12-02 before citing: JEP 439 and the JDK 21 GC tuning
+guide's available-collectors and G1 pages. The guide's JDK 21 ZGC page now
+redirects to another release's documentation, so it is not cited. No
+problem in the registered bank applies; none is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 1,093 tests passed and 1 skipped in 147
+files (the Docker test); 76 pages; 302 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/jvm-zgc`: no flags.
+
+Visual review: `pnpm shots` captured the phase figure at 1280 and 390 px in
+both themes and the page at 390 px without JavaScript; a scratch script
+captured the comparison table. No overflow.
+
+For the owner: the road-crew analogy; G1's concurrent marking time is not
+summed for comparison (its log line was not parsed); the small heap
+exaggerates both collectors' activity, deliberately.
+
+## jvm-threads lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/jvm-threads`, Chapter 9's last
+page, with the draft-lesson skill. The learner reads carriers, mounting and
+pinning (the model's four handlers on two carriers, visible), predicts three
+recorded experiments (behind a disclosure) and reads a JSON thread dump. The
+concurrency-models and deadlock lessons now link here. Chapter 9's path
+section has no planned topics left.
+
+Evidence: `Threads.java` times 1,000 tasks that each sleep 100 ms on 100
+platform threads and on virtual threads; eight virtual threads sleeping
+100 ms inside `synchronized` and holding a `ReentrantLock`, on two carriers
+(`-Djdk.virtualThreadScheduler.parallelism=2`); and runs
+`jcmd <pid> Thread.dump_to_file -format=json` on itself while 100 virtual
+threads sleep. The runner's parser reads the dump file the `java` kind hands
+it. Recorded as `threads.json` on 2026-12-02 at 19:19 UTC in the cloud
+container (OpenJDK 21.0.13.1, Linux 6.18.44-fc-v1098, KVM, 4 vCPUs), not on
+the owner's WSL2 machine, after the load average fell below 0.5: 1,020 ms
+against 120 ms; 403 ms against 101 ms; jcmd exit 0, with 100 threads under
+`ThreadPerTaskExecutor` parked in `VirtualThread.parkNanos` and 2 in the
+scheduler's `ForkJoinPool-1`. A first program counted `"virtual": true` in
+the dump, a key JDK 21's format does not have; counting moved to the parser.
+A first parser read "100" from "platform 100" as the time; it now reads the
+third field, and the run was recorded again.
+
+Model and tests: `carriers.ts` runs virtual threads' steps on carriers; a
+mounted thread keeps its carrier across CPU and pinned steps and unmounts to
+sleep. A first version queued a thread for a carrier before it could start a
+sleep; the hand-worked case caught it. Model tests pass for the expected
+output, card 01's answer and the recording's relationships the lesson states.
+Nine hidden contract cases pass; `pnpm lab operating-systems-runtime-internals/jvm-threads`
+fails all nine against the starter. A separate Python simulation in 1 ms
+steps agreed with the eight value cases and four refusals. My first written
+walkthrough of card 01 named the wrong carrier; it was corrected to the
+model's sequence.
+
+Sources opened on 2026-12-02 before citing: JEP 444 and the `java` manual
+page. No problem in the registered bank applies; none is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 1,107 tests passed and 1 skipped in 149
+files (the Docker test); 77 pages; 306 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/jvm-threads`: no flags, after the list of
+experiments was moved before the prediction (it had flagged L6).
+
+Visual review: `pnpm shots` captured the carrier figure at 1280 and 390 px in
+both themes and the page at 390 px without JavaScript; a scratch script
+captured the recording. No overflow.
+
+For the owner: the ferry analogy; the model leaves out the scheduler's
+compensating carriers and time slicing; card 02's JDBC service is
+hypothetical.
+
+## Chapter 9 audit — 2026-12-03
+
+Audits Chapter 9 of Operating Systems & Runtime Internals (`os-jvm`) at
+e61cfaf with the audit-subject skill and records the result in
+`docs/reviews/operating-systems-runtime-internals-chapter-9-audit-2026-12-03.md`;
+adds the chapter's entry to `IMPLEMENTATION.md`. No lesson changes; the
+overview's G1-against-ZGC experiment is the one the ZGC page runs.
+
+Inventory: four lessons, 110 minutes, 36 hidden contract cases, no flags.
+Scores: P0 0, P1 0, P2 0, P3 4 (unexplained steps in the JIT run, the ZGC
+guide page not cited, small heaps, the new `java` kind to review).
+
+Same command as the previous entry, after this session's container was
+restarted (kernel 6.18.44-fc-v1157; the toolchains in /tmp were intact).
+Results are in the next paragraph.
+
+Results: zero type errors, warnings or hints; formatting and lint passed;
+1,107 tests passed and 1 skipped in 149 files (the Docker test); 77 pages;
+306 browser tests.
+
+## go-scheduler lesson — 2026-12-03
+
+Drafts `operating-systems-runtime-internals/go-scheduler`, Chapter 10's first
+page, with the draft-lesson skill, on a new branch built on Chapter 9's. The
+learner reads G, M and P from the runtime's design comment, sees eight
+goroutines queued on one P (visible figure), predicts which P runs the last
+one and steps the model in a keyboard-operable stepper (an island; the same
+events are listed behind "Check after stepping" for readers without
+JavaScript), then predicts a recording of `GOMAXPROCS` scaling and a
+system-call handoff. The concurrency-models and cgroups-cpu lessons now link
+here.
+
+Platform change: the shared runner gains a `go` measurement kind, like the
+`node` and `java` kinds: `go build` with optional build flags, a run with
+extra environment, allowed exit statuses, and the parser receiving standard
+output, standard error (where the Go runtime traces) and the files written. A
+unit test builds and runs a real Go program through it.
+
+Evidence: `sched.go` times one fixed unit of CPU work (30,000,000 xorshift
+steps; a first version spun for a fixed time, which hid sharing a P); eight
+units on `GOMAXPROCS` 1, 2 and 4; and, with `GOMAXPROCS` 1, four units beside a
+goroutine in a 300 ms `nanosleep` system call, reading `Threads:` from
+`/proc/self/status` during the call. Recorded as `sched.json` on 2026-12-03 at
+04:14 UTC in the cloud container (go1.26.8, Linux 6.18.44-fc-v1157, KVM, 4
+vCPUs), not on the owner's WSL2 machine, after the load average fell below
+0.5: one unit 47 ms; eight units 376, 194 and 108 ms; with the blocked call,
+the work finished at 196 ms, the call at 300 ms, and the process had 5 OS
+threads.
+
+Model and tests: `gmp.ts` runs goroutines on Ps with local queues; idle Ps,
+in index order, steal half (rounded up) of the longest other queue from its
+front. Model tests pass for the expected output, card 01's answer and the
+recording's relationships the lesson states. Nine hidden contract cases pass;
+`pnpm lab operating-systems-runtime-internals/go-scheduler` fails all nine
+against the starter. A separate Python implementation written from the
+contract agreed with the seven value cases and five refusals. The stepper has
+a unit test (a steal and scoring the prediction) and a browser test that
+predicts and steps with the keyboard.
+
+Sources opened on 2026-12-03 before citing: `runtime/proc.go` (the design
+comment, `runqsteal`, `handoffp`, `sysmon`), the `runtime` package
+documentation (GOMAXPROCS, threads in system calls, the cgroup-based default
+and its language-version note) and Effective Go. No problem in the
+registered bank applies; none is linked.
+
+Checks: `pnpm verify` with the toolchain environment (ANVAYA_CC,
+ANVAYA_BINUTILS, ANVAYA_STRACE, ANVAYA_JAVA_HOME, ANVAYA_GO): zero type
+errors, formatting and lint passed, 1,123 tests passed and 1 skipped in 152
+files (the Docker test), 78 pages, 312 browser tests. Run again after the
+visual fixes below: the same counts, all passing. `pnpm subject:report
+operating-systems-runtime-internals#os-go-runtime`: no flags.
+
+Visual review: `pnpm shots` captured the starting figure and the stepper at
+1280 and 390 px in both themes and the page at 390 px without JavaScript; a
+scratch script captured both disclosures. No overflow. The first captures
+showed the prose list rules indenting and staggering the queue boxes; the
+stepper's and the figure's lists now reset them. A heading said "a hundred
+thousand" goroutines where the text says tens of thousands; it now agrees.
+
+For the owner: the orchard analogy; the model leaves out the global queue,
+the network poller, preemption, spinning threads and system calls (the
+recording shows the handoff instead); the thread count of 5 includes threads
+the runtime starts for itself, so only "at least two" is claimed; the
+`go` runner kind changes a platform file.
+
+## go-gc lesson — 2026-12-03
+
+Drafts `operating-systems-runtime-internals/go-gc`, Chapter 10's second page,
+with the draft-lesson skill. The learner reads the compiler's escape-analysis
+report (visible), the GC guide's heap-target formula with the model's targets
+for four settings (visible), then predicts three recorded gctrace runs. The
+gc-designs and memory-limits lessons now link here.
+
+Platform change: the shared runner's Go runs (builds, artifacts and the `go`
+measurement kind) now remove `GOGC`, `GOMEMLIMIT`, `GODEBUG` and `GOMAXPROCS`
+inherited from the caller's environment, as the Java runs already remove JVM
+option variables; a measurement sets them through its run-time environment.
+The runner's real-Go unit test now passes `GOGC=50` in and checks the program
+does not see it.
+
+Evidence: `escape.txt`, `go build -gcflags=-m escape.go`, is a drift-checked
+artifact through the existing `go-escape` kind: two points "moved to heap",
+one parameter that "does not escape", and nothing for `sum`'s stack value
+(`//go:noinline` keeps inlining out of the report). `alloc.go` keeps 20 MB
+live and allocates 400 MB in 64 KB pieces with some work between them (a
+first version without the work let allocation outrun marking, and the live
+heap read up to 90 MB). Recorded through the `go` kind with
+`GODEBUG=gctrace=1` as `gogc100.json`, `gogc200.json` and `limit40.json` on
+2026-12-03 at 04:36 UTC in the cloud container (go1.26.8, Linux
+6.18.44-fc-v1157, KVM, 4 vCPUs), not on the owner's WSL2 machine, after the
+load average fell below 0.5: 24, 12 and 30 cycles; steady goals 37–41, 61–65
+and 33–34 MB with 20 MB live.
+
+Model and tests: `target.ts` computes the target as the lower of the GOGC
+formula and the limit minus other runtime memory, the headroom and whole
+cycles for an allocation. It reproduces the guide's own example (8 MB live,
+2 MB of roots: 18 MB at GOGC=100). Model tests pass for the expected output,
+card 01's answer, the escape report and the recordings' relationships the
+lesson states. Nine hidden contract cases pass; `pnpm lab
+operating-systems-runtime-internals/go-gc` fails all nine against the
+starter. A separate Python implementation written from the contract agreed
+with the eight value checks and seven refusals.
+
+Sources opened on 2026-12-03 before citing: the Go GC guide (escape analysis,
+mark-sweep and non-moving, the GOGC formula and takeaway, the memory limit,
+its soft 50% CPU cap and the advice on containers, latency) and the runtime
+package's gctrace field list. No problem in the registered bank applies;
+none is linked.
+
+Checks: `pnpm verify` with the toolchain environment: zero type errors,
+formatting and lint passed, 1,138 tests passed and 1 skipped in 154 files
+(the Docker test), 79 pages, 316 browser tests. Two earlier runs failed and
+were fixed: the type check could not resolve a `?raw` import in the lab test,
+which now reads the file; and my edit to the runner's Go test had also
+changed the identical lines of its Java test.
+`pnpm subject:report operating-systems-runtime-internals#os-go-runtime`: no
+flags.
+
+Visual review: `pnpm shots` captured the target figure at 1280 and 390 px in
+both themes and the page at 390 px without JavaScript; a scratch script
+captured the recorded runs. The first recorded figure was a five-column
+table that overflowed by 186 px at 390 px; it is now a stacked list, with no
+overflow.
+
+For the owner: the carpenter analogy; the model leaves out the minimum heap,
+the soft limit's CPU cap and the pacer, so the first cycles of each run are
+not compared; gctrace prints whole MB, so goals are compared within
+1 + GOGC/100 MB; card 02's service is hypothetical; the runner change to Go
+environments.
+
+## go-concurrency lesson — 2026-12-03
+
+Drafts `operating-systems-runtime-internals/go-concurrency`, Chapter 10's
+third page, with the draft-lesson skill. The learner reads the memory model's
+definition of a data race and its synchronization rules, sees the memory
+model's first channel example as two goroutine lanes with the model's edges
+(visible), predicts the swapped version under an unbuffered and a buffered
+channel, and predicts a recorded race detector run. The race-conditions
+lesson now links here.
+
+Evidence: `race.go` has two goroutines add 1,000 each to a counter with no
+synchronization, under a mutex, and through a channel to an owning goroutine.
+Recorded through the `go` kind with `buildFlags: ['-race']` and allowed exit
+status 66 as `race.json` on 2026-12-03 at 04:52 UTC in the cloud container
+(go1.26.8, Linux 6.18.44-fc-v1157, KVM, 4 vCPUs), not on the owner's WSL2
+machine, after the load average fell below 0.5: exit 66, "Found 1 data
+race(s)", a read by goroutine 9 and a previous write by goroutine 8, both in
+`main.unsynchronized.func1()` at `race.go:21`; counts 2,000, 2,000 and 2,000.
+No runner change was needed.
+
+Model and tests: `hb.ts` builds the happens-before graph of one execution
+from program order, go statements, the kth send before the kth receive, the
+kth receive before the (k+C)th send, close before a receive it ends, and
+unlock before the next lock, and reports unordered conflicting accesses. It
+reproduces the memory model's three stated outcomes for its first example
+(capacity 10, unbuffered swapped, capacity 1 swapped). Model tests pass for
+the expected output, card 01's answer, the unbuffered edges in both
+directions, the recording and the model's verdict on `race.go`'s patterns.
+Nine hidden contract cases pass; `pnpm lab
+operating-systems-runtime-internals/go-concurrency` fails all nine against
+the starter. A separate Python implementation written from the contract,
+using a fixed-point set of predecessors instead of graph search, agreed with
+the eleven value checks and ten refusals. My first expected list of the
+unbuffered edges named the wrong target for the go edge; the test now uses
+the model's.
+
+Sources opened on 2026-12-03 before citing: the Go memory model (data race,
+DRF-SC, happens before, goroutine creation, channel, close and lock rules,
+the buffered example's outcome) and the Data Race Detector article (-race,
+runtime-only detection, cost, exit code 66). No problem in the registered
+bank applies; none is linked.
+
+Checks: `pnpm verify` with the toolchain environment: zero type errors,
+formatting and lint passed, 1,152 tests passed and 1 skipped in 156 files
+(the Docker test), 80 pages, 320 browser tests.
+`pnpm subject:report operating-systems-runtime-internals#os-go-runtime`: no
+flags.
+
+Visual review: `pnpm shots` captured the lanes figure at 1280 and 390 px in
+both themes and the page at 390 px without JavaScript; a scratch script
+captured the three disclosures. No overflow. Racing operations were marked
+only by colour; they now also say "(races)".
+
+For the owner: the relay analogy; the model leaves out atomics, RWMutex,
+WaitGroup, Once and select; all three counts were right in this run, so the
+page claims only that the detector reported the missing order; card 02 is
+the memory model's busy-waiting idiom in my own words.
+
+## choosing-a-runtime lesson — 2026-12-03
+
+Drafts `operating-systems-runtime-internals/choosing-a-runtime`, Chapter 10's
+and the subject's last page, with the draft-lesson skill. The learner sizes
+`work`'s load for a platform pool, virtual threads, goroutines and Node.js
+event loops (visible figure from the model), predicts the eight-request burst
+under all four concurrency models with recordings from Node.js and Go, reads
+one line of evidence per runtime from the earlier chapters' recordings, and
+works through four questions for choosing. The concurrency-models page's
+finish-time figure now shows the goroutine recording it said would come from
+the Go chapter, and its text says so; the concurrency-models, go-scheduler
+and jvm-threads pages link here.
+
+Evidence: `work.go` runs the concurrency-models load as goroutines with
+`GOMAXPROCS` 4, calibrating 5 ms of fixed CPU work from the fastest of five
+timed runs. Recorded through the `go` kind as `work-go.json` on 2026-12-03 at
+05:03 UTC in the cloud container (go1.26.8, Linux 6.18.44-fc-v1157, KVM, 4
+vCPUs), not on the owner's WSL2 machine, after the load average fell below
+0.5: 3,200,487 steps; finishes 56, 56, 56, 58, 58, 61, 61, 63 ms against the
+model's 55 ×4 and 60 ×4. A trial run while the gate was busy (55–73 ms) was
+not recorded. The evidence figure reads `models.json`, `threads.json`,
+`hot-jit.json`, both GC logs through their tested parsers, `work-go.json` and
+`gogc100.json`.
+
+Model and tests: `sizing.ts` applies Little's law and the CPU demand to the
+four runtime models with a 70% CPU target. Model tests pass for the expected
+output, card 01's answer and the recording against the concurrency-models
+model. Nine hidden contract cases pass; `pnpm lab
+operating-systems-runtime-internals/choosing-a-runtime` fails all nine against
+the starter. A separate Python implementation with exact fractions agreed
+with the ten value checks and eight refusals.
+
+Sources: the Node.js event-loop guide, JEP 444, Effective Go and the Go GC
+guide, all opened earlier in this subject's drafting and again checked for
+the quoted phrases today. The proposal's Python free-threading paragraph is
+left out: `docs.python.org` is refused by this environment's network proxy,
+so the page could not be opened or registered. No problem in the registered
+bank applies; none is linked.
+
+Checks: `pnpm verify` with the toolchain environment: type check with 0 errors, formatting and lint passed, 1,164 tests passed and 1 skipped (the Docker test) in 158 files, 81 static pages built and validated, 324 browser tests passed; `pnpm lab` fails all 9 hidden cases against the starter; `pnpm shots` and the disclosure captures at 1280 and 390 px in both themes showed no overflow or page errors.
+`pnpm subject:report operating-systems-runtime-internals#os-go-runtime`: four
+lessons, no flags.
+
+Visual review: `pnpm shots` captured the sizing figure for this page and the
+concurrency-models page's figures at 1280 and 390 px in both themes and both
+pages at 390 px without JavaScript; a scratch script captured both
+disclosures. No overflow. The finish-time caption first said the Go run was
+"in the same environment", though the container had restarted onto a newer
+kernel; it now names the Go run's kernel and date. An evidence line said the
+JIT's fastest batch came "after JIT compilation", which the Chapter 9 audit
+found the compile log does not fully explain; it now says "fastest batch".
+
+For the owner: the parcel-delivery analogy; the 70% CPU target and the four
+choosing questions are judgment; the model leaves out memory per thread,
+GC, pinning and bursts; card 02's service is hypothetical; the Python
+paragraph needs a registered, openable source.
+
+## Chapter 10 audit — 2026-12-03
+
+Audits Chapter 10 of Operating Systems & Runtime Internals (`os-go-runtime`)
+at 8353ae6 with the audit-subject skill and records the result in
+`docs/reviews/operating-systems-runtime-internals-chapter-10-audit-2026-12-03.md`;
+adds the chapter's entry to `IMPLEMENTATION.md` and checks off the `work`
+service item, now that `work.go` exists.
+
+Inventory: four lessons, 110 minutes, 36 hidden contract cases, no flags.
+Scores: P0 0, P1 1 found and fixed, P2 0, P3 4 (Python free-threading
+omitted, the new `go` kind to review, small runs and runtime threads in the
+count, recordings across two container boots).
+
+The fix: the capstone's hook reused the parcel-delivery analogy of the
+architecture I/O mechanisms lesson, which the previous entry listed for the
+owner. It is now a taxi firm's rota; a search of every lesson found no other
+taxi analogy.
+
+While checking the audit's claims against the pages, the scheduler page did
+not say what its recorded thread count covers; it now says the count comes
+from `/proc/self/status` and includes every thread in the process.
+
+Checks: `pnpm verify` with the toolchain environment. Results: 0 type errors, warnings or hints; formatting and lint passed; 1,164 tests passed and 1 skipped (the Docker test) in 158 files; 81 static pages built and validated; 324 browser tests passed. The two prose edits change no figure, so I did not re-run `pnpm shots`.

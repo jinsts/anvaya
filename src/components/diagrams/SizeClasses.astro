@@ -1,0 +1,88 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  CLASSES,
+  PAGE,
+  classFor,
+} from '../../../labs/operating-systems-runtime-internals/allocators/heap';
+// Requests of several sizes as the tested toy allocator serves them: the
+// class each rounds up to, the bytes lost inside the block, and how many
+// blocks of that class one 4 KiB page holds.
+const SIZES = [1, 24, 48, 65, 200, 1500, 3000];
+const top = CLASSES.at(-1)!;
+const rows = SIZES.map((size) => {
+  if (size > top)
+    return {
+      size,
+      cls: `own pages (${Math.ceil(size / PAGE)} × 4 KiB)`,
+      lost: Math.ceil(size / PAGE) * PAGE - size,
+      perPage: '—',
+      used: size / (Math.ceil(size / PAGE) * PAGE),
+    };
+  const c = classFor(size);
+  return {
+    size,
+    cls: `${c}-byte class`,
+    lost: c - size,
+    perPage: String(PAGE / c),
+    used: size / c,
+  };
+});
+---
+
+<DiagramFrame
+  caption={`Requests of several sizes in the tested toy allocator: each small request rounds up to a size class, a power of two from ${CLASSES[0]} to ${top} bytes, and the rest of its block is lost to internal fragmentation; larger requests get whole pages of their own. The bar shows the share of the block the request uses.`}
+>
+  <ul class="classes">
+    {rows.map((r) => (
+      <li>
+        <p>
+          <strong>
+            {r.size} byte{r.size === 1 ? '' : 's'}
+          </strong>{' '}
+          <span>→ {r.cls}</span>
+          <span>
+            {r.lost} bytes lost
+            {r.perPage !== '—' && ` · ${r.perPage} per page`}
+          </span>
+        </p>
+        <div class="track" aria-hidden="true">
+          <span style={`width: ${Math.max(r.used * 100, 1)}%`} />
+        </div>
+      </li>
+    ))}
+  </ul>
+</DiagramFrame>
+<style>
+  ul.classes {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .classes li {
+    margin: 0;
+  }
+  .classes p {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-2);
+    margin: 0 0 var(--space-1);
+    font-size: var(--text-sm);
+  }
+  .classes p span {
+    color: var(--muted);
+  }
+  .track {
+    height: 0.7rem;
+    border-radius: var(--radius-sm);
+    background: var(--subtle);
+  }
+  .track span {
+    display: block;
+    height: 100%;
+    border-radius: var(--radius-sm);
+    background: var(--tone-teal);
+  }
+</style>

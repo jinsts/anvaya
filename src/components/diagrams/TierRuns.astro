@@ -1,0 +1,76 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  EXAMPLE,
+  warmUp,
+} from '../../../labs/operating-systems-runtime-internals/jvm-execution/tiers';
+// 2,000 calls of one method under the example policy, from the tested model.
+const calls = 2000;
+const rows = [
+  { name: 'Tiered (default)', run: warmUp(calls, EXAMPLE) },
+  {
+    name: 'Interpreter only (-Xint)',
+    run: warmUp(calls, { ...EXAMPLE, interpretOnly: true }),
+  },
+];
+const pct = (n: number) => `${(n / calls) * 100}%`;
+const label = { 0: 'interpreted', 3: 'tier 3', 4: 'tier 4' } as const;
+---
+
+<DiagramFrame
+  caption={`${calls.toLocaleString('en')} calls of one method, from the tested model with illustrative thresholds (tier 3 after ${EXAMPLE.tier3At} calls, tier 4 after ${EXAMPLE.tier4At}) and costs (${EXAMPLE.cost[0]}, ${EXAMPLE.cost[3]} and ${EXAMPLE.cost[4]} ns a call). Each band is a run of calls at one tier.`}
+>
+  <div class="rows">
+    {rows.map((r) => (
+      <section>
+        <p class="name">
+          {r.name}: {r.run.cost / 1000} µs in all
+        </p>
+        <div class="track" aria-hidden="true">
+          {r.run.segments.map((s) => (
+            <span
+              class={`band t${s.tier}`}
+              style={`width: ${pct(s.last - s.first + 1)}`}
+            />
+          ))}
+        </div>
+        <p class="values">
+          {r.run.segments
+            .map((s) => `calls ${s.first}–${s.last}: ${label[s.tier]}`)
+            .join('; ')}
+        </p>
+      </section>
+    ))}
+  </div>
+</DiagramFrame>
+<style>
+  .rows {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .name {
+    margin: 0 0 var(--space-1);
+    font-size: var(--text-sm);
+    font-weight: 700;
+  }
+  .track {
+    display: flex;
+    height: 1.25rem;
+    overflow: hidden;
+    border-radius: var(--radius-sm);
+  }
+  .t0 {
+    background: var(--tone-rose-soft);
+  }
+  .t3 {
+    background: var(--tone-amber);
+  }
+  .t4 {
+    background: var(--tone-teal);
+  }
+  .values {
+    margin: var(--space-1) 0 0;
+    color: var(--muted);
+    font-size: var(--text-xs);
+  }
+</style>

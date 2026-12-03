@@ -1,0 +1,85 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import g1Raw from '../../../labs/operating-systems-runtime-internals/jvm-g1/work-g1.json?raw';
+import zgcRaw from '../../../labs/operating-systems-runtime-internals/jvm-zgc/work-zgc.json?raw';
+import { summarize } from '../../../labs/operating-systems-runtime-internals/jvm-g1/g1log';
+import { summarizeZ } from '../../../labs/operating-systems-runtime-internals/jvm-zgc/zgclog';
+// The same Work.java run under G1 and under generational ZGC.
+type Run = {
+  date: string;
+  kernel: string;
+  environment: string | null;
+  runtime: string;
+  requests: number;
+  latencyUs: { p50: number; p99: number; max: number };
+  gc: string[];
+};
+const g1 = JSON.parse(g1Raw) as Run;
+const zgc = JSON.parse(zgcRaw) as Run;
+const g = summarize(g1.gc);
+const z = summarizeZ(zgc.gc);
+const ms = (us: number) => (us / 1000).toFixed(1);
+const rows: [string, string, string][] = [
+  [
+    'Collections',
+    `${g.counts['concurrent-start'] ?? 0} marking cycles, ${g.pauses.length} pauses`,
+    `${z.major} major, ${z.minor} minor`,
+  ],
+  ['Pauses', String(g.pauses.length), String(z.pauses.length)],
+  ['Longest pause', `${g.maxMs} ms`, `${z.maxMs} ms`],
+  ['Total paused', `${g.totalMs} ms`, `${z.totalMs} ms`],
+  [
+    'Concurrent GC work logged',
+    'not summed',
+    `${Math.round(z.concurrentMs)} ms`,
+  ],
+  [
+    'Requests',
+    g1.requests.toLocaleString('en'),
+    zgc.requests.toLocaleString('en'),
+  ],
+  ['Request p99', `${ms(g1.latencyUs.p99)} ms`, `${ms(zgc.latencyUs.p99)} ms`],
+];
+const caption = `Work.java for six seconds in a 64 MB heap under each collector, summarized by the tested models. The heap is small on purpose so both collect often. ${zgc.runtime}, Linux ${zgc.kernel}, recorded ${zgc.date.slice(0, 10)} in ${zgc.environment ?? 'an unnamed environment'}.`;
+---
+
+<DiagramFrame caption={caption}>
+  <table>
+    <thead>
+      <tr>
+        <th scope="col"></th>
+        <th scope="col">G1</th>
+        <th scope="col">Generational ZGC</th>
+      </tr>
+    </thead>
+    <tbody>
+      {rows.map(([label, a, b]) => (
+        <tr>
+          <th scope="row">{label}</th>
+          <td>{a}</td>
+          <td>{b}</td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</DiagramFrame>
+<style>
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--text-sm);
+  }
+  th,
+  td {
+    padding: var(--space-1) var(--space-2);
+    border-bottom: 1px solid var(--border);
+    text-align: right;
+  }
+  th:first-child {
+    text-align: left;
+  }
+  thead th {
+    color: var(--muted);
+    font-size: var(--text-xs);
+  }
+</style>

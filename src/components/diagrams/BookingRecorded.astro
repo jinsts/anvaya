@@ -1,0 +1,73 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import raw from '../../../labs/operating-systems-runtime-internals/race-conditions/booking.json?raw';
+// booking.c's oversold trials per variant, summed over its rounds.
+const run = JSON.parse(raw) as {
+  date: string;
+  kernel: string;
+  cpu: string;
+  environment: string | null;
+  command: string;
+  records: {
+    variant: string;
+    round: number;
+    trials: number;
+    oversold: number;
+  }[];
+};
+const NAME: Record<string, string> = {
+  adjacent: 'Unlocked, act right after the check',
+  work: 'Unlocked, some work between check and act',
+  locked: 'Locked around check, work and act',
+};
+const rows = ['adjacent', 'work', 'locked'].map((variant) => {
+  const records = run.records.filter((r) => r.variant === variant);
+  return {
+    name: NAME[variant],
+    trials: records.reduce((n, r) => n + r.trials, 0),
+    oversold: records.reduce((n, r) => n + r.oversold, 0),
+    perRound: records.map((r) => r.oversold).join(', '),
+  };
+});
+const fmt = (n: number) => n.toLocaleString('en-US');
+const caption = `Trials in which both workers booked the last seat, out of all trials, for each variant of booking.c, with the count in each of its rounds. Two threads pinned to two CPUs, released together by a barrier each trial. ${run.command}; Linux ${run.kernel}, ${run.cpu}, recorded ${run.date.slice(0, 10)} in ${run.environment ?? 'an unnamed environment'}.`;
+---
+
+<DiagramFrame caption={caption}>
+  <ul class="recorded">
+    {rows.map((r) => (
+      <li>
+        <strong>{r.name}</strong>
+        <span>
+          {fmt(r.oversold)} oversold in {fmt(r.trials)} trials
+        </span>
+        <span class="rounds">by round: {r.perRound}</span>
+      </li>
+    ))}
+  </ul>
+</DiagramFrame>
+<style>
+  ul.recorded {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .recorded li {
+    display: grid;
+    gap: 2px;
+    margin: 0;
+    padding: var(--space-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: var(--text-sm);
+  }
+  .recorded span {
+    font-variant-numeric: tabular-nums;
+  }
+  .rounds {
+    color: var(--muted);
+    font-size: var(--text-xs);
+  }
+</style>

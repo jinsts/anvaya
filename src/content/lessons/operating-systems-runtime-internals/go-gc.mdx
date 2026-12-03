@@ -1,0 +1,271 @@
+---
+title: "Go's garbage collector, GOGC and GOMEMLIMIT"
+shortTitle: Go's GC
+summary: Work out the heap target Go's collector paces itself to from GOGC and the memory limit, read the goal in a gctrace line, see which values escape to the heap, and compare recorded runs of one program under three settings.
+subject: operating-systems-runtime-internals
+path: engineering-fundamentals
+difficulty: intermediate
+estimatedMinutes: 25
+learningObjectives:
+  - Calculate the heap target from the live heap, roots, GOGC and a memory limit, and the number of collections it implies
+  - Read heap sizes and the goal in a GODEBUG=gctrace=1 line, and check them against the formula
+  - Explain escape analysis, read the compiler's -gcflags=-m report, and choose GOGC and GOMEMLIMIT for a service in a container
+prerequisites:
+  - operating-systems-runtime-internals/gc-designs
+  - operating-systems-runtime-internals/memory-limits
+tags: [runtime, memory, performance]
+skills: [profiling-measurement, trade-off-analysis]
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: What does GOGC control, and what does doubling it do?
+    answer: >-
+      It sets the heap target after each cycle: live heap + (live heap + GC
+      roots) × GOGC / 100, so with the default of 100 the program may
+      allocate about as much new memory as is live before the next cycle.
+      Doubling it roughly halves how often the collector runs, and so its CPU
+      cost, and doubles the heap memory above the live set. It does not change
+      how much is live. This follows the Go GC guide's formula.
+  - prompt: A Go service runs in a container with a 1 GiB memory limit and is OOM-killed under load spikes. What would you set?
+    answer: >-
+      A memory limit, GOMEMLIMIT, a little below the container's limit,
+      leaving about 5–10% for memory the runtime does not track, as the GC
+      guide advises. The collector then runs more often as the heap nears the
+      limit instead of letting GOGC's target pass it. Keep GOGC at a sensible
+      value rather than off if the container is shared. If the live heap
+      itself approaches the limit, no setting helps: the limit is soft, so the
+      runtime caps its GC CPU and the container is killed anyway, or the
+      service crawls; reduce live memory or raise the limit.
+    followUps:
+      - Why is the memory limit called soft?
+  - prompt: What is escape analysis, and how do you see its decisions?
+    answer: >-
+      The compiler's analysis of whether a value can outlive the function
+      that creates it. If it cannot, the value lives on the goroutine's stack
+      and costs the collector nothing; if it may, for example because a
+      pointer to it is returned or stored in a global, it escapes to the heap.
+      go build -gcflags=-m prints the decisions, such as "moved to heap: p".
+sources:
+  - label: 'A Guide to the Go Garbage Collector — escape analysis, mark-sweep, the GOGC formula, the memory limit and gctrace'
+    url: https://go.dev/doc/gc-guide
+  - label: 'Go runtime package — the GODEBUG=gctrace=1 line, field by field'
+    url: https://pkg.go.dev/runtime
+---
+
+import HeapTargets from '../../../components/diagrams/HeapTargets.astro';
+import GcTraceRecorded from '../../../components/diagrams/GcTraceRecorded.astro';
+
+import allocSource from '../../../../labs/operating-systems-runtime-internals/go-gc/alloc.go?raw';
+import escapeSource from '../../../../labs/operating-systems-runtime-internals/go-gc/escape.go?raw';
+import escapeReport from '../../../../labs/operating-systems-runtime-internals/go-gc/escape.txt?raw';
+import model from '../../../../labs/operating-systems-runtime-internals/go-gc/target.ts?raw';
+
+## One number and one limit
+
+`work`'s Go version runs in a container with a memory limit, and the Go
+collector has only two settings that matter: `GOGC` and `GOMEMLIMIT`. Set
+them wrong and the service either spends CPU collecting far more often than it
+needs to, or grows until the kernel's
+[OOM killer](/learn/operating-systems-runtime-internals/memory-limits/) ends
+it. The [gc-designs lesson](/learn/operating-systems-runtime-internals/gc-designs/)
+explained tracing collectors in general; this lesson works out when Go's
+collector decides to run.
+
+Think of a carpenter who sweeps the workshop floor whenever the offcuts on
+it weigh as much as the timber still on the bench. A bigger allowance means
+sweeping less often and a more cluttered floor; a wall across the workshop
+forces a sweep whenever the pile reaches it, however often that is. The
+analogy stops at the broom: Go's collector works while the program keeps
+running, and it is the collector that decides what is waste, by tracing what
+the program can still reach.
+
+## The stack, the heap and escape analysis
+
+Not every value needs the collector. When the compiler can tell that a value
+does not outlive its function, it puts it on the goroutine's stack, which is
+"more efficient than relying on the GC" (Go GC guide). Values whose lifetime
+it cannot determine "are said to escape to the heap". `go build -gcflags=-m`
+prints those decisions; here is its report for four small functions, a
+drift-checked artifact:
+
+<CodeExample title="escape.go" code={escapeSource} language="go" />
+
+<CodeExample
+  title="go build -gcflags=-m escape.go"
+  code={escapeReport}
+  language="text"
+/>
+
+`newPoint` returns a pointer to its point and `keep` stores one in a
+package-level variable, so both points are "moved to heap". `sum`'s point
+does not appear: it stays on the stack. `length` only reads through the
+pointer it is given, so "p does not escape", and `main`'s `q` stays on its
+stack. Every escape is work for the collector later.
+
+## The heap target
+
+Go's collector is a "mark-sweep" collector and a "non-moving GC" that does
+"most of its work concurrently with the application" (Go GC guide). What you
+control is when it starts. After each cycle it sets a target for the total
+heap and aims to finish the next cycle before the heap passes it:
+
+> Target heap memory = Live heap + (Live heap + GC roots) \* GOGC / 100
+
+The roots are goroutine stacks and global pointers. A memory limit set with
+`GOMEMLIMIT` caps the memory the whole runtime uses, so the heap may grow
+only to the limit minus the runtime's other memory; the lower of the two
+targets applies. With a constant live heap, the program allocates the
+headroom, target minus live, between cycles. The guide's example heap, 8 MB
+live and 2 MB of roots, under four settings:
+
+<HeapTargets />
+
+"The key takeaway is that doubling GOGC will double heap memory overheads
+and roughly halve GC CPU cost, and vice versa" (Go GC guide). A limit below
+GOGC's target shrinks the headroom and makes collections more frequent.
+
+## Three runs of one program
+
+`alloc.go` keeps 20 MB live and allocates 400 MB of short-lived 64 KB
+buffers. It ran three times with `GODEBUG=gctrace=1`, which makes the
+collector print one line per cycle on standard error, including "heap size
+at GC start, at GC end, and live heap" and the "goal heap size" (runtime
+package). The runs used `GOGC=100`, `GOGC=200`, and `GOGC=off` with
+`GOMEMLIMIT=40MiB`. Predict before opening: roughly what goal does each
+report once the 20 MB are live, and which run collects most often?
+
+<details>
+<summary>Check after predicting: what gctrace recorded</summary>
+
+<GcTraceRecorded />
+
+With GOGC at 100 the goal settled at twice the live heap, about 40 MB, and
+at 200 three times it, about 61 MB: in each cycle within a megabyte or two of
+the formula applied to the previous cycle's live heap. Doubling GOGC halved
+the cycles, 24 to 12. With GOGC off, only the limit set the goal, 33 to 34 MB,
+leaving room under 40 MiB for the runtime's other memory, and with only about
+14 MB of headroom it collected most often, 30 times. The first few cycles
+of each run had smaller goals while the live set was still being built. The
+recording ran in the cloud container, not on the owner's WSL2 machine; only
+these relationships are claimed.
+
+</details>
+
+<details>
+<summary>Inspect alloc.go</summary>
+
+<CodeExample title="alloc.go" code={allocSource} language="go" />
+
+</details>
+
+A common mistake is to set `GOGC=off` with a memory limit in a container the
+service shares, or where its live heap can approach the limit. The limit is
+"soft": the runtime caps the collector at "roughly 50%" of CPU time, so when
+the live heap nears the limit, memory passes it and the program runs slowly
+instead of stalling (Go GC guide). The guide's advice is to use the limit
+when the program owns its memory, such as "a container memory limit", with
+"an additional 5-10% of headroom" for memory the runtime does not track, and
+to keep a reasonable GOGC when memory is shared. Another mistake is to tune
+GOGC when the heap holds data it no longer needs: no setting shrinks the live
+heap.
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample
+  title="Go's heap target from GOGC and the memory limit"
+  code={model}
+  verified
+  output={
+    'GOGC=100: target 18 MB (gogc), 100 cycles per 1000 MB\nGOGC=50: target 13 MB (gogc), 200 cycles per 1000 MB\nGOGC=200: target 28 MB (gogc), 50 cycles per 1000 MB\nGOGC=200, GOMEMLIMIT=20 MB: target 16 MB (limit), 125 cycles per 1000 MB'
+  }
+/>
+
+</details>
+
+The tests check this output exactly, card 01's answer, the escape report's
+lines, and what the lesson says about the recordings: every goal after the
+live set is built within 1 + GOGC/100 MB of the model's target from the
+previous cycle's live heap; the cycles at GOGC=100 between 1.6 and 2.4 times
+those at 200, and each within 15% of the model's count; every goal under the
+limit below 40 MB; and the limited run collecting more often than GOGC=100. A
+separate Python implementation written from the contract agreed with all nine
+hidden cases.
+
+## Practice
+
+<LabCard
+  title="01 / Find the target"
+  command="pnpm lab operating-systems-runtime-internals/go-gc"
+>
+  Implement `solve(heap, settings, allocated)` in `starter.ts`: return the
+  target, what bounds it, the headroom and the cycles, following the lab's
+  README. Before running the tests, predict for a 50 MB live heap with 2 MB of
+  roots and GOGC=100, allocating 600 MB: the target and the cycles; then the
+  same with a 90 MB limit and 10 MB of other runtime memory.
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+Without a limit: 50 + 52 = 102 MB, set by GOGC, 52 MB of headroom, 11
+cycles (600 / 52 = 11.5, rounded down). With the limit: 90 − 10 = 80 MB, set
+by the limit, 30 MB of headroom, 20 cycles.
+
+</details>
+
+<LabCard title="02 / Fast but hungry">
+  A Go service's profile shows 25% of its CPU in the garbage collector. Its live
+  heap is a steady 200 MB, it runs with the default GOGC, and its container has
+  2 GiB of memory with nothing else in it. What would you change first, and what
+  would you watch afterwards?
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+At GOGC=100 the heap peaks near 400 MB, far below 2 GiB, so the collector
+runs more often than it needs to. Raise GOGC (at 400 it runs about a quarter
+as often, with a peak near 1 GB), or set `GOMEMLIMIT` to about 1.8 GiB and
+GOGC higher or off, so the heap uses the memory the container already has.
+Watch GC CPU and the heap peak in gctrace or the runtime's metrics, and look
+at the allocation profile: values that escape needlessly are the other half
+of the fix.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="go-gc-gogc"
+  question="A Go program has a steady live heap of 100 MB and negligible roots. Moving GOGC from 100 to 50 changes what?"
+  options={[
+    {
+      label:
+        'The heap target falls from 200 to 150 MB, and the collector runs about twice as often.',
+      correct: true,
+      explanation:
+        'Headroom falls from 100 to 50 MB, so twice as many cycles for the same allocation.',
+    },
+    {
+      label: 'The live heap falls to 50 MB.',
+      explanation:
+        'GOGC sets when the collector runs, not what is live; the program still holds 100 MB.',
+    },
+    {
+      label: 'The collector stops the program for half as long each cycle.',
+      explanation:
+        'Its pauses do not scale with GOGC; it does most of its work concurrently. Frequency changes, not pause length.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- Values the compiler can prove short-lived stay on the stack; others escape
+  to the heap (`go build -gcflags=-m`).
+- Heap target = live + (live + roots) × GOGC / 100; doubling GOGC halves
+  collections and doubles the headroom.
+- `GOMEMLIMIT` caps the runtime's memory; the lower target wins, and the
+  limit is soft.
+- Read the goal in `GODEBUG=gctrace=1` and check it against the formula.

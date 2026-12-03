@@ -1,0 +1,64 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import raw from '../../../labs/operating-systems-runtime-internals/semaphores/permits.json?raw';
+// permits.c's reads that finished while the writer waited, per round and
+// lock kind, and the semaphore's largest number of threads inside.
+const run = JSON.parse(raw) as {
+  date: string;
+  kernel: string;
+  environment: string | null;
+  command: string;
+  semaphore: { permits: number; threads: number; maxInside: number }[];
+  rwlock: { round: number; kind: string; readsWhileWriterWaited: number }[];
+};
+const NAME: Record<string, string> = {
+  'prefer-reader': 'glibc default: prefer readers',
+  'prefer-writer': 'PTHREAD_RWLOCK_PREFER_WRITER_NONRECURSIVE_NP',
+};
+const kinds = ['prefer-reader', 'prefer-writer'].map((kind) => ({
+  name: NAME[kind],
+  reads: run.rwlock
+    .filter((r) => r.kind === kind)
+    .sort((a, b) => a.round - b.round)
+    .map((r) => r.readsWhileWriterWaited.toLocaleString('en-US')),
+}));
+const s = run.semaphore;
+const maxInside = Math.max(...s.map((x) => x.maxInside));
+const caption = `Reads that three overlapping readers finished while one writer waited for a pthread read-write lock, in each of ${kinds[0]?.reads.length ?? 0} rounds, for each lock kind. In the same runs, ${s[0]?.threads} threads sharing a semaphore of ${s[0]?.permits} permits never had more than ${maxInside} inside at once. ${run.command}; Linux ${run.kernel}, recorded ${run.date.slice(0, 10)} in ${run.environment ?? 'an unnamed environment'}.`;
+---
+
+<DiagramFrame caption={caption}>
+  <ul class="kinds">
+    {kinds.map((k) => (
+      <li>
+        <strong>{k.name}</strong>
+        <span>
+          reads while the writer waited, by round: {k.reads.join(', ')}
+        </span>
+      </li>
+    ))}
+  </ul>
+</DiagramFrame>
+<style>
+  ul.kinds {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .kinds li {
+    display: grid;
+    gap: 2px;
+    margin: 0;
+    padding: var(--space-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: var(--text-sm);
+    overflow-wrap: anywhere;
+  }
+  .kinds span {
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+</style>

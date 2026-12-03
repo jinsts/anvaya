@@ -1,0 +1,265 @@
+{
+  "date": "2026-12-03T04:36:02.689Z",
+  "runtime": "go1.26.8 linux/amd64",
+  "platform": "linux",
+  "arch": "x64",
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "caches": "NAME ONE-SIZE ALL-SIZE WAYS TYPE        LEVEL   SETS PHY-LINE COHERENCY-SIZE\nL1d       48K     192K   12 Data            1     64        1             64\nL1i       64K     256K   16 Instruction     1     64        1             64\nL2         2M       8M   16 Unified         2   2048        1             64\nL3       504M     504M   16 Unified         3 516096        1             64\n",
+  "flags": [],
+  "kernel": "6.18.44-fc-v1157",
+  "os": "Ubuntu 24.04.5 LTS",
+  "hypervisor": "KVM",
+  "wsl": false,
+  "cpus": 4,
+  "root": true,
+  "environment": "Claude Code cloud container: a Firecracker microVM under KVM, 4 vCPUs, not the owner's WSL2 machine",
+  "command": "GOGC=100 GODEBUG=gctrace=1 go build alloc.go && ./program",
+  "tools": {
+    "go": {
+      "version": "go1.26.8 linux/amd64"
+    }
+  },
+  "reportedCycles": 24,
+  "cycles": [
+    {
+      "n": 1,
+      "start": 3,
+      "end": 4,
+      "live": 3,
+      "goal": 4,
+      "stacks": 0,
+      "globals": 0,
+      "procs": 4
+    },
+    {
+      "n": 2,
+      "start": 7,
+      "end": 8,
+      "live": 8,
+      "goal": 7,
+      "stacks": 0,
+      "globals": 0,
+      "procs": 4
+    },
+    {
+      "n": 3,
+      "start": 15,
+      "end": 18,
+      "live": 18,
+      "goal": 16,
+      "stacks": 0,
+      "globals": 0,
+      "procs": 4
+    },
+    {
+      "n": 4,
+      "start": 33,
+      "end": 33,
+      "live": 20,
+      "goal": 37,
+      "stacks": 0,
+      "globals": 0,
+      "procs": 4
+    },
+    {
+      "n": 5,
+      "start": 36,
+      "end": 37,
+      "live": 20,
+      "goal": 40,
+      "stacks": 0,
+      "globals": 0,
+      "procs": 4
+    },
+    {
+      "n": 6,
+      "start": 36,
+      "end": 36,
+      "live": 20,
+      "goal": 40,
+      "stacks": 0,
+      "globals": 0,
+      "procs": 4
+    },
+    {
+      "n": 7,
+      "start": 36,
+      "end": 36,
+      "live": 20,
+      "goal": 40,
+      "stacks": 0,
+      "globals": 0,
+      "procs": 4
+    },
+    {
+      "n": 8,
+      "start": 37,
+      "end": 37,
+      "live": 20,
+      "goal": 41,
+      "stacks": 0,
+      "globals": 0,
+      "procs": 4
+    },
+    {
+      "n": 9,
+      "start": 39,
+      "end": 40,
+      "live": 20,
+      "goal": 40,
+      "stacks": 0,
+      "globals": 0,
+      "procs": 4
+    },
+    {
+      "n": 10,
+      "start": 39,
+      "end": 40,
+      "live": 20,
+      "goal": 40,
+      "stacks": 0,
+      "globals": 0,
+      "procs": 4
+    },
+    {
+      "n": 11,
+      "start": 40,
+      "end": 40,
+      "live": 20,
+      "goal": 41,
+      "stacks": 0,
+      "globals": 0,
+      "procs": 4
+    },
+    {
+      "n": 12,
+      "start": 39,
+      "end": 40,
+      "live": 20,
+      "goal": 40,
+      "stacks": 0,
+      "globals": 0,
+      "procs": 4
+    },
+    {
+      "n": 13,
+      "start": 40,
+      "end": 40,
+      "live": 20,
+      "goal": 41,
+      "stacks": 0,
+      "globals": 0,
+      "procs": 4
+    },
+    {
+      "n": 14,
+      "start": 39,
+      "end": 39,
+      "live": 20,
+      "goal": 40,
+      "stacks": 0,
+      "globals": 0,
+      "procs": 4
+    },
+    {
+      "n": 15,
+      "start": 39,
+      "end": 39,
+      "live": 20,
+      "goal": 40,
+      "stacks": 0,
+      "globals": 0,
+      "procs": 4
+    },
+    {
+      "n": 16,
+      "start": 39,
+      "end": 40,
+      "live": 20,
+      "goal": 40,
+      "stacks": 0,
+      "globals": 0,
+      "procs": 4
+    },
+    {
+      "n": 17,
+      "start": 40,
+      "end": 40,
+      "live": 20,
+      "goal": 41,
+      "stacks": 0,
+      "globals": 0,
+      "procs": 4
+    },
+    {
+      "n": 18,
+      "start": 39,
+      "end": 40,
+      "live": 20,
+      "goal": 40,
+      "stacks": 0,
+      "globals": 0,
+      "procs": 4
+    },
+    {
+      "n": 19,
+      "start": 40,
+      "end": 40,
+      "live": 20,
+      "goal": 41,
+      "stacks": 0,
+      "globals": 0,
+      "procs": 4
+    },
+    {
+      "n": 20,
+      "start": 39,
+      "end": 40,
+      "live": 20,
+      "goal": 40,
+      "stacks": 0,
+      "globals": 0,
+      "procs": 4
+    },
+    {
+      "n": 21,
+      "start": 39,
+      "end": 40,
+      "live": 20,
+      "goal": 40,
+      "stacks": 0,
+      "globals": 0,
+      "procs": 4
+    },
+    {
+      "n": 22,
+      "start": 39,
+      "end": 40,
+      "live": 20,
+      "goal": 40,
+      "stacks": 0,
+      "globals": 0,
+      "procs": 4
+    },
+    {
+      "n": 23,
+      "start": 39,
+      "end": 40,
+      "live": 20,
+      "goal": 40,
+      "stacks": 0,
+      "globals": 0,
+      "procs": 4
+    },
+    {
+      "n": 24,
+      "start": 40,
+      "end": 40,
+      "live": 20,
+      "goal": 41,
+      "stacks": 0,
+      "globals": 0,
+      "procs": 4
+    }
+  ]
+}

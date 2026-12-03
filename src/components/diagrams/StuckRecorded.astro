@@ -1,0 +1,78 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import raw from '../../../labs/operating-systems-runtime-internals/stuck-processes/stuck.json?raw';
+import { diagnose } from '../../../labs/operating-systems-runtime-internals/stuck-processes/diagnose';
+// What /proc showed for stuck.c's five processes, with the model's diagnosis.
+const run = JSON.parse(raw) as {
+  date: string;
+  kernel: string;
+  environment: string | null;
+  cases: {
+    name: string;
+    state: string;
+    cpuTicks: number;
+    wchan: string;
+    syscall: string;
+  }[];
+};
+const how: Record<string, string> = {
+  spin: 'a loop that never blocks',
+  pipe: 'read from a pipe nobody writes',
+  lock: 'lock a mutex another thread holds',
+  vfork: 'a parent inside vfork',
+  zombie: 'a child exited, never waited for',
+};
+const caption = `stuck.c's five processes, read from /proc/<pid>/stat (state, CPU ticks over 200 ms at 100 ticks a second), /proc/<pid>/wchan and /proc/<pid>/syscall; the diagnosis is the tested model's. The wchan names are this kernel's. Linux ${run.kernel}, recorded ${run.date.slice(0, 10)} in ${run.environment ?? 'an unnamed environment'}.`;
+---
+
+<DiagramFrame caption={caption}>
+  <ol class="cases">
+    {run.cases.map((c) => (
+      <li>
+        <span class="name">{how[c.name] ?? c.name}</span>
+        <span class="state">{c.state}</span>
+        <span class="facts">
+          cpu {c.cpuTicks} · wchan {c.wchan} · syscall {c.syscall}
+        </span>
+        <span class="diagnosis">{diagnose(c)}</span>
+      </li>
+    ))}
+  </ol>
+</DiagramFrame>
+<style>
+  .cases {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 1.5rem;
+    gap: var(--space-1) var(--space-2);
+    padding-bottom: var(--space-2);
+    border-bottom: 1px solid var(--border);
+    font-size: var(--text-sm);
+  }
+  .name {
+    font-weight: 700;
+  }
+  .state {
+    font-family: var(--font-mono);
+    font-weight: 700;
+    color: var(--tone-violet);
+    text-align: right;
+  }
+  .facts {
+    grid-column: 1 / -1;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    overflow-wrap: anywhere;
+  }
+  .diagnosis {
+    grid-column: 1 / -1;
+    font-weight: 700;
+  }
+</style>

@@ -1,0 +1,69 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  EXAMPLE,
+  EXAMPLE_ACCESSES,
+  LEVELS,
+  describe,
+  hex,
+  walk,
+} from '../../../labs/operating-systems-runtime-internals/page-tables/paging';
+// Every walk the stepper offers, from the tested model: the entry each
+// level read and the result.
+const rows = EXAMPLE_ACCESSES.map(({ label, access }) => {
+  const { steps, result } = walk(EXAMPLE, access);
+  const cell = (level: number) => {
+    const step = steps.find((s) => s.level === level);
+    if (!step) return '—';
+    const e = step.entry;
+    if (!e) return `[${step.index}] not present`;
+    if ('next' in e) return `[${step.index}] → ${e.next}`;
+    return `[${step.index}] frame ${hex(e.frame)}${e.writable ? '' : ', read-only'}`;
+  };
+  return { label, cells: LEVELS.map(cell), result: describe(result) };
+});
+---
+
+<DiagramFrame caption="The walks of the stepper, from the tested model: the index each level used, the entry it found, and how the access ended. A dash means the walk stopped before that level. The address space and its frames are illustrative.">
+  <div
+    class="table-scroll"
+    tabindex="0"
+    role="region"
+    aria-label="Page walks, level by level"
+  >
+    <table class="walks">
+      <thead>
+        <tr>
+          <th scope="col">Access</th>
+          {LEVELS.map((l) => (
+            <th scope="col">Level {l}</th>
+          ))}
+          <th scope="col">Result</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr>
+            <th scope="row">{r.label}</th>
+            {r.cells.map((c) => (
+              <td>{c}</td>
+            ))}
+            <td>{r.result}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+</DiagramFrame>
+<style>
+  table.walks {
+    font-size: var(--text-xs);
+  }
+  .walks th[scope='row'] {
+    min-width: 10rem;
+    font-weight: 600;
+  }
+  .walks td {
+    white-space: nowrap;
+  }
+</style>

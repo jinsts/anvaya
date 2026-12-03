@@ -1,0 +1,101 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import raw from '../../../labs/operating-systems-runtime-internals/fsync/cost.json?raw';
+// save.c --cost: microseconds per 4 KiB write with and without fsync after
+// each, every round, with the median.
+const run = JSON.parse(raw) as {
+  date: string;
+  kernel: string;
+  environment: string | null;
+  command: string;
+  records: { kind: string; writes: number; nsPerWrite: number }[];
+};
+const median = (xs: number[]) => {
+  const s = [...xs].sort((a, b) => a - b);
+  return s[(s.length - 1) >> 1]!;
+};
+const kinds = ['write', 'write+fsync'].map((kind) => {
+  const values = run.records
+    .filter((r) => r.kind === kind)
+    .map((r) => r.nsPerWrite / 1000);
+  return { kind, values, median: median(values) };
+});
+const top = Math.ceil(Math.max(...kinds.flatMap((k) => k.values)) / 50) * 50;
+const at = (us: number) => `${(us / top) * 100}%`;
+const rounds = kinds[0]?.values.length ?? 0;
+const ratio = Math.round(kinds[1]!.median / kinds[0]!.median);
+const caption = `Microseconds per 4 KiB write to an ext4 file, with and without fsync after each write, ${run.records[0]?.writes} writes per run, ${rounds} rounds each (dots), alternating, with the median (bar): fsync made each write about ${ratio} times as long. ${run.command}; Linux ${run.kernel}, recorded ${run.date.slice(0, 10)} in ${run.environment ?? 'an unnamed environment'}.`;
+---
+
+<DiagramFrame caption={caption}>
+  <div class="chart">
+    {kinds.map((k) => (
+      <div class="row">
+        <p>
+          <strong>{k.kind}</strong> <span>median {k.median.toFixed(1)} µs</span>
+        </p>
+        <div class="strip" aria-hidden="true">
+          {k.values.map((v) => (
+            <span class="dot" style={`left: ${at(v)}`} />
+          ))}
+          <span class="mark" style={`left: ${at(k.median)}`} />
+        </div>
+      </div>
+    ))}
+    <div class="axis" aria-hidden="true">
+      {Array.from({ length: top / 50 + 1 }, (_, i) => i * 50).map((t) => (
+        <span style={`left: ${at(t)}`}>{t}</span>
+      ))}
+    </div>
+  </div>
+</DiagramFrame>
+<style>
+  .chart {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .row p {
+    display: flex;
+    gap: var(--space-2);
+    margin: 0 0 var(--space-1);
+    font-size: var(--text-sm);
+  }
+  .row p span {
+    color: var(--muted);
+  }
+  .strip {
+    position: relative;
+    height: 1.2rem;
+    border-radius: var(--radius-sm);
+    background: var(--subtle);
+  }
+  .dot {
+    position: absolute;
+    top: 0.3rem;
+    width: 0.6rem;
+    height: 0.6rem;
+    margin-left: -0.3rem;
+    border-radius: 50%;
+    background: var(--tone-blue);
+    opacity: 0.6;
+  }
+  .mark {
+    position: absolute;
+    top: 0;
+    width: 3px;
+    height: 100%;
+    margin-left: -1px;
+    background: var(--tone-amber);
+  }
+  .axis {
+    position: relative;
+    height: 1.2rem;
+    margin: 0 0.6rem;
+    color: var(--muted);
+    font-size: var(--text-xs);
+  }
+  .axis span {
+    position: absolute;
+    transform: translateX(-50%);
+  }
+</style>

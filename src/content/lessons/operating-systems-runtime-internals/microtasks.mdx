@@ -1,0 +1,229 @@
+---
+title: Microtasks, promises and nextTick
+shortTitle: Microtasks and nextTick
+summary: Predict the order in which Node runs synchronous code, process.nextTick callbacks, promise callbacks and immediates, see why the answer changes between CommonJS and ES modules, and check every answer against real Node, which the quality gate runs.
+subject: operating-systems-runtime-internals
+path: engineering-fundamentals
+difficulty: intermediate
+estimatedMinutes: 25
+learningObjectives:
+  - Explain the nextTick queue and the promise (microtask) queue, and when Node empties each
+  - Predict the log order of a program that mixes synchronous code, nextTick, promises and setImmediate
+  - Explain why CommonJS and ES modules order the first nextTick and promise callbacks differently, and why recursive ticks can starve the loop
+prerequisites:
+  - operating-systems-runtime-internals/event-loop
+tags: [runtime, concurrency, correctness]
+skills: [debugging, implementation]
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: In what order do console.log, process.nextTick, Promise.then and setImmediate callbacks run in a CommonJS script?
+    answer: >-
+      The synchronous logs first, as the script runs. Then Node empties the
+      nextTick queue, then the promise queue, repeating until both are empty;
+      only then does the event loop continue, and setImmediate callbacks run
+      in the check phase, each followed by the same emptying. So: sync,
+      nextTick, promise, immediate. In an ES module the main body already
+      runs as a promise job, so its promise callbacks run before its nextTick
+      callbacks.
+  - prompt: Can microtasks starve the event loop?
+    answer: >-
+      Yes. Node empties the nextTick and promise queues completely before
+      moving on, so a callback that keeps queuing another, a recursive
+      nextTick or a promise chain that never waits, keeps the loop from
+      reaching timers or I/O. Use setImmediate to yield to the loop between
+      pieces of work.
+    followUps:
+      - Why does setImmediate not starve the loop the same way?
+  - prompt: When would you choose queueMicrotask over process.nextTick?
+    answer: >-
+      Node's documentation recommends queueMicrotask for most code: it uses
+      the same queue as promise callbacks and behaves the same in browsers
+      and other runtimes. process.nextTick is Node-specific and runs before
+      promise callbacks in CommonJS, which matters mainly inside libraries
+      that must run something before any promise callback.
+sources:
+  - label: 'Node.js API: process — process.nextTick, queueMicrotask, and the CommonJS and ES module difference'
+    url: https://nodejs.org/api/process.html
+  - label: 'Node.js: The Node.js Event Loop — process.nextTick runs before the loop continues, whatever the phase'
+    url: https://nodejs.org/en/learn/asynchronous-work/event-loop-timers-and-nexttick
+---
+
+import QueueSnapshot from '../../../components/diagrams/QueueSnapshot.astro';
+import QueueOrder from '../../../components/diagrams/QueueOrder.astro';
+
+import exampleSource from '../../../../labs/operating-systems-runtime-internals/microtasks/example.cjs?raw';
+import model from '../../../../labs/operating-systems-runtime-internals/microtasks/queues.ts?raw';
+
+## Between two callbacks
+
+The [event-loop lesson](/learn/operating-systems-runtime-internals/event-loop/)
+followed the loop phase by phase. But `work`'s handlers also chain promises,
+`await` database calls and, inside libraries, call `process.nextTick`. Those
+callbacks are not in any phase: they run between callbacks, and their order
+decides, for example, whether an error handler is attached before an event
+fires.
+
+Think of an editor who, after finishing each article, first clears the sticky
+notes on the monitor, then the notes in the in-tray, rechecks the monitor in
+case new notes arrived, and only then picks the next article from the pile.
+The analogy stops at the sticky notes: an editor would eventually stop
+writing new ones, while a program can keep adding them forever and never get
+back to the pile.
+
+## Two queues that empty after every callback
+
+Two queues hold work that must run before the loop moves on. The nextTick
+queue holds `process.nextTick` callbacks; the microtask queue holds promise
+callbacks (`then`, `catch`, `finally`) and `queueMicrotask`. "Every time the
+'next tick queue' is drained, the microtask queue is drained immediately
+after", and both run before the loop continues, "regardless of the current
+phase of the event loop" (Node.js API: process; Node.js: The Node.js Event
+Loop).
+
+The module type changes the first round. "In CJS modules process.nextTick()
+callbacks are always run before queueMicrotask() ones. However since ESM
+modules are processed already as part of the microtask queue, there
+queueMicrotask() callbacks are always executed before process.nextTick()
+ones" (Node.js API: process).
+
+The example's main body logs two lines and queues one callback of each kind:
+
+<details>
+<summary>Inspect the example program</summary>
+
+<CodeExample title="example.cjs" code={exampleSource} language="js" />
+
+</details>
+
+<QueueSnapshot />
+
+## Which prints first?
+
+Predict before opening: in what order does the example print as `example.cjs`,
+and as the same code in an `.mjs` file?
+
+<details>
+<summary>Check after predicting: both module types</summary>
+
+<QueueOrder />
+
+As CommonJS: the two synchronous lines, then the nextTick queue, then the
+promise queue, and only then the loop's check phase with the immediate. As an
+ES module the promise callback comes before the tick, because Node is already
+emptying the microtask queue when the main body ends. The immediate is last
+either way. The quality gate runs this program in both forms in real Node and
+checks these orders.
+
+</details>
+
+Two rules follow, and they surprise people. A nextTick queued inside a
+promise callback waits until the promise queue is empty, because Node is in
+the middle of emptying it; and a promise queued inside a tick waits until the
+tick queue is empty. The queues alternate as wholes, not callback by
+callback.
+
+A common mistake is recursion through these queues. The guide warns that
+recursive `process.nextTick` calls can "starve" I/O, which "prevents the
+event loop from reaching the poll phase" (Node.js: The Node.js Event Loop);
+a promise step that queues the next one does the same to the microtask
+queue, since both are emptied before the loop moves on.
+The process looks alive and serves nothing. Yield with `setImmediate` instead,
+which lets the loop run a phase in between. Another is depending on the
+CommonJS order in code that may run as an ES module, or the reverse.
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample
+  title="Log order through the nextTick, promise and immediate queues"
+  code={model}
+  verified
+  output={
+    'CommonJS: sync 1, sync 2, tick, promise, immediate\nES module: sync 1, sync 2, promise, tick, immediate'
+  }
+/>
+
+</details>
+
+The tests check this output exactly and card 01's answer; for an independent
+cross-check, a test turns every hidden case, the card and the example into
+JavaScript, runs each in the real Node that runs the gate, as `.cjs` or
+`.mjs`, and checks that Node prints the expected order. All nine order cases
+and both module types agree; the tenth hidden case checks refusals.
+
+## Practice
+
+<LabCard
+  title="01 / Predict the log"
+  command="pnpm lab operating-systems-runtime-internals/microtasks"
+>
+  Implement `solve(program, module)` in `starter.ts`: return the order Node
+  prints the program's lines, following the lab's README. Before running the
+  tests, predict for a CommonJS script that queues an immediate logging `A` and
+  then queuing a tick `B` and a promise `C`; then a promise logging `F` and
+  queuing a tick `G`; then a tick `E`; then logs `H`.
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+`H, E, F, G, A, B, C`. `H` is synchronous. Then the tick queue (`E`), the
+promise queue (`F`, which queues `G`), the tick queue again (`G`); only then
+the immediate `A`, after which its tick `B` and its promise `C`. Real Node
+prints the same; a test checks it.
+
+</details>
+
+<LabCard title="02 / The loop that never yields">
+  A Node service processes a large in-memory queue with a function that handles
+  one item and then calls itself through `Promise.resolve().then(next)`. While
+  it runs, health checks time out although CPU use looks normal for a busy
+  process. Explain, and change it.
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+Each step queues the next promise callback, so the microtask queue never
+empties and the loop never reaches the poll phase where the health check's
+connection would be read. Process a batch per step and continue with
+`setImmediate(next)`, so each batch is followed by a full turn of the loop;
+or move the work to a worker thread.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="microtasks-tick-in-promise"
+  question="In a CommonJS script, two promise callbacks P1 and P2 are queued; P1 calls process.nextTick(T). In what order do P1, P2 and T run?"
+  options={[
+    {
+      label:
+        'P1, P2, T: the promise queue is emptied before the tick queue is looked at again.',
+      correct: true,
+      explanation:
+        'Node is in the middle of emptying the microtask queue when T is queued, so T waits for P2.',
+    },
+    {
+      label: 'P1, T, P2: nextTick always runs next.',
+      explanation:
+        'nextTick runs before promises only when Node is choosing between the queues, not in the middle of emptying one.',
+    },
+    {
+      label: 'T, P1, P2: ticks always run first.',
+      explanation: 'T does not exist until P1 runs.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- After the main body and after every callback, Node empties the nextTick
+  queue, then the promise queue, until both are empty.
+- In CommonJS, ticks come before promises; in an ES module's main body,
+  promises come first.
+- The queues alternate as wholes: a tick queued by a promise waits for the
+  promise queue, and the reverse.
+- Endless ticks or promise steps starve the loop; yield with setImmediate.

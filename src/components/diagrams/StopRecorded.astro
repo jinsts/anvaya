@@ -1,0 +1,77 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import raw from '../../../labs/operating-systems-runtime-internals/signals/stop.json?raw';
+// What stop.c recorded for each case, line by line.
+const run = JSON.parse(raw) as {
+  date: string;
+  kernel: string;
+  environment: string | null;
+  unavailable: string[];
+  seen: { name: string; what: string; value: string }[];
+};
+const labels: Record<string, string> = {
+  plain: 'Ordinary process, SIGTERM',
+  'init-default': 'PID 1, no handler: SIGTERM, then SIGKILL',
+  'init-handler': 'PID 1 that handles SIGTERM: SIGTERM',
+  pipe: 'Write to a pipe with no reader',
+  'pipe-ignored': 'The same, with SIGPIPE ignored',
+};
+const names = [...new Set(run.seen.map((s) => s.name))];
+const caption = `stop.c's report for each case, from the parent's side: the namespace cases use a user namespace and need no root. Linux ${run.kernel}, recorded ${run.date.slice(0, 10)} in ${run.environment ?? 'an unnamed environment'}.`;
+---
+
+<DiagramFrame caption={caption}>
+  <div class="cases">
+    {names.map((name) => (
+      <section>
+        <p class="label">{labels[name] ?? name}</p>
+        <dl>
+          {run.seen
+            .filter((s) => s.name === name)
+            .map((s) => (
+              <div>
+                <dt>{s.what}</dt>
+                <dd>{s.value}</dd>
+              </div>
+            ))}
+        </dl>
+      </section>
+    ))}
+  </div>
+</DiagramFrame>
+<style>
+  .cases {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+    gap: var(--space-3);
+  }
+  section {
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+  }
+  .label {
+    margin: 0 0 var(--space-2);
+    font-size: var(--text-sm);
+    font-weight: 700;
+  }
+  dl {
+    display: grid;
+    gap: var(--space-1);
+    margin: 0;
+    font-size: var(--text-sm);
+  }
+  dl div {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+  dt {
+    color: var(--muted);
+  }
+  dd {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-weight: 700;
+  }
+</style>

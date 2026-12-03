@@ -1,0 +1,303 @@
+---
+title: Resident memory and the page cache
+shortTitle: Resident memory
+summary: Compute RSS, PSS and USS for processes that share pages, read a process's smaps to see how much memory it really costs, and read /proc/meminfo to tell free memory from memory the page cache is borrowing.
+subject: operating-systems-runtime-internals
+path: engineering-fundamentals
+difficulty: intermediate
+estimatedMinutes: 25
+learningObjectives:
+  - Compute RSS, PSS and USS for processes that share some of their pages
+  - Explain why adding up RSS overstates a multi-process service's memory, and what to add up instead
+  - Read MemFree, MemAvailable and Cached in /proc/meminfo and explain where file data goes when it is read
+prerequisites:
+  - operating-systems-runtime-internals/page-faults
+tags: [memory, kernel, debugging]
+skills: [debugging, profiling-measurement]
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: What is the difference between virtual size, RSS and PSS?
+    answer: >-
+      Virtual size counts every address the process has mapped, whether or not
+      anything is behind it, so reserved but untouched memory inflates it. RSS,
+      the resident set size, counts the pages actually in RAM, but counts each
+      shared page in full in every process that maps it. PSS, the proportional
+      set size, divides each shared page by the number of processes sharing
+      it, so the PSS of all processes adds up to the memory they use. For a
+      single process with nothing shared, RSS and PSS are equal.
+  - prompt: A service runs eight worker processes, and the sum of their RSS is larger than the machine's RAM. How can that be?
+    answer: >-
+      RSS counts shared pages once per process. Workers forked from one parent,
+      or running the same binary and libraries, share their code, libraries
+      and any pages not yet copied after the fork, so those pages appear in
+      every worker's RSS. Summing PSS, from each `/proc/<pid>/smaps_rollup`,
+      gives the real total, and USS, the private pages, says what killing one
+      worker would free. This assumes Linux and that the pages are genuinely
+      shared, not just identical.
+    followUps:
+      - Which number would you put in a container's memory request?
+  - prompt: The machine shows almost no free memory but the service is fine. Is something wrong?
+    answer: >-
+      Usually not. Linux keeps recently read file data in the page cache, so
+      free memory shrinks as files are read; those pages are given back when
+      programs need memory. `MemAvailable` in `/proc/meminfo` estimates how
+      much could be used without swapping, including reclaimable cache, and
+      is the number to watch. Trouble shows as falling `MemAvailable`, swap
+      activity or major faults, not as low `MemFree`.
+  - prompt: What does the page cache do, and what happens when a process reads a file?
+    answer: >-
+      The page cache holds file data in memory so that later reads, by the
+      same or another process, avoid storage. A `read` copies data from the
+      cache into the caller's buffer, first filling the cache from storage on
+      a miss; a memory-mapped file maps the cached pages straight into the
+      process. Writes also go to the cache and are written back later, which
+      is why durability needs `fsync`, a later lesson.
+sources:
+  - label: 'Linux kernel: The /proc filesystem — smaps fields, PSS defined, smaps_rollup and MemAvailable'
+    url: https://docs.kernel.org/filesystems/proc.html
+  - label: 'proc_pid_smaps(5) — Rss, Pss, and shared and private pages per mapping'
+    url: https://man7.org/linux/man-pages/man5/proc_pid_smaps.5.html
+  - label: 'proc_pid_status(5) — VmSize, the virtual size, beside VmRSS'
+    url: https://man7.org/linux/man-pages/man5/proc_pid_status.5.html
+  - label: 'proc_meminfo(5) — MemFree, MemAvailable and Cached'
+    url: https://man7.org/linux/man-pages/man5/proc_meminfo.5.html
+  - label: 'Linux kernel: memory concepts — the page cache and anonymous memory'
+    url: https://docs.kernel.org/admin-guide/mm/concepts.html
+  - label: 'posix_fadvise(2) — POSIX_FADV_DONTNEED frees a file’s cached pages, used by the recording'
+    url: https://man7.org/linux/man-pages/man2/posix_fadvise.2.html
+---
+
+import PageCache from '../../../components/diagrams/PageCache.astro';
+import RssPss from '../../../components/diagrams/RssPss.astro';
+import SharedPages from '../../../components/diagrams/SharedPages.astro';
+
+import rssSource from '../../../../labs/operating-systems-runtime-internals/resident-memory/rss.c?raw';
+import model from '../../../../labs/operating-systems-runtime-internals/resident-memory/rss.ts?raw';
+
+## Four workers, one bill
+
+A launcher like the one in the
+[processes lesson](/learn/operating-systems-runtime-internals/processes/)
+forks four workers, and `top` shows each with a resident size of about the
+same number of megabytes. Is the service using four times that? The
+[page-faults lesson](/learn/operating-systems-runtime-internals/page-faults/)
+showed that after a fork, parent and children share every page until one of
+them writes it. `top`'s number counts those shared pages again in every
+process.
+
+Think of four flatmates sharing a flat with one bedroom each. Ask each how
+much space they live in and each counts the kitchen and the living room, so
+the four answers add up to more than the flat; split the shared rooms four
+ways and the answers add up exactly. The analogy stops at moving out: when a
+flatmate leaves, the others' shares of the shared rooms grow at once, without
+any of them doing anything, and a page nobody maps at all, like a file's page
+in the cache, appears in nobody's share.
+
+## Three ways to count a process
+
+Each page a process has in RAM is **resident**. Linux reports three totals
+from the same pages (kernel: The /proc filesystem):
+
+- **RSS**, the resident set size, counts every resident page in full.
+- **PSS**, the proportional set size, divides each page by the number of
+  processes that map it: "if a process has 1000 pages all to itself, and 1000
+  shared with one other process, its PSS will be 1500".
+- **USS**, the unique set size, counts only the pages no other process maps:
+  the memory that would be freed if the process exited. Linux has no field
+  of that name; it is the private pages of smaps.
+
+**Virtual size** (VSZ in `ps`, `VmSize` in `/proc/<pid>/status`) is none of
+these: it counts address space, including memory reserved and never touched,
+which the [page-faults lesson](/learn/operating-systems-runtime-internals/page-faults/)
+showed can exceed the machine's RAM.
+
+<SharedPages />
+
+The launcher and the workers share two code pages and three library pages;
+each has its own heap pages. A shared page is 4 KiB in every RSS but 4/3 KiB in
+each PSS. The sum of the three RSS values, 80 KiB, is twice the 40 KiB of
+pages actually in memory; the PSS values add up to 38 KiB, the same 40 less
+the rounding each process's PSS gets. Per mapping, `/proc/<pid>/smaps` lists
+these counters, and `/proc/<pid>/smaps_rollup` gives the whole process's
+totals in one block.
+
+## Read the counters from the kernel
+
+`rss.c` builds the case from the hook with real pages. P1 maps a 256-page
+file and reads all of it, writes all 256 pages of an anonymous mapping, and
+forks P2, P3 and P4. Each child reads every page of both mappings, and P4 then
+writes the first 128 anonymous pages. While all four are alive, P1 reads each
+process's smaps. Predict before opening the result: what RSS and PSS does
+each process have for the file, and for the anonymous mapping?
+
+<details>
+<summary>Check after predicting: the recorded smaps</summary>
+
+<RssPss />
+
+Every process has the whole 1,024 KiB file resident, and it is shared four
+ways, so each PSS is 256 KiB. The anonymous pages are also 1,024 KiB in every
+RSS. P4's writes copied 128 pages, so it owns 512 KiB and shares the other
+128 pages four ways (128 KiB), a PSS of 640 KiB. P1 to P3 still share the
+first 128 original pages three ways and the rest four ways: 128 × 4/3 + 128 =
+298⅔, which the kernel reports as 298 KiB. RSS never changed, yet the memory
+in use grew by P4's copies. The model computed the same RSS and PSS for every
+process and mapping, and P4's private pages are its USS.
+
+</details>
+
+The recording ran on a cloud virtual machine, not on the owner's WSL2 machine;
+the counts follow from which pages are shared, not from timing.
+
+<details>
+<summary>Inspect rss.c</summary>
+
+<CodeExample title="rss.c" code={rssSource} language="c" />
+
+</details>
+
+A common mistake is to size a container, or a host, by adding up the RSS of
+its processes. For processes that share pages, add up PSS; to find what
+stopping one process would free, look at its USS.
+
+## The page cache and "free" memory
+
+File data that has been read stays in RAM in the **page cache**, so that the
+next read by anyone avoids storage; written data waits there, marked dirty,
+until it is written back (kernel: memory concepts); the
+[fsync lesson](/learn/operating-systems-runtime-internals/fsync/) shows how to
+wait for that. A page of the cache that
+no process maps is in no process's RSS, but it is not free either.
+`/proc/meminfo` shows the machine-wide picture (proc_meminfo(5)):
+
+- **MemFree**: memory nothing is using at all.
+- **Cached**: the page cache.
+- **MemAvailable**: an estimate of how much could be given to new programs
+  without swapping, calculated from free memory, the reclaimable part of the
+  cache and other reclaimable kernel memory (kernel: The /proc filesystem).
+
+`cache.c` writes a 64 MiB file, drops its pages from the cache with
+`posix_fadvise(POSIX_FADV_DONTNEED)`, reads it with `read()`, then drops it
+again, reading those three counters each time. Predict: which counters move
+when the file is read, and by about how much?
+
+<details>
+<summary>Check after predicting: the recorded counters</summary>
+
+<PageCache />
+
+Reading the file moved about 64 MiB from MemFree into Cached, while
+MemAvailable hardly moved: the kernel counts most of the page cache as
+available, because it can reclaim those pages when programs need memory. Dropping the pages returned
+Cached and MemFree to where they were. These counters are machine-wide, so
+anything else running shows in them too; the recording ran on an idle virtual
+machine. Inside a container the same reclaim happens at the container's
+limit, as the
+[memory limits lesson](/learn/operating-systems-runtime-internals/memory-limits/)
+shows.
+
+</details>
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample
+  title="RSS, PSS and USS of processes sharing pages"
+  code={model}
+  verified
+  output={
+    'launcher: RSS 24 KiB, PSS 10 KiB, USS 4 KiB\nworker1: RSS 28 KiB, PSS 14 KiB, USS 8 KiB\nworker2: RSS 28 KiB, PSS 14 KiB, USS 8 KiB\nsum of RSS 80 KiB, sum of PSS 38 KiB, pages in memory 40 KiB'
+  }
+/>
+
+</details>
+
+The tests check this output exactly, that PSS divides each shared page by its
+sharers and rounds the exact total down once, that PSS adds up to the pages
+in memory less rounding, that malformed lists are refused, and that the
+model's RSS, PSS and USS equal the kernel's smaps values for every process and
+mapping `rss.c` recorded. For `cache.c` they check what the lesson says: in
+every round Cached rose and MemFree fell by 90–110% of the file, MemAvailable
+moved by under 5% of it, and dropping the file restored Cached to within 5%. A
+separate Python implementation using exact fractions agreed with all nine
+hidden cases.
+
+## Practice
+
+<LabCard
+  title="01 / Split the bill"
+  command="pnpm lab operating-systems-runtime-internals/resident-memory"
+>
+  Implement `solve(mappings)` in `starter.ts`: return each process's RSS, PSS
+  and USS in KiB, following the lab's README. Before running the tests, predict
+  the result when process a maps pages x, y and z, process b maps y and z, and
+  process c maps z.
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+RSS is 12, 8 and 4 KiB. Page x is a's alone (4 KiB), y is split two ways
+(2 KiB each) and z three ways (4/3 KiB each), so a's PSS is 4 + 2 + 4/3 =
+7⅓, rounded down to 7; b's is 2 + 4/3 = 3⅓, so 3; c's is 4/3, so 1. Only a
+has a unique page, so USS is 4, 0 and 0.
+
+</details>
+
+<LabCard title="02 / Size a worker pool">
+  A host runs eight workers forked from one parent. Each shows an RSS of 300
+  MiB, of which 200 MiB are pages all eight share (code, libraries and data
+  loaded before the fork) and 100 MiB are its own. How much memory do they use
+  together, what are each worker's PSS and USS, and how much does stopping one
+  worker free?
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+Together they use 200 + 8 × 100 = 1,000 MiB, although the RSS values add up
+to 2,400 MiB. Each worker's PSS is 100 + 200/8 = 125 MiB, and eight of those
+make the 1,000. USS is 100 MiB, which is what stopping one worker frees; the
+other seven's PSS then rises to 100 + 200/7 ≈ 128.6 MiB, with the same shared
+pages split fewer ways.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="resident-memory-available"
+  question="A 16 GiB server shows MemFree 300 MiB, Cached 10 GiB and MemAvailable 11 GiB. Its services are responding normally. What does that say?"
+  options={[
+    {
+      label:
+        'Most memory holds cached file data the kernel can reclaim, so about 11 GiB could still be given to programs.',
+      correct: true,
+      explanation:
+        'Low MemFree is normal on a machine that has read files: the page cache fills spare memory and gives clean pages back on demand. MemAvailable, which counts them, is the number to watch.',
+    },
+    {
+      label:
+        'The machine is out of memory and about to start killing processes.',
+      explanation:
+        'MemFree counts only completely unused memory. With 11 GiB available, reclaiming cache would satisfy new allocations long before the OOM killer is involved.',
+    },
+    {
+      label: 'A process is leaking 10 GiB, which shows up as Cached.',
+      explanation:
+        'Cached is the page cache, file data, not memory a process allocated. A leak shows in that process’s RSS and PSS and in falling MemAvailable.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- RSS counts every resident page in full; PSS splits shared pages among the
+  processes that map them; USS counts only private pages.
+- Sum PSS, not RSS, for processes that share pages; USS is what stopping one
+  would free.
+- Virtual size counts address space, not memory.
+- Read files stay in the page cache, which takes free memory but counts as
+  available, because the kernel can drop clean cached pages when memory is
+  needed.

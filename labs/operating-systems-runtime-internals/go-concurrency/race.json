@@ -1,0 +1,47 @@
+{
+  "date": "2026-12-03T04:52:00.130Z",
+  "runtime": "go1.26.8 linux/amd64",
+  "platform": "linux",
+  "arch": "x64",
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "caches": "NAME ONE-SIZE ALL-SIZE WAYS TYPE        LEVEL   SETS PHY-LINE COHERENCY-SIZE\nL1d       48K     192K   12 Data            1     64        1             64\nL1i       64K     256K   16 Instruction     1     64        1             64\nL2         2M       8M   16 Unified         2   2048        1             64\nL3       504M     504M   16 Unified         3 516096        1             64\n",
+  "flags": ["-race"],
+  "kernel": "6.18.44-fc-v1157",
+  "os": "Ubuntu 24.04.5 LTS",
+  "hypervisor": "KVM",
+  "wsl": false,
+  "cpus": 4,
+  "root": true,
+  "environment": "Claude Code cloud container: a Firecracker microVM under KVM, 4 vCPUs, not the owner's WSL2 machine",
+  "command": "go build -race race.go && ./program",
+  "tools": {
+    "go": {
+      "version": "go1.26.8 linux/amd64"
+    }
+  },
+  "status": 66,
+  "found": 1,
+  "races": [
+    {
+      "accesses": [
+        {
+          "kind": "Read",
+          "goroutine": 9,
+          "function": "main.unsynchronized.func1()",
+          "at": "race.go:21"
+        },
+        {
+          "kind": "Previous write",
+          "goroutine": 8,
+          "function": "main.unsynchronized.func1()",
+          "at": "race.go:21"
+        }
+      ]
+    }
+  ],
+  "counts": {
+    "unsynchronized": 2000,
+    "mutex": 2000,
+    "channel": 2000
+  }
+}

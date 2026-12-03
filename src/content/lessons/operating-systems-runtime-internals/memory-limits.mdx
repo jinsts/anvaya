@@ -1,0 +1,263 @@
+---
+title: Memory limits and OOM kills
+shortTitle: Memory limits
+summary: See what a cgroup's memory limits do as a process allocates, tell the page cache the kernel can reclaim from the anonymous memory it cannot, and read an OOM kill's signal, exit status 137 and counters, with a recorded kill under a 64 MiB limit.
+subject: operating-systems-runtime-internals
+path: engineering-fundamentals
+difficulty: intermediate
+estimatedMinutes: 25
+learningObjectives:
+  - Explain memory.max and memory.high, and what reclaim, throttling and an OOM kill each do to a group over its limit
+  - Work out, step by step, whether allocations of anonymous memory and page cache fit, are reclaimed, throttled or killed
+  - Recognise an OOM kill from exit status 137 and the cgroup's counters, and choose a fix
+prerequisites:
+  - operating-systems-runtime-internals/resident-memory
+  - operating-systems-runtime-internals/page-faults
+  - operating-systems-runtime-internals/cgroups-cpu
+tags: [memory, kernel, debugging]
+skills: [debugging, trade-off-analysis]
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: A container keeps restarting with exit code 137 and nothing in its logs. What happened, and how do you confirm it?
+    answer: >-
+      137 is 128 + 9: the process was killed by SIGKILL, which it cannot
+      catch, so it logged nothing. In a container with a memory limit the
+      usual sender is the kernel's OOM killer acting on the cgroup. Confirm
+      with the cgroup's `memory.events` (an `oom_kill` count) or the kernel
+      log, and the runtime's own report. This assumes Linux cgroups; a 137
+      can also come from someone running `kill -9`.
+    followUps:
+      - Why did the process not get a chance to log anything?
+  - prompt: Why can a service that reads gigabytes of files stay under a 512 MiB limit, while one that caches the same data in its heap is killed?
+    answer: >-
+      Both are charged to the cgroup, but file data lives in the page cache,
+      which the kernel can reclaim (writing dirty pages back first) when the
+      group reaches its limit. Heap memory is anonymous; without swap it
+      cannot be reclaimed, so when it alone exceeds `memory.max` reclaim
+      fails and the OOM killer runs.
+  - prompt: What is the difference between memory.high and memory.max?
+    answer: >-
+      `memory.max` is the hard limit: over it the kernel reclaims, and if that
+      fails it invokes the OOM killer in the group. `memory.high` is a
+      throttle: over it the group is put under heavy reclaim and slowed, but
+      it is never OOM-killed for it. Setting `high` below `max` turns a
+      sudden kill into a slowdown that monitoring can see first.
+sources:
+  - label: 'Control Group v2 (kernel documentation) — memory.high, memory.max and memory.events'
+    url: https://docs.kernel.org/admin-guide/cgroup-v2.html
+  - label: 'Memory Resource Controller (kernel documentation, cgroup v1) — reclaim, then the OOM routine; failcnt; oom_kill'
+    url: https://docs.kernel.org/admin-guide/cgroup-v1/memory.html
+  - label: 'signal(7) — SIGKILL is 9 and cannot be caught'
+    url: https://man7.org/linux/man-pages/man7/signal.7.html
+  - label: 'bash(1) — a command killed by signal n returns 128+n'
+    url: https://man7.org/linux/man-pages/man1/bash.1.html
+---
+
+import ChargeSteps from '../../../components/diagrams/ChargeSteps.astro';
+import OomRecorded from '../../../components/diagrams/OomRecorded.astro';
+
+import oomSource from '../../../../labs/operating-systems-runtime-internals/memory-limits/oom.c?raw';
+import model from '../../../../labs/operating-systems-runtime-internals/memory-limits/charge.ts?raw';
+
+## Exit 137, nothing in the logs
+
+`serve` runs in a container limited to 512 MiB. After a deploy that caches
+more responses in memory, it restarts every few hours. Its logs stop mid-line,
+and the container exited with status 137. Meanwhile a batch job in the same
+size of container reads 20 GiB of files a day and never restarts. The
+[page-faults lesson](/learn/operating-systems-runtime-internals/page-faults/)
+introduced the OOM killer for a whole machine; here it acts at a container's
+limit.
+
+Think of a desk with a fixed size. Library books you can return to the shelf
+and fetch again; your own handwritten notes have nowhere else to go. When the
+desk is full you return books first, and only when nothing but notes is left
+does someone sweep the desk clear. The analogy stops at the sweep: the kernel
+does not clear the notes, it kills the process that owns them.
+
+## Reclaim first, then kill
+
+A memory cgroup counts "all mapped anon pages (RSS) and cache pages (Page
+Cache)" against its limit (kernel: cgroup v1 memory). When a cgroup goes
+over, "we first try to reclaim memory from the cgroup … If the reclaim is
+unsuccessful, an OOM routine is invoked to select and kill the bulkiest task".
+The [resident-memory lesson](/learn/operating-systems-runtime-internals/resident-memory/)
+showed which is which: page cache holds file data and can be dropped and read
+again; anonymous memory, a heap or stack, has no file behind it and, without
+swap, cannot be reclaimed.
+
+cgroup v2 has two limits (kernel: cgroup v2). **memory.max** is the "hard
+limit": if usage "reaches this limit and can't be reduced, the OOM killer is
+invoked in the cgroup". **memory.high** is a "throttle limit": over it the
+group's processes "are throttled and put under heavy reclaim pressure", and
+"going over the high limit never invokes the OOM killer". `memory.events`
+counts `high`, `max` and `oom_kill` events.
+
+The OOM killer sends **SIGKILL**, signal 9, which "cannot be caught, blocked,
+or ignored" (signal(7)), so the process cannot log or clean up. A shell
+reports a command killed by signal n as "128+n" (bash(1)): 137.
+
+A group with `high` 80 MiB and `max` 100 MiB reads files, then allocates:
+
+<ChargeSteps upto={4} />
+
+## Past the cache
+
+Two more steps follow, 20 MiB of anonymous memory each. Predict before
+opening: what happens at each, and with what exit status does the process end?
+
+<details>
+<summary>Check after predicting: all six steps</summary>
+
+<ChargeSteps />
+
+At 100 MiB the group is at `max` but over `high`; the last 10 MiB of cache
+goes, and with nothing left to reclaim the group is throttled, slow but
+alive. At 110 MiB it is over `max` with only anonymous memory: reclaim fails,
+the OOM killer sends SIGKILL, and the status is 137.
+
+</details>
+
+## A recorded kill
+
+`oom.c` makes two cgroups limited to 64 MiB on a machine with no swap and
+forks a child into each. One writes 192 MiB to a file; the other touches
+anonymous memory 8 MiB at a time, reporting each step as it completes.
+Predict: which child is killed, and after how many MiB?
+
+<details>
+<summary>Check after predicting: what oom.c recorded</summary>
+
+<OomRecorded />
+
+The file writer hit the limit over a hundred times and finished normally:
+each time, reclaim made room by dropping its page cache. The anonymous child
+reported 56 MiB and was killed during the next step, by signal 9, status 137,
+with one OOM kill counted. The model kills at the step that goes past 64 MiB;
+the real process was killed a step earlier, because its program code and
+page tables are charged too. The kernel log, read during the trial run,
+named the cgroup and "Memory cgroup out of memory: Killed process". The
+recording used cgroup v1's `memory.limit_in_bytes`, which plays `max`'s part;
+v1 has no `high`. It ran as root, which making a cgroup needs, in the cloud
+container, not on the owner's WSL2 machine.
+
+</details>
+
+<details>
+<summary>Inspect oom.c</summary>
+
+<CodeExample title="oom.c" code={oomSource} language="c" />
+
+</details>
+
+The subject's owner-run script `docker-oom.sh` records the same kind of kill
+under Docker's `--memory 64m`, with the exit status and Docker's own report;
+the lesson shows none of its output until the owner has run it.
+
+A common mistake is to read a container's memory use, cache included, as a
+sign it is about to be killed. A group full of page cache is reclaimable;
+what decides a kill is the memory reclaim cannot free. Fixes trade
+differently: raise `max`; bound in-memory caches by size; set `high` below
+`max` so the group slows and alerts before it dies; or, for a runtime with a
+heap limit of its own, set that limit below the container's, as the
+[Go GC lesson](/learn/operating-systems-runtime-internals/go-gc/) does with
+`GOMEMLIMIT`.
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample
+  title="Allocations against memory.high and memory.max"
+  code={model}
+  verified
+  output={
+    '+50 file: ok, anon 0 file 50\n+20 anon: ok, anon 20 file 50\n+20 anon: reclaimed, anon 40 file 40\n+30 anon: reclaimed, anon 70 file 10\n+20 anon: throttled, anon 90 file 0\n+20 anon: killed, anon 110 file 0\nstatus 137; high 3, max 2, oom_kill 1'
+  }
+/>
+
+</details>
+
+The tests check this output exactly, that the recording's two cases end as
+the model says (cache reclaimed, anonymous memory killed), card 01's answer,
+and what the lesson says about the recording: the file writer hit the limit,
+stayed at it and was not killed; the anonymous child was killed by signal 9
+with status 137 and one OOM kill, after reporting at least 56 MiB and less
+than the limit. They also check that `docker-oom.sh` refuses with a message
+when Docker is missing. A separate Python implementation that charges one
+MiB at a time agreed with all nine hidden cases.
+
+## Practice
+
+<LabCard
+  title="01 / Fit, reclaim or kill"
+  command="pnpm lab operating-systems-runtime-internals/memory-limits"
+>
+  Implement `solve(limits, steps)` in `starter.ts`: charge each allocation and
+  return what happened, following the lab's README. Before running the tests,
+  predict each step under `max` 128 MiB and no `high`: 100 MiB of cache, then
+  anonymous 60, 60 and 20 MiB.
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+Fits; reclaimed (anon 60, cache 68); reclaimed (anon 120, cache 8); killed,
+status 137. The group survives the second 60 MiB only because cache was left
+to reclaim.
+
+</details>
+
+<LabCard title="02 / The leak or the limit?">
+  A worker in a container limited to 1 GiB is OOM-killed about once a day. Its
+  heap grows by about 40 MiB an hour and never shrinks. What would you check
+  before raising the limit, and why might raising it not help?
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+Check whether the growth is a leak or a cache without a bound: compare the
+heap's contents at two times, and read `memory.events` and the cgroup's
+`memory.stat` to confirm it is anonymous memory, not page cache, that fills
+the limit. Steady growth that never shrinks runs into any limit; a larger one
+only delays the kill. Bound or fix what grows, and set `memory.high` below
+`max` to see the next one coming.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="memory-limits-cache"
+  question="A container limited to 256 MiB shows 250 MiB used, of which 200 MiB is page cache from files it reads. It allocates another 40 MiB of heap. What happens?"
+  options={[
+    {
+      label:
+        'The kernel reclaims page cache to make room; the process keeps running.',
+      correct: true,
+      explanation:
+        'Going over the limit starts reclaim first. 200 MiB of cache can be dropped, so the heap allocation fits and the OOM killer is not needed.',
+    },
+    {
+      label:
+        'The OOM killer kills the process, because usage would pass 256 MiB.',
+      explanation:
+        'The OOM killer runs only when reclaim cannot bring usage back under the limit. Here most of the usage is reclaimable cache.',
+    },
+    {
+      label: 'malloc returns NULL, because the limit is reached.',
+      explanation:
+        'The limit is enforced as pages are charged, and cache is reclaimed first; an allocation that cannot be satisfied ends in an OOM kill, not usually in a NULL.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- A memory cgroup charges anonymous memory and page cache together.
+- Over `memory.max`, the kernel reclaims cache; if that cannot help, the OOM
+  killer sends SIGKILL, and the status is 137.
+- Over `memory.high`, the group is throttled and reclaimed, never killed.
+- Heap growth, not file reading, is what usually ends in an OOM kill; read
+  `memory.events` to confirm one.

@@ -1,0 +1,83 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import jitRaw from '../../../labs/operating-systems-runtime-internals/jvm-execution/hot-jit.json?raw';
+import intRaw from '../../../labs/operating-systems-runtime-internals/jvm-execution/hot-interpreted.json?raw';
+// Hot.java's nanoseconds per call by batch, with the JIT and with -Xint.
+type Run = {
+  date: string;
+  kernel: string;
+  environment: string | null;
+  runtime: string;
+  batches: { batch: number; nsPerCall: number }[];
+  compiles: {
+    ms: number;
+    tier: number;
+    osr: boolean;
+    madeNotEntrant: boolean;
+  }[];
+};
+const jit = JSON.parse(jitRaw) as Run;
+const xint = JSON.parse(intRaw) as Run;
+const max = Math.max(
+  ...[...jit.batches, ...xint.batches].map((b) => b.nsPerCall),
+);
+const rows = [
+  { name: 'With the JIT (-XX:+PrintCompilation)', run: jit },
+  { name: 'Interpreter only (-Xint)', run: xint },
+];
+const events = jit.compiles
+  .map(
+    (c) =>
+      `${c.ms} ms: tier ${c.tier}${c.madeNotEntrant ? ' code made not entrant' : ''}`,
+  )
+  .join('; ');
+const caption = `Hot.java: 40 batches of 1,000 calls to score; each bar is one batch's nanoseconds per call. Compile events for Hot::score in the JIT run, by milliseconds since start: ${events}. ${jit.runtime}, Linux ${jit.kernel}, recorded ${jit.date.slice(0, 10)} in ${jit.environment ?? 'an unnamed environment'}.`;
+---
+
+<DiagramFrame caption={caption}>
+  <div class="rows">
+    {rows.map((r) => (
+      <section>
+        <p class="name">{r.name}</p>
+        <div class="bars" aria-hidden="true">
+          {r.run.batches.map((b) => (
+            <span class="bar" style={`height: ${(b.nsPerCall / max) * 100}%`} />
+          ))}
+        </div>
+        <p class="values">
+          first batch {r.run.batches[0]!.nsPerCall} ns a call; last{' '}
+          {r.run.batches.at(-1)!.nsPerCall} ns
+        </p>
+      </section>
+    ))}
+  </div>
+</DiagramFrame>
+<style>
+  .rows {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .name {
+    margin: 0 0 var(--space-1);
+    font-size: var(--text-sm);
+    font-weight: 700;
+  }
+  .bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 5rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .bar {
+    flex: 1;
+    min-width: 2px;
+    border-radius: 2px 2px 0 0;
+    background: var(--tone-violet);
+  }
+  .values {
+    margin: var(--space-1) 0 0;
+    color: var(--muted);
+    font-size: var(--text-xs);
+  }
+</style>

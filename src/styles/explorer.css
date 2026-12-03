@@ -1343,3 +1343,440 @@
 .dma-stepper .operation-controls {
   padding-bottom: var(--space-2);
 }
+/* Process (fork, exec, wait) stepper. */
+.fork-stepper .operation-controls label {
+  flex: 1 1 12rem;
+}
+.fork-trees {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--space-3);
+  margin: var(--space-3) 0;
+}
+.fork-trees > div {
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+.fork-root {
+  margin: 0 0 var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.fork-stepper ul.fork-tree {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fork-stepper ul.fork-tree ul.fork-tree {
+  margin-left: var(--space-3);
+  padding-left: var(--space-3);
+  border-left: 2px solid var(--border-strong);
+}
+.fork-stepper .fork-tree li {
+  margin: var(--space-1) 0 0;
+}
+.fork-node {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+}
+.fork-node code {
+  font-size: var(--text-xs);
+}
+.fork-state {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+.fork-node.s-running,
+.fork-node.s-waiting {
+  border-color: var(--tone-blue);
+  background: var(--tone-blue-soft);
+}
+.fork-node.s-zombie {
+  border-style: dashed;
+  border-color: var(--tone-amber);
+  background: var(--tone-amber-soft);
+}
+.fork-node.s-reaped {
+  border-style: dotted;
+  color: var(--muted);
+}
+.fork-stepper ol.fork-events {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.fork-stepper .fork-events li {
+  margin: 0;
+  padding: 2px var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: var(--text-xs);
+}
+.fork-stepper .fork-events li.done {
+  background: var(--subtle);
+}
+.fork-stepper .fork-events li.next {
+  border: 2px solid var(--accent);
+}
+/* Fair-scheduler stepper. */
+.sched-stepper .operation-controls label {
+  flex: 1 1 12rem;
+}
+.sched-strip {
+  display: grid;
+  grid-template-columns: repeat(36, minmax(0, 1fr));
+  margin: var(--space-3) 0;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: var(--bg);
+  font-family: var(--font-mono);
+  font-size: 60%;
+  line-height: 1.4rem;
+  text-align: center;
+}
+.sched-strip span {
+  min-width: 0;
+  overflow: hidden;
+  border-right: 1px solid var(--surface);
+}
+.sched-stepper .t-A {
+  background: var(--chart-1);
+}
+.sched-stepper .t-B {
+  background: var(--chart-2);
+}
+.sched-stepper .t-C {
+  background: var(--chart-3);
+}
+.sched-strip .ran {
+  color: var(--text);
+}
+.sched-strip .ran.t-A {
+  background: var(--tone-blue-soft);
+}
+.sched-strip .ran.t-B {
+  background: var(--tone-amber-soft);
+}
+.sched-strip .ran.t-C {
+  background: var(--tone-teal-soft);
+}
+.sched-stepper ul.sched-candidates {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+.sched-candidates li {
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr) 7rem;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 2px var(--space-1);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+}
+.sched-candidates li.picked {
+  border-color: var(--accent);
+}
+.sched-track {
+  height: 0.8rem;
+  border-bottom: 1px solid var(--border);
+}
+.sched-bar {
+  display: block;
+  height: 100%;
+}
+.sched-value {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+/* Page-walk stepper. */
+.walk-stepper .operation-controls label {
+  flex: 1 1 14rem;
+}
+.walk-stepper ol.walk-levels {
+  display: grid;
+  gap: var(--space-1);
+  margin: var(--space-3) 0;
+  padding: 0;
+  list-style: none;
+}
+.walk-stepper .walk-levels li {
+  margin: 0;
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+.walk-stepper .walk-levels li.done {
+  background: var(--subtle);
+}
+.walk-stepper .walk-levels li.next {
+  border: 2px solid var(--accent);
+}
+.walk-pending {
+  color: var(--muted);
+}
+/* Allocator stepper. */
+.heap-stepper .operation-controls label {
+  flex: 1 1 16rem;
+}
+.heap-stepper ol.heap-ops {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.heap-stepper .heap-ops li {
+  margin: 0;
+  padding: 2px var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: var(--text-xs);
+}
+.heap-stepper .heap-ops li.done {
+  background: var(--subtle);
+}
+.heap-stepper .heap-ops li.next {
+  border: 2px solid var(--accent);
+}
+.heap-stepper ul.heap-pages {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-3) 0;
+  padding: 0;
+  list-style: none;
+}
+.heap-page,
+.heap-empty {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+}
+.heap-page.large {
+  border-style: dashed;
+  background: var(--tone-violet-soft);
+}
+.heap-empty {
+  color: var(--muted);
+}
+.heap-slots {
+  display: grid;
+  grid-template-columns: repeat(16, minmax(0, 1fr));
+  gap: 2px;
+  max-width: 24rem;
+}
+.heap-slots span {
+  display: grid;
+  height: 1.4rem;
+  place-items: center;
+  line-height: 1;
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+.heap-slots span.used {
+  border-color: var(--tone-blue);
+  background: var(--tone-blue-soft);
+}
+@media (max-width: 520px) {
+  .heap-slots {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+}
+/* Interleaving explorer. */
+.race-explorer .operation-controls label {
+  flex: 1 1 12rem;
+}
+.race-threads {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: var(--space-3);
+  margin: var(--space-3) 0;
+}
+.race-thread {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+.race-thread p {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  font-size: var(--text-sm);
+}
+.race-thread ol {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.race-thread li {
+  margin: 0;
+  padding: 2px var(--space-2);
+  border: 1px solid transparent;
+  border-radius: 4px;
+  font-size: var(--text-xs);
+}
+.race-thread li.done {
+  color: var(--muted);
+  background: var(--subtle);
+}
+.race-thread li.next {
+  border: 2px solid var(--accent);
+}
+.race-thread code {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: var(--text-xs);
+}
+.race-shared {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+/* Queue stepper. */
+.queue-stepper .operation-controls label {
+  flex: 1 1 14rem;
+}
+.queue-stepper ol.queue-events {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.queue-stepper .queue-events li {
+  margin: 0;
+  padding: 2px var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: var(--text-xs);
+}
+.queue-stepper .queue-events li.done {
+  background: var(--subtle);
+}
+.queue-stepper .queue-events li.next {
+  border: 2px solid var(--accent);
+}
+.queue-state {
+  display: grid;
+  gap: var(--space-1);
+  margin: var(--space-3) 0;
+  font-size: var(--text-sm);
+}
+.queue-state p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+}
+.queue-slot {
+  display: inline-grid;
+  min-width: 4rem;
+  padding: var(--space-1) var(--space-2);
+  border: 2px solid var(--tone-teal);
+  border-radius: var(--radius-sm);
+  background: var(--tone-teal-soft);
+  place-items: center;
+}
+/* Marking stepper. */
+.mark-stepper .operation-controls label {
+  flex: 1 1 12rem;
+}
+.mark-stepper .operation-controls .barrier-toggle {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2);
+}
+.mark-stepper .barrier-toggle input {
+  width: auto;
+  min-height: 0;
+  margin: 0;
+}
+.mark-objects {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.mark-objects li {
+  padding: var(--space-2);
+  border: 2px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+}
+.mark-objects li[data-color='grey'] {
+  border-color: var(--tone-amber);
+  background: var(--tone-amber-soft);
+}
+.mark-objects li[data-color='black'] {
+  border-color: var(--text);
+  background: var(--subtle);
+}
+.mark-slots {
+  display: block;
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+.mark-worklist {
+  margin: var(--space-2) 0;
+  font-size: var(--text-sm);
+}
+/* G-M-P stepper. */
+.gmp-stepper .operation-controls label {
+  flex: 1 1 12rem;
+}
+.gmp-stepper .gmp-queues {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: var(--space-2);
+  margin: var(--space-3) 0;
+  padding: 0;
+  list-style: none;
+}
+.gmp-stepper .gmp-queues li {
+  margin: 0;
+  padding: var(--space-2);
+  border: 2px solid var(--tone-teal);
+  border-radius: var(--radius-sm);
+  background: var(--tone-teal-soft);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}

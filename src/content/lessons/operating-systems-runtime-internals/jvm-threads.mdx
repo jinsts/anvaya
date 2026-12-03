@@ -1,0 +1,247 @@
+---
+title: Platform threads, virtual threads and thread dumps
+shortTitle: Virtual threads
+summary: See how Java's virtual threads run on a few carrier threads and give them up when they block, what pinning inside synchronized costs in JDK 21, and how to read a JSON thread dump that groups thousands of threads, with recordings of all three.
+subject: operating-systems-runtime-internals
+path: engineering-fundamentals
+difficulty: intermediate
+estimatedMinutes: 30
+learningObjectives:
+  - Explain how virtual threads mount on and unmount from carrier threads, and why thousands of blocked virtual threads need few carriers
+  - Predict finish times for virtual threads on a few carriers, with and without pinning
+  - Take and read a JSON thread dump with jcmd, and find pinning and blocked threads
+prerequisites:
+  - operating-systems-runtime-internals/concurrency-models
+  - operating-systems-runtime-internals/deadlock
+tags: [runtime, concurrency, debugging]
+skills: [debugging, trade-off-analysis]
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: What is a virtual thread, and why can a service run a million of them?
+    answer: >-
+      A java.lang.Thread that the JDK schedules itself, onto a small pool of
+      platform carrier threads, instead of mapping one-to-one to an OS
+      thread. When it blocks on I/O or sleep, it unmounts and its carrier
+      runs another virtual thread; its stack is kept on the heap. So blocked
+      threads cost memory, not OS threads, and thread-per-request code can
+      scale to many concurrent requests. This describes JDK 21.
+  - prompt: What is pinning, and how do you fix it?
+    answer: >-
+      In JDK 21 a virtual thread that blocks inside a synchronized block or
+      method, or in native code, cannot unmount: it holds its carrier for the
+      whole wait. Enough of those and every carrier is held, and other virtual
+      threads stop running. Find it with -Djdk.tracePinnedThreads, and
+      replace long-held synchronized around blocking calls with a
+      ReentrantLock.
+    followUps:
+      - Why is a synchronized block that never blocks not a problem?
+  - prompt: How do you get a useful thread dump from a JVM with thousands of virtual threads?
+    answer: >-
+      jcmd <pid> Thread.dump_to_file -format=json <file>. The new format groups
+      threads by container, such as the executor that started them, so
+      thousands of identical sleeping virtual threads show as one group with
+      their stacks, instead of a flat list. It leaves out locks and object
+      addresses that the traditional dump shows.
+sources:
+  - label: 'JEP 444: Virtual Threads — carriers, mounting, pinning, ReentrantLock, the scheduler and JSON thread dumps'
+    url: https://openjdk.org/jeps/444
+  - label: 'The java command (JDK 21) — system properties with -D'
+    url: https://docs.oracle.com/en/java/javase/21/docs/specs/man/java.html
+---
+
+import CarrierLanes from '../../../components/diagrams/CarrierLanes.astro';
+import ThreadsRecorded from '../../../components/diagrams/ThreadsRecorded.astro';
+
+import threadsSource from '../../../../labs/operating-systems-runtime-internals/jvm-threads/Threads.java?raw';
+import model from '../../../../labs/operating-systems-runtime-internals/jvm-threads/carriers.ts?raw';
+
+## Thread-per-request, without the threads
+
+`work`'s Java version handles each request on its own thread, the simplest
+style to write and debug. The
+[concurrency-models lesson](/learn/operating-systems-runtime-internals/concurrency-models/)
+showed its limit: a pool of platform threads caps how many requests can wait
+at once. Java 21's virtual threads keep the style and remove the cap, with
+one trap.
+
+Think of a ferry with a few car lanes. Cars drive on, cross, and drive off
+at the far side to wait for their passengers, freeing the lane; the ferry
+keeps crossing with whoever is ready. The analogy stops at the locked car: a
+driver who stays in their lane holding a reserved ticket keeps the lane even
+while parked, and enough of them stop the ferry for everyone.
+
+## Carriers, mounting and pinning
+
+"Virtual threads are lightweight threads that dramatically reduce the effort
+of writing, maintaining, and observing high-throughput concurrent
+applications" (JEP 444). The JDK's scheduler runs them on platform threads:
+"the platform thread to which the scheduler assigns a virtual thread is
+called the virtual thread's carrier". The scheduler's parallelism, the number
+of carriers, is "by default ... equal to the number of available processors,
+but it can be tuned with the system property
+jdk.virtualThreadScheduler.parallelism". When a virtual thread blocks, it
+unmounts and its carrier runs another.
+
+There are two cases where it cannot unmount "because it is pinned to its
+carrier: when it executes code inside a synchronized block or method, or
+when it executes a native method or a foreign function". Then "its carrier
+and the underlying OS thread are blocked for the duration of the operation".
+JEP 444's advice: revise `synchronized` blocks "that run frequently and guard
+potentially long I/O operations to use java.util.concurrent.locks.ReentrantLock
+instead".
+
+<CarrierLanes />
+
+## Recorded: sleepers, pinning and a dump
+
+`Threads.java` ran three experiments:
+
+1. 1,000 tasks that each sleep 100 ms, on 100 platform threads and on one
+   virtual thread each;
+2. eight virtual threads sleeping 100 ms while holding a lock, on two
+   carriers, inside `synchronized` and with a `ReentrantLock`;
+3. a thread dump taken while 100 virtual threads sleep.
+
+Predict before opening: how long each of the four timed runs takes, and how
+many carrier threads the dump shows.
+
+<details>
+<summary>Check after predicting: what Threads.java recorded</summary>
+
+<ThreadsRecorded />
+
+The platform pool ran ten waves of 100, about a second; virtual threads ran
+all 1,000 sleeps at once, in about one sleep's time. Inside `synchronized`,
+each sleeping thread held one of the two carriers, so the eight ran two at a
+time, four rounds, about 400 ms, as the model predicts; with a `ReentrantLock`
+they unmounted and all finished in about 100 ms. The dump, taken with
+`jcmd <pid> Thread.dump_to_file -format=json` ("jcmd can emit the new thread
+dump in JSON format", JEP 444), grouped the 100 sleeping virtual threads under
+their executor, parked in `VirtualThread.parkNanos`, and showed two carrier
+threads in the scheduler's pool. The recording ran in the cloud container,
+not on the owner's WSL2 machine.
+
+</details>
+
+<details>
+<summary>Inspect Threads.java</summary>
+
+<CodeExample title="Threads.java" code={threadsSource} language="java" />
+
+</details>
+
+A common mistake is to move a thread-per-request service to virtual threads
+and keep `synchronized` around its database calls: under load every carrier
+ends up pinned, and throughput falls to the number of carriers. Run with
+`-Djdk.tracePinnedThreads=short`, which prints the frames when "a thread
+blocks while pinned" (JEP 444), and replace those locks. Another is to pool
+virtual threads: they "should never be pooled", one per task, and concurrency
+limited "with constructs specifically designed for that purpose, such as
+semaphores" (JEP 444). The
+[deadlock lesson](/learn/operating-systems-runtime-internals/deadlock/)'s
+traditional dump shows locks; the JSON dump does not, by design. The
+[choosing-a-runtime lesson](/learn/operating-systems-runtime-internals/choosing-a-runtime/)
+sizes the same load for virtual threads and for a platform pool.
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample
+  title="Virtual threads on carriers, with and without pinning"
+  code={model}
+  verified
+  output={
+    'sleep inside synchronized: last finishes at 400 ms, 800 ms pinned\nsleep with a ReentrantLock: last finishes at 100 ms, 0 ms pinned'
+  }
+/>
+
+</details>
+
+The tests check this output exactly, card 01's answer, and what the lesson
+says about the recording: virtual threads finishing the sleepers in 100 to
+200 ms and the platform pool in 1,000 to 1,300; the pinned and unpinned runs
+within 10% of the model's 400 and 100 ms; and the dump listing 100 threads
+under the executor, parked in `VirtualThread.parkNanos`, and two carriers. A
+separate Python simulation in 1 ms steps, written from the contract, agreed
+with all nine hidden cases.
+
+## Practice
+
+<LabCard
+  title="01 / Schedule on carriers"
+  command="pnpm lab operating-systems-runtime-internals/jvm-threads"
+>
+  Implement `solve(tasks, carriers)` in `starter.ts`: return finish times and
+  pinned carrier time, following the lab's README. Before running the tests,
+  predict for three handlers on two carriers, each doing 5 ms of work, a 50 ms
+  blocking call and 5 ms more, where only the first handler's call is inside
+  `synchronized`.
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+60, 60 and 65 ms, with 50 ms pinned. The first two start at once. At 5 ms
+the first stays pinned on its carrier for its call, the second unmounts, and
+the third takes the second's carrier, works until 10 and unmounts too. At 55
+the first's call ends and it finishes its work on the same carrier by 60; the
+second wakes at 55, takes the free carrier and finishes at 60; the third
+wakes at 60 and finishes at 65.
+
+</details>
+
+<LabCard title="02 / Throughput fell after the upgrade">
+  A team moves a JDBC-heavy service from a 200-thread pool to virtual threads.
+  Under load, throughput drops to about what eight threads would give, on an
+  eight-core machine. What do you suspect, how do you confirm it, and what do
+  you change?
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+Pinning: blocking JDBC calls made inside `synchronized` (in the service or a
+driver) hold all eight carriers, one per core by default. Confirm with
+`-Djdk.tracePinnedThreads=short` and a JSON thread dump showing carriers
+blocked in database calls. Replace the `synchronized` sections around blocking
+calls with `ReentrantLock`, or update the driver; meanwhile, limit
+concurrency to what the database can take with a semaphore.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="jvm-threads-pinning"
+  question="A JDK 21 service runs 10,000 virtual threads on 8 carriers. Each request holds a synchronized lock while it waits 50 ms for a remote call. What limits throughput?"
+  options={[
+    {
+      label:
+        'The 8 carriers: each waiting thread is pinned, so at most 8 requests progress at a time.',
+      correct: true,
+      explanation:
+        'Blocking inside synchronized pins the virtual thread to its carrier in JDK 21; the other 9,992 wait for a carrier.',
+    },
+    {
+      label: 'Nothing: virtual threads unmount whenever they block.',
+      explanation:
+        'Not when pinned. Inside synchronized, a blocking call keeps the carrier.',
+    },
+    {
+      label: 'Memory for 10,000 stacks.',
+      explanation:
+        'Virtual threads’ stacks are small and kept on the heap; carriers, not memory, are the limit here.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- Virtual threads run on a few carrier threads, one per processor by default,
+  and unmount when they block.
+- Thousands of blocked virtual threads cost memory, not OS threads.
+- In JDK 21, blocking inside `synchronized` (or native code) pins the carrier;
+  use `ReentrantLock` around long blocking calls.
+- `jcmd <pid> Thread.dump_to_file -format=json` groups virtual threads by
+  container.
