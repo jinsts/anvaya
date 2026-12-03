@@ -201,8 +201,8 @@ sections:
     lessons:
       - operating-systems-runtime-internals/go-scheduler
       - operating-systems-runtime-internals/go-gc
+      - operating-systems-runtime-internals/go-concurrency
     planned:
-      - Channels, the memory model and data races
       - Choosing a runtime and sizing pools
   - id: computer-networking
     title: Computer Networking

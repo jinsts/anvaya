@@ -5293,3 +5293,61 @@ the soft limit's CPU cap and the pacer, so the first cycles of each run are
 not compared; gctrace prints whole MB, so goals are compared within
 1 + GOGC/100 MB; card 02's service is hypothetical; the runner change to Go
 environments.
+
+## go-concurrency lesson — 2026-12-03
+
+Drafts `operating-systems-runtime-internals/go-concurrency`, Chapter 10's
+third page, with the draft-lesson skill. The learner reads the memory model's
+definition of a data race and its synchronization rules, sees the memory
+model's first channel example as two goroutine lanes with the model's edges
+(visible), predicts the swapped version under an unbuffered and a buffered
+channel, and predicts a recorded race detector run. The race-conditions
+lesson now links here.
+
+Evidence: `race.go` has two goroutines add 1,000 each to a counter with no
+synchronization, under a mutex, and through a channel to an owning goroutine.
+Recorded through the `go` kind with `buildFlags: ['-race']` and allowed exit
+status 66 as `race.json` on 2026-12-03 at 04:52 UTC in the cloud container
+(go1.26.8, Linux 6.18.44-fc-v1157, KVM, 4 vCPUs), not on the owner's WSL2
+machine, after the load average fell below 0.5: exit 66, "Found 1 data
+race(s)", a read by goroutine 9 and a previous write by goroutine 8, both in
+`main.unsynchronized.func1()` at `race.go:21`; counts 2,000, 2,000 and 2,000.
+No runner change was needed.
+
+Model and tests: `hb.ts` builds the happens-before graph of one execution
+from program order, go statements, the kth send before the kth receive, the
+kth receive before the (k+C)th send, close before a receive it ends, and
+unlock before the next lock, and reports unordered conflicting accesses. It
+reproduces the memory model's three stated outcomes for its first example
+(capacity 10, unbuffered swapped, capacity 1 swapped). Model tests pass for
+the expected output, card 01's answer, the unbuffered edges in both
+directions, the recording and the model's verdict on `race.go`'s patterns.
+Nine hidden contract cases pass; `pnpm lab
+operating-systems-runtime-internals/go-concurrency` fails all nine against
+the starter. A separate Python implementation written from the contract,
+using a fixed-point set of predecessors instead of graph search, agreed with
+the eleven value checks and ten refusals. My first expected list of the
+unbuffered edges named the wrong target for the go edge; the test now uses
+the model's.
+
+Sources opened on 2026-12-03 before citing: the Go memory model (data race,
+DRF-SC, happens before, goroutine creation, channel, close and lock rules,
+the buffered example's outcome) and the Data Race Detector article (-race,
+runtime-only detection, cost, exit code 66). No problem in the registered
+bank applies; none is linked.
+
+Checks: `pnpm verify` with the toolchain environment: zero type errors,
+formatting and lint passed, 1,152 tests passed and 1 skipped in 156 files
+(the Docker test), 80 pages, 320 browser tests.
+`pnpm subject:report operating-systems-runtime-internals#os-go-runtime`: no
+flags.
+
+Visual review: `pnpm shots` captured the lanes figure at 1280 and 390 px in
+both themes and the page at 390 px without JavaScript; a scratch script
+captured the three disclosures. No overflow. Racing operations were marked
+only by colour; they now also say "(races)".
+
+For the owner: the relay analogy; the model leaves out atomics, RWMutex,
+WaitGroup, Once and select; all three counts were right in this run, so the
+page claims only that the detector reported the missing order; card 02 is
+the memory model's busy-waiting idiom in my own words.

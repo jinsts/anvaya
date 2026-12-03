@@ -981,6 +981,40 @@ function gctraceRecords({
   return { reportedCycles: Number(reported[1]), cycles };
 }
 
+// go-concurrency: the race detector's reports on standard error, with file
+// paths reduced to file:line, and each version's final count.
+function raceRecords({
+  stdout,
+  stderr,
+  status,
+}: {
+  stdout: string;
+  stderr: string;
+  status: number;
+}) {
+  const races = stderr
+    .split('==================')
+    .filter((block) => block.includes('WARNING: DATA RACE'))
+    .map((block) => ({
+      accesses: [
+        ...block.matchAll(
+          /^(Read|Write|Previous read|Previous write) at \S+ by goroutine (\d+):\n\s+(\S+)\n\s+\S*?([\w.]+\.go:\d+)/gm,
+        ),
+      ].map((m) => ({
+        kind: m[1]!,
+        goroutine: Number(m[2]),
+        function: m[3]!,
+        at: m[4]!,
+      })),
+    }));
+  const found = /^Found (\d+) data race/m.exec(stderr);
+  const counts = Object.fromEntries(
+    [...stdout.matchAll(/^(\w+),(\d+)$/gm)].map((m) => [m[1]!, Number(m[2])]),
+  );
+  if (!found || !races.length) throw new Error('race.go reported no race');
+  return { status, found: Number(found[1]), races, counts };
+}
+
 export const MEASUREMENTS: Measurement[] = [
   // system-calls: serve's whole run, with strace's own summary of it.
   {
@@ -1356,6 +1390,16 @@ export const MEASUREMENTS: Measurement[] = [
     file: `go-gc/${name}.json`,
     parse: gctraceRecords,
   })),
+  // go-concurrency: a counter updated three ways, built with -race; the
+  // race detector exits with 66 when it reports a race.
+  {
+    kind: 'go',
+    source: 'go-concurrency/race.go',
+    buildFlags: ['-race'],
+    statuses: [66],
+    file: 'go-concurrency/race.json',
+    parse: raceRecords,
+  },
 ];
 
 export const REGISTRY: Registry = {

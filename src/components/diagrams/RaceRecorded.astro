@@ -1,0 +1,77 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import raw from '../../../labs/operating-systems-runtime-internals/go-concurrency/race.json?raw';
+// What the race detector reported for race.go.
+const run = JSON.parse(raw) as {
+  date: string;
+  kernel: string;
+  environment: string | null;
+  runtime: string;
+  status: number;
+  found: number;
+  counts: Record<string, number>;
+  races: {
+    accesses: {
+      kind: string;
+      goroutine: number;
+      function: string;
+      at: string;
+    }[];
+  }[];
+};
+const caption = `race.go built with go build -race: the detector's reports, with paths cut to file:line, and each version's final count. ${run.runtime}, Linux ${run.kernel}, recorded ${run.date.slice(0, 10)} in ${run.environment ?? 'an unnamed environment'}.`;
+---
+
+<DiagramFrame caption={caption}>
+  <p class="summary">
+    Exit status {run.status}; "Found {run.found} data race(s)".
+  </p>
+  {run.races.map((race, i) => (
+    <ol class="race" aria-label={`Race ${i + 1}`}>
+      {race.accesses.map((a) => (
+        <li>
+          <strong>{a.kind}</strong> by goroutine {a.goroutine} in{' '}
+          <code>{a.function}</code> at <code>{a.at}</code>
+        </li>
+      ))}
+    </ol>
+  ))}
+  <ul class="counts">
+    {Object.entries(run.counts).map(([name, n]) => (
+      <li>
+        {name}: {n.toLocaleString('en')}
+      </li>
+    ))}
+  </ul>
+</DiagramFrame>
+<style>
+  .summary {
+    margin: 0 0 var(--space-2);
+    font-size: var(--text-sm);
+    font-weight: 700;
+  }
+  .race {
+    margin: 0 0 var(--space-3);
+    padding: var(--space-2) var(--space-2) var(--space-2) var(--space-6);
+    border-left: 3px solid var(--tone-amber);
+    background: var(--tone-amber-soft);
+    font-size: var(--text-sm);
+  }
+  .race li {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  .counts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+  }
+  .counts li {
+    margin: 0;
+  }
+</style>
