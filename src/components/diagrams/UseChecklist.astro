@@ -1,0 +1,95 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  EXAMPLE,
+  use,
+} from '../../../labs/operating-systems-runtime-internals/use-method/use';
+// serve's host checked resource by resource; `verdicts` adds the result.
+interface Props {
+  verdicts?: boolean;
+}
+const { verdicts = false } = Astro.props;
+const out = use(EXAMPLE);
+const pct = (x: number) => `${Math.round(x * 100)}%`;
+const caption = verdicts
+  ? `The checklist's verdicts, from the tested model: the disk's one interval at 100% makes it busy although it averaged ${pct(out.checks[2]!.average)}; the network's errors are found too, but after the disk. The first problem is ${out.first}.`
+  : 'serve’s host, from the tested model: utilization in four intervals (bars), saturation and errors for each resource, in checklist order.';
+---
+
+<DiagramFrame caption={caption}>
+  <ol class="resources">
+    {EXAMPLE.map((r, i) => (
+      <li>
+        <span class="name">{r.resource}</span>
+        <span class="bars" aria-hidden="true">
+          {r.utilization.map((u) => (
+            <span class="bar" style={`height: ${u * 100}%`} />
+          ))}
+        </span>
+        <span class="values">
+          utilization {r.utilization.map(pct).join(', ')}; saturation{' '}
+          {r.saturation}; errors {r.errors}
+        </span>
+        {verdicts && (
+          <span class={`verdict ${out.checks[i]!.verdict}`}>
+            {out.checks[i]!.verdict}
+          </span>
+        )}
+      </li>
+    ))}
+  </ol>
+</DiagramFrame>
+<style>
+  .resources {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  li {
+    display: grid;
+    grid-template-columns: 5.5rem auto minmax(0, 1fr);
+    gap: var(--space-1) var(--space-3);
+    align-items: center;
+    padding-bottom: var(--space-2);
+    border-bottom: 1px solid var(--border);
+    font-size: var(--text-sm);
+  }
+  .name {
+    font-weight: 700;
+  }
+  .bars {
+    display: inline-flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 1.5rem;
+  }
+  .bar {
+    width: 0.5rem;
+    border-radius: 1px;
+    background: var(--tone-blue);
+  }
+  .values {
+    color: var(--muted);
+    font-size: var(--text-xs);
+  }
+  .verdict {
+    grid-column: 2 / -1;
+    font-weight: 700;
+  }
+  .verdict.busy,
+  .verdict.errors,
+  .verdict.saturated {
+    color: var(--tone-rose);
+  }
+  @media (max-width: 30rem) {
+    li {
+      grid-template-columns: 5rem auto;
+    }
+    .values,
+    .verdict {
+      grid-column: 1 / -1;
+    }
+  }
+</style>

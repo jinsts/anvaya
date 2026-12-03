@@ -52,6 +52,11 @@ kernel (`uname -r`), CPU, whether it ran in a VM or WSL, and its command; set
 `ANVAYA_ENVIRONMENT` to describe the machine in words. Timings carry no
 thresholds: tests assert only what the lessons claim about the recorded data.
 
+Measurements of kind `node` run a script under the Node.js that runs the
+gate, with options such as `--cpu-prof`, in an empty folder, and hand the
+parser its output and the files it wrote; they need no toolchain variable and
+record `runtime` (the Node version) instead of a compiler.
+
 ## Files
 
 The lessons' programs and artifacts live in their lab folders and are listed

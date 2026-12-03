@@ -166,10 +166,10 @@ sections:
     title: Linux diagnostics
     subject: operating-systems-runtime-internals
     # use-method, stuck-processes, flame-graphs
-    planned:
-      - The USE method on one host
-      - Diagnosing a stuck process
-      - CPU profiles and flame graphs
+    lessons:
+      - operating-systems-runtime-internals/use-method
+      - operating-systems-runtime-internals/stuck-processes
+      - operating-systems-runtime-internals/flame-graphs
   - id: os-runtime-models
     title: Runtime models
     subject: operating-systems-runtime-internals

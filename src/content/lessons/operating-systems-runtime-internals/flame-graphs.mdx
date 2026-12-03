@@ -1,0 +1,269 @@
+---
+title: CPU profiles and flame graphs
+shortTitle: Flame graphs
+summary: See how a sampling profiler records stacks, fold them into a flame graph and read where the CPU was, then read two real Node.js profiles of the same code, one shaped by V8's optimizing compilers, and see what a CPU profile cannot show.
+subject: operating-systems-runtime-internals
+path: engineering-fundamentals
+difficulty: intermediate
+estimatedMinutes: 25
+learningObjectives:
+  - Explain how a sampling profiler builds a profile and how a flame graph's axes, widths and top edges are read
+  - Fold sampled stacks into a flame graph and find the frames with the most self time
+  - Recognise what a CPU profile cannot show, off-CPU waits and inlined functions, and what to use instead
+prerequisites:
+  - operating-systems-runtime-internals/use-method
+  - operating-systems-runtime-internals/stuck-processes
+tags: [performance, profiling, observability]
+skills: [profiling-measurement, debugging]
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: How do you read a CPU flame graph?
+    answer: >-
+      Each rectangle is a stack frame; the y-axis is stack depth, root at the
+      bottom; a frame's width is how many samples it appeared in. The x-axis
+      is sorted alphabetically, not by time, so left and right mean nothing.
+      Look for wide frames, and above all wide top edges, the parts of a
+      frame no callee covers: that is where the CPU itself was. A wide frame
+      with narrow callees is doing the work; a wide frame entirely covered by
+      callees is only on the path.
+  - prompt: A request takes 200 ms, but the CPU profile of the service shows nothing taking long. Why?
+    answer: >-
+      A CPU profile samples only threads that are running. If the request
+      spends most of its time waiting, for a database, a lock or a timer,
+      those waits are off-CPU and appear at most as idle time. Off-CPU
+      analysis, a wall-clock profiler or a trace of where the request waits
+      is needed. This assumes a sampling CPU profiler such as V8's or perf's
+      default mode.
+    followUps:
+      - Which Linux tools would show where the thread is blocked?
+  - prompt: Why can a profile of optimized code blame the wrong function?
+    answer: >-
+      An optimizing compiler can merge a small callee into its caller, so
+      samples taken inside the callee's code are attributed to the caller,
+      and some frames vanish from the stacks. Read a hot caller as "this
+      function or something it calls that was folded into it", and confirm
+      with a benchmark or a profile with less optimization, remembering that
+      the latter changes the costs.
+sources:
+  - label: 'Brendan Gregg: Flame Graphs — the axes, widths and top edges, and flame charts'
+    url: https://www.brendangregg.com/flamegraphs.html
+  - label: 'Brendan Gregg: Off-CPU Analysis — what CPU profiling does not see'
+    url: https://www.brendangregg.com/offcpuanalysis.html
+  - label: 'Node.js command-line options — --cpu-prof and --cpu-prof-interval'
+    url: https://nodejs.org/api/cli.html
+  - label: 'V8 blog: Sparkplug — the Ignition interpreter, the compilers, and frames the profiler walks'
+    url: https://v8.dev/blog/sparkplug
+  - label: 'V8 blog: Maglev — the optimizing compiler between Sparkplug and TurboFan'
+    url: https://v8.dev/blog/maglev
+---
+
+import FlameGraph from '../../../components/diagrams/FlameGraph.astro';
+
+import workSource from '../../../../labs/operating-systems-runtime-internals/flame-graphs/work.mjs?raw';
+import model from '../../../../labs/operating-systems-runtime-internals/flame-graphs/fold.ts?raw';
+
+## Where did the CPU go?
+
+The [USE method](/learn/operating-systems-runtime-internals/use-method/) found
+`serve`'s CPUs busy, and the
+[stuck-processes lesson](/learn/operating-systems-runtime-internals/stuck-processes/)
+found its worker threads in R, gaining CPU. Busy doing what? A debugger
+stops the program; a log line shows one path. A profiler answers for the
+whole run.
+
+Think of a teacher who glances up at random moments and notes which page
+each student is on. After a few hundred glances, the pages that come up most
+are where the class spends its time, without timing anyone. The analogy
+stops at the pages: a stack sample records not one page but the whole chain
+of calls that led there, root to leaf.
+
+## Samples, stacks and a flame graph
+
+A sampling profiler interrupts the program at a fixed interval and records
+its stack. Node's `--cpu-prof` "starts the V8 CPU profiler on start up, and
+writes the CPU profile to disk before exit", sampling every
+`--cpu-prof-interval` microseconds, 1000 by default (Node.js command-line
+options). Stacks that are the same are merged and counted.
+
+A **flame graph** draws the counted stacks. "The x-axis shows the stack
+profile population, sorted alphabetically (it is not the passage of time),
+and the y-axis shows stack depth"; a wider frame was present in more of the
+stacks, and "the top edge shows what is on-CPU, and beneath it is its
+ancestry" (Gregg, Flame Graphs). Sorting alphabetically "maximizes
+frame merging"; a chart with time on the x-axis is a flame chart, a different
+picture.
+
+<FlameGraph which="example" />
+
+## Read the example
+
+`handle` spans 80% of the samples, but where was the CPU itself? Predict
+before opening: which three frames have the widest top edges, the part no
+callee covers?
+
+<details>
+<summary>Check after predicting: self time</summary>
+
+<FlameGraph which="example" showSelf />
+
+`escape` (35%), `parse` (20%) and `render` (15%). `handle` is wide but fully
+covered by its callees: it is on the path, not doing the work. `render` is
+wider than `escape`, but most of its width is `escape`; its own top edge is
+15%. Speeding up `handle` itself would save nothing.
+
+</details>
+
+## Two real profiles
+
+`work.mjs` handles requests in a loop for 1.5 s, each parsing a query
+(`parseQuery`), rendering a page of HTML (`renderPage`) and computing its
+checksum (`checksum`), then waits 0.5 s on a timer. The shared native runner
+profiles it with `node --cpu-prof --cpu-prof-interval 500` and folds the
+profile into stacks of its own functions, plus V8's entries such as `(idle)`.
+
+<details>
+<summary>Inspect work.mjs</summary>
+
+<CodeExample title="work.mjs" code={workSource} language="js" />
+
+</details>
+
+Predict before opening: will the flame graph show `handle` with the three
+functions above it, and which will be widest? And how wide will `(idle)` be?
+
+<details>
+<summary>Check after predicting: the profile as Node ran it</summary>
+
+<FlameGraph which="default" showSelf />
+
+Not as the source reads. Most busy samples sit in `main`, in `handle` and in
+the module's own frame, not in the three functions, and one stack goes from
+`main` straight to `renderPage`, a call the source never makes. V8 compiles
+hot code with its optimizing compilers (Maglev "sits between our existing
+Sparkplug and TurboFan compilers", V8 blog: Maglev); the likeliest reading,
+not confirmed from V8's own documentation here, is that it folded the small
+functions into their callers, so their samples are charged to the caller.
+`(idle)` is about a quarter: the 0.5 s timer, with no stack beneath it.
+
+</details>
+
+Run with V8's compilers off (`--no-opt --no-sparkplug --no-maglev`), every
+function runs in the Ignition interpreter, whose frames the profiler walks one
+by one (V8 blog: Sparkplug):
+
+<FlameGraph which="interpreted" showSelf />
+
+Now every busy sample sits under `handle` and the three functions appear,
+with `checksum` the widest top edge. But the costs changed: an interpreted
+byte-by-byte loop is far slower than compiled code, and this run handled
+about a sixth as many requests. The structure is right; the proportions are
+the interpreter's. Both recordings ran in the cloud container, not on the
+owner's WSL2 machine; only the relationships described are claimed.
+
+The common mistake is to read the profile as the source. Read a hot frame as
+"this function, or something folded into it", confirm a suspect with a
+benchmark, and profile with the settings production uses. The other mistake
+is to trust a CPU profile for latency: it "doesn't gather data when the
+application has blocked and is waiting off-CPU" (Gregg, Off-CPU Analysis).
+The timer here was 25% of the run and shows as one undifferentiated block;
+waits on a database or a lock would look the same. For those, use
+[stuck-processes](/learn/operating-systems-runtime-internals/stuck-processes/)'
+view of what threads wait for, or off-CPU tools.
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample
+  title="Fold sampled stacks into a flame graph"
+  code={model}
+  verified
+  output={
+    '100 samples\nmain at 0, width 100, self 8\n  gc at 0, width 12, self 12\n  handle at 12, width 80, self 0\n    log at 12, width 10, self 10\n    parse at 22, width 20, self 20\n    render at 42, width 50, self 15\n      escape at 42, width 35, self 35'
+  }
+/>
+
+</details>
+
+The tests check this output exactly, card 01's answer, and what the lesson
+says about the recordings: `(idle)` between 15% and 35% of each; in the
+default run more busy samples in the callers than in the three functions,
+and a `main` to `renderPage` stack; in the interpreter-only run over 95% of
+busy samples under `handle`, `checksum` the widest top edge, and fewer than a
+third as many requests handled. A separate Python implementation written from
+the contract agreed with all nine hidden cases. The shared native runner
+gained a `node` measurement kind for these recordings, with its own unit test.
+
+## Practice
+
+<LabCard
+  title="01 / Fold the stacks"
+  command="pnpm lab operating-systems-runtime-internals/flame-graphs"
+>
+  Implement `solve(folded)` in `starter.ts`: return the flame graph's
+  rectangles, following the lab's README. Before running the tests, predict the
+  widths of `main`, `read`, `decode` and `write`, and the two widest top edges,
+  for 20 samples: `main;read;decode` 6, `main;read` 2, `main;write` 4, `main` 1,
+  `(idle)` 7.
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+`main` 13, `read` 8, `decode` 6, `write` 4. The widest top edges are `(idle)`
+with 7 and `decode` with 6: the program waited more than it decoded, and a
+CPU profile cannot say what it waited for.
+
+</details>
+
+<LabCard title="02 / Fast in the profile, slow for users">
+  An endpoint's p99 latency is 900 ms. Its CPU flame graph shows JSON
+  serialization as the widest top edge, at 40% of samples, and `(idle)` at 50%.
+  A colleague proposes a faster JSON library. What do you check first?
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+Where the 900 ms go. Half the samples are idle: the request may spend most of
+its time waiting off-CPU, on a database, another service or a lock, which the
+CPU profile cannot attribute. Trace one slow request, or look at what its
+threads wait for. A faster serializer saves at most its share of the CPU time,
+which may be a small part of the latency.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="flame-graphs-x-axis"
+  question="In a flame graph, function A appears to the left of function B at the same depth. What does that tell you?"
+  options={[
+    {
+      label: 'Nothing about time: the x-axis is sorted alphabetically.',
+      correct: true,
+      explanation:
+        'Flame graphs reorder samples alphabetically to merge frames. Order in time is a flame chart’s x-axis, not a flame graph’s.',
+    },
+    {
+      label: 'A ran before B.',
+      explanation:
+        'That would be a flame chart. A flame graph’s x-axis is the sample population sorted by name.',
+    },
+    {
+      label: 'A used more CPU than B.',
+      explanation:
+        'Width shows how often a frame was sampled; position shows only its name’s order.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- A sampling profiler records stacks at intervals; counted stacks show where
+  time went without timing every call.
+- In a flame graph, width is samples and the top edge is self time; the
+  x-axis is alphabetical, not time.
+- Optimized code can fold callees into callers: read hot frames with that in
+  mind and confirm with a benchmark.
+- A CPU profile does not see waiting; idle time needs off-CPU analysis.

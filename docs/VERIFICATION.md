@@ -4439,3 +4439,199 @@ root). With no P0 or P1 findings, nothing else was fixed.
 Same command as the previous entry. Results: zero type errors, warnings or
 hints; formatting and lint passed; 932 tests passed and 1 skipped in 123
 files (the Docker test); 65 pages; 256 browser tests.
+
+## use-method lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/use-method`, the first page of
+Chapter 6, with the draft-lesson skill, on branch
+`claude/focused-thompson-44w0t5-chapter-6`, which starts from Chapter 5's
+branch because that chapter's pull request (jinsts/anvaya#25) has not
+merged. The learner reads utilization, saturation and errors, walks a host's
+checklist (readings visible, verdicts behind a prediction), and tells a busy
+CPU from a saturated one in a recording. The cgroups-cpu lesson now links
+here; the catalog sidebar test lists the new chapter.
+
+Evidence: `use.c` spins 0, 2 and 8 threads on this 4-CPU host and over a
+window reads utilization from `/proc/stat`'s `cpu` line, the average of
+`procs_running` sampled every 20 ms (which counts its own sampler), and the
+share of time in `/proc/pressure/cpu`'s `some` total, clamped to 100%. It
+needs no root. Recorded as `use.json` on 2026-12-02 at 13:57 UTC in the
+cloud container (Linux 6.18.44-fc-v1098, KVM, 4 vCPUs), not on the owner's
+WSL2 machine, after the load average fell below 0.5, two seconds per phase:
+0% / 1.0 runnable / 0%; 51% / 3.0 / 0%; 100% / 9.0 / 99%. Two trial runs
+(1 s and 2 s windows) gave the same picture.
+
+Model and tests: `use.ts` checks each resource's average and peak and gives
+the first verdict of errors, saturated, busy (peak 100%), high (peak 70%) or
+ok, and the first problem in checklist order. Model tests pass for the
+expected output, card 01's answer and the recording (half the CPUs busy: ok;
+twice as many threads: saturated, with the bounds the lesson states). Nine
+hidden contract cases pass; `pnpm lab operating-systems-runtime-internals/use-method`
+fails all nine against the starter. A separate Python implementation written
+from the contract agreed with the seven value cases and six refusals.
+
+Sources opened on 2026-12-02 before citing: Brendan Gregg's USE Method page
+and Linux checklist; the kernel's PSI page; proc_stat(5) and proc_loadavg(5)
+on man7.org (the last not cited). No problem in the registered bank applies;
+none is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 944 tests passed and 1 skipped in 125
+files (the Docker test); 66 pages; 260 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/use-method`: no flags.
+
+Visual review: `pnpm shots` flagged the checklist table as wide at 390 px; it
+became a list, and the recording's table got shorter headers and tighter
+cells at narrow widths. Recaptured at 1280 and 390 px in both themes and
+without JavaScript, with both disclosures open: no overflow.
+
+For the owner: the inspection-sheet analogy; the example host's readings are
+illustrative; CPU errors are not measured; the verdict thresholds (70%, 100%,
+any saturation) follow Gregg's suggested interpretations, not a hard rule.
+
+## stuck-processes lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/stuck-processes`, Chapter 6's
+second page, with the draft-lesson skill. The learner reads a task's state
+letter, CPU over a sample, `wchan` and blocked system call (serve's threads
+visible, diagnoses behind a prediction), predicts the states of five
+processes stuck on purpose, and picks the next step for each diagnosis. The
+use-method and mutexes lessons now link here.
+
+Evidence: `stuck.c` starts a spinning loop, a `read` from a pipe nobody
+writes, a `pthread_mutex_lock` on a mutex another thread holds, a parent
+inside `vfork` while its child sleeps, and an unreaped zombie, and reads each
+from `/proc/<pid>/stat`, `wchan` and `syscall`. It needs no root; as
+`nobody` it gave the same states and calls. The proposal planned traces of
+`serve` in each state; these purpose-built processes give the same readings
+without timing races, and `/proc/<pid>/syscall` stands in for `strace -p`,
+which the page describes from strace(1). The `wchan` names are kernel
+specific, so it is a measurement. Recorded as `stuck.json` on 2026-12-02 at
+14:08 UTC in the cloud container (Linux 6.18.44-fc-v1098, KVM, 4 vCPUs), not
+on the owner's WSL2 machine, after the load average fell below 0.5: spin R,
+20 ticks, `running`; pipe S, `anon_pipe_read`, `read`; lock S,
+`futex_do_wait`, `futex`; vfork D, `kernel_clone`, `vfork`; zombie Z, no call.
+The first version's `vfork` child slept 5 s and outlived the program; it now
+sleeps 2 s. No stuck process or zombie was left after the recording or gate.
+
+Model and tests: `diagnose.ts` maps state, CPU, `wchan` and call to cpu-spin,
+cpu-starved, lock-wait, waiting-for-child, blocked-io, sleeping, zombie,
+stopped or unknown. Model tests pass for the expected output, card 01's
+answer and every recorded case (states and calls as described, and the
+model's five diagnoses). Nine hidden contract cases pass;
+`pnpm lab operating-systems-runtime-internals/stuck-processes` fails all nine
+against the starter. A separate Python implementation written from the
+contract agreed with the ten value checks and three refusals.
+
+Sources opened on 2026-12-02 before citing: proc_pid_stat(5),
+proc_pid_wchan(5), proc_pid_syscall(5), strace(1), vfork(2) and
+proc_loadavg(5) on man7.org. No problem in the registered bank applies; none
+is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 956 tests passed and 1 skipped in 127
+files (the Docker test); 67 pages; 264 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/stuck-processes`: no flags.
+
+Visual review: `pnpm shots` captured serve's threads at 1280 and 390 px in
+both themes and the page at 390 px without JavaScript; a scratch script
+captured the diagnoses and the recording. No overflow; nothing needed
+changing.
+
+For the owner: the assembly-line analogy; using `vfork` to show D without
+disk or root is a judgment call, explained on the page; serve's thread
+snapshot and card 02's Java service are illustrative; the page describes
+`strace -p` without a recording of it.
+
+## flame-graphs lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/flame-graphs`, Chapter 6's last
+page, with the draft-lesson skill. The learner reads a flame graph's axes,
+widths and top edges (example visible, self time behind a prediction),
+predicts and reads two real Node.js profiles of the same code, and sees what
+a CPU profile cannot show. The stuck-processes lesson now links here.
+Chapter 6's path section has no planned topics left.
+
+Runner change: `scripts/native.ts` gains a `node` measurement kind, which
+runs a script under the gate's own Node with given options in an empty
+folder and passes its output and the files it wrote to the parser; it needs
+no toolchain variable and records `runtime` instead of `compiler`. A new
+unit test in `tests/unit/native-runner.test.ts` runs one quickly with no
+tool variables and records it, and the tools-per-kind test covers it. The
+subject's native README describes it. No existing artifact changed; the
+gate's drift checks passed.
+
+Source change: the registered Node.js documentation source gains the prefix
+`https://nodejs.org/api/` beside `https://nodejs.org/en/learn/`, so the
+command-line options page can be cited; the build had rejected it.
+
+Evidence: `work.mjs` handles requests for 1.5 s (`parseQuery`, `renderPage`,
+`checksum`) and then waits 0.5 s on a timer. It is profiled twice with
+`node --cpu-prof --cpu-prof-interval 500`, as usual and with
+`--no-opt --no-sparkplug --no-maglev`, and each `.cpuprofile` is folded into
+stacks of `work.mjs`'s functions plus V8's entries. Recorded as
+`profile-default.json` and `profile-interpreted.json` on 2026-12-02 in the
+cloud container (Node v24.14.0, Linux 6.18.44-fc-v1098, KVM, 4 vCPUs), not
+on the owner's WSL2 machine, after the load average fell below 0.5. Default:
+3,151 samples, 4,731 requests; most busy samples in `(module)`, `main` and
+`handle` themselves, and a `(module);main;renderPage` stack; `(idle)` 25%.
+Interpreter only: 3,092 samples, 734 requests; nearly every busy sample under
+`handle`, `checksum` the widest top edge; `(idle)` 25%. Trial runs showed the
+same shapes; one with `--no-turbo-inlining` alone still put most samples in
+`handle`, so the lesson compares the default with the interpreter only. That
+the default profile's shape comes from inlining is stated as the likeliest
+reading, not as documented fact.
+
+Model and tests: `fold.ts` merges folded stacks into rectangles (depth,
+start, width, self) with siblings sorted alphabetically, and lists the widest
+top edges. Model tests pass for the expected output, card 01's answer and the
+recordings' relationships the lesson states (idle between 15% and 35%; more
+busy samples in callers than callees and a `main` to `renderPage` stack by
+default; over 95% under `handle` and `checksum` widest when interpreted; the
+default handling more than three times as many requests). Nine hidden
+contract cases pass; `pnpm lab operating-systems-runtime-internals/flame-graphs`
+fails all nine against the starter. A separate Python implementation written
+from the contract agreed with the seven value cases and four refusals.
+
+Sources opened on 2026-12-02 before citing: Brendan Gregg's Flame Graphs and
+Off-CPU Analysis pages; Node.js's command-line options page; the V8 blog's
+Sparkplug and Maglev posts. No problem in the registered bank applies; none
+is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 973 tests passed and 1 skipped in 129
+files (the Docker test); 68 pages; 268 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/flame-graphs`: no flags. The first build
+failed on the unregistered Node.js API prefix, fixed as above.
+
+Visual review: `pnpm shots` captured the example and interpreter-only flame
+graphs at 1280 and 390 px in both themes and the page at 390 px without
+JavaScript; a scratch script captured the self-time and default-profile
+disclosures. No overflow; nothing needed changing.
+
+For the owner: the glancing-teacher analogy; the inlining explanation is a
+hypothesis; the proposal said "a recorded Node `--cpu-prof` profile of
+`work`", and `work` (the Node service of later chapters) does not exist yet,
+so `work.mjs` stands in for its request handler; the source-prefix and
+runner changes need your review.
+
+## Chapter 6 audit — 2026-12-02
+
+Audits Chapter 6 of Operating Systems & Runtime Internals (`os-diagnostics`)
+at f3937d7 with the audit-subject skill and records the result in
+`docs/reviews/operating-systems-runtime-internals-chapter-6-audit-2026-12-02.md`;
+adds the chapter's entry to `IMPLEMENTATION.md`. No lesson changes; the
+overview lists no experiment for this chapter, so it needed no alignment.
+
+Inventory: `pnpm subject:report operating-systems-runtime-internals#os-diagnostics`
+at f3937d7: three lessons, 70 minutes, 27 hidden contract cases, no flags.
+Scores: P0 0, P1 0, P2 0, P3 5 (evidence adapted from the proposal, the
+inlining explanation as a hypothesis, a CPU-only USE recording, runner and
+source changes to review, interpreter-only proportions). With no P0 or P1
+findings, nothing else was fixed.
+
+Same command as the previous entry. Results are in the next paragraph.
+
+Results: zero type errors, warnings or hints; formatting and lint passed; 973
+tests passed and 1 skipped in 129 files (the Docker test); 68 pages; 268
+browser tests.

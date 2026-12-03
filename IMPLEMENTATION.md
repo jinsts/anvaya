@@ -184,7 +184,8 @@ Owner request, from the approved
 - [x] Chapter 3, "Concurrency and synchronization", drafted (see below).
 - [x] Chapter 4, "Files and I/O for services", drafted (see below).
 - [x] Chapter 5, "Containers and process control", drafted (see below).
-- [ ] Chapters 6–10.
+- [x] Chapter 6, "Linux diagnostics", drafted (see below).
+- [ ] Chapters 7–10.
 
 ## Operating Systems & Runtime Internals, Chapter 2 — 2026-12-02
 
@@ -253,3 +254,20 @@ Chapter 4's branch while its pull request is open.
 - [ ] Owner-run Docker recordings: `docker-view.sh`, `docker-cpus.sh`,
       `docker-oom.sh` and `docker-stop.sh`.
 - [ ] Owner review and promotion of the four drafts.
+
+## Operating Systems & Runtime Internals, Chapter 6 — 2026-12-02
+
+Owner request, from the approved
+[proposal](docs/proposals/operating-systems-runtime-internals.md). Built on
+Chapter 5's branch while its pull request is open.
+
+- [x] Chapter 6, "Linux diagnostics": the USE method, diagnosing a stuck
+      process, and CPU profiles with flame graphs drafted, one lesson per
+      commit, each with an attempt lab and recordings through the shared
+      native runner, none needing root.
+- [x] Shared runner: a `node` measurement kind, with a unit test; the Node.js
+      documentation source gains the `nodejs.org/api/` prefix.
+- [x] Chapter audit:
+      [docs/reviews](docs/reviews/operating-systems-runtime-internals-chapter-6-audit-2026-12-02.md),
+      P0 0, P1 0, P2 0, P3 5.
+- [ ] Owner review of the three drafts and of the runner and source changes.

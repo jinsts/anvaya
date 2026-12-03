@@ -1,0 +1,254 @@
+---
+title: The USE method on one host
+shortTitle: The USE method
+summary: Check every resource on a host for utilization, saturation and errors, read each from Linux, see why a burst to 100% matters when the average looks fine, and tell a busy CPU from a saturated one with a recording.
+subject: operating-systems-runtime-internals
+path: engineering-fundamentals
+difficulty: foundation
+estimatedMinutes: 20
+learningObjectives:
+  - Define utilization, saturation and errors, and say which Linux counters give each for the CPUs
+  - Apply a USE checklist to a host's readings, judging peaks rather than averages
+  - Explain why the first problem the checklist finds may not be the only one
+prerequisites:
+  - operating-systems-runtime-internals/scheduling
+  - operating-systems-runtime-internals/cgroups-cpu
+tags: [performance, debugging, observability]
+skills: [debugging, profiling-measurement]
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: A service on one Linux host is slow. Where do you start?
+    answer: >-
+      With a method rather than a guess. The USE method walks a checklist of
+      resources (CPUs, memory, disks, network interfaces, and limits such as a
+      container's quota) and for each checks utilization, saturation and
+      errors. On Linux: CPU utilization from `vmstat` or `/proc/stat`, CPU
+      saturation from the run queue beyond the CPU count or
+      `/proc/pressure/cpu`, memory saturation from swapping, disk utilization
+      and queue length from `iostat`. Low readings everywhere also teach
+      something: the problem is likely in the application, and the next step
+      is latency analysis or a profile. This assumes one host, not a
+      distributed trace.
+  - prompt: What is the difference between utilization and saturation?
+    answer: >-
+      Utilization is how much of the time a resource was busy; saturation is
+      work it could not service yet, usually waiting in a queue. A CPU can be
+      100% utilized with nothing waiting, which is fine, or 100% utilized with
+      a long run queue, where every extra thread waits. Saturation is the
+      reading that predicts latency.
+  - prompt: CPU utilization averages 60% over five minutes. Can the CPUs still be the problem?
+    answer: >-
+      Yes. An average over a long interval can hide bursts at 100% lasting
+      seconds, during which requests queue. Check short intervals (one
+      second) and a saturation metric such as the run queue or CPU pressure,
+      which record the waiting directly.
+sources:
+  - label: 'Brendan Gregg: The USE Method — definitions, interpretations, averages that hide bursts'
+    url: https://www.brendangregg.com/usemethod.html
+  - label: 'Brendan Gregg: USE Method, Linux performance checklist — where each metric comes from'
+    url: https://www.brendangregg.com/USEmethod/use-linux.html
+  - label: 'PSI, pressure stall information (kernel documentation) — the "some" line'
+    url: https://docs.kernel.org/accounting/psi.html
+  - label: 'proc_stat(5) — the cpu line and procs_running'
+    url: https://man7.org/linux/man-pages/man5/proc_stat.5.html
+---
+
+import UseChecklist from '../../../components/diagrams/UseChecklist.astro';
+import UseRecorded from '../../../components/diagrams/UseRecorded.astro';
+
+import useSource from '../../../../labs/operating-systems-runtime-internals/use-method/use.c?raw';
+import model from '../../../../labs/operating-systems-runtime-internals/use-method/use.ts?raw';
+
+## Slow, and every graph looks fine
+
+`serve`'s latency doubles every afternoon. The dashboard shows CPU at 48%,
+memory at 62%, disk at 49%: nothing near a limit. The previous chapters each
+taught one mechanism; this one asks how to find which mechanism is to blame,
+starting with a checklist. The
+[measuring-performance lesson](/learn/computer-architecture-execution/measuring-performance/)
+covered timing one piece of code; here the question is the whole host.
+
+Think of a mechanic's inspection sheet: every car gets the same list, brakes,
+tyres, lights, and each item is checked the same three ways. The analogy
+stops at the car park: a car that passes every check can still be stuck in
+traffic, and a host whose resources are all fine can still be slow because of
+the application.
+
+## Utilization, saturation, errors
+
+"For every resource, check utilization, saturation, and errors" (Gregg, The
+USE Method). **Utilization** is "the average time that the resource was busy
+servicing work"; **saturation** "the degree to which the resource has extra
+work which it can't service, often queued"; **errors** "the count of error
+events".
+
+The page's interpretations: "100% utilization is usually a sign of a
+bottleneck"; beyond 70% "can begin to be a problem", partly because an
+average "can hide short bursts of 100% utilization"; "any degree of
+saturation can be a problem"; and errors "are worth investigating". For the
+CPUs on Linux, the checklist reads utilization from `vmstat`'s `us` + `sy` +
+`st` (from `/proc/stat`) and saturation as the run queue, `r` > CPU count
+(Gregg, Linux checklist). The kernel's pressure files add another reading:
+`/proc/pressure/cpu`'s "some" line is "the share of time in which at least
+some tasks are stalled" waiting (kernel: PSI).
+
+Here is `serve`'s host, resource by resource:
+
+<UseChecklist />
+
+## Which resource first?
+
+Walk the checklist in order, judging each interval, not the average. Predict
+before opening: which resources have a problem, and which does the checklist
+flag first?
+
+<details>
+<summary>Check after predicting: the verdicts</summary>
+
+<UseChecklist verdicts />
+
+The disk averaged 49%, but one interval was 100%: busy. The network's
+utilization is low, but it has errors. The checklist finds the disk first;
+Gregg warns that "the first one you find may be a problem but not the
+problem", so the walk continues and the network's errors get a look too.
+
+</details>
+
+## Busy or saturated? A recording
+
+`use.c` reads the CPU's three readings on this 4-CPU host at idle, with 2
+spinning threads, and with 8. Predict: at 2 threads, is the CPU busy or
+saturated, and at 8?
+
+<details>
+<summary>Check after predicting: what use.c recorded</summary>
+
+<UseRecorded />
+
+With 2 threads the CPUs were 51% utilized, with about 3 runnable threads (the
+2 spinners and the sampler) on 4 CPUs and no pressure: busy in part, nothing
+waiting. With 8, utilization was 100%, about 9 threads were runnable on 4
+CPUs, and some task was waiting 99% of the time: saturated. Utilization only
+said 100%; the run queue and pressure said how much work was waiting, and
+that waiting is what adds latency. The recording ran in the cloud container,
+not on the owner's WSL2 machine.
+
+</details>
+
+<details>
+<summary>Inspect use.c</summary>
+
+<CodeExample title="use.c" code={useSource} language="c" />
+
+</details>
+
+A common mistake is to stop at utilization. A CPU at 100% with nothing
+queued serves every request at full speed; one at 100% with twice its
+threads waiting makes every request wait. The other common mistake is the
+negative case misread: low utilization, no saturation, no errors on every
+resource is a finding too. It says the host is not the bottleneck, and the
+next step is the application, with a profile or, as the
+[stuck-processes lesson](/learn/operating-systems-runtime-internals/stuck-processes/)
+shows, a look at what each thread waits for. In a container, the limits are resources as well: the
+[CPU quotas lesson](/learn/operating-systems-runtime-internals/cgroups-cpu/)'s
+`nr_throttled` is a saturation reading for the quota.
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample
+  title="A USE checklist over a host's readings"
+  code={model}
+  verified
+  output={
+    'cpu: average 48%, peak 55%: ok\nmemory: average 62%, peak 63%: ok\ndisk: average 49%, peak 100%: busy\nnetwork: average 21%, peak 25%: errors\nfirst problem: disk'
+  }
+/>
+
+</details>
+
+The tests check this output exactly, card 01's answer, and what the lesson
+says about the recording: about half utilization with no more runnable
+threads than CPUs and little pressure at 2 threads; at least 95% utilization,
+more than twice as many runnable threads as CPUs and pressure above 90% at
+8; and the model's verdicts for the three phases, ok, ok and saturated. A
+separate Python implementation written from the contract agreed with all
+nine hidden cases.
+
+## Practice
+
+<LabCard
+  title="01 / Walk the checklist"
+  command="pnpm lab operating-systems-runtime-internals/use-method"
+>
+  Implement `solve(readings)` in `starter.ts`: return each resource's average,
+  peak and verdict, and the first problem, following the lab's README. Before
+  running the tests, predict for CPU at 90% and 95% with no queue, memory at
+  50%, and a disk at 50% with 3 requests queued, checked in that order.
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+CPU high, memory ok, disk saturated; the first problem is the CPU. The disk's
+queue is the stronger sign that requests wait, which is why the walk does not
+stop at the first finding.
+
+</details>
+
+<LabCard title="02 / Your checklist">
+  Write the USE checklist for a host running one service in a container limited
+  to 2 CPUs and 1 GiB: list the resources, including the container's limits, and
+  for each the Linux file or command that gives its utilization, saturation and
+  errors. Mark the ones you cannot measure.
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+CPUs: `/proc/stat` or `vmstat 1` (utilization), the run queue or
+`/proc/pressure/cpu` (saturation), errors usually unmeasurable. The CPU quota:
+usage against the quota, `nr_throttled` in the container's `cpu.stat`.
+Memory: usage against the limit, `memory.events` for `high`, `max` and
+`oom_kill`. Disk: `iostat -xz 1` `%util` and queue length, device errors from the
+kernel log. Network: throughput against bandwidth, drops and errors from
+`ip -s link`. Writing "?" for what you cannot read is part of the method.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="use-method-saturation"
+  question="Two hosts both show 100% CPU utilization. Host A has 4 CPUs and 4 runnable threads; host B has 4 CPUs and 12. Which statement is right?"
+  options={[
+    {
+      label:
+        'B is saturated, with work waiting for a CPU; A is busy with nothing queued.',
+      correct: true,
+      explanation:
+        'Utilization is the same, but saturation differs: 8 of B’s threads wait at any moment, which adds latency to everything B runs.',
+    },
+    {
+      label: 'Both are equally overloaded, since both are at 100%.',
+      explanation:
+        'Utilization caps at 100%; it cannot show how much more work is waiting. The run queue does.',
+    },
+    {
+      label: 'A is worse, because its threads use the CPUs fully.',
+      explanation:
+        'Using the CPUs fully with nothing waiting is efficient. Waiting work, saturation, is what slows requests.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- For every resource, check utilization, saturation and errors, in a fixed
+  checklist.
+- Judge short intervals: an average can hide bursts to 100%.
+- Saturation, work waiting, is what adds latency; a full CPU with nothing
+  queued is fine.
+- Keep walking after the first finding, and treat all-clear as a finding
+  that points at the application.

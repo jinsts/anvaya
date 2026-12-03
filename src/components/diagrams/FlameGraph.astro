@@ -1,0 +1,115 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  EXAMPLE,
+  flame,
+  hottest,
+  type Folded,
+} from '../../../labs/operating-systems-runtime-internals/flame-graphs/fold';
+import optimizedRaw from '../../../labs/operating-systems-runtime-internals/flame-graphs/profile-default.json?raw';
+import interpretedRaw from '../../../labs/operating-systems-runtime-internals/flame-graphs/profile-interpreted.json?raw';
+// A flame graph drawn from folded stacks by the tested model: the example,
+// or one of work.mjs's recorded profiles.
+interface Props {
+  which: 'example' | 'default' | 'interpreted';
+  showSelf?: boolean;
+}
+const { which, showSelf = false } = Astro.props;
+type Run = {
+  date: string;
+  kernel: string;
+  environment: string | null;
+  runtime: string;
+  command: string;
+  samples: number;
+  output: string;
+  folded: Folded[];
+};
+const run =
+  which === 'example'
+    ? null
+    : (JSON.parse(which === 'default' ? optimizedRaw : interpretedRaw) as Run);
+const folded = run ? run.folded : EXAMPLE;
+const { total, rects } = flame(folded);
+const depth = Math.max(...rects.map((r) => r.depth)) + 1;
+const rows = Array.from({ length: depth }, (_, d) =>
+  rects.filter((r) => r.depth === d),
+).reverse();
+const pct = (x: number) => `${(x / total) * 100}%`;
+const top = hottest(folded, 4);
+const share = (n: number) => `${Math.round((n / total) * 100)}%`;
+const caption = run
+  ? `${run.command}: ${run.samples} samples every 0.5 ms; ${run.output}. Frames are work.mjs's own functions and V8's entries; the tested model draws the graph. ${run.runtime}, Linux ${run.kernel}, recorded ${run.date.slice(0, 10)} in ${run.environment ?? 'an unnamed environment'}.`
+  : `serve's handler sampled ${total} times (illustrative), drawn by the tested model: the root at the bottom, each frame's callees above it, widths in samples, siblings in alphabetical order.`;
+---
+
+<DiagramFrame caption={caption}>
+  <div class="graph" aria-hidden="true">
+    {rows.map((row) => (
+      <div class="row">
+        {row.map((r) => (
+          <span
+            class={`frame ${r.name.startsWith('(') ? 'v8' : ''}`}
+            style={`left: ${pct(r.start)}; width: ${pct(r.width)}`}
+            title={`${r.name}: ${r.width} samples`}
+          >
+            {r.width / total >= 0.08 ? r.name : ''}
+          </span>
+        ))}
+      </div>
+    ))}
+  </div>
+  <p class="widths">
+    Widths:{' '}
+    {rects
+      .filter((r) => r.width / total >= 0.02)
+      .map((r) => `${'› '.repeat(r.depth)}${r.name} ${share(r.width)}`)
+      .join('; ')}
+    {rects.some((r) => r.width / total < 0.02) && '; narrower frames omitted'}.
+  </p>
+  {showSelf && (
+    <p class="self">
+      Widest top edges (self):{' '}
+      {top.map((t) => `${t.name} ${share(t.self)}`).join(', ')}.
+    </p>
+  )}
+</DiagramFrame>
+<style>
+  .graph {
+    display: grid;
+    gap: 2px;
+  }
+  .row {
+    position: relative;
+    height: 1.5rem;
+  }
+  .frame {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    overflow: hidden;
+    padding: 0 var(--space-1);
+    border: 1px solid var(--surface);
+    border-radius: var(--radius-sm);
+    background: var(--tone-amber-soft);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    line-height: 1.4rem;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .frame.v8 {
+    background: var(--tone-blue-soft);
+  }
+  .widths,
+  .self {
+    margin: var(--space-3) 0 0;
+    color: var(--muted);
+    font-size: var(--text-xs);
+  }
+  .self {
+    color: var(--text);
+    font-weight: 700;
+  }
+</style>

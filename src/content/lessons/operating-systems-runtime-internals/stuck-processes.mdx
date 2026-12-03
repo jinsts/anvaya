@@ -1,0 +1,270 @@
+---
+title: Diagnosing a stuck process
+shortTitle: Stuck processes
+summary: Read a stuck process from outside, its state letter, CPU time, wait channel and blocked system call, tell a spin from a lock wait, blocked I/O, a wait for a child and a zombie, and check each against a recording of five processes stuck on purpose.
+subject: operating-systems-runtime-internals
+path: engineering-fundamentals
+difficulty: intermediate
+estimatedMinutes: 25
+learningObjectives:
+  - Explain the process states R, S, D, Z and T, and what each rules in or out
+  - Diagnose a stuck task from its state, CPU time, wchan and blocked system call
+  - Choose the next step for each diagnosis, including when strace -p helps and when it cannot
+prerequisites:
+  - operating-systems-runtime-internals/system-calls
+  - operating-systems-runtime-internals/processes
+  - operating-systems-runtime-internals/mutexes
+  - operating-systems-runtime-internals/use-method
+tags: [debugging, kernel, observability]
+skills: [debugging]
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: A service has stopped responding but its process is still there. What do you look at first?
+    answer: >-
+      What each of its threads is doing, from outside: the state letter in
+      `/proc/<pid>/task/<tid>/stat` (or `ps -L -o stat`), whether CPU time is
+      growing, `wchan`, and the system call each is blocked in, from
+      `/proc/<pid>/syscall` or `strace -p`. A thread in R gaining CPU is
+      spinning; S in `futex` waits for a lock; S in `read` or `epoll_wait`
+      waits for input; D waits uninterruptibly, usually on disk or a network
+      file system. Then follow the thing it waits for. This assumes Linux and
+      that you may read the process's `/proc` entries.
+    followUps:
+      - How would you find which thread holds the lock the others wait for?
+  - prompt: What is a zombie process, and how do you get rid of one?
+    answer: >-
+      A process that has exited but whose parent has not yet waited for it;
+      it holds only its PID and exit status. It cannot be killed, because it
+      is already dead. Make the parent call `wait`, or end the parent so init
+      adopts and reaps the zombie. Many zombies point at a parent that never
+      waits.
+  - prompt: What does state D mean, and why is it worrying?
+    answer: >-
+      Uninterruptible sleep, shown as "disk sleep": the task waits in the
+      kernel and is not woken by ordinary signals, typically for disk or
+      network storage I/O. Many tasks in D, or one stuck there, point at the
+      storage, not at the program. They also count in Linux's load average,
+      which averages tasks in R and in D, so a high load with idle CPUs is a
+      hint.
+sources:
+  - label: 'proc_pid_stat(5) — the state letters R, S, D, Z, T and CPU times'
+    url: https://man7.org/linux/man-pages/man5/proc_pid_stat.5.html
+  - label: 'proc_pid_wchan(5) — where in the kernel a process sleeps'
+    url: https://man7.org/linux/man-pages/man5/proc_pid_wchan.5.html
+  - label: 'proc_pid_syscall(5) — the system call a blocked process is in, or "running"'
+    url: https://man7.org/linux/man-pages/man5/proc_pid_syscall.5.html
+  - label: 'strace(1) — -p attaches to a running process'
+    url: https://man7.org/linux/man-pages/man1/strace.1.html
+  - label: 'vfork(2) — the parent is suspended until the child exits or execs'
+    url: https://man7.org/linux/man-pages/man2/vfork.2.html
+  - label: 'proc_loadavg(5) — the load average counts tasks in R and in D'
+    url: https://man7.org/linux/man-pages/man5/proc_loadavg.5.html
+---
+
+import StuckThreads from '../../../components/diagrams/StuckThreads.astro';
+import StuckRecorded from '../../../components/diagrams/StuckRecorded.astro';
+
+import stuckSource from '../../../../labs/operating-systems-runtime-internals/stuck-processes/stuck.c?raw';
+import model from '../../../../labs/operating-systems-runtime-internals/stuck-processes/diagnose.ts?raw';
+
+## Alive, but not answering
+
+`serve` stops answering. Its process is there, `ps` shows it, and the
+[USE method](/learn/operating-systems-runtime-internals/use-method/) found no
+busy resource. Restarting it would hide the evidence. Before that, ask each
+of its threads one question: what are you waiting for?
+
+Think of a stalled assembly line where you may not touch anything, only
+look: is a worker moving (busy), standing at an empty conveyor (waiting for
+input), queuing for the one shared tool (waiting for a lock), or gone with
+their coat still on the hook (a zombie)? The analogy stops at looking: the
+kernel tells you exactly which call each thread is in, which no factory floor
+does.
+
+## What /proc tells you
+
+Four readings, all from outside and without stopping the process:
+
+- **State**, the third field of `/proc/<pid>/stat` (proc_pid_stat(5)): **R**
+  "Running" (on a CPU or waiting for one), **S** "Sleeping in an
+  interruptible wait", **D** "Waiting in uninterruptible disk sleep", **Z**
+  "Zombie", **T** "Stopped". The same file gives CPU time used; sampled twice,
+  it says whether the task is gaining any.
+- **wchan**: "the symbolic name corresponding to the location in the kernel
+  where the process is sleeping" (proc_pid_wchan(5)).
+- **syscall**: `/proc/<pid>/syscall` exposes "the system call number … for
+  the system call currently being executed", or "running" if the process is
+  not blocked (proc_pid_syscall(5)). `strace -p` "attaches to the process"
+  (strace(1)) and shows the same call, then every call after it.
+
+Each thread has its own entry under `/proc/<pid>/task/`; a process can have
+one thread spinning and three waiting.
+
+<StuckThreads />
+
+## Read the threads
+
+The [system-calls lesson](/learn/operating-systems-runtime-internals/system-calls/)
+named the calls; the [mutexes lesson](/learn/operating-systems-runtime-internals/mutexes/)
+showed a contended lock waiting in `futex`. Predict before opening: what is
+each of `serve`'s five threads doing?
+
+<details>
+<summary>Check after predicting: the diagnoses</summary>
+
+<StuckThreads diagnoses />
+
+worker-1 is running and gaining CPU: a spin, perhaps a loop that never ends.
+worker-2 waits for a lock, so the question becomes who holds it. The
+listener sleeps in `epoll_wait`, waiting for connections: normal for an idle
+server, a problem only if clients say they are connecting. The flusher is in
+D inside `fsync`, waiting for storage. The helper is a zombie: it exited and
+nobody waited for it.
+
+</details>
+
+## Five processes stuck on purpose
+
+`stuck.c` starts five processes, each stuck a different way, and reads each
+from outside: a loop, a `read` from a pipe nobody writes, a lock another
+thread holds, a parent inside `vfork` while its child sleeps ("the calling
+thread is suspended until the child terminates", vfork(2)), and a child its
+parent never waited for. Predict: which state letter does each show, and
+which one is in D?
+
+<details>
+<summary>Check after predicting: what /proc showed</summary>
+
+<StuckRecorded />
+
+The loop was R and gained 20 ticks in 200 ms, a whole CPU at this kernel's
+100 ticks a second. The pipe reader slept in `read`, with `wchan`
+`anon_pipe_read`; the lock waiter slept in `futex`, `futex_do_wait`. The
+`vfork` parent was in D, waiting in `kernel_clone` for its child: D is not
+only disk, it is any wait the kernel does not let ordinary signals cut short.
+The zombie showed Z and no system call. The model named all five correctly.
+The `wchan` names are this kernel's and change between versions; the state
+letters and calls do not. The recording ran in the cloud container, not on
+the owner's WSL2 machine; it needs no root, and as the unprivileged user
+`nobody` gave the same states and calls.
+
+</details>
+
+<details>
+<summary>Inspect stuck.c</summary>
+
+<CodeExample title="stuck.c" code={stuckSource} language="c" />
+
+</details>
+
+## The next step for each
+
+Each diagnosis points somewhere else. A spin: profile it, as the
+[flame-graphs lesson](/learn/operating-systems-runtime-internals/flame-graphs/)
+shows, or attach a debugger. A lock wait: find the holder, among the other
+threads, often itself waiting for something. Blocked I/O: find the
+descriptor, in `/proc/<pid>/fd`, and what is at the other end, as the
+[file-descriptors lesson](/learn/operating-systems-runtime-internals/file-descriptors/)
+showed. Waiting for a child: inspect the child. A zombie: fix the parent
+that does not wait, as the
+[processes lesson](/learn/operating-systems-runtime-internals/processes/)
+showed. R without CPU: the CPUs are saturated, back to the USE method.
+
+A common mistake is to attach `strace -p` and conclude from silence that
+nothing happens. A thread blocked in one long `read` or `futex` prints that
+one call and then nothing until it returns; silence is the finding. The other
+is reading a whole process as one letter: each thread has its own state, so
+look at every entry under `/proc/<pid>/task/`.
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample
+  title="Diagnose a task from its state, CPU, wchan and blocked call"
+  code={model}
+  verified
+  output={
+    'worker-1 R running: cpu-spin\nworker-2 S futex: lock-wait\nlistener S epoll_wait: blocked-io\nflusher D fsync: blocked-io\nhelper Z none: zombie'
+  }
+/>
+
+</details>
+
+The tests check this output exactly, card 01's answer, and that each recorded
+process showed the state, CPU and call the lesson describes (R gaining CPU
+and `running`; S in `read`; S in `futex`; D in `vfork`; Z) and that the model
+diagnoses all five as the lesson says. A separate Python implementation
+written from the contract agreed with all nine hidden cases.
+
+## Practice
+
+<LabCard
+  title="01 / Diagnose from /proc"
+  command="pnpm lab operating-systems-runtime-internals/stuck-processes"
+>
+  Implement `solve(evidence)` in `starter.ts`: return the diagnosis, following
+  the lab's README. Before running the tests, predict three tasks: R gaining no
+  CPU; S in `wait4`; D in `openat` with `wchan` `rpc_wait_bit_killable`.
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+cpu-starved: runnable but waiting for a CPU. waiting-for-child: it waits for
+a child to exit. blocked-io: an `open` waiting on storage, in D, which also counts in the
+load average.
+
+</details>
+
+<LabCard title="02 / Who holds the lock?">
+  A Java service has 40 threads in S in `futex`, and one thread in R gaining
+  CPU. Requests have stopped. What is the likeliest story, and what would you
+  capture before restarting it?
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+The running thread probably holds a lock the 40 wait for, and is spinning or
+doing far more work than expected while holding it. Capture a thread dump
+(`jstack` or `jcmd <pid> Thread.print`), which names the lock each thread
+waits for and its owner, as in the
+[deadlock lesson](/learn/operating-systems-runtime-internals/deadlock/), plus
+a few seconds of CPU profile of the running thread. Then restart.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="stuck-processes-state"
+  question="A thread shows state S, gains no CPU, and /proc/<pid>/syscall names futex. What is it most likely doing?"
+  options={[
+    {
+      label: 'Waiting to acquire a lock another thread holds.',
+      correct: true,
+      explanation:
+        'A contended mutex waits in futex; the next step is to find the holder.',
+    },
+    {
+      label: 'Spinning on the lock, using a CPU.',
+      explanation:
+        'A spinning thread is R and gains CPU time. This one sleeps in the kernel.',
+    },
+    {
+      label: 'Waiting for disk I/O.',
+      explanation:
+        'Disk waits show I/O calls such as read or fsync, often in state D. futex is the kernel’s lock wait.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- Read a stuck task from outside: state letter, CPU over a short sample,
+  `wchan`, and the blocked system call.
+- R gaining CPU spins; R without CPU waits for one; S sleeps until woken; D
+  waits uninterruptibly; Z exited and awaits its parent.
+- `futex` means a lock, I/O calls mean a descriptor, `wait4` means a child.
+- Look at every thread, and treat a silent `strace -p` as a finding.

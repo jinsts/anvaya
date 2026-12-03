@@ -626,6 +626,91 @@ function stopRecords(csv: string) {
   };
 }
 
+function useRecords(csv: string) {
+  const lines = csv
+    .trim()
+    .split('\n')
+    .map((l) => l.split(','));
+  const cpus = Number(lines.find((l) => l[0] === 'cpus')?.[1]);
+  const phases = lines.filter((l) => l[0] === 'phase');
+  if (!(cpus > 0) || phases.length === 0 || phases.some((l) => l.length !== 5))
+    throw new Error('Invalid use output');
+  return {
+    cpus,
+    phases: phases.map((l) => ({
+      busyThreads: Number(l[1]),
+      utilizationPct: Number(l[2]),
+      runnable: Number(l[3]) / 100,
+      pressurePct: Number(l[4]) < 0 ? null : Number(l[4]),
+    })),
+  };
+}
+
+function stuckRecords(csv: string) {
+  const lines = csv
+    .trim()
+    .split('\n')
+    .map((l) => l.split(','));
+  if (lines.some((l) => l.length !== 3))
+    throw new Error('Invalid stuck output');
+  const cases = [...new Set(lines.map((l) => l[0]!))];
+  return {
+    cases: cases.map((name) => {
+      const of = (what: string) =>
+        lines.find((l) => l[0] === name && l[1] === what)?.[2] ?? '';
+      return {
+        name,
+        state: of('state'),
+        cpuTicks: Number(of('cpu ticks in 200 ms')),
+        wchan: of('wchan'),
+        syscall: of('syscall'),
+      };
+    }),
+  };
+}
+
+/** Folds a V8 .cpuprofile into stacks of this lesson's own frames, root
+ * first, joined by ";", with V8's own entries such as (idle) and (garbage
+ * collector) kept and Node's internal frames dropped. */
+function foldProfile(files: Record<string, string>, script: string) {
+  const name = Object.keys(files).find((f) => f.endsWith('.cpuprofile'));
+  if (!name) throw new Error('No .cpuprofile was written');
+  const profile = JSON.parse(files[name]!) as {
+    nodes: {
+      id: number;
+      callFrame: { functionName: string; url: string };
+      children?: number[];
+    }[];
+    samples: number[];
+  };
+  const byId = new Map(profile.nodes.map((n) => [n.id, n]));
+  const parent = new Map<number, number>();
+  for (const n of profile.nodes)
+    for (const child of n.children ?? []) parent.set(child, n.id);
+  const counts = new Map<string, number>();
+  for (const sample of profile.samples) {
+    const frames: string[] = [];
+    for (
+      let id: number | undefined = sample;
+      id !== undefined;
+      id = parent.get(id)
+    ) {
+      const { functionName, url } = byId.get(id)!.callFrame;
+      if (functionName === '(root)') continue;
+      if (url.endsWith(script)) frames.push(functionName || '(module)');
+      else if (functionName.startsWith('(')) frames.push(functionName);
+    }
+    const stack = frames.reverse().join(';') || '(node internals)';
+    counts.set(stack, (counts.get(stack) ?? 0) + 1);
+  }
+  return {
+    samples: profile.samples.length,
+    folded: [...counts]
+      .map(([stack, count]) => ({ stack, count }))
+      .sort((a, b) => b.count - a.count || a.stack.localeCompare(b.stack)),
+  };
+}
+
 export const MEASUREMENTS: Measurement[] = [
   // system-calls: serve's whole run, with strace's own summary of it.
   {
@@ -849,6 +934,43 @@ export const MEASUREMENTS: Measurement[] = [
     file: 'signals/stop.json',
     parse: (csv) => stopRecords(csv),
   },
+  // use-method: CPU utilization, run queue and CPU pressure at idle, with
+  // half as many spinning threads as CPUs, and with twice as many.
+  {
+    source: 'use-method/use.c',
+    flags: [...C17, '-pthread'],
+    args: { quick: ['100'], full: ['2000'] },
+    file: 'use-method/use.json',
+    parse: (csv) => useRecords(csv),
+  },
+  // stuck-processes: five processes stuck in different ways, read from
+  // /proc: state, CPU over 200 ms, wchan and the blocked system call.
+  {
+    source: 'stuck-processes/stuck.c',
+    flags: [...C17, '-pthread'],
+    args: { quick: [], full: [] },
+    file: 'stuck-processes/stuck.json',
+    parse: (csv) => stuckRecords(csv),
+  },
+  // flame-graphs: work.mjs profiled by V8's sampling profiler every 0.5 ms,
+  // with its optimizing tiers as usual and with only the interpreter.
+  ...[
+    { label: 'default', options: [] as string[] },
+    {
+      label: 'interpreted',
+      options: ['--no-opt', '--no-sparkplug', '--no-maglev'],
+    },
+  ].map(({ label, options }): Measurement => ({
+    kind: 'node',
+    source: 'flame-graphs/work.mjs',
+    options: ['--cpu-prof', '--cpu-prof-interval', '500', ...options],
+    args: { quick: ['200', '100'], full: ['1500', '500'] },
+    file: `flame-graphs/profile-${label}.json`,
+    parse: ({ stdout, files }) => ({
+      output: stdout.trim(),
+      ...foldProfile(files, 'work.mjs'),
+    }),
+  })),
 ];
 
 export const REGISTRY: Registry = {

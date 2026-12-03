@@ -410,6 +410,47 @@ describe('the shared native runner', () => {
     );
   });
 
+  it('runs a node measurement in its own folder and hands over what it wrote', () => {
+    const root = mkdtempSync(join(tmpdir(), 'anvaya-lab-'));
+    labs.push(root);
+    writeFileSync(
+      join(root, 'prog.mjs'),
+      "import { writeFileSync } from 'node:fs';\n" +
+        "writeFileSync('out.txt', process.argv.slice(2).join(' '));\n" +
+        "console.log('ran', process.execArgv.join(' '));\n",
+    );
+    const registry: Registry = {
+      root,
+      toolchainFile: join(root, 'toolchain.json'),
+      measurements: [
+        {
+          kind: 'node',
+          source: 'prog.mjs',
+          options: ['--no-warnings'],
+          file: 'out/node.json',
+          args: { quick: ['quick'], full: ['full'] },
+          parse: ({ stdout, files }) => ({ stdout: stdout.trim(), files }),
+        },
+      ],
+    };
+    // Node needs no toolchain variable, so it runs with none set.
+    const quick = runNative(registry, { env: {} });
+    expect(quick.skipped).toEqual([]);
+    expect(quick.measurements[0]).toMatchObject({
+      runtime: `node ${process.version}`,
+      stdout: 'ran --no-warnings',
+      files: { 'out.txt': 'quick' },
+    });
+    expect(quick.measurements[0]).not.toHaveProperty('compiler');
+    runNative(registry, { recordMeasurements: true, env: {} });
+    expect(
+      JSON.parse(readFileSync(join(root, 'out/node.json'), 'utf8')),
+    ).toMatchObject({
+      command: 'node --no-warnings prog.mjs full',
+      files: { 'out.txt': 'full' },
+    });
+  });
+
   it('names the tools each kind needs', () => {
     expect(
       toolsFor({
@@ -429,6 +470,15 @@ describe('the shared native runner', () => {
         file: 'x',
       }),
     ).toEqual(['cc', 'strace']);
+    expect(
+      toolsFor({
+        kind: 'node',
+        source: 'a.mjs',
+        options: [],
+        file: 'x',
+        parse: () => null,
+      }),
+    ).toEqual([]);
   });
 });
 
