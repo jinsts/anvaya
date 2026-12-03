@@ -134,6 +134,13 @@ export const ARTIFACTS: Artifact[] = [
     from: 'openat(AT_FDCWD, "config.txt.tmp"',
     file: 'fsync/save-trace.txt',
   },
+  // jvm-execution: the bytecode javac produces for Hot.score.
+  {
+    kind: 'javap',
+    sources: ['jvm-execution/Hot.java'],
+    className: 'Hot',
+    file: 'jvm-execution/hot-javap.txt',
+  },
 ];
 
 /** share and wake lines from scheduling/fair.c. */
@@ -836,6 +843,89 @@ function blockingRecords(stdout: string) {
   };
 }
 
+/** Hot.java's batches, and the JIT's compile events for Hot.score. */
+function hotRecords(stdout: string) {
+  const batches = [...stdout.matchAll(/batch,(\d+),(\d+)/g)].map((m) => ({
+    batch: Number(m[1]),
+    nsPerCall: Number(m[2]),
+  }));
+  const compiles = stdout
+    .split('\n')
+    .map((l) =>
+      /^\s*(\d+)\s+\d+\s+([%sbn!]*)\s*(\d)\s+Hot::score \(\d+ bytes\)(.*)$/.exec(
+        l,
+      ),
+    )
+    .filter((m) => m !== null)
+    .map((m) => ({
+      ms: Number(m[1]),
+      tier: Number(m[3]),
+      osr: m[2]!.includes('%'),
+      madeNotEntrant: m[4]!.includes('made not entrant'),
+    }));
+  if (!batches.length) throw new Error('Invalid Hot output');
+  return { batches, compiles };
+}
+
+/** Work.java's run under a collector: request latency and the GC lines. */
+function workRecords(stdout: string) {
+  const lines = stdout.trim().split('\n');
+  const requests = Number(/requests,(\d+)/.exec(stdout)?.[1]);
+  const latency = /latency,(\d+),(\d+),(\d+)/.exec(stdout);
+  if (!requests || !latency) throw new Error('Invalid Work output');
+  return {
+    requests,
+    latencyUs: {
+      p50: Number(latency[1]),
+      p99: Number(latency[2]),
+      max: Number(latency[3]),
+    },
+    gc: lines.filter((l) => /\]\[gc[\],\s]/.test(l)),
+  };
+}
+
+/** Threads.java's timings, and the thread dump jcmd wrote, by container. */
+function threadsRecords({
+  stdout,
+  files,
+}: {
+  stdout: string;
+  files: Record<string, string>;
+}) {
+  const of = (name: string, what: string) =>
+    stdout
+      .split('\n')
+      .find((l) => l.startsWith(`${name},${what},`))
+      ?.split(',')[2];
+  const ms = (name: string, what: string) => Number(of(name, what));
+  if (!files['threads.json']) throw new Error('jcmd wrote no thread dump');
+  const dump = JSON.parse(files['threads.json']) as {
+    threadDump: {
+      runtimeVersion: string;
+      threadContainers: {
+        container: string;
+        threads: { stack: string[] }[];
+      }[];
+    };
+  };
+  return {
+    sleepersMs: {
+      platform100: ms('sleepers', 'platform 100'),
+      virtual: ms('sleepers', 'virtual'),
+    },
+    pinningMs: {
+      synchronized: ms('pinning', 'synchronized'),
+      reentrantLock: ms('pinning', 'ReentrantLock'),
+    },
+    jcmdExit: ms('dump', 'jcmd exit'),
+    dump: dump.threadDump.threadContainers.map((c) => ({
+      container: c.container.replace(/@[0-9a-f]+$/, ''),
+      threads: c.threads.length,
+      topFrame: c.threads[0]?.stack[0]?.replace(/^java\.base\//, '') ?? null,
+    })),
+  };
+}
+
 export const MEASUREMENTS: Measurement[] = [
   // system-calls: serve's whole run, with strace's own summary of it.
   {
@@ -1136,6 +1226,57 @@ export const MEASUREMENTS: Measurement[] = [
     args: { quick: ['0.3', '5'], full: ['2', '30'] },
     file: 'blocking-the-loop/blocking.json',
     parse: ({ stdout }) => blockingRecords(stdout),
+  },
+  // jvm-execution: Hot.score called in batches, with the JIT logging its
+  // compilations, and in the interpreter only.
+  ...[
+    { label: 'jit', options: ['-XX:+PrintCompilation'] },
+    { label: 'interpreted', options: ['-Xint'] },
+  ].map(({ label, options }): Measurement => ({
+    kind: 'java',
+    sources: ['jvm-execution/Hot.java'],
+    mainClass: 'Hot',
+    options,
+    args: { quick: ['3', '100'], full: ['40', '1000'] },
+    file: `jvm-execution/hot-${label}.json`,
+    parse: ({ stdout }) => hotRecords(stdout),
+  })),
+  // jvm-g1: the work service's request handling for six seconds in a
+  // 64 MB heap under G1, with one log line per collection.
+  {
+    kind: 'java',
+    sources: ['jvm-g1/Work.java'],
+    mainClass: 'Work',
+    options: ['-Xmx64m', '-Xlog:gc'],
+    args: { quick: ['1'], full: ['6'] },
+    file: 'jvm-g1/work-g1.json',
+    parse: ({ stdout }) => workRecords(stdout),
+  },
+  // jvm-zgc: the same work service run, under generational ZGC, with its
+  // phase log.
+  {
+    kind: 'java',
+    sources: ['jvm-g1/Work.java'],
+    mainClass: 'Work',
+    options: [
+      '-Xmx64m',
+      '-XX:+UseZGC',
+      '-XX:+ZGenerational',
+      '-Xlog:gc,gc+phases',
+    ],
+    args: { quick: ['1'], full: ['6'] },
+    file: 'jvm-zgc/work-zgc.json',
+    parse: ({ stdout }) => workRecords(stdout),
+  },
+  // jvm-threads: sleeping tasks on platform and virtual threads, pinning
+  // on two carriers, and a jcmd thread dump of the JVM itself.
+  {
+    kind: 'java',
+    sources: ['jvm-threads/Threads.java'],
+    mainClass: 'Threads',
+    options: ['-Djdk.virtualThreadScheduler.parallelism=2'],
+    file: 'jvm-threads/threads.json',
+    parse: (recording) => threadsRecords(recording),
   },
 ];
 

@@ -4929,3 +4929,237 @@ Same command as the previous entry. Results are in the next paragraph.
 Results: zero type errors, warnings or hints; formatting and lint passed;
 1,051 tests passed and 1 skipped in 141 files (the Docker test); 73 pages;
 290 browser tests.
+
+## jvm-execution lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/jvm-execution`, the first page of
+Chapter 9, with the draft-lesson skill, on branch
+`claude/focused-thompson-44w0t5-chapter-9`, which starts from Chapter 8's
+branch because that chapter's pull request (jinsts/anvaya#28) has not
+merged. The learner reads `javap -c` output for a small method, sees the
+model's tiers for 2,000 calls (visible), and predicts the recorded warm-up
+with and without the JIT (behind a disclosure). The flame-graphs lesson now
+links here; the catalog sidebar test lists the new chapter.
+
+Runner change: `scripts/native.ts` gains a `java` measurement kind, which
+compiles sources with the existing `javaBuild`, runs `java` with options in
+an empty folder with `JAVA_TOOL_OPTIONS`, `_JAVA_OPTIONS` and
+`JDK_JAVA_OPTIONS` removed, and passes the parser its output and the files
+it wrote; it records `runtime` (the JDK's version line) instead of
+`compiler`. A new test in `tests/unit/native-runner.test.ts` runs one with
+the real JDK (skipped where `ANVAYA_JAVA_HOME` is unset), and the
+tools-per-kind test covers it.
+
+Evidence: `Hot.java` calls `score` in 40 batches of 1,000 calls. Its
+`javap -c` listing is a new drift-checked artifact, `hot-javap.txt`; `--record`
+rewrote no other artifact (it added the unused `cc-arm64` toolchain entry
+again, reverted). Recorded through the `java` kind as `hot-jit.json`
+(`-XX:+PrintCompilation`) and `hot-interpreted.json` (`-Xint`) on 2026-12-02
+in the cloud container (OpenJDK 21.0.13.1, Linux 6.18.44-fc-v1098, KVM, 4
+vCPUs), not on the owner's WSL2 machine, after the load average fell below
+0.5: `score` compiled at tier 3 at 31 ms and tier 4 at 53 ms, tier-3 code
+made not entrant at 55 ms; batches from 364 ns a call to 25; `-Xint` 331–374
+ns throughout. The JIT run has a later batch at 392 ns and a second drop near
+batch 24 that `score`'s log does not explain; the page says so and claims
+only the relationships below.
+
+Model and tests: `tiers.ts` counts calls through tier thresholds with
+optional deoptimization and costs per tier, all illustrative. Model tests
+pass for the expected output, card 01's answer, the javap listing's
+operations, and the recording's relationships (tier 3 before tier 4, tier-3
+code retired, no `-Xint` compilations, the first batch the slowest of the
+first five and over three times the final ten's median, the final ten over
+ten times faster than `-Xint`, `-Xint` within a factor of 1.5). Nine hidden
+contract cases pass; `pnpm lab operating-systems-runtime-internals/jvm-execution`
+fails all nine against the starter. A separate Python implementation written
+from the contract agreed with the six value cases and five refusals.
+
+Sources opened on 2026-12-02 before citing: the JVM specification's chapter
+2, the `java` and `javap` manual pages for JDK 21, and Oracle's HotSpot
+performance enhancements page. No problem in the registered bank applies;
+none is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 1,066 tests passed and 1 skipped in 143
+files (the Docker test); 74 pages; 294 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/jvm-execution`: no flags.
+
+Visual review: `pnpm shots` captured the tier bands at 1280 and 390 px in
+both themes and the page at 390 px without JavaScript; a scratch script
+captured the recorded batches. Reviewing them showed the first batch was not
+the slowest overall, which the draft had said; the text was corrected.
+
+For the owner: the barista analogy; the thresholds and costs are
+illustrative, not HotSpot's; the deoptimization explanation in an interview
+answer is general knowledge, not from an opened page; the runner change needs
+your review.
+
+## jvm-g1 lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/jvm-g1`, Chapter 9's second
+page, with the draft-lesson skill. The learner reads G1's two phases and
+their pauses (an illustrative log, read by the model, visible), predicts the
+pause kinds and share of a recorded run (behind a disclosure), and learns
+which signs in a log matter. The gc-designs lesson now links here.
+
+Evidence: `Work.java` is the proposal's `work` service's request handling
+without the network (eight threads; short-lived responses; one in four kept
+in a cache of the 5,000 most recent; a 1 ms sleep as the blocking call). A
+first trial with 1,000,000-entry latency arrays per thread could not run in a
+64 MB heap; the arrays were cut to 200,000. At 128 MB only young pauses
+appeared, so the recording uses 64 MB, where whole cycles happen within
+seconds. Recorded through the `java` kind as `work-g1.json` (`-Xmx64m
+-Xlog:gc`, six seconds) on 2026-12-02 at 18:54 UTC in the cloud container
+(OpenJDK 21.0.13.1, Linux 6.18.44-fc-v1098, KVM, 4 vCPUs), not on the owner's
+WSL2 machine, after the load average fell below 0.5: 41,690 requests (p50
+1.1 ms, p99 1.8 ms, max 22.5 ms); 59 pauses (15 young, 9 each of concurrent
+start, remark, cleanup and prepare mixed, 8 mixed), median 1.39 ms, longest
+2.56 ms, 73.2 ms in all.
+
+Model and tests: `g1log.ts` parses `-Xlog:gc` pause lines into kinds, heap
+before and after, and pause, with nearest-rank median and p99, maximum and
+total. Model tests pass for the expected output, card 01's answer and the
+recording's relationships the lesson states. Nine hidden contract cases
+pass; `pnpm lab operating-systems-runtime-internals/jvm-g1` fails all nine
+against the starter. A separate Python implementation written from the
+contract agreed with the eight value cases and the refusal.
+
+Sources opened on 2026-12-02 before citing: the JDK 21 GC tuning guide's G1
+chapter and the `java` manual page. No problem in the registered bank
+applies; none is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 1,079 tests passed and 1 skipped in 145
+files (the Docker test); 75 pages; 298 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/jvm-g1`: no flags.
+
+Visual review: `pnpm shots` captured the cycle figure at 1280 and 390 px in
+both themes and the page at 390 px without JavaScript; a scratch script
+captured the recorded summary. No overflow. The analogy was changed before
+committing because the page-tables lesson uses a library.
+
+For the owner: the restaurant-kitchen analogy; `Work.java` stands in for the
+planned `work` service's handler (no network); the 64 MB heap is chosen to
+show whole cycles quickly; that the collector did not set request p99 is an
+inference from the pause lengths, not a correlation of pauses with requests.
+
+## jvm-zgc lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/jvm-zgc`, Chapter 9's third page,
+with the draft-lesson skill. The learner reads generational ZGC's pauses and
+concurrent phases (an illustrative log, read by the model, visible) and
+predicts how the same recorded workload compares under G1 and ZGC (behind a
+disclosure). The G1 lesson now links here.
+
+Evidence: the G1 lesson's `Work.java` again, six seconds in a 64 MB heap,
+with `-XX:+UseZGC -XX:+ZGenerational -Xlog:gc,gc+phases`, through the `java`
+kind as `work-zgc.json`. The first recording kept no collection lines: the
+registry's filter matched `[gc]` and `[gc,…]` but not ZGC's padded
+`[gc       ]`; the filter now also accepts whitespace, and the run was
+recorded again on 2026-12-02 at 19:06 UTC in the cloud container (OpenJDK
+21.0.13.1, Linux 6.18.44-fc-v1098, KVM, 4 vCPUs), not on the owner's WSL2
+machine, after the load average fell below 0.5: 41,694 requests (p99 1.5
+ms); 20 major and 151 minor collections, 559 pauses, longest 0.072 ms, 7.6 ms
+paused in all, 1,239 ms of concurrent phases logged. The G1 recording was not
+re-recorded; the wider filter selects the same lines from G1's log.
+
+Model and tests: `zgclog.ts` parses pauses by generation (`y:`, `Y:`, `O:`)
+and kind, counts collections on their closing lines, and sums concurrent
+phases. A first version knew only `Y:` and `O:`; the real log's `y:` (minor
+collections) made it throw, and the parser and contract now cover it. Model
+tests pass for the expected output, card 01's answer and the comparisons the
+lesson states between the two recordings. Nine hidden contract cases pass;
+`pnpm lab operating-systems-runtime-internals/jvm-zgc` fails all nine against
+the starter. A separate Python implementation written from the contract
+agreed with the eight value cases and the refusal.
+
+Sources opened on 2026-12-02 before citing: JEP 439 and the JDK 21 GC tuning
+guide's available-collectors and G1 pages. The guide's JDK 21 ZGC page now
+redirects to another release's documentation, so it is not cited. No
+problem in the registered bank applies; none is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 1,093 tests passed and 1 skipped in 147
+files (the Docker test); 76 pages; 302 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/jvm-zgc`: no flags.
+
+Visual review: `pnpm shots` captured the phase figure at 1280 and 390 px in
+both themes and the page at 390 px without JavaScript; a scratch script
+captured the comparison table. No overflow.
+
+For the owner: the road-crew analogy; G1's concurrent marking time is not
+summed for comparison (its log line was not parsed); the small heap
+exaggerates both collectors' activity, deliberately.
+
+## jvm-threads lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/jvm-threads`, Chapter 9's last
+page, with the draft-lesson skill. The learner reads carriers, mounting and
+pinning (the model's four handlers on two carriers, visible), predicts three
+recorded experiments (behind a disclosure) and reads a JSON thread dump. The
+concurrency-models and deadlock lessons now link here. Chapter 9's path
+section has no planned topics left.
+
+Evidence: `Threads.java` times 1,000 tasks that each sleep 100 ms on 100
+platform threads and on virtual threads; eight virtual threads sleeping
+100 ms inside `synchronized` and holding a `ReentrantLock`, on two carriers
+(`-Djdk.virtualThreadScheduler.parallelism=2`); and runs
+`jcmd <pid> Thread.dump_to_file -format=json` on itself while 100 virtual
+threads sleep. The runner's parser reads the dump file the `java` kind hands
+it. Recorded as `threads.json` on 2026-12-02 at 19:19 UTC in the cloud
+container (OpenJDK 21.0.13.1, Linux 6.18.44-fc-v1098, KVM, 4 vCPUs), not on
+the owner's WSL2 machine, after the load average fell below 0.5: 1,020 ms
+against 120 ms; 403 ms against 101 ms; jcmd exit 0, with 100 threads under
+`ThreadPerTaskExecutor` parked in `VirtualThread.parkNanos` and 2 in the
+scheduler's `ForkJoinPool-1`. A first program counted `"virtual": true` in
+the dump, a key JDK 21's format does not have; counting moved to the parser.
+A first parser read "100" from "platform 100" as the time; it now reads the
+third field, and the run was recorded again.
+
+Model and tests: `carriers.ts` runs virtual threads' steps on carriers; a
+mounted thread keeps its carrier across CPU and pinned steps and unmounts to
+sleep. A first version queued a thread for a carrier before it could start a
+sleep; the hand-worked case caught it. Model tests pass for the expected
+output, card 01's answer and the recording's relationships the lesson states.
+Nine hidden contract cases pass; `pnpm lab operating-systems-runtime-internals/jvm-threads`
+fails all nine against the starter. A separate Python simulation in 1 ms
+steps agreed with the eight value cases and four refusals. My first written
+walkthrough of card 01 named the wrong carrier; it was corrected to the
+model's sequence.
+
+Sources opened on 2026-12-02 before citing: JEP 444 and the `java` manual
+page. No problem in the registered bank applies; none is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 1,107 tests passed and 1 skipped in 149
+files (the Docker test); 77 pages; 306 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/jvm-threads`: no flags, after the list of
+experiments was moved before the prediction (it had flagged L6).
+
+Visual review: `pnpm shots` captured the carrier figure at 1280 and 390 px in
+both themes and the page at 390 px without JavaScript; a scratch script
+captured the recording. No overflow.
+
+For the owner: the ferry analogy; the model leaves out the scheduler's
+compensating carriers and time slicing; card 02's JDBC service is
+hypothetical.
+
+## Chapter 9 audit — 2026-12-03
+
+Audits Chapter 9 of Operating Systems & Runtime Internals (`os-jvm`) at
+e61cfaf with the audit-subject skill and records the result in
+`docs/reviews/operating-systems-runtime-internals-chapter-9-audit-2026-12-03.md`;
+adds the chapter's entry to `IMPLEMENTATION.md`. No lesson changes; the
+overview's G1-against-ZGC experiment is the one the ZGC page runs.
+
+Inventory: four lessons, 110 minutes, 36 hidden contract cases, no flags.
+Scores: P0 0, P1 0, P2 0, P3 4 (unexplained steps in the JIT run, the ZGC
+guide page not cited, small heaps, the new `java` kind to review).
+
+Same command as the previous entry, after this session's container was
+restarted (kernel 6.18.44-fc-v1157; the toolchains in /tmp were intact).
+Results are in the next paragraph.
+
+Results: zero type errors, warnings or hints; formatting and lint passed;
+1,107 tests passed and 1 skipped in 149 files (the Docker test); 77 pages;
+306 browser tests.

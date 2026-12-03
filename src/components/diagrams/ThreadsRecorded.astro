@@ -1,0 +1,88 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import raw from '../../../labs/operating-systems-runtime-internals/jvm-threads/threads.json?raw';
+// Threads.java's timings and the containers in its own thread dump.
+const run = JSON.parse(raw) as {
+  date: string;
+  kernel: string;
+  environment: string | null;
+  runtime: string;
+  sleepersMs: { platform100: number; virtual: number };
+  pinningMs: { synchronized: number; reentrantLock: number };
+  dump: { container: string; threads: number; topFrame: string | null }[];
+};
+const rows: [string, string][] = [
+  [
+    '1,000 × sleep 100 ms, 100 platform threads',
+    `${run.sleepersMs.platform100} ms`,
+  ],
+  ['1,000 × sleep 100 ms, virtual threads', `${run.sleepersMs.virtual} ms`],
+  [
+    '8 × sleep 100 ms inside synchronized, 2 carriers',
+    `${run.pinningMs.synchronized} ms`,
+  ],
+  [
+    '8 × sleep 100 ms holding a ReentrantLock, 2 carriers',
+    `${run.pinningMs.reentrantLock} ms`,
+  ],
+];
+const dump = run.dump.filter((c) => c.threads > 0);
+const caption = `Threads.java with -Djdk.virtualThreadScheduler.parallelism=2, and the containers listed by jcmd Thread.dump_to_file -format=json, taken while 100 virtual threads slept. ${run.runtime}, Linux ${run.kernel}, recorded ${run.date.slice(0, 10)} in ${run.environment ?? 'an unnamed environment'}.`;
+---
+
+<DiagramFrame caption={caption}>
+  <table>
+    <tbody>
+      {rows.map(([what, time]) => (
+        <tr>
+          <th scope="row">{what}</th>
+          <td>{time}</td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+  <p class="label">Thread dump, by container</p>
+  <ul class="dump">
+    {dump.map((c) => (
+      <li>
+        <span class="container">{c.container}</span>: {c.threads} thread
+        {c.threads === 1 ? '' : 's'}; first at <code>{c.topFrame}</code>
+      </li>
+    ))}
+  </ul>
+</DiagramFrame>
+<style>
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--text-sm);
+  }
+  th,
+  td {
+    padding: var(--space-1) var(--space-2);
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    font-weight: 400;
+  }
+  td {
+    font-family: var(--font-mono);
+    text-align: right;
+    white-space: nowrap;
+  }
+  .label {
+    margin: var(--space-3) 0 var(--space-1);
+    font-size: var(--text-sm);
+    font-weight: 700;
+  }
+  .dump {
+    display: grid;
+    gap: var(--space-1);
+    margin: 0;
+    padding-left: var(--space-4);
+    font-size: var(--text-xs);
+    overflow-wrap: anywhere;
+  }
+  .container {
+    font-weight: 700;
+  }
+</style>

@@ -1,0 +1,69 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  schedule,
+  type Step,
+} from '../../../labs/operating-systems-runtime-internals/jvm-threads/carriers';
+// Four virtual threads that each work, block 40 ms and work again, on two
+// carriers: blocking unpinned and blocking pinned, from the tested model.
+const handler = (pinned: boolean): Step[] => [
+  { cpu: 10 },
+  pinned ? { pinnedSleep: 40 } : { sleep: 40 },
+  { cpu: 10 },
+];
+const runs = [
+  {
+    name: 'Blocking call unmounts (ReentrantLock or no lock)',
+    out: schedule(
+      Array.from({ length: 4 }, () => handler(false)),
+      2,
+    ),
+  },
+  {
+    name: 'Blocking call inside synchronized (pinned)',
+    out: schedule(
+      Array.from({ length: 4 }, () => handler(true)),
+      2,
+    ),
+  },
+];
+---
+
+<DiagramFrame caption="Four virtual threads, each doing 10 ms of work, a 40 ms blocking call and 10 ms more, on two carrier threads, from the tested model. Unpinned, a blocked thread gives its carrier to the next; pinned, it holds the carrier for the whole call.">
+  <div class="runs">
+    {runs.map((r) => (
+      <section>
+        <p class="name">{r.name}</p>
+        <p class="values">
+          finish times {r.out.finish.join(', ')} ms; last at{' '}
+          {Math.max(...r.out.finish)} ms; carriers held while blocked:{' '}
+          {r.out.pinnedMs} ms
+        </p>
+      </section>
+    ))}
+  </div>
+</DiagramFrame>
+<style>
+  .runs {
+    display: grid;
+    gap: var(--space-3);
+  }
+  section {
+    padding: var(--space-2) var(--space-3);
+    border-left: 3px solid var(--tone-teal);
+    background: var(--subtle);
+  }
+  section + section {
+    border-left-color: var(--tone-rose);
+  }
+  .name {
+    margin: 0 0 var(--space-1);
+    font-size: var(--text-sm);
+    font-weight: 700;
+  }
+  .values {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+  }
+</style>

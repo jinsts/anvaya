@@ -202,6 +202,16 @@ export type Measurement = MeasurementBase &
         parse(recording: StraceRecording): unknown;
       }
     | {
+        // A Java program, compiled with javac and run with JVM options
+        // (such as -Xlog:gc) in an empty folder; the parser gets its output
+        // and the files it wrote there.
+        kind: 'java';
+        sources: Source[];
+        mainClass: string;
+        options: string[];
+        parse(recording: NodeRecording): unknown;
+      }
+    | {
         // A Node.js script, run by the Node that runs the gate, with
         // options such as --cpu-prof, in an empty folder; the parser gets
         // its output and the files it wrote there.
@@ -960,6 +970,33 @@ export function runNative(registry: Registry, options: Options = {}): Report {
           ...args,
         ].join(' ');
         flags = measurement.program.flags;
+      } else if (measurement.kind === 'java') {
+        const classes = javaBuild(measurement.sources);
+        const folder = workspace();
+        const stdout = run(
+          join(tools.java.path!, 'bin', 'java'),
+          [
+            ...measurement.options,
+            '-cp',
+            classes,
+            measurement.mainClass,
+            ...args,
+          ],
+          { cwd: folder, env: javaEnv() },
+        );
+        const files = Object.fromEntries(
+          readdirSync(folder)
+            .sort()
+            .map((file) => [file, readFileSync(join(folder, file), 'utf8')]),
+        );
+        data = measurement.parse({ stdout, files });
+        command = [
+          'java',
+          ...measurement.options,
+          measurement.mainClass,
+          ...args,
+        ].join(' ');
+        flags = measurement.options;
       } else if (measurement.kind === 'node') {
         const folder = workspace();
         const name = basename(measurement.source);
@@ -993,10 +1030,12 @@ export function runNative(registry: Registry, options: Options = {}): Report {
         date: new Date().toISOString(),
         ...(measurement.kind === 'node'
           ? { runtime: `node ${process.version}` }
-          : {
-              compiler: firstLine(run(cc(), ['--version'])),
-              target: toolchain.cc?.target ?? null,
-            }),
+          : measurement.kind === 'java'
+            ? { runtime: toolchain.java?.runtime ?? null }
+            : {
+                compiler: firstLine(run(cc(), ['--version'])),
+                target: toolchain.cc?.target ?? null,
+              }),
         platform: platform(),
         arch: arch(),
         cpu: cpus()[0]?.model ?? null,

@@ -187,7 +187,8 @@ Owner request, from the approved
 - [x] Chapter 6, "Linux diagnostics", drafted (see below).
 - [x] Chapter 7, "Runtime models", drafted (see below).
 - [x] Chapter 8, "Node.js and V8", drafted (see below).
-- [ ] Chapters 9–10.
+- [x] Chapter 9, "The JVM", drafted (see below).
+- [ ] Chapter 10.
 
 ## Operating Systems & Runtime Internals, Chapter 2 — 2026-12-02
 
@@ -305,3 +306,19 @@ Chapter 7's branch while its pull request is open.
       P0 0, P1 0, P2 0, P3 4.
 - [ ] Build the `work` service (Node, Java, Go) before the comparison lesson.
 - [ ] Owner review of the three drafts.
+
+## Operating Systems & Runtime Internals, Chapter 9 — 2026-12-03
+
+Owner request, from the approved
+[proposal](docs/proposals/operating-systems-runtime-internals.md). Built on
+Chapter 8's branch while its pull request is open.
+
+- [x] Chapter 9, "The JVM": bytecode and JIT tiers, G1, generational ZGC, and
+      virtual threads with thread dumps drafted, one lesson per commit; a
+      drift-checked `javap` listing and recordings through a new `java`
+      measurement kind; `Work.java` is the `work` service's Java request
+      handling, recorded under both collectors.
+- [x] Chapter audit:
+      [docs/reviews](docs/reviews/operating-systems-runtime-internals-chapter-9-audit-2026-12-03.md),
+      P0 0, P1 0, P2 0, P3 4.
+- [ ] Owner review of the four drafts and of the `java` measurement kind.

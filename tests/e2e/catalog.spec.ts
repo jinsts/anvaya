@@ -303,6 +303,7 @@ test('a subject with several chapters is grouped on path, subject and lesson pag
     'Linux diagnostics',
     'Runtime models',
     'Node.js and V8',
+    'The JVM',
   ]);
 });
 

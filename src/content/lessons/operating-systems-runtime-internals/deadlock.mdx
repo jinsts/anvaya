@@ -122,7 +122,10 @@ is running or comes round in a loop, which is all a detector has to do.
 takes its first account lock before either asks for the second, and then asks
 the JVM for a thread dump of itself with `jcmd <pid> Thread.print`, which
 "prints all threads with stacktraces" (jcmd). The end of the dump, with
-addresses replaced so the output is the same on every run:
+addresses replaced so the output is the same on every run (for thousands of
+virtual threads, the
+[virtual-threads lesson](/learn/operating-systems-runtime-internals/jvm-threads/)
+uses the newer JSON dump):
 
 <CodeExample
   title="Transfer.java's output (transfer-output.txt), OpenJDK 21"

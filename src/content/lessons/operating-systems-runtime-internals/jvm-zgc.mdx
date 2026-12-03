@@ -1,0 +1,218 @@
+---
+title: Low-latency collection with ZGC
+shortTitle: ZGC
+summary: See how generational ZGC keeps pauses under a millisecond by doing almost all its work while the program runs, read its phase log, and compare a recorded run of the work service under ZGC with the same run under G1, including what the short pauses cost.
+subject: operating-systems-runtime-internals
+path: engineering-fundamentals
+difficulty: advanced
+estimatedMinutes: 25
+learningObjectives:
+  - Explain how generational ZGC keeps pauses short, and what its young (minor) and major collections do
+  - Read ZGC's phase log and total its pauses and its concurrent work
+  - Compare G1 and ZGC on the same workload and choose between them for a latency or a throughput goal
+prerequisites:
+  - operating-systems-runtime-internals/jvm-g1
+tags: [runtime, memory, performance]
+skills: [trade-off-analysis, profiling-measurement]
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: How does ZGC keep its pauses so short?
+    answer: >-
+      It does marking, relocation and reference fixing concurrently, while
+      the application runs, so its stop-the-world pauses only start and end
+      those phases and do not grow with the heap or the live set. JEP 439
+      describes pauses typically under one millisecond. Generational ZGC adds
+      frequent young (minor) collections, because most objects die young,
+      and major collections that also handle the old generation.
+  - prompt: When would you choose ZGC over G1, and what does it cost?
+    answer: >-
+      When the latency budget cannot absorb G1's pauses, which grow to tens or
+      hundreds of milliseconds on large heaps, choose ZGC. The cost is CPU
+      and memory: concurrent collection runs on other threads alongside the
+      application, and it needs headroom to keep up with allocation. On a
+      small heap or a CPU-bound service with relaxed latency goals, G1 may
+      give more throughput. Measure both on the real workload.
+    followUps:
+      - How would you see the concurrent cost in a log?
+  - prompt: How do you turn on generational ZGC in JDK 21?
+    answer: >-
+      With java -XX:+UseZGC -XX:+ZGenerational, as JEP 439 shows; in JDK 21
+      plain -XX:+UseZGC still selects the older, non-generational mode.
+sources:
+  - label: 'JEP 439: Generational ZGC — goals, sub-millisecond pauses, and -XX:+ZGenerational'
+    url: https://openjdk.org/jeps/439
+  - label: 'HotSpot GC tuning guide (JDK 21): available collectors'
+    url: https://docs.oracle.com/en/java/javase/21/gctuning/available-collectors.html
+  - label: 'HotSpot GC tuning guide (JDK 21): the Garbage-First collector, for comparison'
+    url: https://docs.oracle.com/en/java/javase/21/gctuning/garbage-first-g1-garbage-collector1.html
+---
+
+import ZgcPhases from '../../../components/diagrams/ZgcPhases.astro';
+import CollectorCompare from '../../../components/diagrams/CollectorCompare.astro';
+
+import model from '../../../../labs/operating-systems-runtime-internals/jvm-zgc/zgclog.ts?raw';
+
+## A budget of one millisecond
+
+A pricing service built on `work` must answer within 5 ms, and on a large
+heap its G1 pauses sometimes take 30. The
+[G1 lesson](/learn/operating-systems-runtime-internals/jvm-g1/) showed where
+those pauses come from: evacuation and marking steps that stop the program.
+ZGC moves nearly all of that work to run alongside the program.
+
+Think of a road crew that repaints lane markings at night with the road open,
+closing a lane for seconds at a time to set out and pick up cones. Traffic
+barely notices; but the crew works far longer, and needs a lane's width of
+room to work in. The analogy stops at the night: ZGC works whenever the heap
+needs it, not when traffic is light.
+
+## Short pauses, more concurrent work
+
+"ZGC's pause times are consistently measured in microseconds; by contrast
+the pause times of the default garbage collector, G1, range from milliseconds
+to seconds", and its low pauses "are independent of heap size" (JEP 439).
+Generational ZGC adds young and old generations, following "the weak
+generational hypothesis", that "young objects tend to die young, while old
+objects tend to stick around"; "all garbage collection is done concurrently
+while the application is running, with application pauses typically shorter
+than one millisecond". In JDK 21 it is chosen with
+`java -XX:+UseZGC -XX:+ZGenerational` (JEP 439; GC tuning guide).
+
+Its phase log, `-Xlog:gc,gc+phases`, shows minor collections of the young
+generation (`y:`) and major collections of both (`Y:` and `O:`), each with
+three short pauses, Mark Start, Mark End and Relocate Start, and concurrent
+phases, marking and relocating, between them:
+
+<ZgcPhases />
+
+## The work service under both collectors
+
+The G1 lesson's `Work.java` ran again for six seconds in the same 64 MB
+heap, under generational ZGC. Predict before opening: compared with G1, how
+long is ZGC's longest pause, how much time does it pause in all, and what
+does it spend instead?
+
+<details>
+<summary>Check after predicting: G1 and ZGC side by side</summary>
+
+<CollectorCompare />
+
+ZGC's longest pause was under a tenth of a millisecond, shorter than G1's
+typical pause, and its total time paused was a small fraction of G1's. The
+price is the last rows: in the small heap ZGC collected over a hundred times,
+and its log records over a second of concurrent work in six seconds,
+CPU time taken alongside the eight request threads. Requests barely changed,
+because they were dominated by their 1 ms blocking call. The recording ran in
+the cloud container, not on the owner's WSL2 machine, in a heap chosen small
+so both collectors work hard; only these comparisons are claimed.
+
+</details>
+
+A common mistake is to switch to ZGC for throughput. It trades CPU and
+memory headroom for short pauses; JEP 439 notes that ZGC needs enough
+resources, "memory and CPU", to "reclaim memory faster than the
+concurrently-running application threads consume it". Give it room (a larger heap than G1 would
+need), check that its concurrent work does not starve the application's
+threads on the cores you have, and compare request latency, not pause
+length alone. Another is to forget `-XX:+ZGenerational` on JDK 21 and get the
+older, non-generational mode.
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample
+  title="A summary of generational ZGC's pauses and concurrent work"
+  code={model}
+  verified
+  output={
+    'GC(0) young mark-start 0.02 ms; GC(0) young mark-end 0.015 ms; GC(0) young relocate-start 0.012 ms; GC(0) old mark-end 0.011 ms; GC(0) old relocate-start 0.014 ms; GC(1) young mark-start 0.018 ms; GC(1) young mark-end 0.01 ms; GC(1) young relocate-start 0.009 ms\n1 major, 1 minor; 8 pauses, longest 0.02 ms, total 0.109 ms; concurrent 6 ms'
+  }
+/>
+
+</details>
+
+The tests check this output exactly, card 01's answer, and what the lesson
+says about the recordings: minor and major collections present, every ZGC
+pause under 1 ms and its longest shorter than G1's median, ZGC's total pause
+under a fifth of G1's, its concurrent work over ten times its pauses, more
+ZGC collections than G1 pauses, and request p50 at least 1 ms with p99 under
+5 ms under both. A separate Python implementation written from the contract
+agreed with all nine hidden cases.
+
+## Practice
+
+<LabCard
+  title="01 / Total the pauses and the work"
+  command="pnpm lab operating-systems-runtime-internals/jvm-zgc"
+>
+  Implement `solve(lines)` in `starter.ts`: return the pauses, collection
+  counts, statistics and concurrent time, following the lab's README. Before
+  running the tests, predict for the lesson's example log: how many of its
+  pauses are in the old generation, and roughly how many times longer the
+  concurrent work is than the pauses?
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+Two old-generation pauses (`O:` Mark End and Relocate Start, in the major
+collection); 6 ms of concurrent work against 0.109 ms of pauses, over fifty
+times as much.
+
+</details>
+
+<LabCard title="02 / Which collector?">
+  Two Java services, each with a 16 GB heap: a trading gateway whose p99 must
+  stay under 2 ms, and a nightly batch job that must finish within an hour on a
+  fixed number of cores. Which collector would you start with for each, and what
+  would you measure to confirm?
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+The gateway: generational ZGC, because its latency budget cannot absorb
+multi-millisecond pauses on a large heap; confirm with its pause log and the
+gateway's own p99, and give it heap headroom. The batch job: G1 (or a
+throughput collector), because pauses do not matter and every core spent
+collecting concurrently is a core not processing; confirm with total run time
+and CPU use.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="jvm-zgc-cost"
+  question="Switching a service from G1 to ZGC cut the longest GC pause from 40 ms to 0.1 ms, but its throughput fell. What is the likeliest reason?"
+  options={[
+    {
+      label:
+        'ZGC’s concurrent work takes CPU time the application used to have.',
+      correct: true,
+      explanation:
+        'ZGC trades pause time for collecting while the program runs, on other threads; with few spare cores that competes with the application.',
+    },
+    {
+      label:
+        'ZGC pauses more often, and the many short pauses add up to more than G1’s.',
+      explanation:
+        'Its pauses do come often, but they are so short that their total is usually far below G1’s.',
+    },
+    {
+      label: 'ZGC compiles the program with fewer optimizations.',
+      explanation: 'The collector does not change what the JIT compiles.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- ZGC marks and relocates concurrently; its pauses only start and end phases,
+  typically under a millisecond, whatever the heap size.
+- Generational ZGC (JDK 21: `-XX:+UseZGC -XX:+ZGenerational`) adds frequent
+  minor collections of the young generation.
+- Short pauses cost CPU for concurrent work and memory headroom.
+- Compare collectors on the real workload's request latency and throughput,
+  not pause length alone.
