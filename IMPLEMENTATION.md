@@ -185,7 +185,8 @@ Owner request, from the approved
 - [x] Chapter 4, "Files and I/O for services", drafted (see below).
 - [x] Chapter 5, "Containers and process control", drafted (see below).
 - [x] Chapter 6, "Linux diagnostics", drafted (see below).
-- [ ] Chapters 7–10.
+- [x] Chapter 7, "Runtime models", drafted (see below).
+- [ ] Chapters 8–10.
 
 ## Operating Systems & Runtime Internals, Chapter 2 — 2026-12-02
 
@@ -271,3 +272,18 @@ Chapter 5's branch while its pull request is open.
       [docs/reviews](docs/reviews/operating-systems-runtime-internals-chapter-6-audit-2026-12-02.md),
       P0 0, P1 0, P2 0, P3 5.
 - [ ] Owner review of the three drafts and of the runner and source changes.
+
+## Operating Systems & Runtime Internals, Chapter 7 — 2026-12-02
+
+Owner request, from the approved
+[proposal](docs/proposals/operating-systems-runtime-internals.md). Built on
+Chapter 6's branch while its pull request is open.
+
+- [x] Chapter 7, "Runtime models": concurrency models (event loop, thread
+      pool, M:N) and garbage-collection designs drafted, one lesson per
+      commit, each with an attempt lab and a Node.js recording; the GC page
+      has the planned tricolor-marking stepper.
+- [x] Chapter audit:
+      [docs/reviews](docs/reviews/operating-systems-runtime-internals-chapter-7-audit-2026-12-02.md),
+      P0 0, P1 0, P2 0, P3 4; one report flag (L6) fixed during the audit.
+- [ ] Owner review of the two drafts.

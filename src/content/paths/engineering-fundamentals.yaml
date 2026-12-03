@@ -174,9 +174,9 @@ sections:
     title: Runtime models
     subject: operating-systems-runtime-internals
     # concurrency-models, gc-designs
-    planned:
-      - 'Concurrency models: Event loop, threads, M:N'
-      - Garbage collection designs
+    lessons:
+      - operating-systems-runtime-internals/concurrency-models
+      - operating-systems-runtime-internals/gc-designs
   - id: os-nodejs
     title: Node.js and V8
     subject: operating-systems-runtime-internals

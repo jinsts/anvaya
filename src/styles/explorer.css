@@ -1713,3 +1713,49 @@
   background: var(--tone-teal-soft);
   place-items: center;
 }
+/* Marking stepper. */
+.mark-stepper .operation-controls label {
+  flex: 1 1 12rem;
+}
+.mark-stepper .operation-controls .barrier-toggle {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2);
+}
+.mark-stepper .barrier-toggle input {
+  width: auto;
+  min-height: 0;
+  margin: 0;
+}
+.mark-objects {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.mark-objects li {
+  padding: var(--space-2);
+  border: 2px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+}
+.mark-objects li[data-color='grey'] {
+  border-color: var(--tone-amber);
+  background: var(--tone-amber-soft);
+}
+.mark-objects li[data-color='black'] {
+  border-color: var(--text);
+  background: var(--subtle);
+}
+.mark-slots {
+  display: block;
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+.mark-worklist {
+  margin: var(--space-2) 0;
+  font-size: var(--text-sm);
+}

@@ -1,0 +1,252 @@
+---
+title: 'Concurrency models: Event loop, threads, M:N'
+shortTitle: Concurrency models
+summary: Compare an event loop, a pool of threads and goroutines by where each request waits and what the wait holds, predict finish times for the same load under each, size a thread pool, and check the predictions against one recorded Node.js process.
+subject: operating-systems-runtime-internals
+path: engineering-fundamentals
+difficulty: intermediate
+estimatedMinutes: 30
+learningObjectives:
+  - Explain, for an event loop, a thread pool and M:N goroutines, what a waiting request holds and what limits throughput
+  - Predict finish times for a load of CPU work and waits under each model
+  - Size a thread pool from the ratio of waiting to CPU time, and say what blocking the event loop costs
+prerequisites:
+  - operating-systems-runtime-internals/threads
+  - operating-systems-runtime-internals/context-switches
+  - operating-systems-runtime-internals/epoll
+tags: [concurrency, runtime, performance]
+skills: [trade-off-analysis, implementation]
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: Compare an event loop, thread-per-request and goroutines for a service that mostly waits on a database.
+    answer: >-
+      An event loop runs every request's code on one thread and lets waits
+      overlap through readiness or completion events, so thousands of waiting
+      requests cost little; but any CPU-heavy or blocking callback stalls all
+      of them. Thread-per-request blocks a thread per waiting request, which
+      is simple and uses every core, but each thread costs memory and a pool
+      caps how many requests are in progress. Goroutines are multiplexed onto
+      a few OS threads, so a waiting goroutine holds no thread and CPU work
+      still spreads over the cores. This assumes the database calls are
+      non-blocking in the event loop.
+  - prompt: How many threads should a pool have?
+    answer: >-
+      Enough to keep the cores busy while threads wait. If each request needs
+      C ms of CPU and W ms of waiting, one thread keeps a core busy only
+      C / (C + W) of the time, so about cores × (C + W) / C threads keep the
+      cores busy. Fewer leaves cores idle while requests queue for a thread;
+      more adds memory and switching without throughput. Measure, because C
+      and W vary.
+    followUps:
+      - What changes if the work is all CPU and no waiting?
+  - prompt: What happens when one request does 200 ms of CPU work on Node.js's main thread?
+    answer: >-
+      Every other request on that process waits up to 200 ms, because the
+      event loop runs one callback at a time on one thread. Move the work to a
+      worker thread, split it into pieces that yield to the loop, or run it in
+      another service.
+sources:
+  - label: "Node.js: Don't Block the Event Loop (or the Worker Pool) — one thread for many clients, and what blocking costs"
+    url: https://nodejs.org/en/learn/asynchronous-work/dont-block-the-event-loop
+  - label: 'Node.js: The Node.js Event Loop — phases, timers and callbacks'
+    url: https://nodejs.org/en/learn/asynchronous-work/event-loop-timers-and-nexttick
+  - label: 'Node.js API: worker_threads — workers for CPU-intensive JavaScript'
+    url: https://nodejs.org/api/worker_threads.html
+  - label: 'Effective Go: Goroutines — multiplexed onto OS threads; one blocks, others run'
+    url: https://go.dev/doc/effective_go
+---
+
+import ModelFinishes from '../../../components/diagrams/ModelFinishes.astro';
+
+import modelsSource from '../../../../labs/operating-systems-runtime-internals/concurrency-models/models.mjs?raw';
+import model from '../../../../labs/operating-systems-runtime-internals/concurrency-models/serve.ts?raw';
+
+## Same work, three runtimes
+
+The next chapters build one small service, `work`, in Node.js, Java and Go;
+each request does a little CPU work and then waits for something else. Under
+load its latency will differ by runtime, and not mainly because one language
+computes faster. The
+[threads lesson](/learn/operating-systems-runtime-internals/threads/) and the
+[epoll lesson](/learn/operating-systems-runtime-internals/epoll/) gave the
+mechanisms; this one asks, for each runtime, what a waiting request holds.
+
+Think of a call centre. An agent who puts each caller on hold while a
+colleague looks up their account, and takes the next call meanwhile, serves
+many callers; an agent who stays silent on the line until the lookup returns
+serves one at a time; four such agents serve four. The analogy stops at the
+lookup: in a service the wait is a database or a disk elsewhere, and the
+agents' own talking, the CPU part, also takes turns on a limited number of
+cores.
+
+## What a wait holds
+
+Every request needs CPU time on a core and then waits. The models differ in
+what the wait holds:
+
+- **Event loop.** Node.js "uses a small number of threads to handle many
+  clients": one Event Loop runs every callback, and a pool of k Workers
+  takes some expensive tasks (Node.js: Don't Block the Event Loop). A
+  request that waits through a timer or readiness event holds nothing; but
+  "if a thread is taking a long time to execute a callback … we call it
+  blocked", and while it is blocked, "it cannot handle requests from any
+  other clients".
+- **Thread pool.** A request holds a thread from start to finish. A blocked
+  thread leaves its core free but its slot taken; "in a one-thread-per-client
+  system like Apache, each pending client is assigned its own thread".
+- **M:N.** "Goroutines are multiplexed onto multiple OS threads so if one
+  should block, such as while waiting for I/O, others continue to run"
+  (Effective Go). A waiting goroutine holds neither a core nor a thread.
+
+All three are settings of one model: how many cores, how many requests may be
+in progress, and whether a wait keeps its core. Eight requests arriving
+together on an event loop, each needing 5 ms of CPU and a 50 ms wait:
+
+<ModelFinishes which="loop" />
+
+The CPU parts queue on the one thread, 5 ms apart; the waits overlap.
+
+## Four runtimes, one load
+
+Now the same eight requests on a loop whose wait blocks the thread, on four
+threads with four cores, and as goroutines on four cores. Predict before
+opening: when does the last request finish under each?
+
+<details>
+<summary>Check after predicting: finish times under each model, and the recording</summary>
+
+<ModelFinishes which="all" recorded />
+
+The blocking loop serializes everything, CPU and wait: 8 × 55 = 440 ms. Four
+threads serve four requests at a time, so the second four start when the
+first four finish: 110 ms. Goroutines on four cores queue only the CPU parts,
+two deep: 60 ms. The event loop's last request finished at 90 ms, later than
+goroutines' because its CPU work runs on one core.
+
+`models.mjs` ran the first three in one Node.js process: a timer wait, a wait
+that blocks the thread with `Atomics.wait`, and four worker threads ("useful
+for performing CPU-intensive JavaScript operations", Node.js API:
+worker_threads) that block during the wait. Every recorded finish time came
+within 15% of the model; the blocked loop's last request took about five
+times as long as the free loop's. Goroutines wait for the Go chapter's
+recording. The recording ran in the cloud container, not on the owner's WSL2
+machine; only these comparisons are claimed.
+
+</details>
+
+<details>
+<summary>Inspect models.mjs</summary>
+
+<CodeExample title="models.mjs" code={modelsSource} language="js" />
+
+</details>
+
+## Sizing a pool
+
+A thread keeps a core busy only while it computes. If each request needs C
+ms of CPU and W ms of waiting, a thread is on a core C / (C + W) of the time,
+so keeping n cores busy needs about n × (C + W) / C threads; for 5 ms of CPU
+and 50 ms of waiting, eleven threads per core. A smaller pool leaves cores
+idle while requests queue for a thread, which is the 110 ms above; a larger
+one adds memory and context switches, which the
+[context-switches lesson](/learn/operating-systems-runtime-internals/context-switches/)
+measured, without adding throughput.
+
+A common mistake is to call one blocking function, a synchronous file read,
+a CPU-heavy parse, from an event-loop callback. Every request on the process
+waits for it, as the blocked loop's 440 ms show. The other is to size a pool
+by cores alone for work that mostly waits.
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample
+  title="Requests served by cores, slots and waits"
+  code={model}
+  verified
+  output={
+    'event loop: 55 60 65 70 75 80 85 90\nblocking loop: 55 110 165 220 275 330 385 440\n4 threads on 4 cores: 55 55 55 55 110 110 110 110\ngoroutines on 4 cores: 55 55 55 55 60 60 60 60'
+  }
+/>
+
+</details>
+
+The tests check this output exactly, card 01's answer, that every recorded
+finish time lies between 5% below and 15% above the model's, and that the
+blocked loop's last request took four to six times as long as the free
+loop's. A separate Python simulation in 1 ms steps, written from the
+contract, agreed with all nine hidden cases.
+
+## Practice
+
+<LabCard
+  title="01 / Size the pool"
+  command="pnpm lab operating-systems-runtime-internals/concurrency-models"
+>
+  Implement `solve(runtime, requests)` in `starter.ts`: return each request's
+  finish time, following the lab's README. Before running the tests, predict the
+  finish times of six requests that arrive together, each 2 ms of CPU and an 18
+  ms wait, on two cores with a pool of two threads, and with a pool of six.
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+Two threads: 20, 20, 40, 40, 60, 60 ms, because each pair waits for a free
+thread. Six threads: 20, 20, 22, 22, 24, 24 ms, because only the CPU parts
+queue for the two cores. By the formula, two cores need about 2 × 20 / 2 = 20
+threads to stay busy at this ratio.
+
+</details>
+
+<LabCard title="02 / One slow endpoint">
+  A Node.js service handles 500 requests a second, each 1 ms of CPU. A new
+  report endpoint parses a 30 MB file for 300 ms on the main thread, a few times
+  a minute. What happens to the other requests, and what would you change?
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+Each report call stalls the loop for 300 ms: about 150 requests queue behind
+it and their latency jumps by up to 300 ms, a few times a minute, which shows
+in the p99. Move the parse to a worker thread, stream and parse in chunks
+that yield to the loop, or move the report to another service.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="concurrency-models-wait"
+  question="A request waits 50 ms for a database. Under which model does that wait hold an OS thread?"
+  options={[
+    {
+      label: 'Thread per request, from a pool.',
+      correct: true,
+      explanation:
+        'The request’s thread blocks in the call and cannot serve anyone else until it returns, though it frees its core.',
+    },
+    {
+      label: 'An event loop with a non-blocking database client.',
+      explanation:
+        'The loop registers the request and moves on; the wait holds no thread.',
+    },
+    {
+      label: 'Goroutines.',
+      explanation:
+        'The waiting goroutine is parked; Go multiplexes others onto the OS threads meanwhile.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- Ask what a waiting request holds: nothing (event loop, goroutines) or a
+  thread (thread per request).
+- An event loop runs CPU work one callback at a time; one blocking call stalls
+  every request.
+- A thread pool caps requests in progress; size it near cores × (CPU + wait)
+  / CPU.
+- Goroutines combine cheap waits with every core for CPU work.

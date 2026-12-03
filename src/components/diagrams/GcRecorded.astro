@@ -1,0 +1,97 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import raw from '../../../labs/operating-systems-runtime-internals/gc-designs/gc.json?raw';
+// gc.mjs's collections under --trace-gc, grouped by kind.
+const run = JSON.parse(raw) as {
+  date: string;
+  kernel: string;
+  environment: string | null;
+  runtime: string;
+  output: string;
+  collections: {
+    kind: string;
+    beforeMb: number;
+    afterMb: number;
+    pauseMs: number;
+    incrementalMs?: number;
+    incrementalSteps?: number;
+  }[];
+};
+const kinds = [...new Set(run.collections.map((c) => c.kind))];
+const median = (xs: number[]) =>
+  [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]!;
+const rows = kinds.map((kind) => {
+  const of = run.collections.filter((c) => c.kind === kind);
+  const steps = of.reduce((a, c) => a + (c.incrementalSteps ?? 0), 0);
+  const stepMs = of.reduce((a, c) => a + (c.incrementalMs ?? 0), 0);
+  return {
+    kind,
+    count: of.length,
+    median: median(of.map((c) => c.pauseMs)),
+    max: Math.max(...of.map((c) => c.pauseMs)),
+    incremental: steps ? `${stepMs.toFixed(1)} ms in ${steps} steps` : 'none',
+  };
+});
+const caption = `node --trace-gc gc.mjs: ${run.output}. Pauses are V8's reported times; incremental marking is the work V8 reports doing in steps before a collection's final pause. ${run.runtime}, Linux ${run.kernel}, recorded ${run.date.slice(0, 10)} in ${run.environment ?? 'an unnamed environment'}.`;
+---
+
+<DiagramFrame caption={caption}>
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">Collection</th>
+        <th scope="col">Count</th>
+        <th scope="col">Median pause (ms)</th>
+        <th scope="col">Longest (ms)</th>
+        <th scope="col">Marked in steps</th>
+      </tr>
+    </thead>
+    <tbody>
+      {rows.map((r) => (
+        <tr>
+          <th scope="row">{r.kind}</th>
+          <td>{r.count}</td>
+          <td>{r.median}</td>
+          <td>{r.max}</td>
+          <td class="text">{r.incremental}</td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</DiagramFrame>
+<style>
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--text-sm);
+  }
+  th,
+  td {
+    padding: var(--space-1) var(--space-2);
+    border-bottom: 1px solid var(--border);
+    text-align: right;
+  }
+  th:first-child,
+  .text {
+    text-align: left;
+  }
+  td {
+    font-family: var(--font-mono);
+  }
+  .text {
+    font-family: inherit;
+  }
+  thead th {
+    color: var(--muted);
+    font-size: var(--text-xs);
+  }
+  @media (max-width: 30rem) {
+    table {
+      font-size: var(--text-xs);
+    }
+    th,
+    td {
+      padding: var(--space-1);
+    }
+  }
+</style>

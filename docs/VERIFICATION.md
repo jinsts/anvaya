@@ -4635,3 +4635,130 @@ Same command as the previous entry. Results are in the next paragraph.
 Results: zero type errors, warnings or hints; formatting and lint passed; 973
 tests passed and 1 skipped in 129 files (the Docker test); 68 pages; 268
 browser tests.
+
+## concurrency-models lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/concurrency-models`, the first
+page of Chapter 7, with the draft-lesson skill, on branch
+`claude/focused-thompson-44w0t5-chapter-7`, which starts from Chapter 6's
+branch because that chapter's pull request (jinsts/anvaya#26) has not
+merged. The learner sees what a waiting request holds under an event loop, a
+thread pool and goroutines, predicts finish times for one load under four
+runtimes (the event loop visible, the rest with the recording behind a
+disclosure), and sizes a thread pool. The epoll lesson now links here; the
+catalog sidebar test lists the new chapter.
+
+Evidence: `models.mjs` serves eight requests that arrive together (5 ms of
+CPU, then a 50 ms wait) on one event loop with a timer wait, on the same loop
+with `Atomics.wait` blocking the thread, and on four worker threads that each
+block during the wait. Recorded through the runner's `node` kind as
+`models.json` on 2026-12-02 at 17:16 UTC in the cloud container (Node
+v24.14.0, Linux 6.18.44-fc-v1098, KVM, 4 vCPUs), not on the owner's WSL2
+machine, after the load average fell below 0.5: last finishes 91, 443 and
+115 ms against the model's 90, 440 and 110. Two trial runs gave the same
+shapes. Goroutines are modelled only; the Go chapter records them.
+
+Model and tests: `serve.ts` simulates cores, slots and whether a wait holds a
+core, first come first served. Model tests pass for the expected output, card
+01's answer, every recorded finish within 5% below and 15% above the model,
+and the blocked loop's last finish four to six times the free loop's. Nine
+hidden contract cases pass; `pnpm lab operating-systems-runtime-internals/concurrency-models`
+fails all nine against the starter. A separate Python simulation in 1 ms
+steps, written from the contract, agreed with the seven value cases and five
+refusals.
+
+Sources opened on 2026-12-02 before citing: Node.js's "Don't Block the Event
+Loop" and "The Node.js Event Loop" guides (their `/en/learn/` addresses
+redirect to `/learn/`), the `worker_threads` API page, and Effective Go. No
+problem in the registered bank applies; none is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 986 tests passed and 1 skipped in 131
+files (the Docker test); 69 pages; 272 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/concurrency-models`: no flags. The first
+lint caught an unregistered skill (`estimation`), replaced. Two analogies were
+replaced before committing because the epoll lesson uses a waiter and the
+architecture pipelining lesson uses laundry.
+
+Visual review: `pnpm shots` captured the event-loop chart at 1280 and 390 px
+in both themes and the page at 390 px without JavaScript; a scratch script
+captured the four-model chart with the recording. No overflow.
+
+For the owner: the call-centre analogy; the pool-sizing formula is derived
+from the model, not cited; the `work` service the hook mentions is planned in
+the proposal and not built yet; goroutines are not recorded here.
+
+## gc-designs lesson — 2026-12-02
+
+Drafts `operating-systems-runtime-internals/gc-designs`, Chapter 7's second
+and last page, with the draft-lesson skill. The learner reads tricolor
+marking, steps through a pointer moving during marking with the write
+barrier off and on (an interactive stepper with a prediction, and both runs
+as lists behind a disclosure), and reads a recorded V8 trace of young and
+whole-heap collections. The allocators lesson now links here. Chapter 7's
+path section has no planned topics left.
+
+Evidence: `gc.mjs` allocates two million short-lived objects and keeps one in
+twenty, run with `node --trace-gc` through the runner's `node` kind; the
+parser keeps each collection's kind, heap sizes, pause and, where V8 reports
+it, incremental marking steps. Recorded as `gc.json` on 2026-12-02 at 17:28
+UTC in the cloud container (Node v24.14.0, Linux 6.18.44-fc-v1098, KVM, 4
+vCPUs), not on the owner's WSL2 machine, after the load average fell below
+0.5: 30 scavenges (median pause 0.55 ms, longest 3.79 ms) and one
+Mark-Compact (6.24 ms final pause after 2.4 ms of marking in 40 steps). Three
+trial runs gave 30 scavenges and one Mark-Compact each.
+
+Model and tests: `mark.ts` marks with three colours from a first-in,
+first-out worklist, applies the program's writes between scans, and
+optionally runs a Dijkstra-style barrier. Model tests pass for the expected
+output, the barrier shading C at the write, card 01's answer and the
+recording's relationships (at least ten scavenges, more than ten per
+Mark-Compact, median scavenge pause below every Mark-Compact pause, marking
+partly in steps). The stepper has unit tests for both runs and a browser test
+that toggles the barrier, predicts and steps by keyboard. Nine hidden
+contract cases pass; `pnpm lab operating-systems-runtime-internals/gc-designs`
+fails all nine against the starter. A separate Python implementation written
+from the contract agreed with the seven value cases and four refusals.
+
+Sources opened on 2026-12-02 before citing: the V8 blog's "Concurrent
+marking in V8" and "Trash talk", and Node.js's command-line options page. No
+problem in the registered bank applies; none is linked.
+
+Same command as the previous entry. Results: zero type errors, warnings or
+hints; formatting and lint passed; 1,001 tests passed and 1 skipped in 134
+files (the Docker test); 70 pages; 278 browser tests. `pnpm subject:report
+operating-systems-runtime-internals/gc-designs`: no flags. The first gate
+failed four browser tests (two pages, two viewports) because the page had no
+figure visible outside a disclosure; a static figure of the example heap now
+sits above the stepper.
+
+Visual review: `pnpm shots` captured the heap figure and, with `--select`, the
+stepper at 1280 and 390 px in both themes, and the page at 390 px without
+JavaScript; a scratch script captured both step lists and the GC table. The
+barrier checkbox rendered oversized above its label and the table wrapped its
+units at 390 px; both fixed and recaptured.
+
+For the owner: the warehouse-audit analogy; the model's worklist order and
+step granularity are simplifications; the recorded counts depend on the heap
+sizes V8 chose here.
+
+## Chapter 7 audit — 2026-12-02
+
+Audits Chapter 7 of Operating Systems & Runtime Internals
+(`os-runtime-models`) at a148d5c with the audit-subject skill and records the
+result in
+`docs/reviews/operating-systems-runtime-internals-chapter-7-audit-2026-12-02.md`;
+adds the chapter's entry to `IMPLEMENTATION.md`. The report raised one L6
+flag on gc-designs: the prediction before the stepper was followed by the
+heap figure. The figure now comes before the prediction; the report then
+showed no flags. No other lesson change.
+
+Inventory: two lessons, 60 minutes, 18 hidden contract cases. Scores: P0 0,
+P1 0, P2 0, P3 4 (goroutines modelled not recorded, threads recorded with
+Node workers, pool sizing derived, one barrier design).
+
+Same command as the previous entry. Results are in the next paragraph.
+
+Results: zero type errors, warnings or hints; formatting and lint passed;
+1,001 tests passed and 1 skipped in 134 files (the Docker test); 70 pages;
+278 browser tests.

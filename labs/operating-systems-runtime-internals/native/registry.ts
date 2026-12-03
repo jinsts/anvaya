@@ -711,6 +711,45 @@ function foldProfile(files: Record<string, string>, script: string) {
   };
 }
 
+function modelRecords(stdout: string) {
+  const lines = stdout
+    .trim()
+    .split('\n')
+    .map((l) => l.split(','));
+  if (lines.some((l) => l.length !== 3))
+    throw new Error('Invalid models output');
+  const models = [...new Set(lines.map((l) => l[0]!))];
+  return {
+    models: models.map((model) => ({
+      model,
+      finishes: lines.filter((l) => l[0] === model).map((l) => Number(l[2])),
+    })),
+  };
+}
+
+function gcRecords(stdout: string) {
+  const lines = stdout.trim().split('\n');
+  const output = lines.filter((l) => !l.startsWith('[')).join('\n');
+  const collections = lines
+    .map((l) =>
+      /\d+ ms: (Scavenge|Mark-Compact|Mark-Sweep)\S* ([\d.]+) \(([\d.]+)\) -> ([\d.]+) \(([\d.]+)\) MB, (?:pooled: [\d.]+ MB, )?([\d.]+) \/ [\d.]+ ms(?: +\(\+ ([\d.]+) ms in (\d+) steps)?/.exec(
+        l,
+      ),
+    )
+    .filter((m) => m !== null)
+    .map((m) => ({
+      kind: m[1]!,
+      beforeMb: Number(m[2]),
+      afterMb: Number(m[4]),
+      pauseMs: Number(m[6]),
+      ...(m[7]
+        ? { incrementalMs: Number(m[7]), incrementalSteps: Number(m[8]) }
+        : {}),
+    }));
+  if (!collections.length) throw new Error('No collections in the GC trace');
+  return { output, collections };
+}
+
 export const MEASUREMENTS: Measurement[] = [
   // system-calls: serve's whole run, with strace's own summary of it.
   {
@@ -971,6 +1010,26 @@ export const MEASUREMENTS: Measurement[] = [
       ...foldProfile(files, 'work.mjs'),
     }),
   })),
+  // concurrency-models: eight requests (CPU, then a wait) on one event loop
+  // with timer waits, with blocking waits, and on four worker threads.
+  {
+    kind: 'node',
+    source: 'concurrency-models/models.mjs',
+    options: [],
+    args: { quick: ['1', '5'], full: ['5', '50'] },
+    file: 'concurrency-models/models.json',
+    parse: ({ stdout }) => modelRecords(stdout),
+  },
+  // gc-designs: many short-lived allocations and a few kept, under
+  // --trace-gc: young-generation scavenges and whole-heap mark-compacts.
+  {
+    kind: 'node',
+    source: 'gc-designs/gc.mjs',
+    options: ['--trace-gc'],
+    args: { quick: ['200000'], full: ['2000000'] },
+    file: 'gc-designs/gc.json',
+    parse: ({ stdout }) => gcRecords(stdout),
+  },
 ];
 
 export const REGISTRY: Registry = {
