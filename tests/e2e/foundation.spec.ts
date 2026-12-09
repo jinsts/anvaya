@@ -352,7 +352,13 @@ test('lessons remain readable without JavaScript', async ({ browser }) => {
   await expect(
     page.getByRole('heading', { name: 'Arrays: Think in indices' }),
   ).toBeVisible();
-  await expect(page.getByText('The same insertion in words:')).toBeVisible();
+  // The step-by-step insertion is the explorer's static equivalent; a native
+  // disclosure opens without JavaScript.
+  await page
+    .getByText('Check after predicting: the insertion step by step')
+    .click();
+  await expect(page.getByText(/Allocate capacity 8 and copy/)).toBeVisible();
+  await expect(page.locator('.growth table')).toBeAttached();
   await expect(
     page.getByRole('heading', { name: 'Two-minute recap' }),
   ).toBeAttached();

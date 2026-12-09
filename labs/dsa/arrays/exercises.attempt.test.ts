@@ -1,4 +1,4 @@
-// Run explicitly with `pnpm lab dsa/arrays`. These fail until you fill in starter.ts.
-import * as attempt from './starter';
-import { exerciseContracts } from './contracts';
-exerciseContracts(attempt);
+// Run with `pnpm lab dsa/arrays`. Every case fails until starter.ts is done.
+import { solve } from './starter';
+import { contracts } from './contracts';
+contracts(solve);

@@ -5,15 +5,18 @@ import {
   parseInteger,
   planOperation,
   type Operation,
-} from '../../src/lib/array-model';
+} from './model';
 import {
+  addressOf,
   append,
+  growthCopies,
   insertAt,
+  insertWithGrowth,
   readAt,
   removeAt,
   updateAt,
-} from '../../src/lib/array-operations';
-import { workedExample } from '../../labs/dsa/arrays/examples';
+} from './operations';
+import { arraysExample, workedExample } from './examples';
 
 describe('conceptual array trace', () => {
   it('inserts 30 at 2, copies on resize, shifts right in a safe order, and labels the result', () => {
@@ -142,5 +145,94 @@ describe('lesson helpers and worked outputs', () => {
       expect(() => readAt(values, index)).toThrow(RangeError);
     }
     expect(values).toEqual([1, 2]);
+  });
+});
+
+describe('address model', () => {
+  it('computes base + index × width without visiting earlier cells', () => {
+    expect([0, 1, 2, 3].map((i) => addressOf(i))).toEqual([
+      1000, 1004, 1008, 1012,
+    ]);
+    expect(addressOf(2, 0, 8)).toBe(16);
+    expect(() => addressOf(-1)).toThrow(RangeError);
+    expect(() => addressOf(0.5)).toThrow(RangeError);
+  });
+});
+
+describe('insertion with growth', () => {
+  it('counts the lesson insertion: grow 4 → 8, copy 4, shift 2', () => {
+    expect(insertWithGrowth([12, 24, 36, 48], 4, 2, 30)).toEqual({
+      values: [12, 24, 30, 36, 48],
+      capacity: 8,
+      copies: 4,
+      shifts: 2,
+    });
+  });
+  it('agrees with the explorer trace for every length, index and capacity it can show', () => {
+    // Second implementation: planOperation emits one frame per copy and per
+    // shift, so counting its frames checks the closed-form counts.
+    for (const capacity of [4, 8]) {
+      for (let n = 0; n <= capacity; n++) {
+        const values = Array.from({ length: n }, (_, i) => 10 * (i + 1));
+        for (let index = 0; index <= n; index++) {
+          const trace = planOperation({ values, capacity }, 'insert', index, 7);
+          const count = (prefix: string) =>
+            trace.frames.filter((f) => f.message.startsWith(prefix)).length;
+          expect(insertWithGrowth(values, capacity, index, 7)).toEqual({
+            values: trace.result.values,
+            capacity: trace.result.capacity,
+            copies: count('Copy '),
+            shifts: count('Shift '),
+          });
+        }
+      }
+    }
+  });
+});
+
+describe('growth policies over a sequence of appends', () => {
+  it('doubling copies 1, 2, 4, 8 … values at appends 2, 3, 5, 9 …', () => {
+    expect(growthCopies(9, 1, 'double')).toEqual([0, 1, 3, 3, 7, 7, 7, 7, 15]);
+    expect(growthCopies(0, 1, 'double')).toEqual([]);
+    expect(growthCopies(5, 4, 'double')).toEqual([0, 0, 0, 0, 4]);
+  });
+  it('growing by one copies 1 + 2 + … + (m − 1) values', () => {
+    for (const m of [1, 2, 16, 100])
+      expect(growthCopies(m, 1, 'plus-one').at(-1) ?? 0).toBe(
+        (m * (m - 1)) / 2,
+      );
+  });
+  it('keeps doubling below two copies per append from capacity 1, as the lesson states', () => {
+    const totals = growthCopies(1025, 1, 'double');
+    totals.forEach((total, k) => expect(total).toBeLessThan(2 * (k + 1)));
+    // The bound is nearly tight just after a resize: m = 2^j + 1 copies 2m − 3.
+    for (const m of [3, 5, 9, 17, 1025]) expect(totals[m - 1]).toBe(2 * m - 3);
+  });
+  it('refuses invalid sequences', () => {
+    expect(() => growthCopies(-1, 1, 'double')).toThrow(RangeError);
+    expect(() => growthCopies(3, 0, 'double')).toThrow(RangeError);
+  });
+});
+
+describe('practice reveals', () => {
+  it('card 01: index 1 into a full two-cell buffer grows to 4, copies 2, shifts 1', () => {
+    expect(insertWithGrowth([1, 2], 2, 1, 9)).toEqual({
+      values: [1, 9, 2],
+      capacity: 4,
+      copies: 2,
+      shifts: 1,
+    });
+  });
+  it('card 02: 33 appends from one cell copy 63 values doubling and 528 growing by one', () => {
+    expect(growthCopies(33, 1, 'double').at(-1)).toBe(63);
+    expect(growthCopies(33, 1, 'plus-one').at(-1)).toBe(528);
+  });
+});
+
+describe('verified lesson output', () => {
+  it('prints exactly what the lesson shows', () => {
+    expect(arraysExample()).toBe(
+      'inserted: [12, 24, 30, 36, 48]\nread: 30\nremoved: 36\nfinal: [12, 24, 30, 48]\ninsert 30 at 2 into capacity 4: capacity 8, copies 4, shifts 2',
+    );
   });
 });
