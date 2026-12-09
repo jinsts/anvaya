@@ -18,7 +18,7 @@ Agents start at [AGENTS.md](AGENTS.md); the quality bar is
 
 ## Run locally
 
-Use the runtime in `.node-version` (Node 24.14.0, Node 24 LTS) and pnpm 9.15.9,
+Use the runtime in `.node-version` (Node 24.23.0, Node 24 LTS) and pnpm 9.15.9,
 recorded in `packageManager`. Install that pnpm version using your preferred
 package-manager installation method. Then, at the repository root:
 
