@@ -5602,3 +5602,23 @@ and lint passed; 1,165 tests in 158 files passed; 81 pages built and
 validated; 324 browser tests passed. `pnpm lab
 operating-systems-runtime-internals/condition-variables` fails every case.
 `pnpm subject:report` on the lesson: 1 problem, 0 flags.
+
+## Semaphores: link Building H2O and Print FooBar Alternately — 2026-12-10
+
+Chapter 3 audit finding F1 (P3), with add-problem. LeetCode's GraphQL
+`question(titleSlug:)` query on 2026-12-10 returned "Building H2O", Medium,
+not paid-only, and "Print FooBar Alternately", Medium, not paid-only. Both
+problems' text was read to check the fit. Building H2O bounds each element
+with permits; it is new, with original hints and no code. Print FooBar
+Alternately was already in the bank for the architecture atomics lesson, and
+its hints hand off with two semaphores, so it now also lists the semaphores
+lesson. NeetCode's `.problemSiteData.json` lists neither, so `lists` stays
+empty. `tests/e2e/practice.spec.ts` counts 28 problems, 13 of them medium,
+and admits the new title in the mock interview.
+
+The first gate run failed `prettier --check` on the new problem file. It was
+formatted with Prettier. The rerun of `pnpm verify` with the native toolchain
+variables, on Node 24.23.0: zero type errors; formatting and lint passed;
+1,165 tests in 158 files passed; 81 pages built and validated; 324 browser
+tests passed. `pnpm lab operating-systems-runtime-internals/semaphores` fails
+all 9 cases. `pnpm subject:report` on the lesson: 2 problems, 0 flags.

@@ -1,7 +1,11 @@
 title: Print FooBar Alternately
 url: https://leetcode.com/problems/print-foobar-alternately/
 difficulty: medium
-lessons: [computer-architecture-execution/multicore-coherence-and-atomics]
+lessons:
+  [
+    computer-architecture-execution/multicore-coherence-and-atomics,
+    operating-systems-runtime-internals/semaphores,
+  ]
 topics: [concurrency]
 lists: []
 hints:
