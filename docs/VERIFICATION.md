@@ -5514,3 +5514,154 @@ passed; `pnpm test` 1,153 tests passed and 12 skipped in 158 files (2 files
 skipped: the native checks without their tools); `pnpm build` built and
 validated 81 static pages; `pnpm test:e2e` 324 browser tests passed. The full
 `pnpm verify` with the native toolchains was not run.
+
+## Context switches: a new analogy and the switch cost's wording — 2026-12-10
+
+Chapter 1 audit findings F2 and F4 (P3), with enhance-lesson. The
+desk-shared-in-shifts analogy was close to the threads page's shared office,
+so the page now uses a chess master in a simultaneous exhibition: each board
+keeps its position (the saved state), and the analogy stops at the lines the
+master was calculating, which are no use at the next board (caches and the
+TLB). A search of the lessons found no other chess analogy. Two interview
+answers said a switch costs "about a microsecond"; they now say "around a
+microsecond or less", as OSTEP chapter 6 (opened again on 2026-12-10)
+reports sub-microsecond results on modern systems. The recorded medians are
+unchanged.
+
+`pnpm verify` with the native toolchain variables, on Node 24.23.0: zero
+type errors; formatting and lint passed; 1,165 tests in 158 files passed;
+81 pages built and validated; 324 browser tests passed. `pnpm lab
+operating-systems-runtime-internals/context-switches` fails all 9 cases.
+`pnpm subject:report` on the lesson: 0 flags. `pnpm shots` was not run: no
+figure changed.
+
+## Allocators: the burst comes from the launcher's workers — 2026-12-10
+
+Chapter 2 audit finding F1 (P3), with enhance-lesson. The allocators page
+opened on "a service" after a burst; it now opens on one of the launcher's
+workers from the resident-memory page building request objects, so the
+retained memory is the same workers' resident size that page taught. No
+claim, figure or lab changed.
+
+`pnpm verify` with the native toolchain variables, on Node 24.23.0: zero
+type errors; formatting and lint passed; 1,165 tests in 158 files passed;
+81 pages built and validated; 324 browser tests passed. `pnpm lab
+operating-systems-runtime-internals/allocators` fails every case.
+`pnpm subject:report` on the lesson: 0 flags. `pnpm shots` was not run: no
+figure changed.
+
+## Microtasks: cite ECMA-262's jobs — 2026-12-10
+
+Chapter 8 audit finding F2 (P3), with enhance-lesson. tc39.es was refused
+when the page was drafted; it is reachable now. ECMA-262 9.5 "Jobs and Host
+Operations to Enqueue Jobs" and 9.5.5 "HostEnqueuePromiseJob" were opened on
+2026-12-10 (the single-page and multipage editions). The page now says, with
+quotes, that a promise callback is a job, that a job "must run to completion"
+before the next starts, that promise jobs "must run in the same order as"
+they were queued, and that the specification notes browsers and Node.js give
+them priority; the nextTick queue is Node's own. The registered `ecma262`
+source covers the URL. The model and its recordings are unchanged; `await`'s
+extra steps remain outside the model.
+
+`pnpm verify` with the native toolchain variables, on Node 24.23.0: zero
+type errors; formatting and lint passed; 1,165 tests in 158 files passed;
+81 pages built and validated; 324 browser tests passed. `pnpm lab
+operating-systems-runtime-internals/microtasks` fails all 10 cases.
+`pnpm subject:report` on the lesson: 0 flags. `pnpm shots` was not run: no
+figure changed.
+
+## io_uring: open on the server's workers — 2026-12-10
+
+Chapter 4 audit finding F4 (P3), with enhance-lesson. The io_uring page
+opened on "a server" reading files per request; it now opens on one of the
+server's workers from the epoll page, doing for four files what `serve` did
+for one. No claim, figure or lab changed.
+
+`pnpm verify` with the native toolchain variables, on Node 24.23.0: zero
+type errors; formatting and lint passed; 1,165 tests in 158 files passed;
+81 pages built and validated; 324 browser tests passed. `pnpm lab
+operating-systems-runtime-internals/io-uring` fails all 9 cases.
+`pnpm subject:report` on the lesson: 0 flags. `pnpm shots` was not run: no
+figure changed.
+
+## Condition variables: link Print Zero Even Odd — 2026-12-10
+
+Chapter 3 audit finding F1 (P3), with add-problem. leetcode.com is reachable
+now. Its GraphQL `question(titleSlug:)` query on 2026-12-10 returned "Print
+Zero Even Odd", Medium, not paid-only; the problem's text was read to check
+that it fits: three threads take turns on shared state, which the lesson's
+wait-in-a-loop pattern solves. NeetCode's `.problemSiteData.json` (450
+entries) does not list it, so `lists` is empty. The hints are original and
+contain no code. `tests/e2e/practice.spec.ts` counts 27 problems, 12 of them
+medium, and admits the new title in the mock interview.
+
+The first gate run failed in the build: two hints contained ": " and parsed
+as YAML maps. All hints are now quoted. The rerun of `pnpm verify` with the
+native toolchain variables, on Node 24.23.0: zero type errors; formatting
+and lint passed; 1,165 tests in 158 files passed; 81 pages built and
+validated; 324 browser tests passed. `pnpm lab
+operating-systems-runtime-internals/condition-variables` fails every case.
+`pnpm subject:report` on the lesson: 1 problem, 0 flags.
+
+## Semaphores: link Building H2O and Print FooBar Alternately — 2026-12-10
+
+Chapter 3 audit finding F1 (P3), with add-problem. LeetCode's GraphQL
+`question(titleSlug:)` query on 2026-12-10 returned "Building H2O", Medium,
+not paid-only, and "Print FooBar Alternately", Medium, not paid-only. Both
+problems' text was read to check the fit. Building H2O bounds each element
+with permits; it is new, with original hints and no code. Print FooBar
+Alternately was already in the bank for the architecture atomics lesson, and
+its hints hand off with two semaphores, so it now also lists the semaphores
+lesson. NeetCode's `.problemSiteData.json` lists neither, so `lists` stays
+empty. `tests/e2e/practice.spec.ts` counts 28 problems, 13 of them medium,
+and admits the new title in the mock interview.
+
+The first gate run failed `prettier --check` on the new problem file. It was
+formatted with Prettier. The rerun of `pnpm verify` with the native toolchain
+variables, on Node 24.23.0: zero type errors; formatting and lint passed;
+1,165 tests in 158 files passed; 81 pages built and validated; 324 browser
+tests passed. `pnpm lab operating-systems-runtime-internals/semaphores` fails
+all 9 cases. `pnpm subject:report` on the lesson: 2 problems, 0 flags.
+
+## Deadlock: link The Dining Philosophers — 2026-12-10
+
+Chapter 3 audit finding F1 (P3), with add-problem. LeetCode's GraphQL
+`question(titleSlug:)` query on 2026-12-10 returned "The Dining
+Philosophers", Medium, not paid-only. Its text was read to check the fit:
+the hold-left-wait-right cycle is the lesson's wait-for graph, and a global
+fork order removes it. NeetCode's `.problemSiteData.json` does not list it,
+so `lists` is empty. The hints are original and contain no code.
+`tests/e2e/practice.spec.ts` counts 29 problems, 14 of them medium, and
+admits the new title in the mock interview. This completes F1: Print FooBar
+Alternately, Print Zero Even Odd, Building H2O and The Dining Philosophers
+are all free and linked.
+
+`pnpm verify` with the native toolchain variables, on Node 24.23.0: zero
+type errors; formatting and lint passed; 1,165 tests in 158 files passed;
+81 pages built and validated; 324 browser tests passed. `pnpm lab
+operating-systems-runtime-internals/deadlock` fails all 10 cases.
+`pnpm subject:report` on the lesson: 1 problem, 0 flags.
+
+## Operating Systems promotion checklist — 2026-12-10
+
+`docs/reviews/operating-systems-runtime-internals-promotion-checklist.md`
+collects, by chapter and lesson, the P3 findings of the ten chapter audits
+that need the owner's decision, an owner-run recording or an unopened
+source, and every "For the owner" claim in the 38 lesson records. The
+open Chapter 1 P2 (F1, the running thread) is listed too. It starts with the
+eight findings fixed on this branch, one lesson per commit, and marks the
+claims those fixes settled.
+
+One finding was tried and not fixed. For Chapter 2 F3, `faults.c` was
+changed to fork after the file step and have the child read the 64 cached
+pages through the inherited mapping. Built with the GCC 15.2 toolchain and
+run for three rounds here, the child took 5 minor faults, not 64, each round:
+the kernel's fault-around maps neighbouring cached pages, which the model
+leaves out. Matching the model needs a decision, so the change was reverted
+and the measurement is in the checklist. No lesson or lab changed in this
+commit.
+
+`pnpm verify` with the native toolchain variables, on Node 24.23.0: zero
+type errors; formatting and lint passed; 1,165 tests in 158 files passed;
+81 pages built and validated; 324 browser tests passed. After this paragraph
+was written, `pnpm format:check` and `pnpm lint` were run again.
