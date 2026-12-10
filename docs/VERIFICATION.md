@@ -5641,3 +5641,27 @@ type errors; formatting and lint passed; 1,165 tests in 158 files passed;
 81 pages built and validated; 324 browser tests passed. `pnpm lab
 operating-systems-runtime-internals/deadlock` fails all 10 cases.
 `pnpm subject:report` on the lesson: 1 problem, 0 flags.
+
+## Operating Systems promotion checklist — 2026-12-10
+
+`docs/reviews/operating-systems-runtime-internals-promotion-checklist.md`
+collects, by chapter and lesson, the P3 findings of the ten chapter audits
+that need the owner's decision, an owner-run recording or an unopened
+source, and every "For the owner" claim in the 38 lesson records. The
+open Chapter 1 P2 (F1, the running thread) is listed too. It starts with the
+eight findings fixed on this branch, one lesson per commit, and marks the
+claims those fixes settled.
+
+One finding was tried and not fixed. For Chapter 2 F3, `faults.c` was
+changed to fork after the file step and have the child read the 64 cached
+pages through the inherited mapping. Built with the GCC 15.2 toolchain and
+run for three rounds here, the child took 5 minor faults, not 64, each round:
+the kernel's fault-around maps neighbouring cached pages, which the model
+leaves out. Matching the model needs a decision, so the change was reverted
+and the measurement is in the checklist. No lesson or lab changed in this
+commit.
+
+`pnpm verify` with the native toolchain variables, on Node 24.23.0: zero
+type errors; formatting and lint passed; 1,165 tests in 158 files passed;
+81 pages built and validated; 324 browser tests passed. After this paragraph
+was written, `pnpm format:check` and `pnpm lint` were run again.
