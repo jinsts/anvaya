@@ -5514,3 +5514,23 @@ passed; `pnpm test` 1,153 tests passed and 12 skipped in 158 files (2 files
 skipped: the native checks without their tools); `pnpm build` built and
 validated 81 static pages; `pnpm test:e2e` 324 browser tests passed. The full
 `pnpm verify` with the native toolchains was not run.
+
+## Context switches: a new analogy and the switch cost's wording — 2026-12-10
+
+Chapter 1 audit findings F2 and F4 (P3), with enhance-lesson. The
+desk-shared-in-shifts analogy was close to the threads page's shared office,
+so the page now uses a chess master in a simultaneous exhibition: each board
+keeps its position (the saved state), and the analogy stops at the lines the
+master was calculating, which are no use at the next board (caches and the
+TLB). A search of the lessons found no other chess analogy. Two interview
+answers said a switch costs "about a microsecond"; they now say "around a
+microsecond or less", as OSTEP chapter 6 (opened again on 2026-12-10)
+reports sub-microsecond results on modern systems. The recorded medians are
+unchanged.
+
+`pnpm verify` with the native toolchain variables, on Node 24.23.0: zero
+type errors; formatting and lint passed; 1,165 tests in 158 files passed;
+81 pages built and validated; 324 browser tests passed. `pnpm lab
+operating-systems-runtime-internals/context-switches` fails all 9 cases.
+`pnpm subject:report` on the lesson: 0 flags. `pnpm shots` was not run: no
+figure changed.
