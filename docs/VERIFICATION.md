@@ -5583,3 +5583,22 @@ type errors; formatting and lint passed; 1,165 tests in 158 files passed;
 operating-systems-runtime-internals/io-uring` fails all 9 cases.
 `pnpm subject:report` on the lesson: 0 flags. `pnpm shots` was not run: no
 figure changed.
+
+## Condition variables: link Print Zero Even Odd — 2026-12-10
+
+Chapter 3 audit finding F1 (P3), with add-problem. leetcode.com is reachable
+now. Its GraphQL `question(titleSlug:)` query on 2026-12-10 returned "Print
+Zero Even Odd", Medium, not paid-only; the problem's text was read to check
+that it fits: three threads take turns on shared state, which the lesson's
+wait-in-a-loop pattern solves. NeetCode's `.problemSiteData.json` (450
+entries) does not list it, so `lists` is empty. The hints are original and
+contain no code. `tests/e2e/practice.spec.ts` counts 27 problems, 12 of them
+medium, and admits the new title in the mock interview.
+
+The first gate run failed in the build: two hints contained ": " and parsed
+as YAML maps. All hints are now quoted. The rerun of `pnpm verify` with the
+native toolchain variables, on Node 24.23.0: zero type errors; formatting
+and lint passed; 1,165 tests in 158 files passed; 81 pages built and
+validated; 324 browser tests passed. `pnpm lab
+operating-systems-runtime-internals/condition-variables` fails every case.
+`pnpm subject:report` on the lesson: 1 problem, 0 flags.

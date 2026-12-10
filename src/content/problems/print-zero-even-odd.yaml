@@ -1,0 +1,10 @@
+title: Print Zero Even Odd
+url: https://leetcode.com/problems/print-zero-even-odd/
+difficulty: medium
+lessons: [operating-systems-runtime-internals/condition-variables]
+topics: [concurrency]
+lists: []
+hints:
+  - 'The output is a fixed sequence of turns: a zero, then the next number, which decides whether the odd or the even thread goes. Keep that state (whose turn it is and the next number) in one place, guarded by one lock.'
+  - 'Each thread waits on a condition variable in a loop until the state says it is its turn or the sequence is over, prints, updates the state, and wakes the others. With three threads on one condition, wake all of them; the ones whose turn it is not check again and go back to waiting.'
+  - 'The 2n prints are 2n steps under the lock, so the work is O(n). Check the end as carefully as the middle: after the last number, every thread must see that the sequence is over and return instead of waiting forever.'
