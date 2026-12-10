@@ -5622,3 +5622,22 @@ variables, on Node 24.23.0: zero type errors; formatting and lint passed;
 1,165 tests in 158 files passed; 81 pages built and validated; 324 browser
 tests passed. `pnpm lab operating-systems-runtime-internals/semaphores` fails
 all 9 cases. `pnpm subject:report` on the lesson: 2 problems, 0 flags.
+
+## Deadlock: link The Dining Philosophers — 2026-12-10
+
+Chapter 3 audit finding F1 (P3), with add-problem. LeetCode's GraphQL
+`question(titleSlug:)` query on 2026-12-10 returned "The Dining
+Philosophers", Medium, not paid-only. Its text was read to check the fit:
+the hold-left-wait-right cycle is the lesson's wait-for graph, and a global
+fork order removes it. NeetCode's `.problemSiteData.json` does not list it,
+so `lists` is empty. The hints are original and contain no code.
+`tests/e2e/practice.spec.ts` counts 29 problems, 14 of them medium, and
+admits the new title in the mock interview. This completes F1: Print FooBar
+Alternately, Print Zero Even Odd, Building H2O and The Dining Philosophers
+are all free and linked.
+
+`pnpm verify` with the native toolchain variables, on Node 24.23.0: zero
+type errors; formatting and lint passed; 1,165 tests in 158 files passed;
+81 pages built and validated; 324 browser tests passed. `pnpm lab
+operating-systems-runtime-internals/deadlock` fails all 10 cases.
+`pnpm subject:report` on the lesson: 1 problem, 0 flags.
