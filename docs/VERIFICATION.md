@@ -5534,3 +5534,18 @@ type errors; formatting and lint passed; 1,165 tests in 158 files passed;
 operating-systems-runtime-internals/context-switches` fails all 9 cases.
 `pnpm subject:report` on the lesson: 0 flags. `pnpm shots` was not run: no
 figure changed.
+
+## Allocators: the burst comes from the launcher's workers — 2026-12-10
+
+Chapter 2 audit finding F1 (P3), with enhance-lesson. The allocators page
+opened on "a service" after a burst; it now opens on one of the launcher's
+workers from the resident-memory page building request objects, so the
+retained memory is the same workers' resident size that page taught. No
+claim, figure or lab changed.
+
+`pnpm verify` with the native toolchain variables, on Node 24.23.0: zero
+type errors; formatting and lint passed; 1,165 tests in 158 files passed;
+81 pages built and validated; 324 browser tests passed. `pnpm lab
+operating-systems-runtime-internals/allocators` fails every case.
+`pnpm subject:report` on the lesson: 0 flags. `pnpm shots` was not run: no
+figure changed.

@@ -81,10 +81,11 @@ import model from '../../../../labs/operating-systems-runtime-internals/allocato
 
 ## A spike that never goes away
 
-A service handles a burst of requests, building thousands of small objects,
-and frees nearly all of them when the burst ends. Its resident size, the
-number the [resident-memory lesson](/learn/operating-systems-runtime-internals/resident-memory/)
-taught you to read, stays at the peak for hours. Nothing leaked: the program
+One of the launcher's workers from the
+[resident-memory lesson](/learn/operating-systems-runtime-internals/resident-memory/)
+handles a burst of requests, building thousands of small request objects, and
+frees nearly all of them when the burst ends. Its resident size, the number
+that lesson taught you to read, stays at the peak for hours. Nothing leaked: the program
 freed the objects. The memory stayed with the **allocator**, the library code
 behind `malloc` and `free` that sits between the program and the kernel.
 
