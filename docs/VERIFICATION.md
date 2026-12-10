@@ -5514,3 +5514,32 @@ passed; `pnpm test` 1,153 tests passed and 12 skipped in 158 files (2 files
 skipped: the native checks without their tools); `pnpm build` built and
 validated 81 static pages; `pnpm test:e2e` 324 browser tests passed. The full
 `pnpm verify` with the native toolchains was not run.
+
+## create-subject proposal: Computer Networking — 2026-12-10
+
+The create-subject skill's Phases 2 and 3 for Computer Networking, stopped
+before the owner's intake answers and approval: the owner asked for the
+proposal with intake questions and recommended defaults rather than an
+interview, so `docs/proposals/computer-networking.md` lists eleven intake
+questions with defaults and builds the outline on them. It proposes 28 pages
+in 8 chapters (695 minutes; 26 pages and 655 minutes without the two optional
+pages), a coverage map, two running threads, a toolchain and evidence plan, a
+duplication table, decisions for the owner and risks, and resolves all six
+findings of the 2026-11-17 outline audit. No path, subject, source or lesson
+file changed.
+
+Candidate source pages were fetched and returned HTTP 200 with the expected
+titles: 26 RFCs (RFC 8312 is obsoleted by RFC 9438, which is cited instead),
+nine man7 pages, three MDN pages, six _Computer Networks: A Systems Approach_
+sections, six _High Performance Browser Networking_ chapters and two Wireshark
+User's Guide pages. They were not read in depth per claim; the proposal says
+so. Tool availability was checked in this container (kernel 6.18.44, root):
+`tcpdump` 4.99.6, iproute2 6.19 and `dig` 9.20.24 run when extracted from
+Ubuntu 26.04 packages; a loopback TCP capture inside `unshare -n` recorded the
+handshake, data and teardown; the kernel has no `netem`, so impaired-link runs
+are planned as owner-run. LeetCode's Validate IP Address was confirmed free;
+its list memberships were not checked.
+
+`pnpm verify` with the native toolchain variables, on Node 24.23.0: zero
+type errors; formatting and lint passed; 1,165 tests in 158 files passed;
+81 pages built and validated; 324 browser tests passed.
