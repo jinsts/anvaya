@@ -5514,3 +5514,66 @@ passed; `pnpm test` 1,153 tests passed and 12 skipped in 158 files (2 files
 skipped: the native checks without their tools); `pnpm build` built and
 validated 81 static pages; `pnpm test:e2e` 324 browser tests passed. The full
 `pnpm verify` with the native toolchains was not run.
+
+## Hash Maps lesson brought up to the standard — 2026-12-10
+
+**Scope:** `dsa/hash-maps` leaves the legacy exceptions (enhance-lesson, the
+standard's "Known exceptions"). The lesson was rewritten around one running
+example: the words `array`, `map`, `set`, `list` in four buckets, where `set`
+and `list` collide, then `key`, which doubles the table to eight buckets and
+splits the collision. New in `labs/dsa/hash-maps/`: a chained hash table model
+(`model.ts`: `hashString`, `bucketOf`, `insertKey`, `buildTable`, `lookup`,
+and `chainedBuckets` as the attempt lab's reference), `hashMapsExample()` for
+the verified output, a nine-case attempt lab, and the `BucketChains` figure
+(four buckets in the body, eight inside the second prediction's disclosure).
+The old `example.test.ts` moved into `model.test.ts`. `estimatedMinutes` went
+from 15 to 30, with new summary and objectives and three cited pages instead
+of two.
+
+**Models and tests:** `model.test.ts` checks the string hash for every word
+shown (values computed independently in Python), bucket remainders, the
+four-bucket layout, both lookups from the first prediction (two comparisons
+for `list`, two for the absent `tree`), the resize to eight buckets, that an
+equal key is not added twice, that a hash sending every key to one bucket
+makes a lookup compare all of them, refused setups, the `Map` word count, both
+practice reveals and the verified output with `toBe`. The nine contract cases
+were recomputed with an independent Python implementation of the same rules.
+`pnpm lab dsa/hash-maps` failed all 9 against the starter; the reference
+passed them in `practice.test.ts`.
+
+**Sources and problems:** Opened on 2026-12-09: Open Data Structures 5.1
+(array of lists; `add` grows when `n + 1 > t.length` by doubling and
+reinserting; `find` and `remove` compare with `equals` along one list; a lemma
+bounds the expected list length under multiplicative hashing), 5.2 (the `del`
+marker for deleted slots in linear probing) and ECMAScript Map objects ("hash
+tables or other mechanisms that, on average, provide access times that are
+sublinear", SameValueZero, insertion-order iteration). The nine linked
+problems were checked with LeetCode's GraphQL query (titles, difficulty, none
+paid-only) and their list memberships against NeetCode's
+`.problemSiteData.json` (LRU Cache: NeetCode 150 only; LFU Cache and Ransom
+Note: neither).
+
+**Command and results:** Same gate and toolchains as the arrays entry above,
+on Node 24.23.0: `pnpm check` 0 errors, warnings or hints in 655 files;
+format and lint passed; `pnpm test` 1,186 tests passed in 159 files with none
+skipped; `pnpm build` validated 81 pages; `pnpm test:e2e` 328 browser tests
+passed (hash maps now runs the per-lesson standard checks).
+
+**First-run failures:** The first gate failed `format:check` on
+`BucketChains.astro` after a caption edit; formatted and rerun. The report
+first flagged E2 because quote characters in the output were escaped
+differently in the MDX and the test; the output now has no quotes. The first
+caption listed the words in bucket order while saying "in that order"; it now
+lists them in insertion order.
+
+**Visual review:** `pnpm shots dsa/hash-maps` at 1280 and 390 px in light and
+dark (overflow 0 px, no console errors) and the 390 px page without
+JavaScript. The eight-bucket figure sits in a closed disclosure, so a short
+Playwright script opened it and captured it at the same widths and themes.
+All images were opened; at 390 px the chain wraps below its bucket label and
+stays readable.
+
+**Limits and owner review:** The polynomial string hash is a teaching hash,
+not a production one (audit F4). LRU and LFU Cache also need a linked list
+(audit F1). The lesson-scoped audit is
+`docs/reviews/dsa-audit-2026-12-10-hash-maps.md`.
