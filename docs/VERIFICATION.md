@@ -5569,3 +5569,17 @@ type errors; formatting and lint passed; 1,165 tests in 158 files passed;
 operating-systems-runtime-internals/microtasks` fails all 10 cases.
 `pnpm subject:report` on the lesson: 0 flags. `pnpm shots` was not run: no
 figure changed.
+
+## io_uring: open on the server's workers — 2026-12-10
+
+Chapter 4 audit finding F4 (P3), with enhance-lesson. The io_uring page
+opened on "a server" reading files per request; it now opens on one of the
+server's workers from the epoll page, doing for four files what `serve` did
+for one. No claim, figure or lab changed.
+
+`pnpm verify` with the native toolchain variables, on Node 24.23.0: zero
+type errors; formatting and lint passed; 1,165 tests in 158 files passed;
+81 pages built and validated; 324 browser tests passed. `pnpm lab
+operating-systems-runtime-internals/io-uring` fails all 9 cases.
+`pnpm subject:report` on the lesson: 0 flags. `pnpm shots` was not run: no
+figure changed.
