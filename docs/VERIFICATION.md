@@ -5549,3 +5549,23 @@ type errors; formatting and lint passed; 1,165 tests in 158 files passed;
 operating-systems-runtime-internals/allocators` fails every case.
 `pnpm subject:report` on the lesson: 0 flags. `pnpm shots` was not run: no
 figure changed.
+
+## Microtasks: cite ECMA-262's jobs — 2026-12-10
+
+Chapter 8 audit finding F2 (P3), with enhance-lesson. tc39.es was refused
+when the page was drafted; it is reachable now. ECMA-262 9.5 "Jobs and Host
+Operations to Enqueue Jobs" and 9.5.5 "HostEnqueuePromiseJob" were opened on
+2026-12-10 (the single-page and multipage editions). The page now says, with
+quotes, that a promise callback is a job, that a job "must run to completion"
+before the next starts, that promise jobs "must run in the same order as"
+they were queued, and that the specification notes browsers and Node.js give
+them priority; the nextTick queue is Node's own. The registered `ecma262`
+source covers the URL. The model and its recordings are unchanged; `await`'s
+extra steps remain outside the model.
+
+`pnpm verify` with the native toolchain variables, on Node 24.23.0: zero
+type errors; formatting and lint passed; 1,165 tests in 158 files passed;
+81 pages built and validated; 324 browser tests passed. `pnpm lab
+operating-systems-runtime-internals/microtasks` fails all 10 cases.
+`pnpm subject:report` on the lesson: 0 flags. `pnpm shots` was not run: no
+figure changed.
