@@ -5514,3 +5514,73 @@ passed; `pnpm test` 1,153 tests passed and 12 skipped in 158 files (2 files
 skipped: the native checks without their tools); `pnpm build` built and
 validated 81 static pages; `pnpm test:e2e` 324 browser tests passed. The full
 `pnpm verify` with the native toolchains was not run.
+
+## Arrays lesson brought up to the standard — 2026-12-09
+
+**Scope:** `dsa/arrays` leaves the legacy exceptions (enhance-lesson, the
+standard's "Known exceptions"). The textbook model (`array-model.ts`) and its
+operations (`array-operations.ts`) moved from `src/lib/` into
+`labs/dsa/arrays/` as `model.ts` and `operations.ts`, with their unit tests, so
+the explorer and both figures import from the lab. New: `insertWithGrowth` (the
+attempt lab's reference), `addressOf` (the memory figure), `growthCopies` and
+the `GrowthCopies` chart (doubling against growing by one cell), and
+`arraysExample()` for the verified output. The old two-exercise lab
+(`linearSearch`, `removeAt`, `solution.ts`) is replaced by one attempt lab
+with hidden contracts and a second card that prices growth policies. The
+predictions moved behind "Check after predicting" disclosures, the
+implementation section now ends in the tested model disclosure, and
+`estimatedMinutes` went from 45 to 40.
+
+**Models and tests:** `labs/dsa/arrays/model.test.ts` checks the explorer's
+trace, every helper's bounds and refusals, the figure's addresses
+(1000, 1004, 1008, 1012), `insertWithGrowth` against `planOperation`'s
+frame-by-frame copies and shifts for every length, index and capacity the
+explorer shows (a second implementation), both growth policies (doubling from
+one cell stays below 2m copies and reaches 2m − 3 at m = 2^j + 1; growing by
+one copies m(m − 1)/2), both practice reveals, and the verified output with
+`toBe`. Every contract case and both growth totals for card 02 (63 and 528)
+were recomputed in an independent Python implementation. `pnpm lab dsa/arrays`
+failed all 8 cases against the starter; the reference passed them in
+`practice.test.ts`.
+
+**Sources and problems:** Both cited pages were opened on 2026-12-09 after the
+environment allowed their hosts: Open Data Structures 2.1 (shifting costs
+proportional to n − i, `resize()` allocates `max(2n, 1)` and copies,
+Lemma 2.1 on resizes over a sequence) and the ECMAScript Array objects section
+(exotic objects; no layout or contiguity promise). The five linked problems
+were checked with LeetCode's GraphQL `question(titleSlug:)` query (title,
+difficulty and `isPaidOnly: false` all match) and their Blind 75 and NeetCode
+150 memberships against NeetCode's `.problemSiteData.json`.
+
+**Command and results:** The gate from verify-change.md with every toolchain
+variable set (GCC 15.2, binutils 2.46, aarch64 GCC, strace 6.19, OpenJDK
+21.0.13.1, Go 1.26.8, Docker 29.9.3 with a daemon started in the container),
+`PLAYWRIGHT_PORT=4371`, on Node 24.23.0: `pnpm check` 0 errors, warnings or
+hints in 649 files; format and lint passed; `pnpm test` 1,166 tests passed in
+158 files with none skipped; `pnpm build` indexed 73 pages and validated 81;
+`pnpm test:e2e` 328 browser tests passed (the arrays lesson now runs the
+per-lesson standard checks on both projects).
+
+**First-run failures:** The test for "doubling stays below one copy per
+append" failed at m = 3 (3 copies); the claim was wrong, and the prose, test
+and card 02 now use the correct bound of two copies per append. The first
+full gate failed because the container's Node was replaced with the pinned
+24.23.0 while Vitest was spawning workers (`ENOENT` on the old binary); the
+rerun on 24.23.0 passed. `scripts/setup-jdk-ubuntu.sh` extracted the JDK's
+`/etc` links as plain files on this machine; they were relinked by hand in the
+`/tmp` toolchain only, and `setup-browser-deps.sh` could not fetch its three
+packages, which this container's Chromium does not need (`ldd` reports none
+missing).
+
+**Visual review:** `pnpm shots dsa/arrays`: three figures at 1280 and 390 px in
+light and dark, overflow 0 px, no console errors, plus the 390 px page without
+JavaScript, cropped and read around the explorer and the chart. Review changed
+the chart key (prose list margins misaligned its two entries). The step-by-step
+disclosure opens without JavaScript; the browser test now asserts that.
+
+**Limits and owner review:** Card 01's prediction first repeated a hidden case
+(index 0 into a full one-cell buffer); it now uses a case no contract tests.
+Two linked problems (Best Time to Buy and Sell Stock, Product of Array Except
+Self) need ideas the lesson does not teach; keeping them is the owner's call
+(audit F1). The lesson-scoped audit is
+`docs/reviews/dsa-audit-2026-12-09-arrays.md`.
