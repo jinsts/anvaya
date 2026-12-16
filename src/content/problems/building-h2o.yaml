@@ -1,0 +1,10 @@
+title: Building H2O
+url: https://leetcode.com/problems/building-h2o/
+difficulty: medium
+lessons: [operating-systems-runtime-internals/semaphores]
+topics: [concurrency]
+lists: []
+hints:
+  - 'A molecule has room for two hydrogen threads and one oxygen thread. A semaphore per element, starting with two permits and one, bounds how many of each may join the molecule being built.'
+  - "Permits alone let the next molecule's threads start while this one is still bonding. Make the three threads wait for each other, then have the molecule hand its three permits back only once all three have passed, so the next molecule starts with full counts."
+  - 'Each thread waits a constant number of times, so n molecules take O(n) work. Trace an arrival order such as O, O, H, H, H, H and check that the second oxygen waits until the first molecule is complete.'

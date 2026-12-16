@@ -21,8 +21,8 @@ interviewQuestions:
     answer: >-
       The kernel saves the running task's registers, program counter and
       kernel stack pointer and restores those of the next task, which then
-      returns to user space where it left off. The direct cost is about a
-      microsecond on current hardware; in this lesson's recording on a cloud
+      returns to user space where it left off. The direct cost is around a
+      microsecond or less on current hardware; in this lesson's recording on a cloud
       virtual machine it was about 1.2 µs between processes and 1.0 µs
       between threads at the median. The indirect cost can be larger: the next
       task finds caches and the TLB filled with someone else's data and
@@ -40,8 +40,8 @@ interviewQuestions:
   - prompt: Why does a thread-per-request server stop scaling?
     answer: >-
       Each request costs a thread's stack and kernel structures, and while
-      the threads outnumber the CPUs, each switch between them costs about a
-      microsecond plus the cache and TLB misses afterwards. With thousands of
+      the threads outnumber the CPUs, each switch between them costs around a
+      microsecond or less, plus the cache and TLB misses afterwards. With thousands of
       mostly blocked threads the switches and the memory add up, and under
       load the scheduler spreads CPU across all of them, so tail latency
       grows. Event loops and runtimes with their own lightweight tasks
@@ -83,12 +83,13 @@ not free. A server with one thread per request switches each time a request
 blocks and another becomes ready. How much does one switch cost, and when does
 it matter?
 
-Think of a desk shared by two people in shifts. At a change of shift, the
-first packs their papers into a drawer and the second unpacks theirs. The
-analogy stops at what is left behind: the next person does not only unpack,
-they also find the shelves within reach full of the other person's books.
-Caches and the TLB play the shelves, and the cost of refilling them comes
-after the switch, not during it.
+Think of a chess master playing a simultaneous exhibition, walking from board
+to board. Each board keeps its position while the master is away, so the
+master only has to read it again on arrival: that is the saved state the
+kernel restores. The analogy stops at what the master carries in their head:
+the lines they were calculating for the last board are no use at the next
+one, and must be rebuilt. Caches and the TLB play that working memory, and
+the cost of refilling them comes after the switch, not during it.
 
 ## What a switch saves and restores
 

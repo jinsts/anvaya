@@ -47,6 +47,8 @@ sources:
     url: https://nodejs.org/api/process.html
   - label: 'Node.js: The Node.js Event Loop — process.nextTick runs before the loop continues, whatever the phase'
     url: https://nodejs.org/en/learn/asynchronous-work/event-loop-timers-and-nexttick
+  - label: 'ECMAScript, 9.5 Jobs and 9.5.5 HostEnqueuePromiseJob — a job runs to completion, and promise jobs run in the order they were queued'
+    url: 'https://tc39.es/ecma262/multipage/executable-code-and-execution-contexts.html#sec-jobs'
 ---
 
 import QueueSnapshot from '../../../components/diagrams/QueueSnapshot.astro';
@@ -80,6 +82,14 @@ callbacks (`then`, `catch`, `finally`) and `queueMicrotask`. "Every time the
 after", and both run before the loop continues, "regardless of the current
 phase of the event loop" (Node.js API: process; Node.js: The Node.js Event
 Loop).
+
+The promise half of this comes from the language, not from Node. The
+ECMAScript specification calls each promise callback a **job**: a job runs
+only when no other JavaScript is running, "must run to completion" before the
+next one starts, and promise jobs "must run in the same order as" they were
+queued. It leaves the rest to the host, and notes that "web browsers and
+Node.js treat Promise-handling Jobs as a higher priority than other work"
+(ECMAScript, 9.5 and 9.5.5). The nextTick queue is Node's own addition.
 
 The module type changes the first round. "In CJS modules process.nextTick()
 callbacks are always run before queueMicrotask() ones. However since ESM

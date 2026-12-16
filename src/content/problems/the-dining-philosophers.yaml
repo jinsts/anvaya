@@ -1,0 +1,10 @@
+title: The Dining Philosophers
+url: https://leetcode.com/problems/the-dining-philosophers/
+difficulty: medium
+lessons: [operating-systems-runtime-internals/deadlock]
+topics: [concurrency, deadlock]
+lists: []
+hints:
+  - 'Draw the wait-for graph for the moment every philosopher holds their left fork and wants their right one. It is a cycle, so if each takes the left fork first, everyone can wait forever.'
+  - 'Number the forks and have every philosopher pick up the lower-numbered of their two forks first. One philosopher then reaches in the other direction, and no cycle can form.'
+  - 'With one lock per fork and a single global order, someone can always eat, and each meal takes two acquires and two releases. Check that both forks are put down after every meal, so the neighbours waiting on them can go on.'

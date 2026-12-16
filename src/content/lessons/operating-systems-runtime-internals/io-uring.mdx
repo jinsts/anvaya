@@ -64,11 +64,11 @@ import model from '../../../../labs/operating-systems-runtime-internals/io-uring
 
 ## Readiness is not the whole story
 
-The [epoll lesson](/learn/operating-systems-runtime-internals/epoll/) made one
-thread wait for many connections, but every byte still costs the program a
-`read` or `write` of its own once epoll says the descriptor is ready. A server
-that reads four files per request makes four system calls, each waiting in
-turn. Could it hand the kernel all four at once and collect the results when
+The [epoll lesson](/learn/operating-systems-runtime-internals/epoll/) let one
+of the server's workers wait for many connections, but every byte still costs
+it a `read` or `write` of its own once epoll says the descriptor is ready.
+When a request needs four files, the worker does what `serve` did for one,
+four times over: four system calls, each waiting in turn. Could it hand the kernel all four at once and collect the results when
 they are done?
 
 Think of a print shop with an order tray and a pickup shelf: you drop in
