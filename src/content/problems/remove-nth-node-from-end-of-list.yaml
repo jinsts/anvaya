@@ -1,0 +1,10 @@
+title: Remove Nth Node From End of List
+url: https://leetcode.com/problems/remove-nth-node-from-end-of-list/
+difficulty: medium
+lessons: [dsa/linked-lists]
+topics: [linked-lists, pointers]
+lists: [blind-75, neetcode-150]
+hints:
+  - 'Removing a node is one write on its predecessor. A position counted from the end becomes a position from the front once you know the length.'
+  - 'A sentinel in front of the first node lets you remove the first node with the same write as any other.'
+  - 'Two passes (count, then walk to the predecessor) are O(n). For one pass, keep a second reference that starts n links behind the first, so it reaches the predecessor when the first reaches the end.'
