@@ -5,11 +5,11 @@ summary: 'Understand indexed storage, explore the cost of moving values, and bui
 subject: dsa
 path: dsa-foundations
 difficulty: foundation
-estimatedMinutes: 45
+estimatedMinutes: 40
 learningObjectives:
   - Explain indexed access and its memory-model assumptions
   - Trace insertion, deletion, and dynamic growth one step at a time
-  - Implement and test array operations with clear complexity bounds
+  - Count the copies and shifts an insertion performs, and implement it with doubling growth
 prerequisites: []
 tags: [arrays, memory, complexity]
 status: draft
@@ -68,8 +68,9 @@ sources:
 ---
 
 import ArrayExplorer from '../../../components/interactive/ArrayExplorer';
+import GrowthCopies from '../../../components/diagrams/GrowthCopies.astro';
 import IndexedMemory from '../../../components/diagrams/IndexedMemory.astro';
-import operationsSource from '../../../lib/array-operations.ts?raw';
+import operationsSource from '../../../../labs/dsa/arrays/operations.ts?raw';
 import workedSource from '../../../../labs/dsa/arrays/examples.ts?raw';
 
 ## A position is a useful promise
@@ -85,8 +86,15 @@ Think of a row of numbered lockers. A locker number takes you straight to a slot
 finding the locker containing a particular item may require opening them all.
 The analogy stops at insertion: a packed array must move values to make a gap.
 
-**Predict:** Does knowing that `36` is present tell you its position? Not unless
-you kept an index or searched. Knowing a position and finding a value are different jobs.
+**Predict:** does knowing that `36` is present tell you its position?
+
+<details>
+<summary>Check after predicting</summary>
+
+No. Unless you kept its index, you have to search for it. Knowing a position and
+finding a value are different jobs, with different costs.
+
+</details>
 
 ## Why indexed access is constant time
 
@@ -125,16 +133,21 @@ this example deliberately includes both growth and shifting.
 
 <ArrayExplorer client:visible />
 
-The same insertion in words:
+<details>
+<summary>Check after predicting: the insertion step by step</summary>
 
-1. Four occupied cells fill capacity 4. Allocate capacity 8 and copy the four values.
-2. Shift `48` from index 3 to 4, then `36` from index 2 to 3. Moving right to left
-   keeps the unread values safe.
-3. Write `30` into index 2. The logical array is `[12, 24, 30, 36, 48]`: length 5,
-   capacity 8. The other three cells are unused.
+1. Four occupied cells fill capacity 4. Allocate capacity 8 and copy the four
+   values.
+2. Shift `48` from index 3 to 4, then `36` from index 2 to 3. Moving right to
+   left keeps the unread values safe.
+3. Write `30` into index 2. The logical array is `[12, 24, 30, 36, 48]`: length
+   5, capacity 8. The other three cells are unused.
 
 Reading index 2 does one indexed access. This middle insertion shifts a suffix
-and, here, also copies the old buffer. The two jobs have different costs.
+and, here, also copies the old buffer: four copies and two shifts. The two jobs
+have different costs.
+
+</details>
 
 Try these variations before reading on:
 
@@ -165,16 +178,23 @@ a full buffer needs another allocation and a copy. Our model doubles capacity:
 `4 → 8 → 16`. A resize from capacity 4 copies four old values before writing the fifth.
 
 Why is append called **amortized O(1)**? Across m appends starting empty with
-constant initial capacity, copies happen at geometrically increasing sizes.
-Their sum is less than a constant multiple of m; adding the m writes still gives
-O(m) total work. The cost per append, spread over that whole sequence, is O(1).
-This bound assumes allocation/initialization of k cells costs O(k).
+constant initial capacity, copies happen at geometrically increasing sizes:
+1, 2, 4, 8 and so on. Their sum is less than a constant multiple of m; starting
+from one cell, it stays below 2m. Adding the m writes still gives O(m) total
+work, so the cost per append, spread over that whole sequence, is O(1). This
+bound assumes allocating and initializing k cells costs O(k).
+
+<GrowthCopies />
+
+The chart counts only copies. Doubling copies 1, then 2, then 4, then 8 values,
+so each resize pays for about as many appends as came before it. Growing by one
+cell copies every value on every append after the first, which sums to
+m(m − 1)/2: quadratic.
 
 That is a bound over a sequence, not a probability or a guarantee for the next
 append. A particular append that resizes still takes O(n) time and temporarily
-needs both buffers. Adding only one slot on each resize would instead copy on
-every append and accumulate quadratic work. Middle insertion still shifts values,
-so doubling does not make arbitrary insertion amortized constant time.
+needs both buffers. Middle insertion still shifts values, so doubling does not
+make arbitrary insertion amortized constant time.
 
 We keep capacity after removal to isolate shifting from shrinking. A production
 container may shrink with a carefully chosen policy; shrinking immediately after
@@ -183,35 +203,46 @@ values for readability, not because arrays have that limit.
 
 ## Implement the mechanism
 
-These are complete TypeScript helpers for **dense numeric arrays**, targeting
-TypeScript 6 and Node 24. They validate indices and mutate the passed array.
-The bounds are explicit: insert accepts `0 ≤ i ≤ length`; read, update and remove
-accept `0 ≤ i < length`. An invalid operation throws before mutation.
+The model's helpers work on **dense numeric arrays** in TypeScript 6 and Node 24.
+Insert accepts `0 ≤ i ≤ length`; read, update and remove accept
+`0 ≤ i < length`. An invalid index throws a `RangeError` before anything
+changes.
 
-<CodeExample title="Indexed operations and shifting" code={operationsSource} />
+For insertion, the loop runs from the end towards `i`: the suffix already
+visited has moved one place right while earlier values remain available to
+read. After the loop, index `i` can be overwritten safely. Removal runs the
+other way, left to right, so each next unread value is still in place when it
+moves, and shortening `length` drops the duplicate last slot.
 
-For insertion, the loop invariant is that the suffix already visited has moved
-one place right while earlier values remain available to read. After the loop,
-index `i` can be overwritten safely. For removal, moving left to right preserves
-each next unread value. Shortening `length` removes the now-duplicate last slot.
+The helpers use JavaScript arrays as their medium. They demonstrate the loops,
+not a manually allocated buffer, so they count work under the assumption that
+indexed reads and writes are constant time.
 
-The TypeScript helpers use JavaScript arrays as their implementation medium.
-They demonstrate the loops, not a manually allocated buffer; JavaScript controls
-its own allocation. Their conceptual work counts assume indexed reads/writes
-are constant time. Copying an input first would add O(n) time and space, even to
-an otherwise constant-time update.
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample
+  title="Indexed operations, shifting and growth"
+  code={operationsSource}
+/>
 
 <CodeExample
   title="Worked example"
   code={workedSource}
   verified
   output={
-    'inserted: [12, 24, 30, 36, 48]\nread: 30\nremoved: 36\nfinal: [12, 24, 30, 48]'
+    'inserted: [12, 24, 30, 36, 48]\nread: 30\nremoved: 36\nfinal: [12, 24, 30, 48]\ninsert 30 at 2 into capacity 4: capacity 8, copies 4, shifts 2'
   }
 />
 
-The import refers to the supplied repository helper. Run `pnpm test` from the
-root to verify this example and its expected fields.
+</details>
+
+The tests check this output exactly, every operation's index bounds and its
+refusals before mutation, the explorer's frame-by-frame trace of insertion and
+removal, `insertWithGrowth` against that trace for every length, index and
+capacity the explorer can show, the figure's addresses, and both growth
+policies: doubling from one cell stays below two copies per append, and
+growing by one copies m(m − 1)/2 values.
 
 ## Count the work, then name the bound
 
@@ -294,45 +325,49 @@ are future lessons, not prerequisites here.
 - **Equality:** `===` compares objects by identity, not by matching their properties. `NaN === NaN` is false; the labs constrain inputs to finite numbers.
 - **Cost assumptions:** a method name does not prove constant time. Scanning, shifting, copying, allocation and the cost of comparing large values all matter.
 
-## Practise without the solution
-
-Read `labs/dsa/arrays/README.md`, then fill in `starter.ts`. No code runs in the
-browser: these exercises run locally with the repository's test runner.
+## Practice
 
 <LabCard
-  title="01 / Find the first matching value"
+  title="01 / Count the work of an insertion"
   command="pnpm lab dsa/arrays"
 >
-  Implement `linearSearch(values, target)`: return the first index whose value
-  is `=== target`, or `-1`. Do not mutate input. Values and target are finite
-  numbers. `[5, 5, 9]` with target 5 returns 0; `[]` returns -1. Explain best
-  and worst cases.
+  Implement `solve(values, capacity, index, value)` in `starter.ts`, following
+  `labs/dsa/arrays/README.md`: insert into a dynamic array with doubling growth,
+  without mutating the input, and return the new values and capacity with the
+  number of values copied and shifted. Refuse an invalid index or capacity with
+  a `RangeError`. The hidden cases cover the front, the end, an empty array, a
+  full buffer and invalid input. Before running the tests, predict the copies
+  and shifts for inserting at index 1 into a full two-cell buffer.
 </LabCard>
 
 <details>
-  <summary>Hint after an attempt</summary>
+<summary>Check after attempting</summary>
 
-Visit indices from 0 upward. Return immediately on the first match. If the
-loop finishes, every occupied position has been checked, so return -1.
+Decide growth first: copies are `length` when the buffer is full and zero
+otherwise, whatever the index. Shifts are always `length − index`, whatever the
+capacity. A full two-cell buffer therefore grows to four cells (two copies),
+and inserting at index 1 shifts only the value at index 1 (one shift).
+Validate both arguments before doing any work, so a refused call has no effect.
 
 </details>
 
-<LabCard title="02 / Close a gap in place" command="pnpm lab dsa/arrays">
-  Implement `removeAt(values, index)`: mutate the same dense array and return
-  the removed value. `[12, 24, 36, 48]`, index 2 returns 36 and leaves `[12, 24,
-  48]`. Reject noninteger, negative, or out-of-range indices with `RangeError`
-  before mutation. Test empty input, one value, and removal at both ends.
+<LabCard
+  title="02 / Price a growth policy"
+  command="pnpm exec vitest run labs/dsa/arrays/"
+>
+  Start from an empty array with one cell. Predict the total number of values
+  copied by resizes after 33 appends, first with doubling and then with growing
+  by one cell. Then add assertions with `growthCopies` in `model.test.ts` and
+  run the tests.
 </LabCard>
 
 <details>
-  <summary>Compare with the reference after solving</summary>
+<summary>Check after testing</summary>
 
-The tested reference lives in `labs/dsa/arrays/solution.ts`; its removal
-helper is the implementation above. Run `pnpm test:labs` to verify the
-references, and `pnpm lab dsa/arrays` to verify your own work. The latter
-intentionally fails until the starter is implemented. Search is O(n)
-worst-case time, O(1) auxiliary space; removal is O(n − i) time, O(1)
-auxiliary space in the indexed model.
+Doubling resizes on appends 2, 3, 5, 9, 17 and 33, copying 1 + 2 + 4 + 8 + 16 +
+32 = 63 values: just under two per append, as the bound promises. Growing by
+one copies 1 + 2 + … + 32 = 528 values, more than eight times as many, and the
+gap widens linearly with every further append.
 
 </details>
 
@@ -361,21 +396,13 @@ auxiliary space in the indexed model.
   ]}
 />
 
-Before revealing the recap, explain these aloud:
-
-1. Why can a read at a known index avoid a scan, while a search cannot?
-2. Which values move when removing index 1 from `[12, 24, 36, 48]`?
-3. What happens on the fifth append to an initially capacity-4 empty buffer?
-4. Why does amortized O(1) append not promise constant latency every time?
-5. Which of our memory assumptions does JavaScript's `Array` specification leave to engines?
-
 ## Two-minute recap
 
 - **Position → value:** a known index enables O(1) indexed access in the fixed-width RAM model.
 - **Value → position:** without an index, an unsorted search may inspect all n values.
 - **Preserve order:** insertion shifts a suffix right; removal shifts it left. Direction matters.
 - **Length is not capacity:** values occupy `[0, length)`; capacity describes available slots.
-- **Growth moves the bill:** doubling gives amortized O(1) append, but a resize is O(n).
+- **Growth moves the bill:** doubling gives amortized O(1) append, but a resize is O(n); growing by one is quadratic.
 - **Model is not runtime:** JavaScript does not guarantee a contiguous representation for ordinary arrays.
 
 Return to the explorer and explain one insertion without pressing a button.

@@ -7,7 +7,7 @@ import {
   planOperation,
   type Operation,
   type OperationPlan,
-} from '../../lib/array-model';
+} from '../../../labs/dsa/arrays/model';
 
 export default function ArrayExplorer() {
   const [model, setModel] = useState(() => createModel());
