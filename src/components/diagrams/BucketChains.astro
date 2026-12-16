@@ -1,0 +1,143 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  LESSON_BUCKETS,
+  LESSON_WORDS,
+  NEXT_WORD,
+  bucketOf,
+  buildTable,
+  hashString,
+  insertKey,
+} from '../../../labs/dsa/hash-maps/model';
+
+interface Props {
+  /** 'before': the four words in four buckets; 'after': the fifth word added. */
+  stage: 'before' | 'after';
+}
+const { stage } = Astro.props;
+// Every hash, bucket and chain comes from the lab model.
+const before = buildTable(LESSON_WORDS, LESSON_BUCKETS, hashString);
+const table =
+  stage === 'before' ? before : insertKey(before, NEXT_WORD, hashString);
+const m = table.buckets.length;
+const caption =
+  stage === 'before'
+    ? `Model: ${LESSON_WORDS.map((w) => `'${w}'`).join(', ')} inserted in that order into ${m} buckets with chaining. Each key sits in bucket hash mod ${m}; two keys share a bucket when their remainders match.`
+    : `Model: adding '${NEXT_WORD}' would make ${table.size} keys in ${LESSON_BUCKETS} buckets, above a load factor of 1, so the table doubled to ${m} buckets and reinserted every key by hash mod ${m}.`;
+---
+
+<DiagramFrame caption={caption}>
+  <div class="buckets">
+    <p class="eyebrow">
+      {m} buckets · {table.size} keys
+    </p>
+    <ol class="rows" aria-label={`Hash table with ${m} buckets`}>
+      {table.buckets.map((chain, i) => (
+        <li class="row">
+          <span class="index">bucket {i}</span>
+          {chain.length === 0 ? (
+            <span class="empty">empty</span>
+          ) : (
+            <ol class="chain" aria-label={`Chain in bucket ${i}`}>
+              {chain.map((word, position) => (
+                <li class="entry">
+                  {position > 0 && (
+                    <span class="link" aria-hidden="true">
+                      →
+                    </span>
+                  )}
+                  <span class="key">
+                    <code>{word}</code>
+                    <span class="hash">
+                      {hashString(word)} mod {m} ={' '}
+                      {bucketOf(hashString(word), m)}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </li>
+      ))}
+    </ol>
+  </div>
+</DiagramFrame>
+<style>
+  .buckets {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .eyebrow {
+    margin: 0;
+    color: var(--accent);
+  }
+  .rows,
+  .chain {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .rows {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    margin: 0;
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--diagram-cell);
+  }
+  .index {
+    min-width: 5.5rem;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+  }
+  .empty {
+    color: var(--muted);
+    font-size: var(--text-sm);
+    font-style: italic;
+  }
+  .chain {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .entry {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+  }
+  .link {
+    color: var(--muted);
+  }
+  .key {
+    display: grid;
+    padding: var(--space-1) var(--space-3);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+  .key code {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text);
+    font-size: var(--text-base);
+    font-weight: 600;
+  }
+  .hash {
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
+  }
+</style>
