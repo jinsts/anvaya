@@ -5822,7 +5822,7 @@ was written, `pnpm format:check` and `pnpm lint` were run again.
 maps pull requests merged; each time only this file conflicted, and all
 records are kept in merge order. After the second merge, `pnpm verify` with
 the native toolchain variables, on Node 24.23.0: zero type errors (655
-files); formatting and lint passed; 1,187 tests in 159 files passed,
-including the practice page's counts of 29 problems; 81 pages built and
-validated; 332 browser tests passed. After this paragraph was written,
+files); formatting and lint passed; 1,187 tests in 159 files passed;
+81 pages built and validated; 332 browser tests passed, including the
+practice page's count of 29 problems. After this paragraph was written,
 `pnpm format:check` and `pnpm lint` were run again.
