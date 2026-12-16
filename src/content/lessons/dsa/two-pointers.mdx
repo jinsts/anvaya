@@ -1,0 +1,325 @@
+---
+title: 'Two pointers: Walk in from both ends'
+shortTitle: Two pointers
+summary: 'Find two values with a given sum in a sorted array by moving one index inward per step, and prove that each move skips only pairs that cannot work.'
+subject: dsa
+path: dsa-foundations
+difficulty: foundation
+estimatedMinutes: 25
+learningObjectives:
+  - Trace an inward two-pointer scan on a sorted array, naming which pointer moves after each sum and why
+  - Explain why each move rules out a whole row or column of pairs, so the scan computes at most n − 1 sums
+  - Choose between two pointers, a hash map and brute force for a pair-sum question from the input's order and the space allowed
+prerequisites: [dsa/arrays, dsa/hash-maps]
+tags: [arrays, two-pointers, complexity]
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: In a sorted array, why is it safe to move the left pointer right when the sum is too small?
+    answer: >-
+      The right pointer sits on the largest value still in range, so the current
+      sum is the largest sum the left value can make with any remaining partner.
+      If even that is below the target, the left value belongs to no remaining
+      pair, and dropping it loses nothing. The same argument with the smallest
+      partner justifies moving the right pointer left when the sum is too large.
+      It relies on the array being sorted.
+    followUps:
+      - What invariant holds about the answer before every step?
+      - Why does the scan stop when the pointers meet rather than when they cross?
+  - prompt: How many sums does the inward scan compute on n values, and why?
+    answer: >-
+      At most n − 1. Each sum either finds the pair or moves one pointer inward,
+      so the gap between the pointers shrinks by one per sum, from n − 1 to 0.
+      Brute force checks up to n(n − 1)/2 pairs, so the scan is O(n) against
+      O(n²), with O(1) extra space. Both assume adding and comparing two values
+      costs a constant.
+  - prompt: Two pointers or a hash map for "find two values that sum to a target"?
+    answer: >-
+      If the array is already sorted, two pointers takes O(n) time and O(1) extra
+      space and needs no hashing. A hash map works on unsorted input in expected
+      O(n) time but keeps up to n entries. Sorting first to use two pointers
+      costs O(n log n) and loses the original indices unless you carry them
+      along. Choose from what the input already gives you and what the question
+      must return.
+    followUps:
+      - Which would you choose if the input arrives as a stream?
+  - prompt: How does the two-pointer scan extend to finding three values with a given sum?
+    answer: >-
+      Sort once, then fix each value in turn and run the inward scan on the values
+      after it for the remaining amount. That is n scans of O(n) each, so O(n²)
+      time after an O(n log n) sort, with O(1) extra space beyond the output.
+      Reporting each distinct triple once needs care: skip a value equal to the
+      one just used, both for the fixed value and for the pointers.
+    followUps:
+      - Could a hash map replace the inner scan, and what would it cost?
+  - prompt: What goes wrong if you run the inward scan on an unsorted array?
+    answer: >-
+      Its moves are no longer justified: a small sum no longer proves that the
+      left value fits nothing, so the scan can skip the only pairs that work and
+      report none. It can still return a correct pair by luck, which makes the
+      bug easy to miss in a few tests. Either sort first or use a hash map.
+sources:
+  - label: 'Algorithms, 4th ed., section 1.4 — Analysis of algorithms (2-sum by brute force and by binary search)'
+    url: 'https://algs4.cs.princeton.edu/14analysis/'
+  - label: 'Algorithms, 4th ed., section 2.3 — Quicksort (partitioning scans from both ends)'
+    url: 'https://algs4.cs.princeton.edu/23quicksort/'
+---
+
+import PairGrid from '../../../components/diagrams/PairGrid.astro';
+import PointerTrace from '../../../components/diagrams/PointerTrace.astro';
+import modelSource from '../../../../labs/dsa/two-pointers/model.ts?raw';
+import exampleSource from '../../../../labs/dsa/two-pointers/example.ts?raw';
+
+## Two readings that make 66
+
+In the [arrays lesson](/learn/dsa/arrays/), inserting 30 into the readings
+gave five values, already in ascending order: `[12, 24, 30, 36, 48]`. Suppose a check needs to know whether
+any two of them add up to exactly 66. Trying every pair works, but five values
+make ten pairs, and a thousand values make almost half a million. The order of
+the values can do most of that work for you.
+
+Think of a pair of calipers closing on a part: one jaw starts on each side and
+they move inward until they fit. The analogy stops at the moves: calipers close
+both jaws together and smoothly, while the scan moves exactly one side per
+step, and a comparison decides which.
+
+## Start at both ends
+
+Keep two indices, called **pointers**: `i` at the first index and `j` at the
+last. Add the two values they point at and compare the sum with the target:
+
+- equal: the pair is found;
+- smaller: move `i` one place right, to a larger value;
+- larger: move `j` one place left, to a smaller value.
+
+Stop when the sum matches or when `i` meets `j`, because a value never pairs
+with itself.
+
+<PointerTrace stage="start" />
+
+**Predict:** for a target of 66, which pointer moves after the first sum, and
+how many sums does the scan compute before it stops? Which two readings does
+it report?
+
+<details>
+<summary>Check after predicting</summary>
+
+<PointerTrace stage="trace" />
+
+The first sum, 12 + 48 = 60, is too small, so `i` moves right. Then 24 + 48 =
+72 is too large, so `j` moves left. 24 + 36 = 60 is too small again, and
+30 + 36 = 66 matches. Four sums find the pair at indices 2 and 3.
+
+</details>
+
+## Why a move never skips the answer
+
+Lay out every pair `(i, j)` with `i < j` as a grid: rows are the left index,
+columns the right one. A brute-force search visits every cell. The scan visits
+only the cells on its path, yet it rules out the others too.
+
+When `j` is on the largest value still in range, `values[i] + values[j]` is the
+largest sum `values[i]` can make with any remaining partner. If that is below
+the target, `values[i]` fits nothing that is left, so the whole of row `i` can
+go. Likewise, when `i` is on the smallest value still in range and the sum is
+too large, `values[j]` fits nothing that is left, and column `j` goes. Each
+move therefore keeps this **invariant**: if a pair with the target sum exists,
+one lies between `i` and `j`.
+
+<PairGrid target="hit" />
+
+Sum 1 ruled out row 0 in one move: 12 is too small even with 48, so it is too
+small with everything. Sum 2 ruled out column 4 below row 0. Four sums decided
+all ten pairs.
+
+**Predict:** no two readings add up to 50. How many sums does the scan compute
+before it can say so, and why can it never need more than n − 1 on n values?
+
+<details>
+<summary>Check after predicting</summary>
+
+<PairGrid target="miss" />
+
+Four: 12 + 48 = 60 (move `j`), 12 + 36 = 48 (move `i`), 24 + 36 = 60 (move
+`j`) and 24 + 30 = 54 (move `j`), and then `i` meets `j`. Every sum either
+finds the pair or moves one pointer inward, so the gap `j − i` shrinks by one
+per sum, from n − 1 to 0. On five values that is at most four sums.
+
+</details>
+
+## What it costs, and what it assumes
+
+The scan computes at most n − 1 sums and keeps only two indices, so it takes
+**O(n)** time and **O(1)** extra space. That bound assumes what the
+arrays lesson assumed: indexed reads, additions and comparisons each cost a
+constant. It also assumes the values are **sorted**; the moves are justified by
+nothing else.
+
+<ComplexityTable
+  label="Pair-sum approaches"
+  caption="Find i < j with values[i] + values[j] = target · n values"
+  rows={[
+    {
+      operation: 'Brute force, every pair',
+      time: 'O(n²)',
+      notes: 'n(n − 1)/2 sums; O(1) space; any order.',
+    },
+    {
+      operation: 'Sort, then binary search each partner',
+      time: 'O(n log n)',
+      notes: 'Sorting dominates; one O(log n) search per value.',
+    },
+    {
+      operation: 'Hash map of values seen so far',
+      time: 'O(n) expected',
+      notes: 'Any order; O(n) space; keeps original indices.',
+    },
+    {
+      operation: 'Two pointers on sorted input',
+      time: 'O(n)',
+      notes: 'At most n − 1 sums; O(1) space; needs sorted order.',
+    },
+  ]}
+>
+
+Unit-cost integer addition and comparison. The hash map's bound is expected
+time under the assumptions of the [hash maps lesson](/learn/dsa/hash-maps/).
+Sorting unsorted input first adds O(n log n) and changes the indices.
+
+</ComplexityTable>
+
+So the choice follows from the input. If the values arrive sorted, two pointers
+is the cheapest in time and space. If they arrive unsorted and you must return
+original positions, the hash map can store each value's index as it goes. The same idea of two
+indices scanning from opposite ends also drives quicksort's partitioning step,
+which swaps out-of-place values until its two scans cross.
+
+### Pitfalls worth catching early
+
+- **Unsorted input:** the scan may skip the only pairs that work. In
+  `[12, 48, 24, 36]`, both 12 + 48 and 24 + 36 make 60, but an inward scan sums
+  48, then 84, then 72 and reports nothing. The model refuses unsorted input
+  rather than return a wrong answer.
+- **`i <= j`:** letting the pointers meet pairs a value with itself, so `[5]`
+  would "find" 10 at indices 0 and 0.
+- **Moving both pointers on a miss:** each move is justified for one side
+  only. In `[1, 6, 8, 9]` with a target of 15, moving both after 1 + 9 = 10
+  skips 6 + 9.
+- **Which pair:** when several pairs match, the scan returns the first one on
+  its path, not the first one in index order. For `[0, 2, 3, 5, 9]` and a target
+  of 5 it returns indices 0 and 3, not 1 and 2.
+
+The model uses integers so every sum is exact. With floating-point values,
+compare against a tolerance or the scan can step past a pair whose sum rounds
+differently.
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample
+  title="Two-pointer scan, pair grid and pair count"
+  code={modelSource}
+/>
+
+<CodeExample
+  title="The lesson's trace"
+  code={exampleSource}
+  verified
+  output={
+    'values: [12, 24, 30, 36, 48], target 66\n1: i=0 j=4  12 + 48 = 60 < 66, move i right\n2: i=1 j=4  24 + 48 = 72 > 66, move j left\n3: i=1 j=3  24 + 36 = 60 < 66, move i right\n4: i=2 j=3  30 + 36 = 66, found\npair: indices 2 and 3 after 4 sums; all 10 pairs hold 1 answer'
+  }
+/>
+
+</details>
+
+The tests check this output exactly, both traces and both grids in the
+figures, that the scan finds a pair exactly when brute force does for every
+sorted array of up to six values from −3 to 3 and every target from −7 to 7,
+always within n − 1 sums, the four pitfall examples and the rounding miss
+above, the refusals, and the pair count of card 02 against counting every
+pair.
+
+## Practice
+
+<LabCard title="01 / Scan for a pair" command="pnpm lab dsa/two-pointers">
+  Implement `solve(values, target)` in `starter.ts`, following
+  `labs/dsa/two-pointers/README.md`: scan a sorted array from both ends and
+  return the pair of indices the scan finds (or `null`) with the number of sums
+  it computed, without mutating the input. Refuse unsorted or non-integer input
+  with a `RangeError`. The hidden cases include misses, duplicates, negative
+  values, several matching pairs and invalid input. Before running the tests,
+  predict the result for `[1, 4, 6, 7, 9]` with a target of 11.
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+1 + 9 = 10 is too small, so `i` moves to 4; 4 + 9 = 13 is too large, so `j`
+moves to 7; 4 + 7 = 11 matches. The result is `{ pair: [1, 3], sums: 3 }`.
+Validate the whole array before the first sum, so a refused call does no work,
+and let the loop run only while `i < j`.
+
+</details>
+
+<LabCard
+  title="02 / Count instead of find"
+  command="pnpm exec vitest run labs/dsa/two-pointers/"
+>
+  `countPairsAtMost(values, limit)` in `model.ts` counts the pairs whose sum is
+  at most a limit with one inward scan. Predict its count and its number of sums
+  for the readings with a limit of 60, then assert both in `model.test.ts` and
+  run the tests. Explain why a sum that fits lets it count `j − i` pairs at
+  once.
+</LabCard>
+
+<details>
+<summary>Check after testing</summary>
+
+12 + 48 = 60 fits, so 12 fits with every partner up to 48: four pairs counted
+at once, and `i` moves. 24 + 48 = 72 does not, so `j` moves. 24 + 36 = 60 fits:
+two more pairs (with 30 and 36). 30 + 36 = 66 does not, and the pointers meet.
+Six pairs from four sums. The batch is safe because every value between `i` and
+`j` is at most `values[j]`, so its sum with `values[i]` is at most the one that
+fitted.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="two-pointers-move"
+  question="In a sorted array, the scan's sum values[i] + values[j] is below the target. Why is it safe to move i right?"
+  options={[
+    {
+      label:
+        'values[j] is the largest value left, so values[i] is too small to pair with anything that remains.',
+      correct: true,
+      explanation:
+        'The current sum is the best values[i] can do. If it falls short, the whole row for i is ruled out, so dropping i loses no pair.',
+    },
+    {
+      label: 'Moving i right always increases the sum by the largest amount.',
+      explanation:
+        'The size of the change does not matter. The move is safe because i cannot be part of any remaining pair, not because it changes the sum most.',
+    },
+    {
+      label:
+        'Any pointer may move on a miss; sorting only makes the scan faster.',
+      explanation:
+        'Moving j here could skip the answer: a larger value after i may pair with values[j]. In [1, 5, 9] with a target of 14, 1 + 9 is too small, and moving j would drop 5 + 9. Sorting is what makes the one correct move safe.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- Start `i` at the first index and `j` at the last of a **sorted** array; a sum
+  below the target moves `i` right, a sum above it moves `j` left.
+- Each move rules out a whole row or column of pairs, so the answer, if any,
+  always lies between `i` and `j`.
+- Every sum shrinks the gap by one: at most **n − 1 sums**, O(n) time and O(1)
+  extra space.
+- Unsorted input breaks the argument: sort first (O(n log n)) or use a hash map
+  (expected O(n), O(n) space).
+- The scan returns the first matching pair on its path, which need not be the
+  first in index order.

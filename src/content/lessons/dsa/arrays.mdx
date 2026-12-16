@@ -311,10 +311,11 @@ insertion after an already-known node can take O(1), but finding an arbitrary
 position takes O(n); each node also needs link storage. Neither alternative makes
 all operations cheap. Choose based on the operations you actually repeat.
 
-Two useful patterns to study later are **two pointers** (move two positions through
-a sequence, such as inward when checking a palindrome) and a **sliding window**
-(reuse information while a contiguous range moves, such as a rolling sum). These
-are future lessons, not prerequisites here.
+Two useful patterns build on these indices. [Two pointers](/learn/dsa/two-pointers/)
+move two positions through a sorted array, such as inward from both ends to find
+a pair with a given sum. A **sliding window** reuses information while a
+contiguous range moves, such as a rolling sum; it is a future lesson. Neither
+is a prerequisite here.
 
 ### Pitfalls worth catching early
 

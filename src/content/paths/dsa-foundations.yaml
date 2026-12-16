@@ -8,9 +8,9 @@ sections:
     lessons:
       - dsa/arrays
       - dsa/hash-maps
+      - dsa/two-pointers
     # Owner-approved topics from the bootstrap hierarchy (§3.1) and verification notes.
     planned:
-      - Two pointers
       - Linked lists
       - Stacks & queues
       - Trees & graphs
