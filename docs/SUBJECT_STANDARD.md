@@ -137,7 +137,6 @@ The lab folders `labs/computer-architecture-execution/branch-prediction`,
 decision 2026-11-17); their lessons' first practice card names them. New labs
 match their lesson slugs.
 
-`dsa/hash-maps` predates this standard: it has no attempt lab or tested model
-disclosure, and it is excluded from the per-lesson browser checks. It is
-brought up to the standard by enhance-lesson before more DSA lessons are
-drafted. `dsa/arrays` was brought up to the standard on 2026-12-09.
+`dsa/arrays` and `dsa/hash-maps` predated this standard. Both were brought up
+to it with enhance-lesson, `dsa/arrays` on 2026-12-09 and `dsa/hash-maps` on
+2026-12-10, so no lesson is excluded from the per-lesson browser checks.

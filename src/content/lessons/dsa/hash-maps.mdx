@@ -1,14 +1,15 @@
 ---
 title: 'Hash Maps: Find by meaning'
 shortTitle: Hash Maps
-summary: 'Move from positions to keys. Understand hashing, collisions, and the assumptions behind fast lookup.'
+summary: 'Turn a key into a bucket index, compare keys along a short chain, and grow the table to keep chains short.'
 subject: dsa
 path: dsa-foundations
 difficulty: foundation
-estimatedMinutes: 15
+estimatedMinutes: 30
 learningObjectives:
-  - Explain how keys differ from array positions
-  - Describe collisions and the limits of constant-time lookup
+  - Trace a key through a hash, a bucket index and a chain, counting the key comparisons on a hit and a miss
+  - Explain why a collision is not a duplicate, and why equality must still be checked
+  - Predict how doubling the bucket array redistributes keys, and state the assumptions behind expected O(1) lookup
 prerequisites: [dsa/arrays]
 tags: [hashing, keys, lookup]
 status: draft
@@ -53,93 +54,240 @@ interviewQuestions:
       better. When keys are small dense integers, an array indexed by key can be
       simpler. JavaScript `Map` keeps insertion order, which is not sorted order.
 sources:
+  - label: 'Open Data Structures, section 5.1 — ChainedHashTable: hashing with chaining'
+    url: 'https://opendatastructures.org/ods-java/5_1_ChainedHashTable_Hashin.html'
+  - label: 'Open Data Structures, section 5.2 — LinearHashTable: linear probing'
+    url: 'https://opendatastructures.org/ods-java/5_2_LinearHashTable_Linear_.html'
   - label: 'ECMAScript specification — Map objects'
     url: 'https://tc39.es/ecma262/multipage/keyed-collections.html#sec-map-objects'
-  - label: 'Open Data Structures — Hash tables'
-    url: 'https://opendatastructures.org/ods-java/5_Hash_Tables.html'
 ---
 
-import example from '../../../../labs/dsa/hash-maps/example.ts?raw';
+import BucketChains from '../../../components/diagrams/BucketChains.astro';
+import modelSource from '../../../../labs/dsa/hash-maps/model.ts?raw';
+import exampleSource from '../../../../labs/dsa/hash-maps/example.ts?raw';
 
 ## From positions to keys
 
-An [array](/learn/dsa/arrays/) connects a position to a value. Suppose you want a
-count for the word `array` rather than the value at position 2. A map connects
-each **key** to a **value**; setting an existing key replaces its value.
+You are counting words in a document and have just read `list`. To add one to
+its count you must first find its entry. In the
+[arrays lesson](/learn/dsa/arrays/), a position took you straight to a cell,
+but nothing in the word `list` says which position holds it, and scanning
+every entry costs O(n). A **map** connects each **key** to a **value**, and a
+**hash table** implements one by turning the key itself into an array index.
 
-A textbook hash table computes a hash from a key, maps it into a bucket range,
-and looks for that key within the chosen bucket or probe sequence. The bucket
-index uses array-style indexed access, but the hash table must still compare
-keys. The array lesson's O(1) access alone does not prove O(1) key lookup.
+Think of a recipe box with one tab per letter. The first letter of a recipe's
+name tells you which tab to open, and you only read the cards behind that tab.
+The analogy stops at growth: a recipe box keeps its tabs forever, but a hash
+table that fills up adds buckets, and many keys move to a different one.
 
-## A collision does not mean equality
+## Hash, then bucket, then compare
 
-Two distinct keys can map to the same bucket. This is a **collision**, not a
-duplicate key. A chained hash table keeps multiple entries per bucket and checks
-key equality to find the right one. Open addressing instead searches other slots
-using a defined probe sequence. You do not need to implement either strategy yet.
+A **hash function** turns a key into an integer, its **hash**. The table keeps
+an array of m **buckets**, and the key belongs in bucket `hash mod m`. Reaching
+that bucket is one indexed access into an array. Each bucket holds a **chain**:
+a short list of the keys that landed there.
 
-More entries per bucket usually mean more comparisons. Growing the bucket array
-and redistributing entries can keep the load factor (entries / buckets) bounded,
-at the cost of occasional O(n) rebuilds. With well-distributed hashes, bounded
-load, and constant-cost hashing/equality, a typical hash table provides expected
-O(1) lookup and amortized expected O(1) insertion. Collisions can make a worst-case
-operation O(n). Large string keys also cost time to hash or compare.
+Our model hashes a string by starting at 0 and, for each character, multiplying
+by 31 and adding the character's code, keeping 32 bits. The word `set` hashes
+to 113762, and 113762 mod 4 = 2, so with four buckets `set` lives in bucket 2.
 
-<Callout title="JavaScript Map is an interface guarantee">
-  ECMAScript requires average access time sublinear in the collection's size. It
-  allows hash tables or other suitable mechanisms; it does not require strict
-  O(1) operations or a specific collision strategy. `Map` also preserves key
-  insertion order when iterating.
-</Callout>
+<BucketChains stage="before" />
 
-## Count repeated words
+`set` and `list` share bucket 2. That is a **collision**: two different keys
+with the same bucket. It is normal, not an error, and it does not mean the keys
+are equal. A collision only means that this bucket's chain has more than one
+key to look through.
 
-In TypeScript 6 / Node 24, this example uses a JavaScript `Map`. Each step reads
-the previous count (or zero), then writes one greater. No prototype-property
-special cases are needed for string keys such as `__proto__`.
-
-<CodeExample
-  title="Word frequencies"
-  code={example}
-  verified
-  output={
-    "[...frequencies(['array', 'map', 'array'])]\n→ [['array', 2], ['map', 1]]"
-  }
-/>
-
-The function is O(n) expected time for n words under expected constant-cost map
-operations on bounded-size keys. It retains O(k) entries for k distinct words.
-Those assumptions are a hash-table cost model, not a stronger ECMAScript promise.
-
-**Try first:** predict the output for `['map', 'array', 'map', 'set']`. Then add a
-case to `labs/dsa/hash-maps/example.test.ts` and run `pnpm test:labs`.
+**Predict:** how many key comparisons does looking up `list` make in this
+table? `tree` is not in the table, but its hash, 3568542, also leaves remainder
+2 when divided by 4. How many comparisons does looking it up make, and what does
+the lookup return?
 
 <details>
-  <summary>Reveal the explanation</summary>
+<summary>Check after predicting</summary>
 
-The counts are `map → 2`, `array → 1`, and `set → 1`, in first-key insertion
-order. Updating `map` does not add a second entry or move its position.
+`list` hashes to bucket 2, and its chain holds `set` and then `list`: the first
+comparison fails and the second matches, so two comparisons. `tree` also lands
+in bucket 2 and is compared with both keys there; neither is equal, so the
+lookup makes two comparisons and reports that `tree` is absent. Reaching the
+bucket proved nothing about either key; only the comparisons did.
 
 </details>
 
-## Choose the lookup you need
+## Equality decides, not the hash
 
-Use an array for ordered positions and scans. Use a map when the central operation
-is lookup or update by a meaningful key. A map does not automatically provide
-sorted keys, range queries, or cheap access to “the third entry.”
+Different keys can have the same hash, and many more share a bucket, so a hash
+table must compare the stored key with the one it was asked for. A table that
+trusted the bucket alone would return `set`'s count when asked for `tree`, or
+overwrite it. The same check keeps one entry per key: adding `map` again finds
+the existing `map` in its chain and updates its value instead of adding a
+second entry.
 
-Check yourself: why must a hash table compare the actual key after computing a
-bucket? What could go wrong if it assumed that equal hashes meant equal keys?
+Chaining is one way to handle collisions. **Open addressing** stores one key
+per slot and, on a collision, tries other slots in a fixed probe sequence;
+deletion then needs a marker so that later searches do not stop early at the
+emptied slot. Both strategies still compare keys. This lesson's lab uses
+chaining.
+
+## Grow before chains get long
+
+The **load factor** is keys divided by buckets. With a good hash, a chain holds
+about that many keys on average, so a lookup's comparisons depend on the load
+factor, not on n. Our model keeps the load factor at most 1: before adding a
+key that would make it larger, it doubles the bucket array and reinserts every
+key, because each key's bucket is its hash mod the **new** m.
+
+**Predict:** the table above holds four keys in four buckets. Adding `key`
+(hash 106079) would make five, so the table doubles to eight buckets first.
+Which keys change bucket, and do `set` and `list` still collide?
+
+<details>
+<summary>Check after predicting</summary>
+
+<BucketChains stage="after" />
+
+A hash's remainder mod 8 is either its remainder mod 4 or that plus 4. `array`
+and `set` keep buckets 1 and 2; `map` moves from 0 to 4 and `list` from 2 to 6,
+so the collision splits. `key` goes to bucket 7. Only the hashes decide where
+keys land; the insertion order decides only the order within a chain.
+
+</details>
+
+A resize costs O(n), since every key is rehashed and moved. Doubling makes the
+total cost of resizes over a sequence of insertions O(n), the same argument as
+an array's doubling growth, so insertion is amortized expected O(1).
+
+## What expected O(1) assumes
+
+Under these assumptions, a lookup or insertion takes **expected O(1)** time:
+the hash spreads keys evenly over the buckets, the load factor stays bounded,
+and hashing and comparing a key take constant time. "Expected" averages over
+the hash function's spread, not over your inputs being kind.
+
+The assumptions can fail. If every key hashes to the same bucket, the table
+becomes one chain and a lookup compares up to n keys: O(n). Long string keys
+take time proportional to their length to hash and to compare. And a hash
+table gives no order: there is no cheap smallest key, range of keys or k-th
+entry. When you need those, a sorted array or a balanced tree fits better.
+
+<Callout title="JavaScript Map is an interface guarantee">
+  ECMAScript requires a `Map` to be implemented with hash tables or other
+  mechanisms that give access times sublinear in its size on average. It does
+  not require constant time or a particular collision strategy. Keys are
+  compared with SameValueZero, and iteration visits entries in insertion order,
+  which is not sorted order.
+</Callout>
+
+The lesson's word count uses a JavaScript `Map`: each step reads the previous
+count, or zero, and writes one more. It is O(n) expected time for n words of
+bounded length, keeping one entry per distinct word.
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample title="Chained hash table model" code={modelSource} />
+
+<CodeExample
+  title="The lesson's table and the word count"
+  code={exampleSource}
+  verified
+  output={
+    'hash(set) = 113762, bucket 2 of 4\n4 buckets: 0: [map]  1: [array]  2: [set, list]  3: []\nlookup set: 1 comparison\nafter adding key: 0: []  1: [array]  2: [set]  3: []  4: [map]  5: []  6: [list]  7: [key]\ncounts: array 2, map 1'
+  }
+/>
+
+</details>
+
+The tests check this output exactly, every hash in the figures against values
+computed independently in Python, both lookups from the prediction including
+the miss, the resize from four to eight buckets, that an equal key is never
+added twice, that a hash which sends every key to one bucket makes a lookup
+compare all of them, and that bad bucket counts and load factors are refused.
+
+## Practice
+
+<LabCard title="01 / Build the buckets" command="pnpm lab dsa/hash-maps">
+  Implement `solve(keys, bucketCount, maxLoad)` in `starter.ts`, following
+  `labs/dsa/hash-maps/README.md`: insert integer keys that are their own hash
+  codes into a chained table, skip equal keys, double and reinsert before the
+  load factor would exceed `maxLoad`, and return the buckets and the number of
+  resizes. The hidden cases include collisions, duplicates, several resizes and
+  invalid input. Before running the tests, predict the buckets for `[3, 11, 6]`
+  in four buckets with a maximum load of 1.
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+3 and 11 both leave remainder 3 when divided by 4, so they share bucket 3 in
+insertion order, and 6 goes to bucket 2: `[[], [], [6], [3, 11]]`, with no
+resize because three keys fit within four buckets. Check the duplicate before
+the resize: an equal key adds nothing, so it must not trigger growth. During a
+resize, take keys from old bucket 0 first and each chain from its start, so
+keys that land together keep their old order.
+
+</details>
+
+<LabCard
+  title="02 / Defeat a hash"
+  command="pnpm exec vitest run labs/dsa/hash-maps/"
+>
+  Use `buildTable` and `lookup` from `model.ts` with the identity hash
+  `(k) => k` and 8 buckets. Find six distinct keys that all land in one bucket,
+  predict how many comparisons a lookup of the last one makes, and assert it
+  in `model.test.ts`. Then explain why doubling to 16 buckets might not help.
+</LabCard>
+
+<details>
+<summary>Check after testing</summary>
+
+Any six multiples of 8, such as 0, 8, 16, 24, 32 and 40, all leave remainder 0,
+so they form one chain and looking up the last compares all six keys. Under a
+maximum load of 1 the table never grows, since six keys fit in eight buckets.
+Even at 16 buckets, the multiples of 16 among them would still share a bucket:
+growth spreads keys only when their hashes differ in the bits the new bucket
+count uses. Real tables guard against this with hash functions that mix all of
+a key's bits.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="hash-maps-collision"
+  question="Two different keys land in the same bucket of a chained hash table. What must a lookup for one of them do?"
+  options={[
+    {
+      label:
+        'Compare keys along the chain until one is equal to the key it was asked for.',
+      correct: true,
+      explanation:
+        'The bucket only narrows the search. Different keys can share it, so equality decides which entry, if any, belongs to the key.',
+    },
+    {
+      label:
+        'Return the first entry in the bucket, because equal buckets mean equal keys.',
+      explanation:
+        "A collision is two different keys with the same bucket. Returning the first entry would give one key the other key's value.",
+    },
+    {
+      label:
+        'Resize the table immediately, because a collision means the table is full.',
+      explanation:
+        'Collisions happen at any load factor. The table grows when the load factor would pass its limit, not when two keys share a bucket.',
+    },
+  ]}
+/>
 
 ## Two-minute recap
 
-- A map answers **key → value** rather than **position → value**.
-- Hashing narrows where to look; equality still establishes the matching key.
-- Collisions are normal. Distribution, load and key costs affect performance.
-- Expected, amortized and worst-case costs describe different things.
-- JavaScript `Map` promises average sublinear access and insertion-order iteration,
-  not a mandatory hash-table representation.
-
-Revisit [array indexed access](/learn/dsa/arrays/#why-indexed-access-is-constant-time)
-and explain how a bucket array helps a hash table without eliminating collisions.
+- A hash table answers **key → value** by hashing the key and taking the
+  remainder by the bucket count: one indexed access to the right bucket.
+- A collision is two different keys in one bucket. The chain is still searched
+  with **equality**, on hits and on misses.
+- The **load factor** (keys / buckets) bounds the expected chain length;
+  doubling and reinserting keeps it bounded at amortized O(1) per insertion.
+- Expected O(1) assumes a good spread, a bounded load and constant-cost keys;
+  a hash that sends every key to one bucket makes lookups O(n).
+- JavaScript `Map` promises sublinear average access and insertion-order
+  iteration, not a particular hash table.
