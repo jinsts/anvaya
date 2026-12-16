@@ -5868,3 +5868,57 @@ files); formatting and lint passed; 1,187 tests in 159 files passed; 81
 pages built and validated; 332 browser tests passed, including the practice
 page's count of 29 problems. After this paragraph was written,
 `pnpm format:check` and `pnpm lint` were run again.
+
+## Network namespaces in the shared native runner — 2026-12-16
+
+Adds the platform change that the approved Computer Networking proposal plans
+before its first lesson: the shared runner (ADR 0010, amended) gains a
+network namespace and `tcpdump`, `ip`/`ss` and `dig`, a `netns` artifact kind
+(drift-checked after `normalizeNetwork`) and a `netns` measurement kind (raw
+output, recorded with provenance), and
+`scripts/setup-network-tools-ubuntu.sh`. Recording now writes to a subject's
+`toolchain.json` only the tools its registry uses. `verify-change.md` gains
+the setup rows and the gate variables, and the authoring guide's lab layout
+names network scripts. No subject registers a network script yet; the
+networking lessons will.
+
+Evidence. On this container (Ubuntu 24.04.5, kernel 6.18.44, util-linux
+2.39.3, Node 24.23.0), the setup script ran with
+`ANVAYA_UBUNTU_SUITE=resolute` into an empty folder and again over an earlier
+extraction: 14 packages extracted each time, and the wrappers
+reported tcpdump 4.99.6, iproute2 6.19.0 (`ip` and `ss`) and DiG
+9.20.24-1ubuntu0.5-Ubuntu. With the four variables set,
+`tests/unit/native-runner.test.ts` passed five times in a row as root: the
+real-tool tests captured a loopback SYN and SYN-ACK and compared a second run
+as unchanged, showed that the namespace has only its own loopback, resolved
+`10.0.0.2` across a veth pair to a peer namespace (ARP request and reply,
+then `REACHABLE`), measured a hex dump of a SYN (`4500`, total length 60)
+without comparing it, and queried a local DNS server with dig. The runner
+was also run as an unprivileged user (uid 65534, through `setpriv`) on a
+loopback capture: the namespace and tcpdump were present, the capture was
+recorded, and `id -u` printed 0 inside the namespace. The ephemeral range
+the normalizer assumes, 32768–60999, was read from
+`/proc/sys/net/ipv4/ip_local_port_range` on the host and inside a namespace.
+
+Tests. The stand-in tools test the runner on every machine: detection and
+identities of the four tools; the refusal paths (no namespace where one may
+not be created, and then no tcpdump either; no tcpdump where it may not
+capture; a tool the script did not declare; a capture that sees fewer
+packets than it waits for); skipping a network artifact without a namespace,
+or when it was recorded on another kernel series; normalization of ports in
+both notations, SYN and SYN-ACK numbers, windows, options, verbose headers
+and dig, and the refusal of a hex dump; a measurement's raw output and
+provenance; and that recording writes only the tools a registry uses.
+
+`pnpm verify` with the native toolchain variables and the four network
+variables, on Node 24.23.0: zero type errors, warnings or hints (655 files);
+formatting and lint passed; 1,200 tests in 159 files passed, none skipped,
+including the architecture and Operating Systems drift checks with no
+artifact skipped; 81 pages built and validated; 332 browser tests passed. The
+authoring guide's row was edited while this run was in progress, after its
+formatting check.
+
+Not checked: the owner's WSL2 machine, where user namespaces, veth pairs and
+captures were not tried; `nft` and `tc netem`, which this change does not
+add. After this paragraph was written, `pnpm format:check` and `pnpm lint`
+were run again.

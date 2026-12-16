@@ -15,6 +15,10 @@ ran; if one could not run, say which and why.
 | OpenJDK 21                           | `sh scripts/setup-jdk-ubuntu.sh /tmp/anvaya-jdk`              | `ANVAYA_JAVA_HOME=/tmp/anvaya-jdk/root/usr/lib/jvm/java-21-openjdk-amd64` |
 | Go 1.26                              | `sh scripts/setup-go-ubuntu.sh /tmp/anvaya-go`                | `ANVAYA_GO=/tmp/anvaya-go/root/usr/lib/go-1.26/bin/go`                    |
 | Docker, with a daemon that answers   | Docker Engine or Docker Desktop (containers run unprivileged) | `ANVAYA_DOCKER=docker`                                                    |
+| Network namespaces (util-linux)      | The machine's own `unshare`, with `nsenter` beside it         | `ANVAYA_UNSHARE=/usr/bin/unshare`                                         |
+| tcpdump 4.99.6                       | `sh scripts/setup-network-tools-ubuntu.sh /tmp/anvaya-net`    | `ANVAYA_TCPDUMP=/tmp/anvaya-net/tcpdump`                                  |
+| `ip` and `ss` from iproute2 6.19     | The same script                                               | `ANVAYA_IPROUTE2=/tmp/anvaya-net/iproute2`                                |
+| dig 9.20                             | The same script                                               | `ANVAYA_DIG=/tmp/anvaya-net/dig`                                          |
 | An isolated preview port             | Any free port, so a stale preview is never tested             | `PLAYWRIGHT_PORT=4371`                                                    |
 
 The recorded toolchains come from Ubuntu 26.04 packages. On another Ubuntu
@@ -29,7 +33,10 @@ Folders under `/tmp` disappear on reboot. Check first: `ls /tmp/anvaya-*`, and
 `ldd` on Playwright's `chrome-headless-shell` for `not found` libraries. The
 shared native runner (`scripts/native.ts`) reports a tool whose variable is
 unset, or that does not run, as absent, and skips everything that needs it
-with the reason; the record must name what was skipped.
+with the reason; the record must name what was skipped. Network scripts run
+only in namespaces made with `unshare --map-root-user --net`, which needs no
+root; where the kernel or a container forbids them, the namespace is reported
+absent and the network artifacts are skipped.
 
 ## 2. Run the gate
 
@@ -41,6 +48,8 @@ PLAYWRIGHT_PORT=4371 \
   ANVAYA_STRACE=/tmp/anvaya-strace/strace \
   ANVAYA_JAVA_HOME=/tmp/anvaya-jdk/root/usr/lib/jvm/java-21-openjdk-amd64 \
   ANVAYA_GO=/tmp/anvaya-go/root/usr/lib/go-1.26/bin/go ANVAYA_DOCKER=docker \
+  ANVAYA_UNSHARE=/usr/bin/unshare ANVAYA_TCPDUMP=/tmp/anvaya-net/tcpdump \
+  ANVAYA_IPROUTE2=/tmp/anvaya-net/iproute2 ANVAYA_DIG=/tmp/anvaya-net/dig \
   pnpm verify
 ```
 
