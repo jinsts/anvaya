@@ -5902,3 +5902,22 @@ type errors, warnings or hints (655 files); formatting and lint passed; 1,187
 tests in 159 files passed; 81 pages built and validated; 332 browser tests
 passed. After this paragraph was written, `pnpm format:check` and `pnpm lint`
 were run again.
+
+## Register the _Wireshark User's Guide_ — 2026-12-16
+
+Registers `wireshark-users-guide` for the Computer Networking subject, as the
+owner approved on 2026-12-16 (proposal decision 7). No lesson cites it yet.
+Opened on 2026-12-16, each answering HTTP 200 with the title read: the
+project's documentation page at `https://www.wireshark.org/docs/` ("Wireshark •
+Go Deep | Documentation"), the guide's table of contents at
+`https://www.wireshark.org/docs/wsug_html_chunked/` ("Wireshark User's Guide",
+version 5.1.0, by Richard Sharpe, Ed Warnicke and Ulf Lamping) and section 7.2
+"Following Protocol Streams". The guide's pages live under the registered URL,
+so it needs no extra prefixes. Lessons record captures with `tcpdump`; the
+guide is cited for reading captures and filters, not for installing Wireshark.
+
+`pnpm verify` with the native toolchain variables, on Node 24.23.0: zero
+type errors, warnings or hints (655 files); formatting and lint passed; 1,187
+tests in 159 files passed; 81 pages built and validated; 332 browser tests
+passed. After this paragraph was written, `pnpm format:check` and `pnpm lint`
+were run again.
