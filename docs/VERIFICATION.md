@@ -5885,3 +5885,20 @@ type errors, warnings or hints (655 files); formatting and lint passed; 1,187
 tests in 159 files passed; 81 pages built and validated; 332 browser tests
 passed. After this paragraph was written, `pnpm format:check` and `pnpm lint`
 were run again.
+
+## Register _High Performance Browser Networking_ — 2026-12-16
+
+Registers `hpbn` for the Computer Networking subject, as the owner approved on
+2026-12-16 (proposal decision 7). No lesson cites it yet. Opened on
+2026-12-16, each answering HTTP 200 with the title read: the book's home and
+table of contents at `https://hpbn.co/` ("High Performance Browser Networking
+(O'Reilly)", © Ilya Grigorik) and the chapter "Primer on Latency and
+Bandwidth" at `https://hpbn.co/primer-on-latency-and-bandwidth/`, which the
+proposal plans to cite for page 4. Chapters live under the registered URL, so
+it needs no extra prefixes.
+
+`pnpm verify` with the native toolchain variables, on Node 24.23.0: zero
+type errors, warnings or hints (655 files); formatting and lint passed; 1,187
+tests in 159 files passed; 81 pages built and validated; 332 browser tests
+passed. After this paragraph was written, `pnpm format:check` and `pnpm lint`
+were run again.
