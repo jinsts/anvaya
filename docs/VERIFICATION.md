@@ -5868,3 +5868,20 @@ files); formatting and lint passed; 1,187 tests in 159 files passed; 81
 pages built and validated; 332 browser tests passed, including the practice
 page's count of 29 problems. After this paragraph was written,
 `pnpm format:check` and `pnpm lint` were run again.
+
+## Register _Computer Networks: A Systems Approach_ — 2026-12-16
+
+Registers `computer-networks-systems-approach` for the Computer Networking
+subject, as the owner approved on 2026-12-16 (proposal decision 7). No lesson
+cites it yet. Opened on 2026-12-16, each answering HTTP 200 with the title
+read: the table of contents at `https://book.systemsapproach.org/` ("Computer
+Networks: A Systems Approach (6th Edition)", by Larry Peterson and Bruce
+Davie), the preface, section 1.3 "Architecture" and section 2.6 "Multi-Access
+Networks". Every chapter the proposal plans to cite lives under the registered
+URL, so it needs no extra prefixes.
+
+`pnpm verify` with the native toolchain variables, on Node 24.23.0: zero
+type errors, warnings or hints (655 files); formatting and lint passed; 1,187
+tests in 159 files passed; 81 pages built and validated; 332 browser tests
+passed. After this paragraph was written, `pnpm format:check` and `pnpm lint`
+were run again.
