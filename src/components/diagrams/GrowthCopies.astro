@@ -1,0 +1,235 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import { growthCopies } from '../../../labs/dsa/arrays/operations';
+// Every total comes from growthCopies(): appends to an empty array that starts
+// with one cell, under each growth policy.
+const APPENDS = 16;
+const doubling = growthCopies(APPENDS, 1, 'double');
+const plusOne = growthCopies(APPENDS, 1, 'plus-one');
+const yMax = Math.max(...plusOne);
+const x = (k: number) => (k / (APPENDS - 1)) * 100;
+const y = (total: number) => 100 - (total / yMax) * 100;
+const line = (totals: number[]) =>
+  totals.map((t, k) => `${x(k).toFixed(2)},${y(t).toFixed(2)}`).join(' ');
+const yTicks = [0, 40, 80, 120].filter((t) => t <= yMax);
+const xTicks = [1, 4, 8, 12, 16];
+---
+
+<DiagramFrame
+  caption={`Model: total values copied by resizes after each of ${APPENDS} appends to an empty array that starts with one cell. Doubling (solid line, circles) ends at ${doubling.at(-1)} copies; growing by one cell (dashed line, squares) ends at ${plusOne.at(-1)}. Unit-cost copies; no allocator or cache effects.`}
+>
+  <div class="growth">
+    <div
+      class="plot"
+      role="img"
+      aria-label={`Cumulative copies after ${APPENDS} appends. Doubling: ${doubling.join(', ')}. Growing by one: ${plusOne.join(', ')}.`}
+    >
+      <div class="y-label" aria-hidden="true">
+        values copied so far
+      </div>
+      <div class="area" aria-hidden="true">
+        {yTicks.map((t) => (
+          <span class="gridline" style={`top: ${y(t)}%`}>
+            <span>{t}</span>
+          </span>
+        ))}
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+          <polyline
+            points={line(plusOne)}
+            class="line plus-one"
+            vector-effect="non-scaling-stroke"
+          />
+          <polyline
+            points={line(doubling)}
+            class="line double"
+            vector-effect="non-scaling-stroke"
+          />
+        </svg>
+        {plusOne.map((t, k) => (
+          <span
+            class="point square"
+            style={`left: ${x(k)}%; top: ${y(t)}%`}
+            title={`Grow by one, append ${k + 1}: ${t} copied`}
+          />
+        ))}
+        {doubling.map((t, k) => (
+          <span
+            class="point circle"
+            style={`left: ${x(k)}%; top: ${y(t)}%`}
+            title={`Doubling, append ${k + 1}: ${t} copied`}
+          />
+        ))}
+        {xTicks.map((t) => (
+          <span class="xtick" style={`left: ${x(t - 1)}%`}>
+            {t}
+          </span>
+        ))}
+      </div>
+      <div class="x-label" aria-hidden="true">
+        appends
+      </div>
+    </div>
+    <ul class="key">
+      <li>
+        <span class="swatch circle"></span> double the capacity when full
+      </li>
+      <li>
+        <span class="swatch square"></span> add one cell when full
+      </li>
+    </ul>
+    <details class="all">
+      <summary>Totals after every append</summary>
+      <div
+        class="table-scroll"
+        tabindex="0"
+        role="region"
+        aria-label="Cumulative copies by append"
+      >
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Appends</th>
+              <th scope="col">Doubling</th>
+              <th scope="col">Add one</th>
+            </tr>
+          </thead>
+          <tbody>
+            {doubling.map((t, k) => (
+              <tr>
+                <th scope="row">{k + 1}</th>
+                <td>{t}</td>
+                <td>{plusOne[k]}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  </div>
+</DiagramFrame>
+<style>
+  .growth {
+    display: grid;
+    gap: var(--space-4);
+  }
+  .plot {
+    display: grid;
+    grid-template-columns: var(--space-8) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: var(--space-2);
+  }
+  .y-label {
+    grid-column: 1 / -1;
+    color: var(--muted);
+    font-size: var(--text-xs);
+  }
+  .area {
+    grid-column: 2;
+    position: relative;
+    height: 16rem;
+    margin-bottom: var(--space-6);
+    border-bottom: 1px solid var(--border-strong);
+    border-left: 1px solid var(--border-strong);
+  }
+  .x-label {
+    grid-column: 2;
+    color: var(--muted);
+    font-size: var(--text-xs);
+    text-align: center;
+  }
+  svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  .line {
+    fill: none;
+    stroke-width: 2;
+    stroke-linejoin: round;
+  }
+  .double {
+    stroke: var(--chart-1);
+  }
+  .plus-one {
+    stroke: var(--chart-2);
+    stroke-dasharray: 6 4;
+  }
+  .point {
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    margin: -4px 0 0 -4px;
+    box-shadow: 0 0 0 2px var(--surface);
+  }
+  .circle {
+    border-radius: 50%;
+    background: var(--chart-1);
+  }
+  .square {
+    background: var(--chart-2);
+  }
+  .gridline {
+    position: absolute;
+    right: 0;
+    left: 0;
+    height: 1px;
+    background: var(--border);
+  }
+  .gridline span {
+    position: absolute;
+    left: calc(-1 * var(--space-2));
+    transform: translate(-100%, -50%);
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+  }
+  .xtick {
+    position: absolute;
+    bottom: calc(-1 * var(--space-5));
+    transform: translateX(-50%);
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+  }
+  .key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-5);
+    margin: 0;
+    padding: 0;
+    color: var(--muted);
+    font-size: var(--text-sm);
+    list-style: none;
+  }
+  .key li {
+    margin: 0;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .swatch {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+  }
+  .growth .table-scroll {
+    margin: 0;
+  }
+  .growth td,
+  .growth tbody th {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-weight: 400;
+  }
+  .all summary {
+    cursor: pointer;
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+  .all[open] summary {
+    margin-bottom: var(--space-2);
+  }
+</style>

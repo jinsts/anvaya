@@ -1,26 +1,29 @@
-# Arrays practice
+# Independent practice
 
-Use Node 24.23.0 and pnpm 9.15.9. Run `pnpm install --frozen-lockfile` at the
-repository root first. No cloud accounts, downloaded exercise packages or secrets.
+Implement `solve(values, capacity, index, value)` in `starter.ts` before opening
+`operations.ts`. It inserts `value` at `index` into a dynamic array whose
+buffer has `capacity` cells and holds `values` in order, and returns
+`{ values, capacity, copies, shifts }`:
 
-1. Implement `linearSearch` in `starter.ts`. Inputs are a dense finite-number
-   array and a finite-number target. Return the first index using `===`, or -1;
-   never mutate input. `[5, 5]`, target 5 gives 0. Empty input gives -1.
-2. Implement `removeAt` in `starter.ts`. Mutate the original dense number array
-   and return the removed value. Shift the suffix left, then shorten length.
-   `[12,24,36,48]`, index 2 returns 36 and leaves `[12,24,48]`. Indices must be
-   integers in `[0, length)`; otherwise throw `RangeError` without mutation.
+- If the buffer is full (`values.length === capacity`), it first doubles,
+  copying every value into the new buffer; `copies` counts them.
+- Every value from `index` onward then moves one place right; `shifts` counts
+  them.
+- The input array is not mutated.
+- An index outside `0..length`, or a capacity that is not a positive integer at
+  least the length, is refused with a `RangeError`.
 
-From the root, run `pnpm lab dsa/arrays` to test **your starter**, including empty,
-single-element, duplicate, first/last and invalid-index cases. It intentionally
-fails while the TODOs remain. This attempt suite is excluded from the normal
-quality gate; `pnpm test:labs` validates the separately supplied reference solution.
+For example, inserting 30 at index 2 into `[12, 24, 36, 48]` with capacity 4
+grows to capacity 8 (4 copies), shifts 36 and 48 (2 shifts), and returns
+`[12, 24, 30, 36, 48]`.
 
-Hints: search can return as soon as a match is found; removal must never read past
-the old final index. Explain your loop invariant before opening `solution.ts`.
-Compare your result with the reference after an attempt.
+Run `pnpm lab dsa/arrays` from the repository root. Every case fails until you
+implement the starter; the ordinary quality gate checks the reference against
+the same hidden contracts (`practice.test.ts`). Before opening the reference,
+explain why the shifts depend on the index but the copies do not, and why
+appending to a full buffer copies values without shifting any.
 
-Search uses O(n) worst-case time, O(1) best case and O(1) auxiliary space. Removal
-uses O(n − i) time and O(1) auxiliary space under the textbook indexed model.
-These bounds assume constant-time numeric equality/read/write; they do not
-promise a particular JavaScript engine representation.
+The model is a textbook dense array of unit-cost cells with doubling growth. It
+does not describe how a JavaScript engine stores an `Array`. Use Node 24.23.0
+and pnpm 9.15.9 after `pnpm install --frozen-lockfile`; no accounts or
+downloads are needed.

@@ -1,8 +1,23 @@
 ---
 import DiagramFrame from '../learning/DiagramFrame.astro';
+import { INITIAL_VALUES } from '../../../labs/dsa/arrays/model';
+import {
+  ADDRESS_BASE,
+  CELL_WIDTH,
+  addressOf,
+} from '../../../labs/dsa/arrays/operations';
+// Every value and address comes from the lab's model and addressOf().
+const cells = INITIAL_VALUES.map((value, i) => ({
+  i,
+  value,
+  address: addressOf(i),
+  message: `Index ${i} → address ${ADDRESS_BASE} + ${i} × ${CELL_WIDTH} = ${addressOf(i)} → value ${value}. One calculation, regardless of array length.`,
+}));
 ---
 
-<DiagramFrame caption="Illustrative fixed-width cells: base address 1000, width 4 bytes. Buttons provide the same selection as the diagram.">
+<DiagramFrame
+  caption={`Illustrative fixed-width cells: base address ${ADDRESS_BASE}, width ${CELL_WIDTH} bytes. Buttons provide the same selection as the diagram.`}
+>
   <div class="indexed-memory">
     <p class="eyebrow">Explore the address model</p>
     <svg
@@ -12,12 +27,12 @@ import DiagramFrame from '../learning/DiagramFrame.astro';
     >
       <title id="memory-title">Four array values in adjacent fixed-width cells</title>
       <desc id="memory-desc">
-        Indices 0, 1, 2, 3 hold 12, 24, 36, 48 at illustrative addresses 1000,
-        1004, 1008, 1012. Use the buttons below to select an index.
+        {`Indices ${cells.map((c) => c.i).join(', ')} hold ${INITIAL_VALUES.join(', ')} at illustrative addresses ${cells.map((c) => c.address).join(', ')}. Use the buttons below to select an index.`}
       </desc>
-      {[12, 24, 36, 48].map((value, i) => (
+      {cells.map(({ i, value, address, message }) => (
         <g
           data-memory-index={i}
+          data-message={message}
           tabindex="0"
           role="button"
           aria-label={`Inspect memory index ${i}`}
@@ -46,21 +61,20 @@ import DiagramFrame from '../learning/DiagramFrame.astro';
             text-anchor="middle"
             class="index-label"
           >
-            {1000 + i * 4}
+            {address}
           </text>
         </g>
       ))}
     </svg>
     <div class="memory-buttons" role="group" aria-label="Select array index">
-      {[0, 1, 2, 3].map((i) => (
+      {cells.map(({ i }) => (
         <button data-memory-index={i} aria-pressed={i === 0 ? 'true' : 'false'}>
           Index {i}
         </button>
       ))}
     </div>
     <p class="memory-feedback" role="status" aria-live="polite">
-      Index 0 → address 1000 + 0 × 4 = 1000 → value 12. One calculation,
-      regardless of array length.
+      {cells[0]!.message}
     </p>
   </div>
 </DiagramFrame>
@@ -78,8 +92,9 @@ import DiagramFrame from '../learning/DiagramFrame.astro';
             ),
           );
         const panel = diagram.querySelector('.memory-feedback');
-        if (panel)
-          panel.textContent = `Index ${index} → address 1000 + ${index} × 4 = ${1000 + index * 4} → value ${[12, 24, 36, 48][index]}. One calculation, regardless of array length.`;
+        const cell = diagram.querySelector(`g[data-memory-index="${index}"]`);
+        if (panel && cell)
+          panel.textContent = cell.getAttribute('data-message') ?? '';
       };
       diagram
         .querySelectorAll<HTMLElement | SVGElement>('[data-memory-index]')

@@ -9,7 +9,7 @@ import AxeBuilder from '@axe-core/playwright';
 const root = 'src/content/lessons';
 // Lessons written before the standard; they are revised with enhance-lesson
 // and removed from this list once they pass (see "Known exceptions").
-const legacy = new Set(['dsa/arrays', 'dsa/hash-maps']);
+const legacy = new Set(['dsa/hash-maps']);
 
 function lessonIds(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {

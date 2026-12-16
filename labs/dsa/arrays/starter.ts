@@ -1,16 +1,13 @@
-/** Return first index with === equality, or -1. Do not mutate values. */
-export function linearSearch(
+// Implement the contract in contracts.ts before consulting operations.ts.
+export function solve(
   values: readonly number[],
-  target: number,
-): number {
+  capacity: number,
+  index: number,
+  value: number,
+): { values: number[]; capacity: number; copies: number; shifts: number } {
   void values;
-  void target;
-  throw new Error('TODO: implement linearSearch');
-}
-
-/** Remove and return one value; mutate in place. Reject invalid indices. */
-export function removeAt(values: number[], index: number): number {
-  void values;
+  void capacity;
   void index;
-  throw new Error('TODO: implement removeAt');
+  void value;
+  throw new Error('Implement your attempt');
 }
