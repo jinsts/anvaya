@@ -203,22 +203,82 @@ sections:
       - operating-systems-runtime-internals/go-gc
       - operating-systems-runtime-internals/go-concurrency
       - operating-systems-runtime-internals/choosing-a-runtime
-  - id: computer-networking
-    title: Computer Networking
+  # Computer Networking, divided into eight chapters on 2026-12-16 from the
+  # owner-approved proposal (docs/proposals/computer-networking.md, approved
+  # 2026-12-16). Planned titles are the 26 approved pages in drafting order,
+  # and each chapter's comment gives their lesson slugs. The optional UDP and
+  # long-lived streams pages are left out for now: UDP's essentials are taught
+  # with DNS and QUIC. Network namespaces, file descriptors and epoll stay with
+  # Operating Systems; cipher primitives stay with Security, Performance &
+  # Reliability; these chapters link to them.
+  - id: net-local-delivery
+    title: Network architecture and local delivery
     subject: computer-networking
+    # layers-and-encapsulation, ethernet-switching, address-resolution,
+    # latency-and-bandwidth
     planned:
-      - Network architecture and communication models
-      - Ethernet and local networking
-      - IP addressing and subnetting
-      - Routing, NAT, and firewalls
-      - TCP and UDP internals
-      - Sockets and network programming
-      - DNS resolution
-      - HTTP/1.1, HTTP/2, and HTTP/3
-      - TLS and secure communication
-      - Reverse proxies, gateways, and load balancing
-      - Connection management and network performance
-      - Network troubleshooting and packet analysis
+      - 'Layers and encapsulation: Envelopes inside envelopes'
+      - 'Ethernet and switches: Frames that find their port'
+      - 'Address resolution: ARP and IPv6 neighbour discovery'
+      - 'Latency and bandwidth: Round trips and the bandwidth-delay product'
+  - id: net-ip
+    title: IP networking
+    subject: computer-networking
+    # ip-addressing, longest-prefix-routing, connection-tracking
+    planned:
+      - 'IP addressing and subnets: Reading a CIDR block'
+      - 'Routing tables: Longest-prefix match'
+      - 'NAT and stateful firewalls: Connection tracking'
+  - id: net-transport
+    title: Transport
+    subject: computer-networking
+    # tcp-connections, tcp-reliability, tcp-flow-control,
+    # tcp-congestion-control
+    planned:
+      - 'TCP connection lifecycle: Handshake, teardown and states'
+      - 'TCP reliability: Sequence numbers and retransmission'
+      - 'Flow control: The receive window'
+      - 'Congestion control: Slow start, CUBIC and BBR'
+  - id: net-sockets
+    title: Sockets
+    subject: computer-networking
+    # socket-framing, socket-backlog, socket-timeouts
+    planned:
+      - 'Sockets: Byte streams and message framing'
+      - 'Accepting connections: Backlog and port reuse'
+      - 'Closing and timing out: Half-close, resets and deadlines'
+  - id: net-secure
+    title: Secure connections
+    subject: computer-networking
+    # tls-handshake, certificate-validation
+    planned:
+      - 'TLS 1.3: The handshake and resumption'
+      - 'Certificates: Chains and validation'
+  - id: net-web
+    title: Naming and the web
+    subject: computer-networking
+    # dns-resolution, http1, http2, quic-http3
+    planned:
+      - 'DNS: Recursive resolution, caching and TTLs'
+      - 'HTTP semantics and HTTP/1.1: Requests on a connection'
+      - 'HTTP/2: Streams and multiplexing'
+      - 'QUIC and HTTP/3: Streams without transport head-of-line blocking'
+  - id: net-proxies
+    title: Proxies, edge and connection performance
+    subject: computer-networking
+    # load-balancing, health-and-draining, connection-pools, http-caching
+    planned:
+      - 'Reverse proxies: L4 and L7 load balancing'
+      - 'Health checks and draining: Taking a backend out gently'
+      - 'Connection pools and timeouts: Keep-alive mismatches'
+      - 'HTTP caching and CDNs: Freshness at the edge'
+  - id: net-troubleshooting
+    title: Troubleshooting
+    subject: computer-networking
+    # packet-captures, network-diagnosis
+    planned:
+      - Reading a packet capture
+      - Diagnosing timeouts, resets and slow requests
   - id: databases-storage-systems
     title: Databases & Storage Systems
     subject: databases-storage-systems

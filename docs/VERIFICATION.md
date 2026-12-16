@@ -5868,3 +5868,29 @@ files); formatting and lint passed; 1,187 tests in 159 files passed; 81
 pages built and validated; 332 browser tests passed, including the practice
 page's count of 29 problems. After this paragraph was written,
 `pnpm format:check` and `pnpm lint` were run again.
+
+## Divide Computer Networking into chapters — 2026-12-16
+
+Applies the Computer Networking proposal the owner approved on 2026-12-16
+with every recommendation. The subject's single path section becomes eight
+chapter sections in `engineering-fundamentals.yaml` whose planned lists are
+the 26 pages kept, in drafting order, with their lesson slugs in comments; the
+optional UDP and long-lived streams pages are left out. The subject overview
+drops its chapter sketch. Its introduction, one objective, the experiments
+and one architecture point now describe the planned pages. UDP appears only
+where DNS and QUIC use it. The experiments use local namespaces instead of
+`dig +trace` on the live internet and `tc netem`, which stays owner-run. The
+proposal records the approval and the final decisions above its original
+text. The sources it marked for registration are registered in their own
+pull request, and the network tools in a platform change.
+
+`pnpm subject:report computer-networking` lists eight chapters with 0 lessons
+and 26 planned titles, matching the proposal's page titles, and no flags. A new
+browser test checks the eight chapters in order on the path page and that the
+subject page has no chapter sketch and links chapter 5 to its path section.
+
+`pnpm verify` with the native toolchain variables, on Node 24.23.0: zero
+type errors, warnings or hints (655 files); formatting and lint passed; 1,187
+tests in 159 files passed; 81 pages built and validated; 334 browser tests
+passed, including the new chapter test on desktop and mobile. After this
+paragraph was written, `pnpm format:check` and `pnpm lint` were run again.
