@@ -1,0 +1,10 @@
+title: Merge Two Sorted Lists
+url: https://leetcode.com/problems/merge-two-sorted-lists/
+difficulty: easy
+lessons: [dsa/linked-lists]
+topics: [linked-lists, pointers, sorting]
+lists: [blind-75, neetcode-150]
+hints:
+  - 'The answer can reuse the existing nodes: only links change. Which of the two front nodes must come first?'
+  - "Start the result behind a sentinel so the first node needs no special case, and keep a reference to the result's last node. Take the smaller front node, link it on, and advance that list."
+  - 'When one list runs out, link the rest of the other in one write. Each node is linked once: O(n + m) time, O(1) extra space.'

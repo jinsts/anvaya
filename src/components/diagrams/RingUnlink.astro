@@ -1,0 +1,158 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  SENTINEL,
+  fromValues,
+  ringFromValues,
+  unlinkHeldDoubly,
+  unlinkHeldSingly,
+} from '../../../labs/dsa/linked-lists/model';
+
+// Every slot, link and count comes from the lab model: the five readings in a
+// doubly linked ring, with the node holding 36 unlinked.
+const VALUES = [12, 24, 30, 36, 48];
+const HELD = VALUES.indexOf(36) + 1;
+const before = ringFromValues(VALUES);
+const doubly = unlinkHeldDoubly(before, HELD);
+const singly = unlinkHeldSingly(fromValues(VALUES), HELD);
+const label = (slot: number) =>
+  slot === SENTINEL ? 'sentinel' : String(before[slot]!.value);
+const changedLink = (slot: number, link: 'next' | 'prev') =>
+  doubly.ring[slot]![link] !== before[slot]![link];
+---
+
+<DiagramFrame
+  caption={`Model: the five readings in a doubly linked list closed into a ring by its sentinel. The program holds the node for ${label(HELD)} in slot #${HELD}. Unlinking it sets the predecessor's next and the successor's prev, the two outlined links; the dashed node is no longer in the ring.`}
+>
+  <div class="ring">
+    <ol class="pool" aria-label="Doubly linked nodes after the unlink">
+      {doubly.ring.map((node, slot) => (
+        <li
+          class:list={[
+            'slot',
+            {
+              changed: doubly.changed.includes(slot),
+              held: slot === HELD,
+            },
+          ]}
+        >
+          <span class="address">#{slot}</span>
+          <span class="value">{label(slot)}</span>
+          <span class:list={['link', { written: changedLink(slot, 'next') }]}>
+            next #{node.next}
+          </span>
+          <span class:list={['link', { written: changedLink(slot, 'prev') }]}>
+            prev #{node.prev}
+          </span>
+          {doubly.changed.includes(slot) && (
+            <span class="tag">
+              {changedLink(slot, 'next') ? 'next' : 'prev'} set
+            </span>
+          )}
+          {slot === HELD && <span class="tag">held, unlinked</span>}
+        </li>
+      ))}
+    </ol>
+    <table class="costs">
+      <caption>Unlinking the held node</caption>
+      <thead>
+        <tr>
+          <th scope="col">List</th>
+          <th scope="col">Links followed</th>
+          <th scope="col">Links set</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row">singly linked</th>
+          <td>{singly.hops}</td>
+          <td>{singly.writes}</td>
+        </tr>
+        <tr>
+          <th scope="row">doubly linked</th>
+          <td>{doubly.hops}</td>
+          <td>{doubly.writes}</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</DiagramFrame>
+<style>
+  .ring {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .pool {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .slot {
+    display: grid;
+    align-content: start;
+    gap: var(--space-1);
+    margin: 0;
+    padding: var(--space-2);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--diagram-cell);
+  }
+  .slot.changed {
+    border: 2px solid var(--accent);
+    background: var(--surface);
+  }
+  .slot.held {
+    border-style: dashed;
+    background: transparent;
+  }
+  .address {
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+  }
+  .value {
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: var(--text-base);
+    font-weight: 600;
+  }
+  .held .value {
+    color: var(--muted);
+  }
+  .link {
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+  }
+  .link.written {
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .tag {
+    color: var(--accent);
+    font-size: var(--text-xs);
+    font-weight: 600;
+  }
+  .held .tag {
+    color: var(--muted);
+  }
+  .costs {
+    justify-self: start;
+    width: auto;
+    margin: 0;
+    font-size: var(--text-sm);
+  }
+  .costs caption {
+    color: var(--muted);
+    font-size: var(--text-xs);
+    text-align: left;
+  }
+  .costs td,
+  .costs thead th + th {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+</style>

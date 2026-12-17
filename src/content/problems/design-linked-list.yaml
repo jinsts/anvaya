@@ -1,0 +1,9 @@
+title: Design Linked List
+url: https://leetcode.com/problems/design-linked-list/
+difficulty: medium
+lessons: [dsa/linked-lists]
+topics: [linked-lists, design]
+hints:
+  - 'Every operation by position first reaches a predecessor. Write that walk once and reuse it.'
+  - 'A sentinel makes inserting at index 0 and into an empty list the same two writes as anywhere else. Keep a length counter to reject invalid indices before walking.'
+  - "Set the new node's link before its predecessor's. Adding at the tail is O(n) unless you also keep a link to the last node and update it on every change at the end."
