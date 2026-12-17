@@ -5991,3 +5991,77 @@ network toolchain variables, on Node 24.23.0: zero type errors, warnings or
 hints (665 files); formatting and lint passed; 1,217 tests in 161 files
 passed; 82 pages built and validated; 336 browser tests passed. After this
 paragraph was written, `pnpm format:check` and `pnpm lint` were run again.
+
+## Register _Computer Networks: A Systems Approach_ — 2026-12-16
+
+Registers `computer-networks-systems-approach` for the Computer Networking
+subject, as the owner approved on 2026-12-16 (proposal decision 7). No lesson
+cites it yet. Opened on 2026-12-16, each answering HTTP 200 with the title
+read: the table of contents at `https://book.systemsapproach.org/` ("Computer
+Networks: A Systems Approach (6th Edition)", by Larry Peterson and Bruce
+Davie), the preface, section 1.3 "Architecture" and section 2.6 "Multi-Access
+Networks". Every chapter the proposal plans to cite lives under the registered
+URL, so it needs no extra prefixes.
+
+`pnpm verify` with the native toolchain variables, on Node 24.23.0: zero
+type errors, warnings or hints (655 files); formatting and lint passed; 1,187
+tests in 159 files passed; 81 pages built and validated; 332 browser tests
+passed. After this paragraph was written, `pnpm format:check` and `pnpm lint`
+were run again.
+
+## Register _High Performance Browser Networking_ — 2026-12-16
+
+Registers `hpbn` for the Computer Networking subject, as the owner approved on
+2026-12-16 (proposal decision 7). No lesson cites it yet. Opened on
+2026-12-16, each answering HTTP 200 with the title read: the book's home and
+table of contents at `https://hpbn.co/` ("High Performance Browser Networking
+(O'Reilly)", © Ilya Grigorik) and the chapter "Primer on Latency and
+Bandwidth" at `https://hpbn.co/primer-on-latency-and-bandwidth/`, which the
+proposal plans to cite for page 4. Chapters live under the registered URL, so
+it needs no extra prefixes.
+
+`pnpm verify` with the native toolchain variables, on Node 24.23.0: zero
+type errors, warnings or hints (655 files); formatting and lint passed; 1,187
+tests in 159 files passed; 81 pages built and validated; 332 browser tests
+passed. After this paragraph was written, `pnpm format:check` and `pnpm lint`
+were run again.
+
+## Register the _Wireshark User's Guide_ — 2026-12-16
+
+Registers `wireshark-users-guide` for the Computer Networking subject, as the
+owner approved on 2026-12-16 (proposal decision 7). No lesson cites it yet.
+Opened on 2026-12-16, each answering HTTP 200 with the title read: the
+project's documentation page at `https://www.wireshark.org/docs/` ("Wireshark •
+Go Deep | Documentation"), the guide's table of contents at
+`https://www.wireshark.org/docs/wsug_html_chunked/` ("Wireshark User's Guide",
+version 5.1.0, by Richard Sharpe, Ed Warnicke and Ulf Lamping) and section 7.2
+"Following Protocol Streams". The guide's pages live under the registered URL,
+so it needs no extra prefixes. Lessons record captures with `tcpdump`; the
+guide is cited for reading captures and filters, not for installing Wireshark.
+
+`pnpm verify` with the native toolchain variables, on Node 24.23.0: zero
+type errors, warnings or hints (655 files); formatting and lint passed; 1,187
+tests in 159 files passed; 81 pages built and validated; 332 browser tests
+passed. After this paragraph was written, `pnpm format:check` and `pnpm lint`
+were run again.
+
+## Merge `main` into the networking sources branch — 2026-12-17
+
+`main` was merged into this branch after the DSA planning pull request
+merged. Only this file conflicted, and both sides' records are kept, `main`'s
+first. The Docker daemon in this container had stopped and was restarted
+before the run. `pnpm verify` with the native and network toolchain
+variables, on Node 24.23.0: zero type errors, warnings or hints (655 files);
+formatting and lint passed; 1,187 tests in 159 files passed; 81 pages built
+and validated; 332 browser tests passed. After this paragraph was written,
+`pnpm format:check` and `pnpm lint` were run again.
+
+## Merge `main` into the networking sources branch after linked lists — 2026-12-17
+
+`main` was merged into this branch again after the linked lists pull request
+merged. Only this file conflicted, and both sides' records are kept, `main`'s
+first. `pnpm verify` with the native and network toolchain variables, on Node
+24.23.0: zero type errors, warnings or hints (665 files); formatting and lint
+passed; 1,217 tests in 161 files passed, none skipped; 82 pages built and
+validated; 336 browser tests passed. After this paragraph was written,
+`pnpm format:check` and `pnpm lint` were run again.
