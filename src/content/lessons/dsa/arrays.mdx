@@ -306,8 +306,9 @@ and repeated sequential processing. A dense contiguous representation often has
 good memory locality, though that observation is not a JavaScript layout promise.
 
 If your main question is “what value belongs to this key?”, a
-[hash map](/learn/dsa/hash-maps/) may avoid repeated scans. With a linked list,
-insertion after an already-known node can take O(1), but finding an arbitrary
+[hash map](/learn/dsa/hash-maps/) may avoid repeated scans. With a
+[linked list](/learn/dsa/linked-lists/), insertion after an already-known node
+can take O(1), but finding an arbitrary
 position takes O(n); each node also needs link storage. Neither alternative makes
 all operations cheap. Choose based on the operations you actually repeat.
 

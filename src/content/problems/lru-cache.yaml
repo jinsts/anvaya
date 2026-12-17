@@ -4,6 +4,7 @@ difficulty: medium
 lessons:
   - computer-architecture-execution/cache-organization
   - dsa/hash-maps
+  - dsa/linked-lists
 topics: [caches, hashing, design]
 lists: [neetcode-150]
 hints:
