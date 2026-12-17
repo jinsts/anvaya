@@ -5986,3 +5986,20 @@ answer's examples of fixed-size rings (device and kernel queues, audio buffers,
 logs of recent entries) are general knowledge; only io_uring has a lesson
 behind it. Breadth-first search is named as a later lesson without a link,
 because no page exists yet.
+
+## Queues: pre-PR lesson audit — 2026-12-17
+
+**Scope.** A lesson-scoped audit-subject review of `dsa/queues` at `8ebb97c`,
+written to `docs/reviews/dsa-audit-2026-12-17-queues.md`. It found no factual
+error and no P0–P2 gap, so the lesson is unchanged. Four P3s remain open: no
+page or plan for priority queues and the monotonic deque, links to Stacks and
+Linked lists that wait for those branches to merge, uncited examples of
+bounded rings in one interview answer, and breadth-first search named without
+a link until its page is drafted.
+
+**Checks.** `pnpm subject:report dsa/queues` (no flags); `pnpm lab dsa/queues`
+(8 of 8 failed against the starter); `pnpm exec vitest run labs/dsa/queues/`
+(22 passed in 2 files); the four cited pages reread for the claims cited to
+them. The audit adds one Markdown file and this entry, so the lesson's full
+gate above still stands; `pnpm format:check` and `pnpm lint` passed after both
+were written.
