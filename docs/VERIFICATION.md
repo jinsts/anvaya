@@ -5896,6 +5896,102 @@ packages store their absolute `/etc` links as plain files in this container;
 each was relinked to its extracted copy, which is what the setup script's own
 relinking produces, before the gate ran.
 
+## Linked lists: draft lesson — 2026-12-16
+
+**Scope.** Drafted `dsa/linked-lists` ("Linked lists: Relink instead of
+shift") with the draft-lesson skill, from the planned topic "Linked lists" on
+main. It teaches a singly linked list behind a sentinel: an insertion sets two
+links (the new node's first), a removal one, and reaching position p costs p
+hops, so the array's shifting cost becomes the list's walking cost. A doubly
+linked list closed into a ring by its sentinel unlinks a held node with no
+walk and two writes, which is why an LRU cache pairs it with a hash map. It
+redoes the arrays lesson's two operations on `[12, 24, 36, 48]` (insert 30 at
+2, remove 36) by relinking. The arrays lesson's comparison paragraph now links
+here.
+
+**Models and tests.** `labs/dsa/linked-lists/model.ts` keeps the nodes in a
+pool of numbered slots, slot 0 the sentinel, and counts hops and link writes;
+each operation returns a copy of the pool, which is bookkeeping and not
+counted. It also holds a doubly linked ring (`ringFromValues`,
+`unlinkHeldDoubly`), the singly linked unlink of a held node, and a reversal by
+a walk with two references. Its 22 tests assert every slot and link the
+figures show; the 5 hops and 3 writes of the lesson's two operations; p hops
+against the arrays lab's 8 − p shifts for every position of 8 values, with the
+list ahead at 0–3, a tie at 4 and the array ahead at 5–8; the arrays lab's 4
+copies and 2 shifts for the same insertion; `applyOperations` against array
+splicing on 500 seeded random sequences; the reversal (6 writes, no new node,
+each value node written once in walk order); unlinking a held node from both
+lists at the middle, the front and the end, with every `prev` link checked;
+that writing the predecessor's link first leaves slots 3 and 4 unreachable
+and forms a cycle; the sentinel as predecessor at the front and in an empty
+list; the refusal of a cycle; and the refusals of positions.
+`linkedListsExample()` is asserted with `toBe`. The attempt lab has 8 hidden
+cases (front, end, an empty list, several operations, no mutation, invalid
+positions). `pnpm lab dsa/linked-lists` fails all 8 against the starter. An
+independent Python check, in which a Python list stands for the link order and
+the hop count is the position, recomputed every contract case, the lesson's
+totals and the card 01 and README answers.
+
+**Figures.** `ListNodes` (start, after the insertion inside the first "Check
+after predicting", after the removal), `ReachShift` (inside the second
+disclosure; it imports both the arrays lab and this one) and `RingUnlink`
+(inside the third) import the model; no value is typed by hand.
+
+**Sources and problems.** Opened on 2026-12-16: Open Data Structures 3.1
+(removing an SLList's tail needs n − 2 steps from the head) and 3.2 (the
+DLList's dummy node closes the list into a cycle; `remove(w)` sets two links;
+once the node is found, adding or removing is constant time, unlike an array's
+shifts; the `LinkedHashSet` example). LeetCode's GraphQL
+`question(titleSlug:)` returned, on 2026-12-16: Reverse Linked List (Easy),
+Merge Two Sorted Lists (Easy), Remove Nth Node From End of List (Medium) and
+Design Linked List (Medium), none paid-only. NeetCode's `.problemSiteData.json`
+lists the first three in Blind 75 and NeetCode 150 and Design Linked List in
+neither. Hints are original and contain no code. LRU Cache and LFU Cache now
+also link this lesson. `tests/e2e/practice.spec.ts` now counts 33 problems, 16
+medium, and admits the two new medium titles in the mock interview; the path
+progress reads "1 of 3", `catalog.spec.ts` reads "Lesson 1 of 3", and the Hash
+Maps step of `foundation.spec.ts` follows the "Previous lesson" link by name.
+
+**Command and results.** Same command and environment as the previous entry:
+zero type errors, warnings or hints (665 files); formatting and lint passed;
+1,217 tests in 161 files passed, none skipped; 82 pages built and validated;
+336 browser tests passed; the run after the pre-PR review's prerequisite
+fix gave the same counts. `pnpm subject:report dsa/linked-lists`: 30
+minutes, 3 figures from labs, 1 verified output asserted, 8 lab cases, 6
+problems, no flags.
+
+**Visual review.** A Playwright capture with every disclosure open, at 1280
+and 390 px in light and dark themes, and `pnpm shots dsa/linked-lists`; every
+image opened. Review changed four things: the changed slots now say "write 1"
+and "write 2" so the order the prose asks for is visible; slot cells align
+to the top; the ring figure's cost table no longer stretches across the
+figure, and its changed links are marked in words ("next set", "prev set")
+rather than by underline; and the reach chart's key keeps each swatch with its
+label at 390 px. The pre-PR review below added `dsa/hash-maps` to the
+prerequisites, since the LRU section relies on it. Self-review before the gate also replaced the reversal, which
+had walked a precomputed array of slots (O(n) extra space, contradicting card
+02), with the two-reference walk the card describes, and replaced a doubly
+linked unlink that returned fixed numbers with a real ring.
+
+**Limits and owner review.** The treasure-hunt analogy is new in the
+catalog. "Walking a list is a chain of dependent memory accesses that a CPU
+cannot prefetch the way it streams an array" relies on the DRAM lesson's
+measurement, not a new one. The LRU claim (expected O(1) per operation) is
+the standard design, supported here by ODS's `LinkedHashSet` example and the
+model's constant hops and writes; no cache is implemented.
+
+## Merge `main` into the linked lists branch — 2026-12-17
+
+`main` was merged into this branch after the DSA planning pull request
+merged. This file and `src/content/paths/dsa-foundations.yaml` conflicted.
+Both sides' records are kept here, `main`'s first. The path keeps `main`'s
+split comment and planned list without "Linked lists", and `dsa/linked-lists`
+follows `dsa/hash-maps` in the lessons. `pnpm verify` with the native and
+network toolchain variables, on Node 24.23.0: zero type errors, warnings or
+hints (665 files); formatting and lint passed; 1,217 tests in 161 files
+passed; 82 pages built and validated; 336 browser tests passed. After this
+paragraph was written, `pnpm format:check` and `pnpm lint` were run again.
+
 ## Two pointers: draft lesson — 2026-12-16
 
 **Scope.** Drafted `dsa/two-pointers` ("Two pointers: Walk in from both
@@ -5986,3 +6082,20 @@ kept. `pnpm verify` with the native and network toolchain variables, on Node
 passed; 1,213 tests in 161 files passed; 82 pages built and validated; 336
 browser tests passed. After this paragraph was written, `pnpm format:check`
 and `pnpm lint` were run again.
+
+## Merge `main` into the two pointers branch after linked lists — 2026-12-17
+
+`main` was merged into this branch again after the linked lists pull request
+merged. Three files conflicted. In this file both sides' records are kept,
+`main`'s first. In `src/content/paths/dsa-foundations.yaml` the lessons are
+arrays, hash maps, two pointers and linked lists, the planned order, and
+neither title stays planned. In `tests/e2e/practice.spec.ts` the counts are
+the combined ones, 37 problems and 19 medium, and the mock interview admits
+all five new medium titles. The path progress text ("1 of 4 complete") and
+`catalog.spec.ts` ("Lesson 1 of 4") merged without a conflict at the old
+count and were updated by hand. The arrays lesson merged cleanly with both
+new links. `pnpm verify` with the native and network toolchain variables, on
+Node 24.23.0: zero type errors, warnings or hints (674 files); formatting and
+lint passed; 1,243 tests in 163 files passed, none skipped; 83 pages built
+and validated; 340 browser tests passed. After this paragraph was written,
+`pnpm format:check` and `pnpm lint` were run again.

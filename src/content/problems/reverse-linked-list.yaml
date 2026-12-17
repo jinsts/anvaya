@@ -1,0 +1,10 @@
+title: Reverse Linked List
+url: https://leetcode.com/problems/reverse-linked-list/
+difficulty: easy
+lessons: [dsa/linked-lists]
+topics: [linked-lists, pointers]
+lists: [blind-75, neetcode-150]
+hints:
+  - 'No value needs to move: if every link pointed the other way, the old last node would be the first. What does each node need to point at instead?'
+  - "Walk once with two references, the node before and the current node. Save the current node's old link before you overwrite it, or the rest of the list is lost."
+  - "Each node's link is written once, so the walk is O(n) time with O(1) extra space. Return the node that was last."

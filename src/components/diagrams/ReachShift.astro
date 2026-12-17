@@ -1,0 +1,132 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import { insertWithGrowth } from '../../../labs/dsa/arrays/operations';
+import { fromValues, insertAt } from '../../../labs/dsa/linked-lists/model';
+// Every bar comes from the two lab models: the array's shifts with spare
+// capacity, and the list's hops from its sentinel.
+const N = 8;
+const values = Array.from({ length: N }, (_, k) => (k + 1) * 10);
+const rows = Array.from({ length: N + 1 }, (_, p) => ({
+  p,
+  shifts: insertWithGrowth(values, 2 * N, p, 0).shifts,
+  hops: insertAt(fromValues(values), p, 0).hops,
+  writes: insertAt(fromValues(values), p, 0).writes,
+}));
+const width = (count: number) => `${(count / N) * 70}%`;
+---
+
+<DiagramFrame
+  caption={`Model: inserting one value at each position p of an ${N}-value sequence. The array (spare capacity, no growth) shifts the ${N} − p values after p; the list follows p links from its sentinel to the predecessor, then sets ${rows[0]!.writes} links. Unit costs; no cache effects.`}
+>
+  <div class="reach">
+    <p class="key">
+      <span class="key-item">
+        <span class="swatch shifts" aria-hidden="true"></span>
+        array: values shifted
+      </span>
+      <span class="key-item">
+        <span class="swatch hops" aria-hidden="true"></span>
+        list: links followed
+      </span>
+    </p>
+    <ol
+      class="rows"
+      aria-label={`Insertion work at each position of ${N} values`}
+    >
+      {rows.map((row) => (
+        <li class="row">
+          <span class="position">p = {row.p}</span>
+          <span class="bars">
+            <span class="bar-line">
+              <span class="bar shifts" style={`width: ${width(row.shifts)}`} />
+              <span class="count">{row.shifts} shifted</span>
+            </span>
+            <span class="bar-line">
+              <span class="bar hops" style={`width: ${width(row.hops)}`} />
+              <span class="count">{row.hops} followed</span>
+            </span>
+          </span>
+        </li>
+      ))}
+    </ol>
+  </div>
+</DiagramFrame>
+<style>
+  .reach {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .key {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+    color: var(--muted);
+    font-size: var(--text-sm);
+  }
+  .key-item {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-right: var(--space-3);
+  }
+  .swatch {
+    display: inline-block;
+    width: 1.5rem;
+    height: 0.75rem;
+    border-radius: var(--radius-sm);
+  }
+  .rows {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .row {
+    display: grid;
+    grid-template-columns: 4rem 1fr;
+    align-items: center;
+    gap: var(--space-3);
+    margin: 0;
+  }
+  .position {
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+  }
+  .bars {
+    display: grid;
+    gap: var(--space-1);
+  }
+  .bar-line {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 1rem;
+  }
+  .bar {
+    display: block;
+    flex: none;
+    height: 0.75rem;
+    border-radius: var(--radius-sm);
+  }
+  .shifts {
+    background: var(--tone-amber);
+  }
+  .hops {
+    background: var(--accent);
+    background-image: repeating-linear-gradient(
+      45deg,
+      transparent 0 3px,
+      var(--surface) 3px 5px
+    );
+  }
+  .count {
+    color: var(--text);
+    font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+</style>
