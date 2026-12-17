@@ -30,7 +30,7 @@ test('completing a lesson updates the path, sidebar and home dashboard', async (
   await page.goto('/paths/dsa-foundations/');
   const main = page.getByRole('main');
   await expect(main.locator('[data-progress-text]')).toHaveText(
-    '1 of 3 complete',
+    '1 of 4 complete',
   );
   await expect(main.locator('a[data-lesson-id="dsa/arrays"]')).toHaveAttribute(
     'data-complete',
@@ -52,7 +52,7 @@ test('completing a lesson updates the path, sidebar and home dashboard', async (
     page.getByRole('link', { name: 'Arrays: Think in indices' }),
   ).toHaveAttribute('href', '/learn/dsa/arrays/');
   await expect(page.locator('[data-progress-text]').first()).toHaveText(
-    '1 of 3 complete',
+    '1 of 4 complete',
   );
 });
 
@@ -61,24 +61,24 @@ test('practice filters, statuses persist, and a mock interview records its outco
 }) => {
   await page.goto('/practice/?lesson=dsa/arrays');
   const count = page.locator('[data-problem-count]');
-  await expect(count).toHaveText('5 of 31 problems · 0 solved');
+  await expect(count).toHaveText('5 of 35 problems · 0 solved');
   const filters = page.getByRole('form', { name: 'Filter problems' });
   await filters.getByRole('button', { name: 'Reset' }).click();
-  await expect(count).toHaveText('31 of 31 problems · 0 solved');
+  await expect(count).toHaveText('35 of 35 problems · 0 solved');
   await filters
     .getByRole('combobox', { name: 'Difficulty' })
     .selectOption('medium');
-  await expect(count).toHaveText('15 of 31 problems · 0 solved');
+  await expect(count).toHaveText('17 of 35 problems · 0 solved');
   await expect(page).toHaveURL('/practice/?difficulty=medium');
   await page
     .getByRole('combobox', { name: 'Status for Group Anagrams' })
     .selectOption('solved');
-  await expect(count).toHaveText('15 of 31 problems · 1 solved');
+  await expect(count).toHaveText('17 of 35 problems · 1 solved');
   await page.reload();
   await expect(
     page.getByRole('combobox', { name: 'Status for Group Anagrams' }),
   ).toHaveValue('solved');
-  await expect(count).toHaveText('15 of 31 problems · 1 solved');
+  await expect(count).toHaveText('17 of 35 problems · 1 solved');
 
   await page.getByRole('button', { name: 'Start mock interview' }).click();
   const session = page.locator('[data-mock-session]');
@@ -100,6 +100,8 @@ test('practice filters, statuses persist, and a mock interview records its outco
     'Building H2O',
     'The Dining Philosophers',
     'Design Circular Deque',
+    'Remove Nth Node From End of List',
+    'Design Linked List',
   ]).toContain(problem);
   await page.getByRole('button', { name: 'Needs review' }).click();
   await expect(session).toBeHidden();
