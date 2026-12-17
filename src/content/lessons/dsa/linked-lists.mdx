@@ -1,0 +1,335 @@
+---
+title: 'Linked lists: Relink instead of shift'
+shortTitle: Linked lists
+summary: 'Insert and remove by rewriting one or two links instead of moving values, and see that the cost moves into reaching the right node.'
+subject: dsa
+path: dsa-foundations
+difficulty: foundation
+estimatedMinutes: 30
+learningObjectives:
+  - Trace an insertion and a removal in a singly linked list, naming the links that change and the order they change in
+  - Count the hops and writes an operation at position p needs, and compare them with an array's shifts
+  - Explain when a doubly linked list removes a node in O(1), and why caches such as LRU pair it with a hash map
+prerequisites: [dsa/arrays, dsa/hash-maps]
+tags: [linked-lists, pointers, complexity]
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: Inserting into a linked list is often called O(1). When is that true, and when is it O(n)?
+    answer: >-
+      Splicing in a node after one you already hold sets two links, so it is O(1)
+      whatever the list's length. Inserting at position p first has to reach the
+      node before p by following p links from the head, which is O(p) and O(n) in
+      the worst case. An array has the opposite split: it reaches position p in
+      one indexed access but shifts the n − p values after it. State which cost
+      the question includes.
+    followUps:
+      - Which positions are cheap in each structure?
+  - prompt: Why does a singly linked list remove its last node in O(n) even with a tail pointer?
+    answer: >-
+      Removing the last node means making its predecessor the new tail, and a
+      singly linked node has no link back to its predecessor. The only way to find
+      it is to walk from the first node, n − 2 links. A doubly linked list keeps a link
+      to the previous node, so it can unlink the tail, or any node it holds, by
+      changing two links.
+  - prompt: What does a sentinel (dummy) node buy you in a linked list?
+    answer: >-
+      Every real node then has a predecessor, so inserting or removing at the
+      front uses the same two or one link writes as anywhere else, and an empty
+      list needs no special case. The cost is one extra node that holds no value.
+      In a doubly linked list a single sentinel can close the list into a ring,
+      so the first and last nodes need no special handling either.
+    followUps:
+      - How does a sentinel simplify merging two sorted lists?
+  - prompt: Why does an LRU cache combine a hash map with a doubly linked list?
+    answer: >-
+      Every access must find the entry by key and move it to the most recent end;
+      every eviction removes the least recent entry. The hash map finds the node
+      for a key in expected O(1), and the doubly linked list unlinks that node
+      and splices it at the end by changing a constant number of links. A singly
+      linked list would need a walk to find the node's predecessor, which is
+      O(n).
+    followUps:
+      - What would you store in the hash map, the value or the node?
+  - prompt: Big-O says walking a linked list and scanning an array are both O(n). Why is the list usually slower in practice?
+    answer: >-
+      An array's values sit next to each other, so a scan uses whole cache lines
+      and the hardware can prefetch them. A list's nodes can be anywhere in
+      memory, and each hop needs the previous node's link before it can start,
+      so a walk is a chain of dependent memory accesses. Big-O counts the hops,
+      not where they land. Each node also spends memory on its link.
+sources:
+  - label: 'Open Data Structures, section 3.1 — SLList: a singly-linked list'
+    url: 'https://opendatastructures.org/ods-java/3_1_SLList_Singly_Linked_Li.html'
+  - label: 'Open Data Structures, section 3.2 — DLList: a doubly-linked list with a dummy node'
+    url: 'https://opendatastructures.org/ods-java/3_2_DLList_Doubly_Linked_Li.html'
+---
+
+import ListNodes from '../../../components/diagrams/ListNodes.astro';
+import ReachShift from '../../../components/diagrams/ReachShift.astro';
+import RingUnlink from '../../../components/diagrams/RingUnlink.astro';
+import modelSource from '../../../../labs/dsa/linked-lists/model.ts?raw';
+import exampleSource from '../../../../labs/dsa/linked-lists/example.ts?raw';
+
+## Insert without moving anything
+
+The [arrays lesson](/learn/dsa/arrays/) inserted 30 at index 2 of the readings
+`[12, 24, 36, 48]`. With the buffer full, that copied four values into a
+bigger one and shifted two more. Then it removed 36 and shifted 48 back. A
+**linked list** does both operations without moving a single value.
+
+Think of a treasure hunt: each clue says where the next one is hidden, so the
+clues can be anywhere and the hunt still has an order. To add a stop, you hide
+a new clue that points onward and rewrite one old clue to point at it. The
+analogy stops at the clues' contents: a hunt's clues are written once, while a
+list rewrites its links every time it changes.
+
+## Nodes, links and a sentinel
+
+A **node** holds a value and a **link**: the location of the next node, or
+nothing at the end. A **singly linked list** is a chain of nodes, each linked to
+the next. Our model keeps the nodes in a pool of numbered **slots**, standing in
+for memory addresses, so you can see that the order comes from the links, not
+from where the nodes sit.
+
+The chain starts at a **sentinel**: a node with no value whose link points at
+the first value. With a sentinel, every value has a node before it, its
+**predecessor**, even the first one.
+
+<ListNodes stage="start" />
+
+Following one link is a **hop**; setting one link is a **write**. To insert at
+position p, the list hops p times from the sentinel to reach the predecessor
+of p, then rewires.
+
+**Predict:** to insert 30 at position 2, how many hops reach the predecessor,
+which links change, and in which order must they be written so that no node is
+lost?
+
+<details>
+<summary>Check after predicting</summary>
+
+<ListNodes stage="insert" />
+
+Two hops reach 24: sentinel → 12 → 24. The new node takes the next free slot,
+#5. First its link is set to 24's successor, 36 in slot #3; then 24's link is
+set to #5. Two writes, and no value moved. Writing 24's link first would
+overwrite the only link to 36, and the rest of the list would be lost.
+
+</details>
+
+## Remove by linking past
+
+Removing is one write. Reach the predecessor, then point its link at the node
+after the one being removed. Removing 36, now at position 3, takes three hops
+(sentinel → 12 → 24 → 30) and changes only 30's link, from slot #3 to slot #4.
+
+<ListNodes stage="remove" />
+
+The removed node still exists in slot #3, and its own link still points at
+48, but nothing reaches it from the sentinel any more. In a garbage-collected
+language it becomes collectable once nothing else refers to it; in C the
+program must free it. The values never moved: the list is `[12, 24, 30, 48]`,
+the same as the arrays lesson's result, for 5 hops and 3 writes in total.
+
+## Reaching costs what shifting saved
+
+The writes never depend on the position: an insertion always sets two links
+and a removal one. The hops do: reaching position p takes p of them, because a
+list has no address arithmetic. An array is the mirror image: one indexed
+access reaches position p, then it shifts the n − p values after it.
+
+**Predict:** in a sequence of 8 values, at which positions does inserting into
+the list follow fewer links than the array shifts values? Where are they
+equal?
+
+<details>
+<summary>Check after predicting</summary>
+
+<ReachShift />
+
+The list follows p links and the array shifts 8 − p values, so the list does
+less at positions 0 to 3, they tie at 4, and the array does less at 5 to 8.
+Inserting at the front is the list's best case and the array's worst; at the
+end it is the other way round, unless the list also keeps a link to its last
+node.
+
+</details>
+
+So "linked-list insertion is O(1)" is true only when you already hold the
+node to insert after. Counting the walk, inserting or removing at position p
+is O(p), and O(n) in the worst case. Open Data Structures draws the same line
+for its doubly linked list: finding the node is the only expensive part, and
+once it is found, adding or removing takes constant time, while an array
+finds its item at once and pays in shifts.
+
+## When you already hold the node
+
+Some programs do hold the node. A cache that evicts its least recently used
+entry keeps a [hash map](/learn/dsa/hash-maps/) from each key to that key's
+node, so it can jump to the node without walking. Take the five readings from
+the insertion above, `[12, 24, 30, 36, 48]`, and suppose the program holds the
+node for 36. To unlink it from a singly linked list it still needs the node's
+predecessor, and the node has no link back to it: finding it is a walk from
+the sentinel, 3 hops, before the 1 write.
+
+A **doubly linked list** gives each node a second link, `prev`, to its
+predecessor. A single sentinel can sit at both ends, its `next` at the first
+value and its `prev` at the last, closing the list into a ring, so every value
+node has both neighbours and the first and last need no special case.
+
+**Predict:** in the ring, which links must change to unlink the node for 36,
+and how many links does the program follow first?
+
+<details>
+<summary>Check after predicting</summary>
+
+<RingUnlink />
+
+None are followed: the held node's own `prev` and `next` name its neighbours.
+Two links change: 30's `next` skips to 48, and 48's `prev` skips back to 30.
+The unlinked node still names its old neighbours, but no link in the ring
+leads to it.
+
+</details>
+
+That pairing, a hash map to find the node and a doubly linked list to unlink
+it and splice it in elsewhere, keeps every operation of an LRU cache expected
+O(1). Open Data Structures gives Java's `LinkedHashSet` as an example of the
+same pairing.
+
+The price is memory and locality. Each node spends space on its links, and
+because nodes can sit anywhere, walking a list is a chain of dependent memory
+accesses that a CPU cannot prefetch the way it streams an array. The
+[DRAM lesson](/learn/computer-architecture-execution/dram-ssd-and-disks/)
+prices a million such hops.
+
+### Pitfalls worth catching early
+
+- **Write order:** set the new node's link before the predecessor's. The other
+  order drops the rest of the list.
+- **The front and the empty list:** without a sentinel, inserting at position
+  0 or into an empty list changes the head variable instead of a node's link,
+  a special case that is easy to forget.
+- **Off by one:** to change position p you need the node at p − 1, its
+  predecessor, not the node at p.
+- **A cycle:** a link that points back into the list makes a walk run forever.
+  The model refuses to walk more nodes than the pool holds.
+- **"O(1) insertion":** only after a node you hold. A question that names a
+  position or a value includes the walk.
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample
+  title="Singly and doubly linked lists in a node pool"
+  code={modelSource}
+/>
+
+<CodeExample
+  title="The arrays lesson's operations, relinked"
+  code={exampleSource}
+  verified
+  output={
+    'start: [12, 24, 36, 48]  links: #1 → #2 → #3 → #4\ninsert 30 at 2: 2 hops, 2 writes, new node in slot #5\n  [12, 24, 30, 36, 48]  links: #1 → #2 → #5 → #3 → #4\nremove at 3: 3 hops, 1 write\n  [12, 24, 30, 48]  links: #1 → #2 → #5 → #4'
+  }
+/>
+
+</details>
+
+The tests check this output exactly; every slot and link the list figures
+show; the totals of 5 hops and 3 writes; that an insertion at each position of
+8 values follows p links and sets two while the arrays lab shifts 8 − p, with
+the crossover at 4; that the same insertion costs the arrays lab 4 copies and
+2 shifts; the operations against array splicing on 500 random sequences; the
+reversal of card 02; unlinking a held node from a singly linked list and from
+the ring, at the middle, the front and the end; that writing the predecessor's
+link first loses the rest of the list; that the sentinel is the predecessor at
+the front and in an empty list; the refusal of a cycle; and the refusals of
+positions outside the list.
+
+## Practice
+
+<LabCard title="01 / Count hops and writes" command="pnpm lab dsa/linked-lists">
+  Implement `solve(values, operations)` in `starter.ts`, following
+  `labs/dsa/linked-lists/README.md`: build a list behind a sentinel, apply
+  insertions and removals by position, and return the values in link order with
+  the total hops and writes, without mutating the input. Refuse a position
+  outside its range with a `RangeError`. The hidden cases include the front, the
+  end, an empty list, several operations in a row and invalid positions. Before
+  running the tests, predict the result of removing at position 2 from `[7, 8,
+  9]` and then inserting 6 at position 0.
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+Removing at 2 hops twice (sentinel → 7 → 8) and writes once, leaving
+`[7, 8]`. Inserting at 0 hops zero times, because the sentinel is the
+predecessor, and writes twice. The result is
+`{ values: [6, 7, 8], hops: 2, writes: 3 }`. Validate each position against
+the list's length at that moment, not the starting length.
+
+</details>
+
+<LabCard
+  title="02 / Reverse by relinking"
+  command="pnpm exec vitest run labs/dsa/linked-lists/"
+>
+  `reverseLinks(list)` in `model.ts` reverses a list by pointing each value
+  node's link at the node before it, then pointing the sentinel at the old last
+  node. Predict how many link writes it makes for the five readings `[12, 24,
+  30, 36, 48]` and how many new nodes it allocates, then assert both in
+  `model.test.ts` and run the tests.
+</LabCard>
+
+<details>
+<summary>Check after testing</summary>
+
+Six writes: one per value node (five), plus the sentinel's link to 48. No new
+node: the pool keeps its six slots, and only links change. The walk must save
+each node's old link before overwriting it, the same write-order care as an
+insertion. Reversal is O(n) time and O(1) extra space.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="linked-lists-cost"
+  question="A singly linked list holds n values. Why does inserting at position n − 1 cost O(n), when an insertion only sets two links?"
+  options={[
+    {
+      label:
+        'The list must follow n − 1 links from the start to reach the predecessor before it can set them.',
+      correct: true,
+      explanation:
+        'The two writes are constant. Reaching position p takes p hops because a list has no address arithmetic, so the walk dominates near the end.',
+    },
+    {
+      label:
+        'Every value after the new node must move one place, as in an array.',
+      explanation:
+        'No value moves in a linked list; that is the array’s cost. Only the predecessor’s link and the new node’s link change.',
+    },
+    {
+      label:
+        'The list must copy itself into a larger pool when it runs out of slots.',
+      explanation:
+        'A list allocates one node per insertion and never copies existing nodes. Growth by copying is how a dynamic array pays, not a list.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- A node holds a value and a link; the links, not memory order, give the
+  list's order.
+- Inserting sets **two links** (new node first, then its predecessor);
+  removing sets **one**. No value moves.
+- Reaching position p takes **p hops**, so insert and remove at a position are
+  O(p): the array's shifting cost becomes the list's walking cost.
+- A sentinel gives every node a predecessor, so the front and the empty list
+  need no special case.
+- A **doubly linked list** unlinks a node it holds in O(1) with two writes;
+  with a hash map to find the node, that is how an LRU cache works.

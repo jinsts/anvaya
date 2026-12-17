@@ -8,6 +8,7 @@ sections:
     lessons:
       - dsa/arrays
       - dsa/hash-maps
+      - dsa/linked-lists
     # Owner-approved topics from the bootstrap hierarchy (§3.1) and verification notes.
     # Split on 2026-12-16 (owner decision: one mechanism per page, C4).
     # "Stacks & queues" became two pages and "Trees & graphs" four:
@@ -23,7 +24,6 @@ sections:
     #   detection and an order that respects every edge.
     planned:
       - Two pointers
-      - Linked lists
       - Stacks
       - Queues
       - Binary trees and traversal
