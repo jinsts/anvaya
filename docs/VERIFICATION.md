@@ -5869,6 +5869,33 @@ pages built and validated; 332 browser tests passed, including the practice
 page's count of 29 problems. After this paragraph was written,
 `pnpm format:check` and `pnpm lint` were run again.
 
+## Plan six DSA pages split from "Stacks & queues" and "Trees & graphs" — 2026-12-16
+
+Planning change, following add-subject-or-path.md and the owner's decision of
+2026-12-16 to split the two broad planned topics of
+`src/content/paths/dsa-foundations.yaml` into one mechanism per page (C4).
+"Stacks & queues" becomes "Stacks" and "Queues"; "Trees & graphs" becomes
+"Binary trees and traversal", "Binary search trees", "Graphs and breadth-first
+search" and "Depth-first search and topological order". A YAML comment names
+each page's teaching unit. "Two pointers" and "Linked lists" stay first, so
+the planned order is the drafting order. No lesson exists for either old
+title, so no URL or lesson moves, and no material is handed over.
+
+No test lists planned topics, so none changed. The six titles appear in no
+other path or proposal, and `pnpm subject:report dsa` lists eight planned
+topics in the Foundations chapter with no duplicate-title flag (its only flag
+is the existing C4 note on `dsa/arrays` at 40 minutes).
+
+`pnpm verify` with the native toolchain variables (GCC 15.2 and binutils 2.46,
+aarch64 GCC 15.2, strace 6.19, OpenJDK 21.0.13.1, Go 1.26.8, Docker 29.9.3),
+on Node 24.23.0: zero type errors, warnings or hints (655 files); formatting
+and lint passed; 1,187 tests in 159 files passed, none skipped; 81 pages built
+and validated; 332 browser tests passed. This container's system Chromium
+libraries were used, so `LD_LIBRARY_PATH` was not set. The JDK's extracted
+packages store their absolute `/etc` links as plain files in this container;
+each was relinked to its extracted copy, which is what the setup script's own
+relinking produces, before the gate ran.
+
 ## Network namespaces in the shared native runner — 2026-12-16
 
 Adds the platform change that the approved Computer Networking proposal plans
@@ -5922,3 +5949,16 @@ Not checked: the owner's WSL2 machine, where user namespaces, veth pairs and
 captures were not tried; `nft` and `tc netem`, which this change does not
 add. After this paragraph was written, `pnpm format:check` and `pnpm lint`
 were run again.
+
+## Merge `main` into the network tools branch — 2026-12-17
+
+`main` was merged into this branch after the DSA planning pull request
+merged. Only this file conflicted, and both sides' records are kept, `main`'s
+first. The Docker daemon in this container had stopped and was restarted
+before the run. `pnpm verify` with the native toolchain variables and the
+four network variables (`ANVAYA_UNSHARE`, `ANVAYA_IPROUTE2`, `ANVAYA_TCPDUMP`
+and `ANVAYA_DIG`), on Node 24.23.0: zero type errors, warnings or hints (655
+files); formatting and lint passed; 1,200 tests in 159 files passed, none
+skipped, including the runner's namespace tests with the real tools; 81
+pages built and validated; 332 browser tests passed. After this paragraph was
+written, `pnpm format:check` and `pnpm lint` were run again.
