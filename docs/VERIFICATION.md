@@ -5976,3 +5976,19 @@ gives for its three-times rule also works for the quarter rule, which makes
 pop amortized O(1); the tests check the copy bound over every short sequence,
 not the proof. The Min Stack and Reverse Polish Notation hints apply the stack
 beyond the page's two examples.
+
+## Stacks: pre-PR lesson audit — 2026-12-17
+
+**Scope.** A lesson-scoped audit-subject review of `dsa/stacks` at `ed25c8f`,
+written to `docs/reviews/dsa-audit-2026-12-17-stacks.md`. It found no factual
+error and no P0–P2 gap, so the lesson is unchanged. Four P3s remain open: no
+page on monotonic stacks, Min Stack's hints going beyond the page, the quarter
+rule's amortized bound argued rather than cited, and the links to Linked lists
+and Queues that wait for those branches to merge.
+
+**Checks.** `pnpm subject:report dsa/stacks` (no flags); `pnpm lab dsa/stacks`
+(9 of 9 failed against the starter); `pnpm exec vitest run labs/dsa/stacks/`
+(29 passed in 2 files); the four cited pages reread for the claims cited to
+them. The audit adds one Markdown file and this entry, so the lesson's full
+gate above still stands; `pnpm format:check` and `pnpm lint` passed after both
+were written.
