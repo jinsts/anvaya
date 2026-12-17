@@ -74,7 +74,7 @@ test('home → path → Arrays → Hash Maps with generated navigation', async (
   );
   await page
     .getByRole('navigation', { name: 'Adjacent lessons' })
-    .getByRole('link')
+    .getByRole('link', { name: /Previous lesson/ })
     .click();
   await expect(page).toHaveURL(arrays);
   expect(errors).toEqual([]);
