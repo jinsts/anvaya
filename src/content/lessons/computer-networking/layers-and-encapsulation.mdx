@@ -140,8 +140,7 @@ Each header also names what comes next. Ethernet's type 0x0800 says an IPv4
 packet follows, IPv4's protocol 6 says TCP, and TCP's destination port 443
 picks the server's listening socket. _A Systems Approach_ calls such a field a
 **demultiplexing key**. It is why a layer can change without the others: an
-IPv6 packet on Ethernet changes the type to 0x86DD (RFC 2464 is the reference)
-and replaces the 20-byte IPv4 header with IPv6's fixed 40 bytes (RFC 8200),
+IPv6 packet on Ethernet changes the type to 0x86DD (RFC 2464) and replaces the 20-byte IPv4 header with IPv6's fixed 40 bytes (RFC 8200),
 and TCP above and Ethernet below stay the same.
 
 ## What the MTU limits
@@ -162,12 +161,14 @@ many payload bytes does each carry?
 
 <SegmentFrames />
 
-Three segments, but not 1460 + 1460 + 80. Each data segment here carries a
-12-byte TCP timestamp option, which comes out of the same room: RFC 9293's
-effective send MSS subtracts the TCP header actually sent, options included.
-So each full segment carries 1500 − 20 − 32 = 1448 bytes, and the write
-becomes 1448 + 1448 + 104. The capture's frame lengths, 1514, 1514 and 170,
-are the model's, frame for frame.
+Three segments, but not 1460 + 1460 + 80. The recorded headers of the first
+data segment show a TCP header of 32 bytes: two one-byte no-operation options
+and a 10-byte timestamp option, which the SYN offered. Those 12 bytes come out
+of the same room: RFC 9293's effective send MSS subtracts the TCP header
+actually sent, options included. So each full segment carries
+1500 − 20 − 32 = 1448 bytes, and the write becomes 1448 + 1448 + 104. The
+capture's frame lengths, 1514, 1514 and 170, are the model's, frame for
+frame.
 
 </details>
 
@@ -233,8 +234,8 @@ The capture script contains `ip link set veth0 gso_max_segs 1`. Without that
 line, both the client's capture and the server's show the 3,000-byte write as
 a single TCP segment of 3,000 bytes, larger than the MTU allows; the lab
 records this as a measurement (`offload.json`), since what each side sees
-depends on timing. The kernel
-documentation describes **segmentation offload**: the stack hands the device
+depends on timing. The kernel documentation describes **segmentation
+offload**: the stack hands the device
 one large buffer and a segment size, and the device, or the kernel's generic
 fallback just before it, cuts it into frames. A capture on the sending host
 sees the buffer before it is cut, and **Generic Receive Offload** can merge
@@ -266,7 +267,9 @@ header, and that the SYN is 74 bytes. They read the recorded SYN bytes and
 check the Ethernet addresses and type, an IPv4 header of 20 bytes with total
 length 60 and protocol 6, a TCP header of 40 bytes whose five options add up
 to its 20 extra bytes, and an MSS of 1460, the MTU less both minimum headers.
-On 500 random header stacks, MTUs and message sizes, the segments add up to
+They read the first data segment's recorded headers and check a 1500-byte
+packet whose 32-byte TCP header holds two no-operation bytes and the 10-byte
+timestamp option, leaving 1448 bytes of payload. On 500 random header stacks, MTUs and message sizes, the segments add up to
 the message, all but the last are full, and every packet fits the MTU. Sizes
 that are not integers, negative sizes and MTUs with no room for payload are
 refused. A separate Python implementation, using `divmod` instead of a loop,

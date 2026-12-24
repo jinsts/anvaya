@@ -7064,3 +7064,23 @@ not as a universal value. The tunnel overhead in the prediction
 is a round number, not a measured protocol. The offload measurement records
 what one kernel did; whether a receiving capture shows merged segments
 depends on the driver and timing, which is why it is not compared.
+
+## Layers and encapsulation: lesson audit — 2026-12-24
+
+Ran the audit-subject single-lesson review on
+`computer-networking/layers-and-encapsulation` at 8aeee9c and wrote
+`docs/reviews/computer-networking-audit-2026-12-24-layers-and-encapsulation.md`:
+P0 0, P1 0, P2 1, P3 2. The P2 (E3, E9) is fixed here: the claim that every
+data segment carries a 12-byte timestamp option rested on frame lengths, so
+a new measurement, `segment-bytes.sh` (registered in
+`labs/computer-networking/native/registry.ts`), records the first data
+segment's 66 header bytes: a 1500-byte IPv4 packet whose 32-byte TCP header
+holds two no-operation bytes and the 10-byte timestamp option. A model test
+asserts it, the SYN parser became `parseSegment`, and the check-after text
+and "The tests check" paragraph cite the recording. One P3, two wording
+tidies, is also fixed; the other, path MTU discovery without evidence, waits
+for Chapter 2. After the fix, the full gate was rerun with the same command
+and environment: zero type errors, warnings or hints (755 files); formatting
+and lint passed; 1,431 tests in 178 files passed, none skipped; 91 pages
+built and validated; 370 browser tests passed. `pnpm format:check` and
+`pnpm lint` were run again after this entry.

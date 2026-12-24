@@ -18,13 +18,16 @@ import {
   solve,
 } from './model';
 import { layersExample } from './example';
-import { parseSyn, type SynHeaders } from './syn-bytes';
+import { parseSegment, type SegmentHeaders } from './syn-bytes';
 
 const here = (name: string) => new URL(name, import.meta.url);
 const capture = readFileSync(here('capture.txt'), 'utf8').trim().split('\n');
 const syn = JSON.parse(
   readFileSync(here('syn-bytes.json'), 'utf8'),
-) as SynHeaders;
+) as SegmentHeaders;
+const segment = JSON.parse(
+  readFileSync(here('segment-bytes.json'), 'utf8'),
+) as SegmentHeaders;
 const offload = JSON.parse(readFileSync(here('offload.json'), 'utf8')) as {
   sender: number[];
   receiver: number[];
@@ -94,6 +97,24 @@ describe('the recorded capture', () => {
     expect(syn.bytes[ETHERNET_HEADER + 6]! & 0x40).toBe(0x40);
   });
 
+  it('records a data segment whose 12 option bytes are the timestamps', () => {
+    expect(segment.bytes).toHaveLength(66);
+    expect(segment.ipv4.totalLength).toBe(ETHERNET_MTU);
+    expect(segment.ipv4.headerBytes).toBe(IPV4_HEADER);
+    expect(segment.tcp.headerBytes).toBe(TCP_WITH_TIMESTAMPS);
+    expect(segment.tcp.flags & 0x02).toBe(0);
+    expect(segment.tcp.options.map((o) => [o.name, o.length])).toEqual([
+      ['no-operation', 1],
+      ['no-operation', 1],
+      ['timestamps', 10],
+    ]);
+    expect(
+      segment.ipv4.totalLength -
+        segment.ipv4.headerBytes -
+        segment.tcp.headerBytes,
+    ).toBe(maxPayload(ETHERNET_MTU, LESSON_HEADERS));
+  });
+
   it("explains the SYN's MSS as the MTU less the IPv4 and TCP headers", () => {
     const mss = syn.tcp.options.find((o) => o.kind === 2)!.value;
     expect(mss).toBe(1460);
@@ -119,10 +140,12 @@ describe('the recorded capture', () => {
         `\t0x${at.toString(16).padStart(4, '0')}:  ${groups.join(' ')}`,
       );
     }
-    const again = parseSyn(lines.join('\n'));
+    const again = parseSegment(lines.join('\n'));
     expect(again.ipv4).toEqual(syn.ipv4);
     expect(again.tcp).toEqual(syn.tcp);
-    expect(() => parseSyn('\t0x0000:  0200')).toThrow('expected a whole frame');
+    expect(() => parseSegment('\t0x0000:  0200')).toThrow(
+      "expected the frame's headers",
+    );
   });
 });
 

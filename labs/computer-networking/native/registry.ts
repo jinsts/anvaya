@@ -19,7 +19,7 @@ import {
 } from '../../../scripts/native.ts';
 import {
   parseOffload,
-  parseSyn,
+  parseSegment,
 } from '../layers-and-encapsulation/syn-bytes.ts';
 
 const directory = dirname(fileURLToPath(import.meta.url));
@@ -51,7 +51,17 @@ export const MEASUREMENTS: Measurement[] = [
     files: LINK,
     uses: ['tcpdump'],
     file: 'layers-and-encapsulation/syn-bytes.json',
-    parse: (stdout: string) => parseSyn(stdout),
+    parse: (stdout: string) => parseSegment(stdout),
+  },
+  // layers-and-encapsulation: the headers of the write's first data
+  // segment, to show the options every data segment carries.
+  {
+    kind: 'netns',
+    script: 'layers-and-encapsulation/segment-bytes.sh',
+    files: LINK,
+    uses: ['tcpdump'],
+    file: 'layers-and-encapsulation/segment-bytes.json',
+    parse: (stdout: string) => parseSegment(stdout),
   },
   // layers-and-encapsulation: the 3,000-byte write with offload at its
   // default, as each side's capture sees it.

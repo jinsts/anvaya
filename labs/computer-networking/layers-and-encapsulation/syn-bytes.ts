@@ -1,9 +1,11 @@
 /**
- * Reads the bytes of one captured TCP SYN in an Ethernet frame (tcpdump
- * -xx output) into its three headers. Used by the native registry to parse
- * the recorded measurement and by the tests that check it.
+ * Reads the bytes of one captured TCP segment in an Ethernet frame (tcpdump
+ * -xx output) into its three headers: the whole SYN, or a data segment
+ * captured with a snap length that keeps only its headers. Used by the
+ * native registry to parse the recorded measurements and by the tests that
+ * check them.
  */
-export interface SynHeaders {
+export interface SegmentHeaders {
   bytes: number[];
   ethernet: { destination: string; source: string; type: number };
   ipv4: {
@@ -54,10 +56,10 @@ const mac = (b: number[], at: number) =>
 const ip = (b: number[], at: number) => b.slice(at, at + 4).join('.');
 const u16 = (b: number[], at: number) => (b[at]! << 8) | b[at + 1]!;
 
-export function parseSyn(dump: string): SynHeaders {
+export function parseSegment(dump: string): SegmentHeaders {
   const b = dumpBytes(dump);
   if (b.length < 54)
-    throw new Error(`expected a whole frame, got ${b.length} bytes`);
+    throw new Error(`expected the frame's headers, got ${b.length} bytes`);
   const type = u16(b, 12);
   if (type !== 0x0800)
     throw new Error(`not IPv4: ethertype ${type.toString(16)}`);
@@ -65,7 +67,7 @@ export function parseSyn(dump: string): SynHeaders {
   const headerBytes = (b[ipAt]! & 0x0f) * 4;
   const tcpAt = ipAt + headerBytes;
   const tcpBytes = (b[tcpAt + 12]! >> 4) * 4;
-  const options: SynHeaders['tcp']['options'] = [];
+  const options: SegmentHeaders['tcp']['options'] = [];
   for (let at = tcpAt + 20; at < tcpAt + tcpBytes;) {
     const kind = b[at]!;
     if (kind === 0 || kind === 1) {
@@ -75,7 +77,7 @@ export function parseSyn(dump: string): SynHeaders {
       continue;
     }
     const length = b[at + 1]!;
-    const option: SynHeaders['tcp']['options'][number] = {
+    const option: SegmentHeaders['tcp']['options'][number] = {
       kind,
       name: OPTION_NAMES[kind] ?? `kind ${kind}`,
       length,
