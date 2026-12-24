@@ -60,6 +60,8 @@ sources:
     url: https://docs.oracle.com/en/java/javase/21/docs/specs/man/jcmd.html
 ---
 
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/operating-systems-runtime-internals/deadlock/scene';
 import WaitForGraph from '../../../components/diagrams/WaitForGraph.astro';
 
 import transferSource from '../../../../labs/operating-systems-runtime-internals/deadlock/Transfer.java?raw';
@@ -94,7 +96,7 @@ arrow from each waiting thread to the holder of the lock it wants. A deadlock
 is a cycle of arrows. Two transfers that take accounts A and B in opposite
 orders:
 
-<WaitForGraph which="transfers" />
+<ScenePlayer scene={scene} />
 
 ## Find the cycle
 
@@ -106,7 +108,7 @@ which workers are deadlocked, and which are only waiting?
 <details>
 <summary>Check after predicting: the workers' wait-for graph</summary>
 
-<WaitForGraph which="workers" />
+<WaitForGraph />
 
 Only W1 and W2 are deadlocked: they wait for each other. W3 waits for W1 and
 W4 waits for W3; they are stuck because the cycle is, but they are not part of

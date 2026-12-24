@@ -2,40 +2,32 @@
 import DiagramFrame from '../learning/DiagramFrame.astro';
 import {
   EXAMPLE,
-  TRANSFERS,
   edges,
   findCycle,
 } from '../../../labs/operating-systems-runtime-internals/deadlock/waitfor';
 // A wait-for graph from the tested model: threads on a circle, an arrow from
 // each waiting thread to the holder of the lock it wants, the cycle drawn
 // heavier.
-interface Props {
-  which: 'transfers' | 'workers';
-}
-const { which } = Astro.props;
-const snapshot = which === 'transfers' ? TRANSFERS : EXAMPLE;
+const snapshot = EXAMPLE;
 const threads = [
   ...new Set([...Object.keys(snapshot.holds), ...Object.keys(snapshot.waits)]),
 ].sort();
 const cycle = findCycle(snapshot) ?? [];
-const W = which === 'transfers' ? 340 : 420;
-const H = which === 'transfers' ? 170 : 300;
-const r = which === 'transfers' ? 70 : 105;
+const W = 420;
+const H = 300;
+const r = 105;
 const cx = W / 2;
 const cy = H / 2;
 const at = new Map(
   threads.map((t, i) => {
-    const angle =
-      threads.length === 2
-        ? Math.PI * i
-        : -Math.PI / 2 + (2 * Math.PI * i) / threads.length;
+    const angle = -Math.PI / 2 + (2 * Math.PI * i) / threads.length;
     return [
       t,
       { x: cx + 1.6 * r * Math.cos(angle), y: cy + r * Math.sin(angle) },
     ];
   }),
 );
-const NODE = which === 'transfers' ? 44 : 30;
+const NODE = 30;
 const lines = edges(snapshot).map((e) => {
   const a = at.get(e.from)!;
   const b = at.get(e.to)!;
@@ -45,7 +37,7 @@ const lines = edges(snapshot).map((e) => {
   const ux = dx / len;
   const uy = dy / len;
   // Bend each edge to its right, so that two opposite edges separate.
-  const bend = which === 'transfers' ? 26 : 40;
+  const bend = 40;
   const mx = (a.x + b.x) / 2 - uy * bend;
   const my = (a.y + b.y) / 2 + ux * bend;
   const sx = a.x + ux * NODE;
@@ -63,11 +55,7 @@ const lines = edges(snapshot).map((e) => {
     inCycle,
   };
 });
-const short = (t: string) => t.replace('transfer-', '');
-const caption =
-  which === 'transfers'
-    ? 'The wait-for graph of the two transfers when both are stuck, from the tested model: each holds one account lock and waits for the other, an arrow from waiter to holder labelled with the lock. The two arrows form a cycle.'
-    : `The wait-for graph of the four workers, from the tested model: an arrow from each waiting worker to the holder of the lock it wants, labelled with the lock. The heavier arrows are the cycle ${cycle.join(' → ')} → ${cycle[0]}.`;
+const caption = `The wait-for graph of the four workers, from the tested model: an arrow from each waiting worker to the holder of the lock it wants, labelled with the lock. The heavier arrows are the cycle ${cycle.join(' → ')} → ${cycle[0]}.`;
 const description = lines
   .map((l) => `${l.from} waits for ${l.to}, which holds ${l.lock}`)
   .join('; ');
@@ -77,14 +65,14 @@ const description = lines
   <svg
     viewBox={`0 0 ${W} ${H}`}
     role="img"
-    aria-labelledby={`wfg-${which}-t wfg-${which}-d`}
+    aria-labelledby="wfg-t wfg-d"
     class="wfg"
   >
-    <title id={`wfg-${which}-t`}>Wait-for graph</title>
-    <desc id={`wfg-${which}-d`}>{description}.</desc>
+    <title id="wfg-t">Wait-for graph</title>
+    <desc id="wfg-d">{description}.</desc>
     <defs>
       <marker
-        id={`arrow-${which}`}
+        id="wfg-arrow"
         viewBox="0 0 10 10"
         refX="8"
         refY="5"
@@ -97,7 +85,7 @@ const description = lines
     </defs>
     {lines.map((l) => (
       <g class:list={['edge', { cycle: l.inCycle }]}>
-        <path d={l.d} marker-end={`url(#arrow-${which})`} />
+        <path d={l.d} marker-end="url(#wfg-arrow)" />
         <text x={l.lx} y={l.ly} text-anchor="middle" dy="0.35em">
           {l.lock}
         </text>
@@ -109,7 +97,7 @@ const description = lines
         <g class:list={['node', { cycle: cycle.includes(t) }]}>
           <circle cx={p.x} cy={p.y} r={NODE} />
           <text x={p.x} y={p.y} text-anchor="middle" dy="0.35em">
-            {short(t)}
+            {t}
           </text>
         </g>
       );
