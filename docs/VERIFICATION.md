@@ -6955,3 +6955,17 @@ catalog. Card 02's answer (four terms) was traced by hand along the model's
 topological order; the learner writes `terms` and its test. The recursion
 depth at which Node overflows depends on the engine and its stack size; only
 the 100,000-vertex failure is asserted.
+
+## Depth-first search and topological order: lesson audit — 2026-12-24
+
+Ran the audit-subject single-lesson review on `dsa/depth-first-search` at
+3098ef1 and wrote `docs/reviews/dsa-audit-2026-12-24-depth-first-search.md`:
+P0 0, P1 0, P2 1, P3 2. The P2 (L11) is fixed here: the concept check's
+correct option stacked two clauses with unclear referents and now says that
+entering a task says nothing about tasks it depends on that lie on other
+paths. The P3s are the in-degree ordering method, which needs a source opened
+first, and undirected cycle detection left as a follow-up. After the fix, the
+full gate was rerun with the same command and environment: zero type errors,
+warnings or hints (739 files); formatting and lint passed; 1,401 tests in 175
+files passed, none skipped; 89 pages built and validated; 366 browser tests
+passed. `pnpm format:check` and `pnpm lint` were run again after this entry.
