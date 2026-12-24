@@ -6685,3 +6685,8 @@ The scene is computed from the lesson’s tested model, and a lab test checks th
 
 The linker fills in one call address from the committed listings. It replaces the relocation figure.
 The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Stack and heap: Separate calls from lifetimes: animated scene — 2026-12-24
+
+A buffer outlives the call that made it, and a stack address does not. It replaces the call-stack stepper.
+The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
