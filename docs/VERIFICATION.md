@@ -6928,3 +6928,8 @@ Not checked: a screen reader, and each commit on its own.
 
 Three requests on an event loop, a blocked loop, two threads and goroutines. The lesson’s own eight requests stay as the prediction afterwards.
 Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: runtimes, JVM and Go chapters” entry above.
+
+## Garbage collection designs: animated scene — 2026-12-24
+
+Objects move from white to grey to black while the program moves a pointer, with and without the write barrier. It replaces the marking stepper.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: runtimes, JVM and Go chapters” entry above.

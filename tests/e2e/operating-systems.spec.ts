@@ -57,32 +57,6 @@ test('the interleaving explorer schedules workers by keyboard', async ({
   await expect(status).toContainText('the seat was sold twice');
 });
 
-test('the marking stepper takes a prediction and steps by keyboard', async ({
-  page,
-}) => {
-  await page.goto(`/learn/${subject}/gc-designs/`);
-  const stepper = page.getByRole('region', {
-    name: 'Interactive marking stepper',
-  });
-  await stepper.scrollIntoViewIfNeeded();
-  await expect(
-    page.locator('astro-island', { has: stepper }),
-  ).not.toHaveAttribute('ssr', '');
-  const status = stepper.getByRole('status');
-  await stepper.getByRole('checkbox', { name: 'Write barrier on' }).focus();
-  await page.keyboard.press('Space');
-  await stepper
-    .getByRole('combobox', { name: 'Predict: is C kept or freed?' })
-    .selectOption('kept');
-  await stepper.getByRole('button', { name: 'Next step' }).focus();
-  await page.keyboard.press('Enter');
-  await expect(status).toContainText('scan A: finds B');
-  // Focus stays on the button, so Enter keeps stepping to the end.
-  for (let i = 0; i < 4; i++) await page.keyboard.press('Enter');
-  await expect(status).toContainText('C is kept.');
-  await expect(status).toContainText('Your prediction was correct.');
-});
-
 test('the G-M-P stepper takes a prediction and steps by keyboard', async ({
   page,
 }) => {
