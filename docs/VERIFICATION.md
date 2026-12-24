@@ -6700,3 +6700,8 @@ The scenes are computed from the lesson’s tested model, and a lab test checks 
 
 Two scenes: the same reads in three organizations, and where a store goes under write-through and write-back.
 The scenes are computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Access time: Price a load through caches and translation: animated scene — 2026-12-24
+
+Page numbers enter and leave a small TLB. It replaces the passes figure; `accessTime.ts` gained `traceTlbSlots`, which its tests compare with the existing count.
+The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
