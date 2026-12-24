@@ -6801,3 +6801,8 @@ Computed from the lesson’s tested model, with a lab test that checks the scene
 
 Shared and private pages under RSS and PSS. It replaces the shared-pages figure.
 Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: memory and concurrency chapters” entry above.
+
+## Allocators: Why freed memory stays: animated scene — 2026-12-24
+
+A heap is split, freed and merged. It replaces the allocator stepper. The text said ten calls where the model makes eleven; corrected.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: memory and concurrency chapters” entry above.
