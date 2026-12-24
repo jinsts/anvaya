@@ -6192,3 +6192,111 @@ files); formatting and lint passed; 1,230 tests in 161 files passed, none
 skipped, including the runner's namespace tests with the real tools; 82
 pages built and validated; 336 browser tests passed. After this paragraph was
 written, `pnpm format:check` and `pnpm lint` were run again.
+
+## Two pointers: draft lesson — 2026-12-16
+
+**Scope.** Drafted `dsa/two-pointers` ("Two pointers: Walk in from both
+ends") with the draft-lesson skill, from the planned topic "Two pointers"
+on main. It teaches the inward scan on a sorted array: which pointer moves
+after each sum, why each move rules out a whole row or column of pairs, and
+why the scan computes at most n − 1 sums. It continues the arrays lesson's
+readings, `[12, 24, 30, 36, 48]` after inserting 30, with targets 66 (found
+after four sums) and 50 (absent after four). The arrays lesson's closing
+paragraph now links here instead of calling two pointers a future lesson.
+
+**Models and tests.** `labs/dsa/two-pointers/model.ts` holds the scan
+(`inwardScan`, and `findPair`, which refuses unsorted or non-integer input),
+the pair grid, a brute force over all pairs and `countPairsAtMost` for card 02. Its 18 tests assert both traces and both grids exactly; that the scan
+finds a pair exactly when brute force does, within n − 1 sums, for every
+non-decreasing array of length 0–6 over −3..3 (1,716 arrays) and every
+target from −7 to 7; the four pitfall examples (an unsorted array whose two
+pairs are both missed, pointers that meet, moving both pointers, which pair
+is returned) and a floating-point sum that rounds; that moving j after a
+sum below the target skips 5 + 9 in `[1, 5, 9]` (the concept check's wrong
+option); and the pair count
+against counting every pair. `twoPointersExample()` is asserted with `toBe`.
+The attempt lab has 8 hidden cases (misses, duplicates, negatives, several
+matching pairs, no mutation, three kinds of refusal). `pnpm lab
+dsa/two-pointers` fails all 8 against the starter. Every contract case, the
+lesson's traces, the card 01 and README cases and card 02's count were
+recomputed by an independent Python scan and brute force, which also agreed
+with each other on 2,400 random sorted arrays.
+
+**Figures.** `PointerTrace` (start state, and the full trace inside the first
+"Check after predicting") and `PairGrid` (the hit in the body, the miss inside
+the second disclosure) import the model; no value is typed by hand.
+
+**Sources and problems.** Opened on 2026-12-16: algs4 section 1.4 (2-sum by
+brute force in N² and by sorting and binary search in N log N) and section
+2.3 (partitioning scans from both ends and exchanges until the indices
+cross). LeetCode's GraphQL `question(titleSlug:)` returned, on 2026-12-16:
+Two Sum II - Input Array Is Sorted (Medium), Valid Palindrome (Easy), 3Sum
+(Medium) and Container With Most Water (Medium), none paid-only. NeetCode's
+`.problemSiteData.json` lists Two Sum II in NeetCode 150 only, and the other
+three in both Blind 75 and NeetCode 150. Hints are original and contain no
+code. `tests/e2e/practice.spec.ts` now counts 33 problems, 17 medium, and
+admits the three medium titles in the mock interview; the path progress text
+reads "1 of 3", `catalog.spec.ts` reads "Lesson 1 of 3", and the Hash Maps
+step of `foundation.spec.ts` follows the "Previous lesson" link by name now
+that Hash Maps has a next lesson.
+
+**Command and results.** Same command and environment as the previous entry:
+zero type errors, warnings or hints (664 files); formatting and lint passed;
+1,213 tests in 161 files passed, none skipped; 82 pages built and validated;
+336 browser tests passed. These counts are from the rerun after the pre-PR
+review below. `pnpm subject:report dsa/two-pointers`: 25
+minutes, 2 figures from labs, 1 verified output asserted, 8 lab cases, 4
+problems, no flags.
+
+**Visual review.** `pnpm shots dsa/two-pointers` and a Playwright capture with
+every disclosure open, at 1280 and 390 px in light and dark themes; every
+image opened. Review changed three things: the pair grid overflowed the page
+by 24 px at 390 px (its cells and caption were narrowed, and the screen-reader
+caption became a visible key); the trace wrapped its fifth cell at 390 px (the
+cells became a five-column grid); and the found step read "66 = 66" (now "30 + 36 = 66: found", and the
+verified output changed with it).
+
+**Pre-PR review.** A lesson-scoped audit
+(`docs/reviews/dsa-audit-2026-12-16-two-pointers.md`) found one P0: the
+concept check's third explanation claimed that moving j could skip the pair
+`values[i] + values[j − 1]`, which the sorted order rules out. It now explains
+that moving j can skip a pair that uses `values[j]`, with the `[1, 5, 9]`
+example the new test asserts. Four P3s remain open and are listed in the
+audit.
+
+**Limits and owner review.** The calipers analogy is new in the catalog. The
+hook's "check" for two readings that sum to 66 is a framing, not a real
+monitoring rule. The lesson states that quicksort's partition uses the same
+two-scan idea, citing algs4 2.3; the lesson does not teach quicksort.
+Valid Palindrome uses the walk from both ends without the pair-elimination
+argument; it is linked because it is the simplest opposite-ends scan.
+
+## Merge `main` into the two pointers branch — 2026-12-17
+
+`main` was merged into this branch after the DSA planning pull request
+merged. This file conflicted, and both sides' records are kept, `main`'s
+first. `src/content/paths/dsa-foundations.yaml` merged without a conflict:
+`dsa/two-pointers` follows `dsa/hash-maps` in the lessons, and the planned
+list is `main`'s split list without "Two pointers", with the split comment
+kept. `pnpm verify` with the native and network toolchain variables, on Node
+24.23.0: zero type errors, warnings or hints (664 files); formatting and lint
+passed; 1,213 tests in 161 files passed; 82 pages built and validated; 336
+browser tests passed. After this paragraph was written, `pnpm format:check`
+and `pnpm lint` were run again.
+
+## Merge `main` into the two pointers branch after linked lists — 2026-12-17
+
+`main` was merged into this branch again after the linked lists pull request
+merged. Three files conflicted. In this file both sides' records are kept,
+`main`'s first. In `src/content/paths/dsa-foundations.yaml` the lessons are
+arrays, hash maps, two pointers and linked lists, the planned order, and
+neither title stays planned. In `tests/e2e/practice.spec.ts` the counts are
+the combined ones, 37 problems and 19 medium, and the mock interview admits
+all five new medium titles. The path progress text ("1 of 4 complete") and
+`catalog.spec.ts` ("Lesson 1 of 4") merged without a conflict at the old
+count and were updated by hand. The arrays lesson merged cleanly with both
+new links. `pnpm verify` with the native and network toolchain variables, on
+Node 24.23.0: zero type errors, warnings or hints (674 files); formatting and
+lint passed; 1,243 tests in 163 files passed, none skipped; 83 pages built
+and validated; 340 browser tests passed. After this paragraph was written,
+`pnpm format:check` and `pnpm lint` were run again.
