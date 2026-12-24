@@ -6973,3 +6973,12 @@ Computed from the lesson’s tested model, with a lab test that checks the scene
 
 One load, and the threads or processes each runtime needs, with a fast and a slow database.
 Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: runtimes, JVM and Go chapters” entry above.
+
+## Subject report: scenes — 2026-12-24
+
+`pnpm subject:report` now treats an animated scene after a prediction as its gate, and no longer lists the shared player as a figure without a tested model when the lesson passes it one. Its unit tests cover the first; the checks are in the entry “Animated scenes: runtimes, JVM and Go chapters”.
+
+- Computer Architecture & Execution: 22 lessons, all with a scene (31 in all). Three prediction warnings remain; read by hand, none gives an answer away.
+- Operating Systems & Runtime Internals: 38 lessons, all with a scene (42 in all). No warnings.
+
+`pnpm shots` was not run; every scene was captured and reviewed with a separate script instead.

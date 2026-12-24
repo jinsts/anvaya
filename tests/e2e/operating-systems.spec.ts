@@ -56,4 +56,3 @@ test('the interleaving explorer schedules workers by keyboard', async ({
   for (let i = 0; i < 4; i++) await page.keyboard.press('Enter');
   await expect(status).toContainText('the seat was sold twice');
 });
-
