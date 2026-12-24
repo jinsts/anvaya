@@ -57,6 +57,8 @@ sources:
     url: https://go.dev/doc/effective_go
 ---
 
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/operating-systems-runtime-internals/concurrency-models/scene';
 import ModelFinishes from '../../../components/diagrams/ModelFinishes.astro';
 
 import modelsSource from '../../../../labs/operating-systems-runtime-internals/concurrency-models/models.mjs?raw';
@@ -109,9 +111,14 @@ The CPU parts queue on the one thread, 5 ms apart; the waits overlap.
 
 ## Four runtimes, one load
 
-Now the same eight requests on a loop whose wait blocks the thread, on four
-threads with four cores, and as goroutines on four cores. Predict before
-opening: when does the last request finish under each?
+Step through the same model with only three requests, and answer the questions
+on the way:
+
+<ScenePlayer scene={scene} />
+
+Now the eight requests again, on a loop whose wait blocks the thread, on four
+threads with four cores, and as goroutines on four cores. Predict from
+what you have just seen: when does the last request finish under each?
 
 <details>
 <summary>Check after predicting: finish times under each model, and the recording</summary>
