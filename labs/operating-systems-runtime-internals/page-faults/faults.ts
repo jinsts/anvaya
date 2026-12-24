@@ -10,9 +10,13 @@
 // anonymous pages, shares every frame and write-protects it in both, and
 // does not copy file pages, which the child faults in again. Reading a file
 // page that is not in the page cache is a major fault (it needs I/O); one
-// that is cached is a minor fault. The model leaves out readahead, the
-// kernel's mapping of neighbouring cached pages on one fault (fault-around),
-// huge pages, swap, reclaim and memory limits.
+// that is cached is a minor fault. Before either, fault-around maps every
+// cached page of the faulting page's window that the process does not map
+// yet: an aligned run of FAULT_AROUND pages (the kernel's default 64 KiB),
+// with the file mapped from a window boundary. So a process that reads
+// cached pages faults once per window, not once per page. The model leaves
+// out readahead, huge pages and large folios, swap, reclaim and memory
+// limits.
 
 export type Event =
   | { op: 'read' | 'write' | 'read-file'; process: string; page: number }
@@ -56,6 +60,8 @@ export interface Trace {
 }
 
 const ZERO = 0;
+/** Pages fault-around maps on one file fault: Linux's 64 KiB of 4 KiB pages. */
+export const FAULT_AROUND = 16;
 interface Mapping {
   frame: number;
   writable: boolean;
@@ -146,11 +152,15 @@ export function trace(events: Event[], first = 'P1'): Trace[] {
         checkPage(event.page);
         const p = live(event.process);
         if (p.file.has(event.page)) break;
-        p.file.add(event.page);
-        if (cache.has(event.page)) {
+        // Fault-around: map the window's cached pages, this one included.
+        const start = event.page - (event.page % FAULT_AROUND);
+        for (let page = start; page < start + FAULT_AROUND; page++)
+          if (cache.has(page)) p.file.add(page);
+        if (p.file.has(event.page)) {
           p.counts.minor++;
           kind = 'page cache';
         } else {
+          p.file.add(event.page);
           cache.add(event.page);
           p.counts.major++;
           kind = 'read from disk';
@@ -264,9 +274,12 @@ export function modelSteps(n: number): Record<string, Counts> {
     result[step] = count(events, before);
     before = [...before, ...events];
   }
-  result['file-uncached'] = count(
-    each(n, (page): Event => ({ op: 'read-file', process: 'P1', page })),
-    [],
+  const fileReads = (process: string) =>
+    each(n, (page): Event => ({ op: 'read-file', process, page }));
+  result['file-uncached'] = count(fileReads('P1'), []);
+  result['child-file'] = count(
+    [{ op: 'fork', parent: 'P1', child: 'P2' }, ...fileReads('P2')],
+    fileReads('P1'),
   );
   return result;
 }

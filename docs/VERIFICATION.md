@@ -6559,3 +6559,70 @@ variables, on Node 24.23.0: zero type errors, warnings or hints (694 files);
 formatting and lint passed; 1,307 tests in 167 files passed, none skipped; 85
 pages built and validated; 350 browser tests passed. After this paragraph was
 written, `pnpm format:check` and `pnpm lint` were run again.
+
+## Page faults: model fault-around — 2026-12-24
+
+The owner chose to settle Chapter 2 F3 of the promotion checklist by modelling
+fault-around. `faults.ts` now maps, on every file fault, each cached page of
+the faulting page's aligned window of `FAULT_AROUND` = 16 pages (64 KiB) that
+the process does not map yet, before deciding between a minor and a major
+fault. `faults.c` maps its 64-page file on a 64 KiB boundary inside a
+reserved region, and adds a `child-file` step: after the uncached file read,
+it forks and the child reads the same, now cached, pages through the
+inherited mapping. The lab's README and contracts describe fault-around, with
+two new hidden cases (12: four cached pages of one window cost a child one
+fault; 13: pages 15, 16 and 17 across two windows). The `FaultCounts` table
+gains the new row, and the lesson's prose explains fault-around, the new
+step's 4 faults, and why a mapping that starts mid-window takes 5. The lesson
+newly cites the kernel's Locking page (opened 2026-12-24), whose `map_pages`
+section says the file system maps the pages it can reach without blocking and
+skips the rest.
+
+Evidence: re-recorded `faults.json` through the shared runner
+(`--record-measurements --only page-faults/faults.json`) on 2026-12-24 at
+17:58 UTC in the cloud container (Linux 6.18.44-fc-v5705, KVM, 4 vCPUs, ext4),
+not on the owner's WSL2 machine. Every round: the eight earlier steps
+unchanged (64, 64, 64, 0, 0, 64 and 64 minor; 64 major for the file), and 4
+minor, 0 major for `child-file`, the model's count. A scratch program (not
+committed) mapped the same file at 0, 1, 8 and 15 pages past a 64 KiB
+boundary, twice each: the child took 4 faults when aligned and 5 otherwise,
+as five windows predict. The 64 KiB default is `fault_around_pages` in
+`mm/memory.c` at the v6.18 tag, read on GitHub; `do_fault_around` there
+aligns the window down to its size and clamps it to the mapping and the page
+table. That file is not a registered source and is not cited in the lesson.
+
+Model and tests: two new model tests (one fault per window for a child over
+20 cached pages, and `child-file` at 4 minor), and the recording test now
+expects 9 steps × 3 rounds. A separate Python implementation, which tracks
+each frame's holders and maps windows by integer division, agreed with all
+thirteen hidden cases and with the 4 faults for `child-file`.
+`pnpm lab operating-systems-runtime-internals/page-faults` fails all thirteen
+against the starter. `pnpm subject:report
+operating-systems-runtime-internals/page-faults`: no flags.
+
+`pnpm verify` with the native toolchain variables and Docker, on Node
+24.23.0: zero type errors and warnings; formatting and lint passed; 1,221
+tests in 161 files passed, none skipped; 82 pages built and validated; 336
+browser tests passed. The first run, before Docker was started, failed three
+Java tests: this container's extraction of the JDK had saved its `/etc`
+links as plain files, so the JVM could not read `jvm.cfg`. Relinking them in
+`/tmp/anvaya-jdk` fixed it; no repository file changed.
+
+Visual review: `pnpm shots` captured the copy-on-write figure at 1280 and 390
+px in both themes and the page at 390 px without JavaScript, with no
+overflow. A scratch script captured the fault-count table with its disclosure
+open at 1280 and 390 px in both themes: the new row fits, and the table
+scrolls in its labelled region on phones, as before.
+
+For the owner: the 64 KiB window comes from the kernel source, not a
+registered source; the recording backs it on this kernel only. The model
+assumes the file is mapped from a window boundary and ignores large folios.
+
+## Merge `main` into the page-faults branch — 2026-12-24
+
+`main` was merged into this branch twice, after the networking planning pull
+request and then the combined merge of five branches. Each time only this
+file conflicted, and `main`'s records are kept first. After the second merge,
+`pnpm verify` with the same variables plus the network ones (unshare, tcpdump,
+iproute2, dig) passed: zero type errors; format and lint passed; 1,311 tests
+in 167 files; 85 pages validated; 350 browser tests.

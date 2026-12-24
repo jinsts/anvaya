@@ -2,7 +2,8 @@
 // steps the page-faults lesson models. Each step touches one byte in each of
 // 64 pages of an anonymous private mapping that the kernel is asked not to
 // back with transparent huge pages, or of a 64-page file whose cached pages
-// were dropped first. Before each step the counters are read twice, so the
+// were dropped first, mapped on a 64 KiB boundary so that the kernel's
+// fault-around windows line up with the file's pages. Before each step the counters are read twice, so the
 // copy-on-write faults that a fork causes on the stack and on the counters
 // themselves are not counted. It prints one line per step and round:
 //
@@ -18,7 +19,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-enum { PAGES = 64, PAGE = 4096 };
+enum { PAGES = 64, PAGE = 4096, WINDOW = 16 * PAGE };
 static long minor0, major0, minor1, major1;
 static int round_;
 
@@ -119,13 +120,31 @@ static void run(void) {
   }
   if (fsync(fd) != 0) fail("fsync");
   if (posix_fadvise(fd, 0, 0, POSIX_FADV_DONTNEED) != 0) fail("fadvise");
-  volatile char *f = mmap(NULL, PAGES * PAGE, PROT_READ, MAP_PRIVATE, fd, 0);
+  // Reserve a window more than needed, then map the file at the first
+  // 64 KiB boundary inside the reservation.
+  char *hole = mmap(NULL, PAGES * PAGE + WINDOW, PROT_NONE,
+                    MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+  if (hole == MAP_FAILED) fail("mmap reserve");
+  char *at = (char *)(((unsigned long)hole + WINDOW - 1) & ~(WINDOW - 1UL));
+  volatile char *f =
+      mmap(at, PAGES * PAGE, PROT_READ, MAP_PRIVATE | MAP_FIXED, fd, 0);
   if (f == MAP_FAILED) fail("mmap file");
   if (madvise((void *)f, PAGES * PAGE, MADV_RANDOM) != 0) fail("madvise");
   settle();
   expect(read_all(f), 6 * PAGES, "file");
   report("file-uncached");
-  munmap((void *)f, PAGES * PAGE);
+
+  // After fork, the child reads the same file pages, now in the page cache.
+  child = fork();
+  if (child < 0) fail("fork");
+  if (child == 0) {
+    settle();
+    expect(read_all(f), 6 * PAGES, "child file");
+    report("child-file");
+    _exit(0);
+  }
+  if (waitpid(child, &status, 0) != child || status != 0) fail("child");
+  munmap(hole, PAGES * PAGE + WINDOW);
   close(fd);
   unlink("faults.dat");
 }
