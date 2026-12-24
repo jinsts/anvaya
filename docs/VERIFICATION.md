@@ -6720,3 +6720,8 @@ The scene is computed from the lesson’s tested model, and a lab test checks th
 
 Three scenes: a two-bit counter learns a loop, work continues past a cache miss, and a discarded read leaves a line in the cache. The last is conceptual and says so; it replaces the Spectre figure.
 The scenes are computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## SIMD: Do the same operation on many values at once: animated scenes — 2026-12-24
+
+Two scenes: four additions in one instruction, and a sum that changes when its order does. They replace two figures.
+The scenes are computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
