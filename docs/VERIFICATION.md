@@ -6831,3 +6831,19 @@ Computed from the lesson’s tested model, with a lab test that checks the scene
 
 Two transfers block each other, then take their locks in one order. The figure of the wait-for graph now shows only the four workers.
 Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: memory and concurrency chapters” entry above.
+
+## Animated scenes: I/O, event loop, container and diagnosis chapters — 2026-12-24
+
+The checks for the fourteen lessons below, run once on all of them together before they were committed one by one:
+
+- `pnpm check`: 0 errors, 0 warnings. `pnpm lint` and `pnpm format:check`: pass.
+- `pnpm vitest run`: 222 files, 1,394 passed, 8 skipped.
+- `pnpm build`: 85 static pages validated.
+- `pnpm exec playwright test`: 438 passed in 2.9 minutes, desktop and mobile. The keyboard test steps through every scene.
+
+Not checked: a screen reader, and each commit on its own.
+
+## File descriptors and the open-file table: animated scene — 2026-12-24
+
+Two processes, their descriptor tables and one shared open file. It replaces the table figure.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: I/O, event loop, container and diagnosis chapters” entry above.
