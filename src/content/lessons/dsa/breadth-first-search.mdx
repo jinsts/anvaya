@@ -178,6 +178,11 @@ and 5 together, vertex 4 gets distance 1 instead of 3. Problems that spread
 from many places at once, such as cells changing minute by minute, are this
 search with the queue preloaded.
 
+Such problems are often set on a grid rather than a list of edges. A grid is a
+graph whose lists are never stored: each open cell is a vertex, and its
+neighbours are the cells one step away, worked out from its row and column
+when it is dequeued. The search itself does not change.
+
 ## The cost
 
 Each reached vertex is enqueued once and dequeued once, and its list is

@@ -6853,3 +6853,17 @@ own, backed by a test on random graphs and by the sources' statement that the
 search finds shortest paths. The sentence that weighted shortest paths need "a
 different algorithm" names none, because no registered page on one was
 opened.
+
+## Graphs and breadth-first search: lesson audit — 2026-12-24
+
+Ran the audit-subject single-lesson review on `dsa/breadth-first-search` at
+80a7dd8 and wrote `docs/reviews/dsa-audit-2026-12-24-breadth-first-search.md`:
+P0 0, P1 0, P2 1, P3 2. The P2 (C1, P7) is fixed here: two of the three linked
+problems are set on grids, which the page did not relate to graphs; a paragraph
+under "Several starting points" now explains that each open cell is a vertex
+whose neighbours are computed from its row and column. The P3s are a missing
+two-colouring example and no figure or lab case for grids. After the fix, the
+full gate was rerun with the same command and environment: zero type errors,
+warnings or hints (729 files); formatting and lint passed; 1,378 tests in 173
+files passed, none skipped; 88 pages built and validated; 362 browser tests
+passed. `pnpm format:check` and `pnpm lint` were run again after this entry.
