@@ -162,12 +162,21 @@ test('the queue stepper takes a prediction and steps by keyboard', async ({
   });
   await prediction.focus();
   await prediction.selectOption('P');
-  await stepper.getByRole('button', { name: 'Next event' }).focus();
+  await stepper.getByRole('button', { name: 'Next' }).focus();
   await page.keyboard.press('Enter');
-  await expect(status).toContainText('P puts a: completes P put a.');
+  await expect(status).toContainText('P takes the lock and checks');
   // Focus stays on the button, so Enter keeps stepping.
-  for (let i = 0; i < 4; i++) await page.keyboard.press('Enter');
-  await expect(status).toContainText('You predicted P');
+  await page.keyboard.press('Enter');
+  await expect(status).toContainText('P puts a in the queue.');
+  // The scrubber is a native range input: arrows move one step.
+  await stepper.getByRole('slider', { name: 'Step' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(status).toContainText('P signals not_empty');
+  await stepper.getByRole('button', { name: 'C2 takes' }).focus();
+  await page.keyboard.press('Enter');
+  await stepper.getByRole('button', { name: 'Next' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(status).toContainText('You predicted P; asleep now: C2.');
 });
 
 test('the marking stepper takes a prediction and steps by keyboard', async ({

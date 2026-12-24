@@ -105,10 +105,13 @@ so that a producer's signal always reaches a consumer and the other way round.
 A full queue makes producers wait, which slows them to the consumers' pace:
 **back-pressure**.
 
-Step through a queue with room for one item. Before you start, predict: who
-is blocked right after C2 tries to take?
+Step through, or play, a queue with room for one item. Only the thread on the
+lock platform may look at the queue; a thread that waits leaves the platform
+and sleeps on one of the two condition variables. The highlighted line is
+where that thread is in `buffer.c`, the program recorded below (its own queue
+has four slots). Predict: who is blocked right after C2 tries to take?
 
-<QueueStepper client:visible />
+<QueueStepper client:visible source={bufferSource} />
 
 <details>
 <summary>Check after stepping: the same events without JavaScript</summary>
@@ -121,7 +124,7 @@ P's next item goes straight to it. Nobody is blocked at the end.
 
 </details>
 
-The model hands an item straight to the longest waiter so that the events
+The stepper always lets a woken thread take the lock next, so that the events
 alone decide the outcome. Real condition variables do not promise that, which
 the next section is about.
 

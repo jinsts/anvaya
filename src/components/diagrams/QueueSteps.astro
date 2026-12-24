@@ -6,9 +6,12 @@ import {
   describeEvent,
   steps,
 } from '../../../labs/operating-systems-runtime-internals/condition-variables/queue';
+import { trace } from '../../../labs/operating-systems-runtime-internals/condition-variables/trace';
 // The stepper's events from the tested queue model: what completed, the
-// queue and the blocked threads after each.
-const rows = steps(EXAMPLE, EXAMPLE_CAPACITY).map((s) => ({
+// queue and the blocked threads after each, with the lock trace's steps.
+const frames = trace(EXAMPLE, EXAMPLE_CAPACITY);
+const rows = steps(EXAMPLE, EXAMPLE_CAPACITY).map((s, i) => ({
+  detail: frames.filter((f) => f.event === i).map((f) => f.text),
   event: describeEvent(s.event),
   completed: s.completed.join(', ') || 'nothing: it blocks',
   queue: s.queue.join(', ') || 'empty',
@@ -17,13 +20,16 @@ const rows = steps(EXAMPLE, EXAMPLE_CAPACITY).map((s) => ({
 ---
 
 <DiagramFrame
-  caption={`The stepper's events on a queue of capacity ${EXAMPLE_CAPACITY}, from the tested model: what each event completed, then the queue and the blocked threads.`}
+  caption={`The stepper's events on a queue of capacity ${EXAMPLE_CAPACITY}, from the tested model: each step under the lock, what the event completed, then the queue and the blocked threads.`}
 >
   <ol class="steps">
     {rows.map((r) => (
       <li>
         <strong>{r.event}</strong>
-        <span>completes: {r.completed}</span>
+        {r.detail.map((text) => (
+          <span>{text}</span>
+        ))}
+        <span class="after">completes: {r.completed}</span>
         <span class="after">
           queue {r.queue} · blocked {r.blocked}
         </span>

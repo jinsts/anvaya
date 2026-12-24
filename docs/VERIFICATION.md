@@ -6039,3 +6039,45 @@ passed; 1,217 tests in 161 files passed, none skipped; 82 pages built and
 validated; 338 browser tests passed, including the eight-chapter networking
 catalog test. After this paragraph was written, `pnpm format:check` and
 `pnpm lint` were run again.
+
+## Prototype a step player on the condition variables lesson — 2026-12-24
+
+The owner asked for a prototype of a shared step-through player on one
+existing lesson. The queue stepper in
+`operating-systems-runtime-internals/condition-variables` now plays 22 steps
+instead of six events. An original isometric scene moves threads between the
+lock, the two condition variables and outside, beside the line of `buffer.c`
+the thread is on and one sentence. `StepPlayer.tsx` holds the reusable part:
+back, play, next, a scrubber and event buttons. Playback starts only on
+request, pauses before the event the learner predicts, and stops on any manual
+move. The other steppers are unchanged.
+
+`trace.ts` is the new model. It assumes a signalled thread takes the lock
+next, which the widget and the lesson say real condition variables do not
+promise. Its tests compare it with the existing `run` model after every event
+of the lesson's example and of 300 generated event orders (queue, blocked
+threads and completions), and check that at most one thread holds the lock.
+Component tests check that the picture, code line and text move together, that
+every step has a line in `buffer.c`, the prediction, and playback. The browser
+test drives the buttons and scrubber by keyboard. `pnpm lab` still fails all
+nine cases before an attempt. The list for readers without JavaScript now
+gives the same steps.
+
+The steps of `pnpm verify` were run separately, on Node 24.23.0 with the GCC,
+binutils, aarch64 GCC, strace and Go variables set: zero type errors, warnings
+or hints (669 files); formatting and lint passed; 1,219 tests in 162 files
+passed and 4 were skipped; 82 pages built and validated; 338 browser tests
+passed. No JDK 21 (the setup script could not install one here) or Docker
+daemon was available, so their checks were skipped. `pnpm subject:report` has
+no flags for the lesson. After this entry was written, `pnpm format:check` and
+`pnpm lint` were run again.
+
+The first type check failed on importing `buffer.c?raw` in the component; the
+lesson now passes the source in. The widget was captured at 1280 and 390 px in
+both themes at several steps. Review moved the lock and `not_empty` labels out
+from behind pieces, put the code beside the scene and removed list spacing
+from the code. With reduced motion, pieces change place without a transition.
+
+For owner review: whether this look should spread to other steppers, the
+2.6-second playback step, and the widget's height on phones (about 1,280 px).
+No screen reader was used.
