@@ -6943,3 +6943,8 @@ Computed from the lesson’s tested model, with a lab test that checks the scene
 
 The example log replayed on a heap of regions. The log gives the totals and pauses; the split into eden, survivor and old regions is invented, and the scene says so.
 Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: runtimes, JVM and Go chapters” entry above.
+
+## Low-latency collection with ZGC: animated scene — 2026-12-24
+
+Two collections of the example log on a time line, with their pauses.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: runtimes, JVM and Go chapters” entry above.
