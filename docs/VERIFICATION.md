@@ -6867,3 +6867,8 @@ Computed from the lesson’s tested model, with a lab test that checks the scene
 
 Callbacks move through the phases of the loop.
 Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: I/O, event loop, container and diagnosis chapters” entry above.
+
+## Microtasks, promises and nextTick: animated scene — 2026-12-24
+
+The two queues drain beside the example program. It replaces the queue snapshots.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: I/O, event loop, container and diagnosis chapters” entry above.
