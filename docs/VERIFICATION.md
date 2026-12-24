@@ -6887,3 +6887,8 @@ Computed from the lesson’s tested model, with a lab test that checks the scene
 
 One process seen from two PID namespaces. The figure now always shows the numbers.
 Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: I/O, event loop, container and diagnosis chapters” entry above.
+
+## cgroups: CPU quotas and throttling: animated scene — 2026-12-24
+
+A quota is spent and refilled, for one thread and for four. Text corrected: the group averages one CPU over the first period, not over the run.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: I/O, event loop, container and diagnosis chapters” entry above.
