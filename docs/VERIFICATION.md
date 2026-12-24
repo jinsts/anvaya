@@ -6648,3 +6648,12 @@ runtime and frame size. "LeetCode's examples write their trees this way" rests
 on the GraphQL example test cases of the problems linked here. The pitfall
 says inserting sorted keys into a binary search tree builds a chain, which the
 next lesson in this branch demonstrates.
+
+## Binary trees: lesson audit — 2026-12-24
+
+Ran the audit-subject single-lesson review on `dsa/binary-trees` at 41f8caa
+and wrote `docs/reviews/dsa-audit-2026-12-24-binary-trees.md`: P0 0, P1 0, P2
+0, P3 3 (tree interview themes without a page, the Binary search trees link
+that the next commit adds, and the hook's uncited branching examples). No
+lesson file changed, so the gate recorded above still applies; `pnpm
+format:check` and `pnpm lint` were run after this entry.
