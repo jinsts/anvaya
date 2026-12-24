@@ -6715,3 +6715,8 @@ The scenes are computed from the lesson’s tested model, and a lab test checks 
 
 Instructions share the five stages, with a bubble and a flush. The pipeline stepper stays.
 The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Branch prediction and speculation: Guess, run ahead, roll back: animated scenes — 2026-12-24
+
+Three scenes: a two-bit counter learns a loop, work continues past a cache miss, and a discarded read leaves a line in the cache. The last is conceptual and says so; it replaces the Spectre figure.
+The scenes are computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
