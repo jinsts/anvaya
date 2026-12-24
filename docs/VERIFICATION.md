@@ -6862,3 +6862,8 @@ Computed from the lesson’s tested model, with a lab test that checks the scene
 
 A save that survives a crash, step by step, with what a crash leaves behind.
 Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: I/O, event loop, container and diagnosis chapters” entry above.
+
+## The libuv event loop and its thread pool: animated scene — 2026-12-24
+
+Callbacks move through the phases of the loop.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: I/O, event loop, container and diagnosis chapters” entry above.
