@@ -6760,3 +6760,8 @@ The scene is computed from the lesson’s tested model, and a lab test checks th
 
 The launcher forks, execs, waits and leaves an orphan. It replaces the fork stepper.
 The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Threads: What they share and what they don't: animated scene — 2026-12-24
+
+A thread shares memory and open files; a forked child gets copies. The values are those `share.c` recorded.
+The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
