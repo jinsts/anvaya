@@ -6775,3 +6775,19 @@ The scene is computed from the lesson’s tested model, and a lab test checks th
 
 Two tasks on one CPU pass a byte back and forth, with two switches. It replaces the round-trip figure.
 The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Animated scenes: memory and concurrency chapters — 2026-12-24
+
+The checks for the nine lessons below, run once on all of them together before they were committed one by one:
+
+- `pnpm check`: 0 errors, 0 warnings. `pnpm lint` and `pnpm format:check`: pass.
+- `pnpm vitest run`: 208 files, 1,378 passed, 8 skipped.
+- `pnpm build`: 85 static pages validated.
+- `pnpm exec playwright test`: 410 passed in 3.0 minutes, desktop and mobile. The keyboard test steps through every scene.
+
+Not checked: a screen reader, and each commit on its own.
+
+## Page tables: Translating an address: animated scene — 2026-12-24
+
+An address is walked through four tables. It replaces the page-walk stepper.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: memory and concurrency chapters” entry above.

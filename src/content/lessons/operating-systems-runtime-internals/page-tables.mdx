@@ -76,10 +76,11 @@ sources:
     url: https://man7.org/linux/man-pages/man2/madvise.2.html
 ---
 
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/operating-systems-runtime-internals/page-tables/scene';
 import AddressSplit from '../../../components/diagrams/AddressSplit.astro';
 import PageWalks from '../../../components/diagrams/PageWalks.astro';
 import TableCost from '../../../components/diagrams/TableCost.astro';
-import PageWalkStepper from '../../../components/interactive/PageWalkStepper';
 
 import tablesSource from '../../../../labs/operating-systems-runtime-internals/page-tables/tables.c?raw';
 import model from '../../../../labs/operating-systems-runtime-internals/page-tables/paging.ts?raw';
@@ -136,15 +137,14 @@ opens to it. A missing entry or a forbidden access stops the walk with a
 
 ## Step through a walk
 
-The stepper walks an illustrative address space shaped like `serve`'s: code
+The scene walks an illustrative address space shaped like `serve`'s: code
 pages, a heap page, a 2 MiB page and a stack page, each with a made-up frame
-number. Pick an access, predict how it ends, then read one level at a time.
-Try "write code" and "read 0x500000" before the others.
+number. Before each last step, predict how the access ends.
 
-<PageWalkStepper client:visible />
+<ScenePlayer scene={scene} />
 
 <details>
-<summary>Check after stepping: every walk, level by level</summary>
+<summary>Check after stepping: every walk, and one to the stack</summary>
 
 <PageWalks />
 
