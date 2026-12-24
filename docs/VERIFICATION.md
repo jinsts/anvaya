@@ -6670,3 +6670,8 @@ The scene is computed from the lesson’s tested model, and a lab test checks th
 
 Shifts and masks pack fields into a word and take them out.
 The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Reading assembly: Follow branches, loops and calls: animated scene — 2026-12-24
+
+The committed `-O2` loop runs beside its listing. The assembly explorer stays.
+The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
