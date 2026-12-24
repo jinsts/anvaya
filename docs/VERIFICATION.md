@@ -6948,3 +6948,8 @@ Computed from the lesson’s tested model, with a lab test that checks the scene
 
 Two collections of the example log on a time line, with their pauses.
 Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: runtimes, JVM and Go chapters” entry above.
+
+## Platform threads, virtual threads and thread dumps: animated scene — 2026-12-24
+
+Four virtual threads on two carriers, unmounting and pinned. The scene replays the steps itself; its test compares finish and pinned times with the tested model.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: runtimes, JVM and Go chapters” entry above.
