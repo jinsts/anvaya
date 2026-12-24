@@ -1,8 +1,9 @@
 ---
 title: Computer Networking curriculum proposal
-status: proposed
+status: approved
 drafter: agent
 proposedDate: 2026-12-10
+approvedDate: 2026-12-16
 basedOnCommit: dc89e22
 ---
 
@@ -15,6 +16,34 @@ outline; a separate planning change applies it. It starts from the
 and resolves each of its findings. The format follows the approved
 [Operating Systems proposal](operating-systems-runtime-internals.md). IDs refer
 to [SUBJECT_STANDARD.md](../SUBJECT_STANDARD.md).
+
+## Approval
+
+Approved by the owner on 2026-12-16 with every recommendation below. The
+planning change of 2026-12-16 applied it: eight chapter sections in
+`src/content/paths/engineering-fundamentals.yaml` whose planned titles are the
+26 pages kept, and the subject overview aligned with them. Page numbers below
+are the proposal's own, so they skip 8 and 22.
+
+- **Intake:** the recommended defaults, as the outline assumes.
+- **Size:** 26 pages in 8 chapters, about 655 minutes. The optional pages 8
+  (UDP) and 22 (long-lived streams) are left out for now; UDP's essentials
+  are taught with DNS and QUIC.
+- **Root in a namespace:** allowed, with every recording made only inside a
+  network namespace, never on the host's interfaces. A platform change before
+  page 1 adds the namespace, `tcpdump`, `ip`/`ss` and `dig` to the shared
+  runner ([ADR 0010](../adr/0010-shared-native-runner.md), amended).
+- **HTTP/3 evidence:** model only.
+- **OpenSSL:** extracted from Ubuntu 26.04 like the other tools rather than
+  the system's 3.0.13, in a platform change before chapter 5. `nft` is pinned
+  the same way before page 7.
+- **Boundaries:** the ownership table under "Scope and boundary".
+- **Sources:** _Computer Networks: A Systems Approach_, _High Performance
+  Browser Networking_ and the Wireshark User's Guide are registered, each in
+  its own commit.
+
+The original text below, including "Decisions for the owner", is kept as
+proposed.
 
 ## Intake (needs the owner's answers)
 
