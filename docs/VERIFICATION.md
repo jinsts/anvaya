@@ -6675,3 +6675,8 @@ The scene is computed from the lesson’s tested model, and a lab test checks th
 
 The committed `-O2` loop runs beside its listing. The assembly explorer stays.
 The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Call frames: Follow the stack pointer through a call: animated scene — 2026-12-24
+
+Frames are pushed and popped at the committed stack offsets. It replaces the depth figure.
+The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
