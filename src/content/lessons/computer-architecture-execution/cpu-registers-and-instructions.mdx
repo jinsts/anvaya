@@ -62,6 +62,8 @@ sources:
     url: https://diveintosystems.org/book/C5-Arch/index.html
 ---
 
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/computer-architecture-execution/cpu-registers-and-instructions/scene';
 import nativeAssembly from '../../../../labs/computer-architecture-execution/compilation-and-execution/native/bump-O2.txt?raw';
 
 import BumpStatePanel from '../../../components/diagrams/BumpStatePanel.astro';
@@ -125,10 +127,10 @@ Our illustrative format is exactly 16 bits wide. It supports two opcodes: 1 mean
 set a register to an immediate; 2 means add an immediate to a register. It is a
 teaching format, with no relationship to real x86-64 or ARM64 machine encodings.
 
-For the illustrative encoding, the figure assigns 4 opcode bits, 4 register bits
-and 8 immediate bits. Decode 0x2311 as add / register 3 / immediate 17. It does
-not execute the addition. Reserved opcodes and out-of-range fields must be rejected
-rather than truncated into a different request.
+<ScenePlayer scene={scene} />
+
+Decoding does not execute the addition. Reserved opcodes and out-of-range fields
+must be rejected, not truncated into a different request.
 
 <details>
 <summary>Inspect the tested model and expected output</summary>
@@ -141,11 +143,6 @@ rather than truncated into a different request.
 />
 
 </details>
-
-The masks extract each field without including adjacent bits. Validation before
-encoding matters: register index 16 would require a fifth bit and could overlap
-the opcode field. Silently masking it down to zero would change the requested
-operation instead of reporting the invalid input.
 
 The tests check the output above exactly and round-trip all 8,192 valid
 instructions: two opcodes, 16 registers and 256 immediates. They also check
