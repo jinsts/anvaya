@@ -6897,3 +6897,8 @@ Computed from the lesson’s tested model, with a lab test that checks the scene
 
 Page cache is dropped, the group is slowed, then killed. The figure shows the whole run.
 Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: I/O, event loop, container and diagnosis chapters” entry above.
+
+## The USE method on one host: animated scene — 2026-12-24
+
+Averages are opened into intervals, then errors. Bars have one cube for each full 20%.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: I/O, event loop, container and diagnosis chapters” entry above.
