@@ -6539,3 +6539,23 @@ path progress text ("1 of 4 complete") and `catalog.spec.ts` ("Lesson 1 of
 passed; 1,239 tests in 163 files passed, none skipped; 83 pages built and
 validated; 340 browser tests passed. After this paragraph was written,
 `pnpm format:check` and `pnpm lint` were run again.
+
+## Combine the five open branches into one — 2026-12-24
+
+At the owner's request, the five open pull requests (networking sources,
+network tools, two pointers, stacks and queues) are merged into one branch
+from `main` at the networking planning merge, so they can land together
+without further conflicts. Each branch's pushed head was merged as it
+stood; no lesson, lab or test changed beyond conflict resolution. This file
+keeps `main`'s records first, then each branch's own entries in merge order.
+`src/content/paths/dsa-foundations.yaml` lists arrays, hash maps, two
+pointers, linked lists, stacks and queues, and plans only the four tree and
+graph pages. `tests/e2e/practice.spec.ts` counts 42 problems, 22 medium, and
+admits all eight new medium titles in the mock interview; the path progress
+text reads "1 of 6 complete" and `catalog.spec.ts` reads "Lesson 1 of 6". The
+Docker daemon in this container had stopped and was restarted before the
+run. `pnpm verify` with the native toolchain variables and the four network
+variables, on Node 24.23.0: zero type errors, warnings or hints (694 files);
+formatting and lint passed; 1,307 tests in 167 files passed, none skipped; 85
+pages built and validated; 350 browser tests passed. After this paragraph was
+written, `pnpm format:check` and `pnpm lint` were run again.
