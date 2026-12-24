@@ -216,8 +216,9 @@ sections:
     subject: computer-networking
     # layers-and-encapsulation, ethernet-switching, address-resolution,
     # latency-and-bandwidth
+    lessons:
+      - computer-networking/layers-and-encapsulation
     planned:
-      - 'Layers and encapsulation: Envelopes inside envelopes'
       - 'Ethernet and switches: Frames that find their port'
       - 'Address resolution: ARP and IPv6 neighbour discovery'
       - 'Latency and bandwidth: Round trips and the bandwidth-delay product'

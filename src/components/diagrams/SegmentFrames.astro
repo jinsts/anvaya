@@ -1,0 +1,113 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import capture from '../../../labs/computer-networking/layers-and-encapsulation/capture.txt?raw';
+import {
+  ETHERNET_MTU,
+  LESSON_HEADERS,
+  encapsulate,
+} from '../../../labs/computer-networking/layers-and-encapsulation/model';
+// The 3,000-byte write as the model cuts it, beside the frame lengths the
+// recorded capture shows for the same write.
+const write = encapsulate(3000, ETHERNET_MTU, LESSON_HEADERS);
+const captured = capture
+  .trim()
+  .split('\n')
+  .filter((line) => line.includes('ethertype') && !line.includes('Flags [S'))
+  .map((line) => Number(line.match(/length (\d+):/)![1]));
+const largest = write.segments[0]!.frame;
+const parts = (s: (typeof write.segments)[number]) => [
+  { name: 'Ethernet', tone: 'link', bytes: LESSON_HEADERS.link },
+  { name: 'IPv4', tone: 'network', bytes: LESSON_HEADERS.network },
+  { name: 'TCP', tone: 'transport', bytes: LESSON_HEADERS.transport },
+  { name: 'payload', tone: 'payload', bytes: s.payload },
+];
+---
+
+<DiagramFrame
+  caption={`Model: ${write.segments.length} frames, each with its own ${LESSON_HEADERS.link + LESSON_HEADERS.network + LESSON_HEADERS.transport} bytes of headers (14 Ethernet, 20 IPv4, 32 TCP with its timestamp option), so ${write.maxPayload} payload bytes fit in a ${ETHERNET_MTU}-byte packet. The capture recorded the same write with frames of ${captured.join(', ')} bytes.`}
+>
+  <ol class="frames">
+    {write.segments.map((s, i) => (
+      <li>
+        <p class="label">
+          Frame {i + 1}: {s.payload} payload bytes, {s.frame} in all{' '}
+          <span>(captured: {captured[i]})</span>
+        </p>
+        <div
+          class="bar"
+          style={`width: ${(s.frame / largest) * 100}%`}
+          aria-hidden="true"
+        >
+          {parts(s).map((p) => (
+            <span
+              class={p.tone}
+              style={`flex-grow: ${p.bytes}`}
+              title={`${p.name}: ${p.bytes} bytes`}
+            />
+          ))}
+        </div>
+      </li>
+    ))}
+  </ol>
+  <p class="key" aria-hidden="true">
+    <span class="link"></span> Ethernet <span class="network"></span> IPv4
+    <span class="transport"></span> TCP <span class="payload"></span> payload
+  </p>
+</DiagramFrame>
+<style>
+  .frames {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .frames li {
+    margin: 0;
+  }
+  .label {
+    margin: 0 0 var(--space-1);
+    font-size: var(--text-sm);
+  }
+  .label span {
+    color: var(--muted);
+  }
+  .bar {
+    display: flex;
+    min-width: 3rem;
+    height: 1.5rem;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+  }
+  .bar span {
+    flex-basis: 0;
+    min-width: 3px;
+  }
+  .link {
+    background: var(--tone-amber);
+  }
+  .network {
+    background: var(--tone-blue);
+  }
+  .transport {
+    background: var(--tone-teal);
+  }
+  .payload {
+    background: var(--diagram-cell);
+  }
+  .key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-2);
+    align-items: center;
+    margin: var(--space-3) 0 0;
+    font-size: var(--text-xs);
+  }
+  .key span {
+    display: inline-block;
+    width: 0.8rem;
+    height: 0.8rem;
+    border: 1px solid var(--border-strong);
+  }
+</style>

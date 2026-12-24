@@ -6969,3 +6969,98 @@ full gate was rerun with the same command and environment: zero type errors,
 warnings or hints (739 files); formatting and lint passed; 1,401 tests in 175
 files passed, none skipped; 89 pages built and validated; 366 browser tests
 passed. `pnpm format:check` and `pnpm lint` were run again after this entry.
+
+## Layers and encapsulation: draft lesson — 2026-12-24
+
+**Scope.** Drafted `computer-networking/layers-and-encapsulation` ("Layers
+and encapsulation: Envelopes inside envelopes") with the draft-lesson skill,
+from the planned topic in the `net-local-delivery` section of
+`engineering-fundamentals` on main, as the first lesson of Networking
+Chapter 1 on the stacked branch. It reads a recorded SYN as Ethernet, IPv4
+and TCP headers, shows how each header's own fields name the next protocol
+and give its length, computes payload room from the MTU and the header stack
+(1460 for the SYN's MSS, 1448 with the timestamp option every data segment
+carries), shows a 3,000-byte write becoming three frames, works out what a
+tunnel takes from the payload and what headers cost small messages, and
+warns that segmentation and receive offload make a host's capture show
+segments larger than the MTU. The path section now lists the lesson under
+`lessons` and the three other Chapter 1 topics under `planned`.
+
+**Native evidence.** The subject's native registry
+(`labs/computer-networking/native/registry.ts`, with `toolchain.json`,
+`native.test.ts` and a README) runs three scripts in an unprivileged network
+namespace with a peer namespace joined by a veth pair:
+`capture.sh` (artifact `capture.txt`: the SYN, the SYN-ACK and the write's
+three data segments, normalized and compared on every check; three
+re-records in a row were unchanged), `syn-bytes.sh` (measurement
+`syn-bytes.json`: the SYN's 74 bytes parsed into headers, with provenance)
+and `offload.sh` (measurement `offload.json`: the same write with offload at
+its default, which both sides' captures recorded as one 3,000-byte segment).
+Tools: Linux 6.18.44, unshare (util-linux 2.39.3), iproute2 6.19.0, tcpdump
+4.99.6 with libpcap 1.10.6.
+
+**Models and tests.** `model.ts` holds the header constants, `maxPayload`,
+`encapsulate`, `onTheWire` and the lab contract `solve`. Its 17 tests read
+the recorded capture and check its data segments have the model's payloads
+and frame lengths and that every frame fits the MTU plus the Ethernet
+header; read the recorded SYN and check its addresses, ethertype, the
+don't-fragment bit, a 20-byte IPv4 header with total length 60 and protocol
+6, a 40-byte TCP header whose five options add up to its 20 extra bytes, and
+MSS 1460 = 1500 − 20 − 20; re-parse the bytes from a rebuilt dump; check the
+offload measurement exceeds the MTU on both sides; assert every value the
+figures show and card 01's and 02's answers; check on 500 seeded random
+inputs that segments add up, all but the last are full and every packet fits;
+and check refusals. `layersExample()` is asserted with `toBe`. The attempt
+lab has 8 hidden cases (exact fit, one byte over, IPv6, UDP, no payload, a
+jumbo MTU, no link header, refusals); `pnpm lab
+computer-networking/layers-and-encapsulation` fails all 8 against the
+starter. An independent Python implementation using `divmod` agreed on 1,000
+of 1,000 seeded random inputs (25 refused).
+
+**Figures.** `SynBytes` (the recorded SYN's bytes split by its own length
+fields, from `syn-bytes.json`), `SegmentFrames` (the model's three frames
+beside the captured lengths, from `model.ts` and `capture.txt`),
+`PayloadRoom` and `HeaderShare` (from `model.ts`). The tunnel row's 80 bytes
+is labelled illustrative.
+
+**Sources.** Opened on 2026-12-24: A Systems Approach 1.3 (headers, payload,
+encapsulation, demultiplexing key) and 2.6 (Ethernet frame: 64-bit preamble,
+48-bit addresses, 16-bit type, up to 1500 bytes of data, 32-bit CRC, the
+14-byte header a host sees); RFC 894 (MTU 1500), RFC 791 (IHL in 32-bit
+words, Total Length, Protocol), RFC 9293 (data offset, MSS option,
+effective send MSS less the TCP header actually sent), RFC 2464 (IPv6
+ethertype 86DD), RFC 8200 (the 40-byte header), RFC 1191 (DF bit and
+Datagram Too Big), and the kernel's Segmentation Offloads page (TSO, GSO and
+GRO). No problems are linked; the proposal lists none for this lesson.
+
+**Command and results.** Same command and environment as the binary trees
+entry, with `ANVAYA_UNSHARE`, `ANVAYA_IPROUTE2` and `ANVAYA_TCPDUMP` set for
+the networking registry: zero type errors, warnings or hints (755 files);
+formatting and lint passed; 1,430 tests in 178 files passed, none skipped,
+including the networking native test with no drift; 91 pages built and
+validated; 370 browser tests passed. The first run failed 2 browser tests
+(desktop and mobile) because the path sidebar now lists Computer Networking
+and its first chapter; `catalog.spec.ts` now expects them, and the rerun
+passed. `pnpm subject:report
+computer-networking/layers-and-encapsulation`: 25 minutes, 3 objectives, 5
+interview questions, 9 sources, 2 predictions both gated, 4 figures from labs,
+1 verified output asserted, 8 lab cases, no problems, no flags.
+
+**Visual review.** `pnpm shots computer-networking/layers-and-encapsulation`
+and a Playwright capture with every disclosure open, at 1280 and 390 px in
+light and dark themes, and the page without JavaScript; every image opened,
+no overflow. Review showed the frame labels running into "(captured: …)"
+without a space; fixed.
+
+**Self-review.** An earlier pitfall said only the sender's capture shows
+large segments; the offload measurement showed the receiver's capture did
+too (receive offload), so the pitfall and its interview answer now name both
+and the kernel page's GRO section is cited.
+
+**Limits and owner review.** The internal-mail analogy is new in the
+catalog. The 1448-byte figure depends on the timestamp option this kernel
+sent on every segment; the lesson presents it as what these segments carry,
+not as a universal value. The tunnel overhead in the prediction
+is a round number, not a measured protocol. The offload measurement records
+what one kernel did; whether a receiving capture shows merged segments
+depends on the driver and timing, which is why it is not compared.

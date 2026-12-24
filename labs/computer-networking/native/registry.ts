@@ -1,0 +1,76 @@
+// Native lab for Computer Networking, registered with the shared native
+// runner (scripts/native.ts, ADR 0010). Lessons add their network scripts,
+// captures and measurements here; README.md says how to set up the tools.
+// From the repository root:
+//
+//   node labs/computer-networking/native/registry.ts
+//
+// with ANVAYA_UNSHARE, ANVAYA_IPROUTE2 and ANVAYA_TCPDUMP set (and ANVAYA_DIG
+// once a lesson uses dig); anything that needs a missing tool is skipped.
+// Every script runs in a network namespace of its own and never touches the
+// host's interfaces or the internet.
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import {
+  main,
+  type Artifact,
+  type Measurement,
+  type Registry,
+} from '../../../scripts/native.ts';
+import {
+  parseOffload,
+  parseSyn,
+} from '../layers-and-encapsulation/syn-bytes.ts';
+
+const directory = dirname(fileURLToPath(import.meta.url));
+
+// layers-and-encapsulation: a client and a server namespace on a veth pair.
+const LINK = [
+  'layers-and-encapsulation/link.sh',
+  'layers-and-encapsulation/server.mjs',
+  'layers-and-encapsulation/client.mjs',
+];
+
+export const ARTIFACTS: Artifact[] = [
+  // layers-and-encapsulation: the client's SYN and the three segments of a
+  // 3,000-byte write, with their Ethernet headers, and the link's MTU.
+  {
+    kind: 'netns',
+    script: 'layers-and-encapsulation/capture.sh',
+    files: LINK,
+    uses: ['tcpdump'],
+    file: 'layers-and-encapsulation/capture.txt',
+  },
+];
+
+export const MEASUREMENTS: Measurement[] = [
+  // layers-and-encapsulation: the same SYN as bytes, read into its headers.
+  {
+    kind: 'netns',
+    script: 'layers-and-encapsulation/syn-bytes.sh',
+    files: LINK,
+    uses: ['tcpdump'],
+    file: 'layers-and-encapsulation/syn-bytes.json',
+    parse: (stdout: string) => parseSyn(stdout),
+  },
+  // layers-and-encapsulation: the 3,000-byte write with offload at its
+  // default, as each side's capture sees it.
+  {
+    kind: 'netns',
+    script: 'layers-and-encapsulation/offload.sh',
+    files: LINK,
+    uses: ['tcpdump'],
+    file: 'layers-and-encapsulation/offload.json',
+    parse: (stdout: string) => parseOffload(stdout),
+  },
+];
+
+export const REGISTRY: Registry = {
+  root: resolve(directory, '..'),
+  toolchainFile: join(directory, 'toolchain.json'),
+  artifacts: ARTIFACTS,
+  measurements: MEASUREMENTS,
+};
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
+  main(REGISTRY);
