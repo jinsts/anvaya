@@ -6414,3 +6414,128 @@ hints (675 files); formatting and lint passed; 1,246 tests in 163 files
 passed, none skipped; 83 pages built and validated; 340 browser tests passed.
 After this paragraph was written, `pnpm format:check` and `pnpm lint` were run
 again.
+
+## Queues: draft lesson — 2026-12-17
+
+**Scope.** Drafted `dsa/queues` ("Queues: Serve in arrival order") with the
+draft-lesson skill, from the planned topic "Queues" on main (split from "Stacks
+& queues" on 2026-12-16). It teaches the ring buffer: dequeueing index 0 of a
+plain array shifts every later value, while a ring keeps a head index and a
+size, writes at (head + size) mod capacity, and wraps at the end. It shows why
+the size, not two equal indices, tells a full ring from an empty one, and why a
+full ring must be copied front first when it doubles. A deque gets one
+paragraph. It continues the arrays lesson's readings 12, 24, 36 and 48, uses
+that lab's `removeAt` for the shifting queue, and links the io_uring lesson for
+its submission and completion rings.
+
+**Models and tests.** `labs/dsa/queues/model.ts` holds the ring (`enqueue`,
+`dequeue`, `front`, growth front first), the copying mistake for the figure,
+`runQueue`, which records every step, and the shifting drain. Its 14 tests
+assert every cell the figures show; that draining n values by shifting moves
+n(n − 1)/2 of them for n = 1, 2, 8 and 64 while the ring moves none; the wrap
+from the last cell to cell 0; growth in queue order and the cell-by-cell
+mistake; that the next free cell equals head both when the ring is empty and
+when it is full; and that 200 seeded runs of 40 operations from capacities 1 to
+5 dequeue in the same order as a shifting array and never hold more than twice
+the largest size reached, or the starting capacity. Underflow, invalid
+capacities and mutation are refused or checked. `queuesExample()` is asserted
+with `toBe`. The attempt lab has 8 hidden cases (wraps, growth from a wrapped
+ring, a one-cell ring, a long drain, a frozen input and refusals). `pnpm lab
+dsa/queues` fails all 8 against the starter. An independent Python ring,
+written from the README's rules, reproduced every contract case, the lesson's
+run, the README's example and card 01's answer; Python also reproduced card
+02's front insertion (`[5, 6, 4]`, head 2), the shifting drain (3, 2, 1, 0) and
+the mistake's front-to-back order.
+
+**Figures.** `ShiftDrain` (moves per dequeue, inside the first "Check after
+predicting"), `RingBuffer` (fill; the wrap inside the second disclosure; the
+full ring) and `RingGrowth` (both copies, inside the third) import the model;
+no value is typed by hand.
+
+**Sources and problems.** Opened on 2026-12-17: Open Data Structures 2.3
+(ArrayQueue's head index and count, the mod operator, growth that copies from
+the head, shrinking at three times the size, and Theorem 2.2's O(m) resize
+total from an empty queue) and 2.4 (ArrayDeque keeps the same ring and moves
+head back to add at the front), algs4 `ResizingArrayQueue.java` (doubles when
+full, wraps the back to 0, and copies from `first` into cells 0 onward, then
+sets `first` to 0, and halves at a quarter full) and ECMAScript's
+`Array.prototype.shift` (every later element moves down one index). LeetCode's
+GraphQL `question(titleSlug:)` returned, on 2026-12-17: Design Circular Deque
+(Medium) and Number of Recent Calls (Easy), none paid-only; neither is in
+NeetCode's `.problemSiteData.json`. The existing Design Circular Queue (Medium)
+now also names this lesson. Hints are original and contain no code.
+`tests/e2e/practice.spec.ts` now counts 31 problems, 15 medium, and admits
+Design Circular Deque in the mock interview; the path progress text reads "1 of
+3", `catalog.spec.ts` reads "Lesson 1 of 3", and the Hash Maps step of
+`foundation.spec.ts` follows the "Previous lesson" link by name.
+
+**Command and results.** Same command and environment as the planning entry
+above: zero type errors, warnings or hints (665 files); formatting and lint
+passed; 1,209 tests in 161 files passed, none skipped; 82 pages built and
+validated; 336 browser tests passed. These counts are from the rerun after the
+self-review below. `pnpm subject:report dsa/queues`: 30 minutes, 3 objectives,
+5 interview questions, 4 sources, 3 predictions all gated, 3 figures from labs,
+1 verified output asserted, 8 lab cases, 3 problems, no flags.
+
+**Visual review.** `pnpm shots dsa/queues` and a Playwright capture with every
+disclosure open, at 1280 and 390 px in light and dark themes, and the page
+without JavaScript; every image opened. Review changed the growth figure: its
+two rows are now labelled "Mistake:" and "Correct:", with the mistake's title
+in the error colour rather than the accent, and its caption now says the
+wrapped values sit before the head, outside the four cells the queue reads,
+instead of "behind the back of the queue".
+
+**Self-review.** The first gate stopped at the type check: a bar width written
+as `moved[i]! / most` inside a template expression did not parse in
+`ShiftDrain`. The widths are now computed in the frontmatter, and the ring
+column's moves come from the model's step records instead of a typed 0.
+Rereading the page changed five things: the heading "Grow in queue order" gave
+away the third prediction and is now "Grow a full ring"; the deque paragraph
+said a deque "also adds and removes at the front", although a queue already
+removes there, and now says it adds and removes at both ends, with the cell
+each new operation uses; the Open Data Structures theorem now keeps its
+condition, starting from an empty queue; a sentence notes that algs4's
+ResizingArrayQueue grows the same way and both books' queues shrink; and card
+02's JavaScript expression uses an ASCII minus so it can be typed as shown.
+
+**Limits and owner review.** The deli ticket-roll analogy is new in the
+catalog. The pitfall says an engine may make `shift` faster than its definition
+but the language promises nothing; no engine was measured. The fifth interview
+answer's examples of fixed-size rings (device and kernel queues, audio buffers,
+logs of recent entries) are general knowledge; only io_uring has a lesson
+behind it. Breadth-first search is named as a later lesson without a link,
+because no page exists yet.
+
+## Queues: pre-PR lesson audit — 2026-12-17
+
+**Scope.** A lesson-scoped audit-subject review of `dsa/queues` at `8ebb97c`,
+written to `docs/reviews/dsa-audit-2026-12-17-queues.md`. It found no factual
+error and no P0–P2 gap, so the lesson is unchanged. Four P3s remain open: no
+page or plan for priority queues and the monotonic deque, links to Stacks and
+Linked lists that wait for those branches to merge, uncited examples of
+bounded rings in one interview answer, and breadth-first search named without
+a link until its page is drafted.
+
+**Checks.** `pnpm subject:report dsa/queues` (no flags); `pnpm lab dsa/queues`
+(8 of 8 failed against the starter); `pnpm exec vitest run labs/dsa/queues/`
+(22 passed in 2 files); the four cited pages reread for the claims cited to
+them. The audit adds one Markdown file and this entry, so the lesson's full
+gate above still stands; `pnpm format:check` and `pnpm lint` passed after both
+were written.
+
+## Merge `main` into the queues branch — 2026-12-17
+
+`main` was merged into this branch after the linked lists pull request
+merged. Three files conflicted. In this file both sides' records are kept,
+`main`'s first. In `src/content/paths/dsa-foundations.yaml` the lessons are
+arrays, hash maps, linked lists and queues, and the planned list keeps "Two
+pointers" and "Stacks" and drops both drafted titles. In
+`tests/e2e/practice.spec.ts` the counts are the combined ones, 35 problems
+and 17 medium, and the mock interview admits all three new medium titles. The
+path progress text ("1 of 4 complete") and `catalog.spec.ts` ("Lesson 1 of
+4") merged without a conflict at the old count and were updated by hand.
+`pnpm verify` with the native and network toolchain variables, on Node
+24.23.0: zero type errors, warnings or hints (675 files); formatting and lint
+passed; 1,239 tests in 163 files passed, none skipped; 83 pages built and
+validated; 340 browser tests passed. After this paragraph was written,
+`pnpm format:check` and `pnpm lint` were run again.
