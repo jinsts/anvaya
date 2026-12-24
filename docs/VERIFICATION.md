@@ -5991,3 +5991,14 @@ network toolchain variables, on Node 24.23.0: zero type errors, warnings or
 hints (665 files); formatting and lint passed; 1,217 tests in 161 files
 passed; 82 pages built and validated; 336 browser tests passed. After this
 paragraph was written, `pnpm format:check` and `pnpm lint` were run again.
+
+## Subject standard: record owner decision S5 on P5 — 2026-12-24
+
+Scope: one sentence added to P5 in `docs/SUBJECT_STANDARD.md`, and a dated
+note on the 2026-11-28 Computer Architecture & Execution audit. The owner
+chose to keep P5 strict: a card that predicts a hidden case's input, or a
+reveal that gives its value, does not count as the lesson's one worked case.
+No lesson, lab or test changed; the 2026-11-28 A2 fixes already meet the
+rule. Checked with `pnpm format:check` and `pnpm lint`.
+
+For owner review: the new P5 wording.

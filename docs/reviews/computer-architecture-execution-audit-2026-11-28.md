@@ -236,3 +236,10 @@ refuse first. A2: all fourteen first cards now predict inputs no hidden case
 uses, or, where the lesson body showed a case (cache organization, pipelining,
 hardware-software interaction, stack and heap), the case changed instead. The
 P3 findings and standard feedback S5 remain for the owner.
+
+## Owner decision on S5 — 2026-12-24
+
+The owner chose the strict reading and asked for it to be written down. P5 in
+`docs/SUBJECT_STANDARD.md` now says that a prediction prompt or reveal using a
+hidden case's input gives that case away. The A2 fixes above already meet it,
+so no lesson changes.
