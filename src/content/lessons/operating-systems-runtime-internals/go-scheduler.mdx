@@ -54,9 +54,11 @@ sources:
     url: https://go.dev/doc/effective_go
 ---
 
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/operating-systems-runtime-internals/go-scheduler/scene';
+import { handoffScene } from '../../../../labs/operating-systems-runtime-internals/go-scheduler/handoffScene';
 import GmpEvents from '../../../components/diagrams/GmpEvents.astro';
 import SchedRecorded from '../../../components/diagrams/SchedRecorded.astro';
-import GmpStepper from '../../../components/interactive/GmpStepper';
 
 import schedSource from '../../../../labs/operating-systems-runtime-internals/go-scheduler/sched.go?raw';
 import model from '../../../../labs/operating-systems-runtime-internals/go-scheduler/gmp.ts?raw';
@@ -114,10 +116,10 @@ units of work, all created by the goroutine on P0, with four Ps:
 Step through it below. Before you start, predict: which P runs g8, the last
 goroutine created?
 
-<GmpStepper client:visible />
+<ScenePlayer scene={scene} />
 
 <details>
-<summary>Check after stepping: the whole run without JavaScript</summary>
+<summary>Check after stepping: every event of the run</summary>
 
 <GmpEvents />
 
@@ -144,6 +146,8 @@ other reasons so "that it can retake P's from syscalls", and `handoffp` gives
 the P to another M, starting one if needed, when there is work for it.
 Network reads and writes usually avoid this entirely: the goroutine parks
 and the network poller wakes it, so no M blocks.
+
+<ScenePlayer scene={handoffScene} />
 
 `sched.go` measured both ideas. It timed one fixed piece of CPU work, then
 eight goroutines doing that work with `GOMAXPROCS` 1, 2 and 4; then, with

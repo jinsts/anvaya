@@ -6953,3 +6953,8 @@ Computed from the lesson’s tested model, with a lab test that checks the scene
 
 Four virtual threads on two carriers, unmounting and pinned. The scene replays the steps itself; its test compares finish and pinned times with the tested model.
 Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: runtimes, JVM and Go chapters” entry above.
+
+## Goroutines and the G-M-P scheduler: animated scenes — 2026-12-24
+
+Two scenes: work stealing, which replaces the G-M-P stepper, and a P handed on during a system call. The second is a drawing of the rule, not a model or a measurement.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: runtimes, JVM and Go chapters” entry above.
