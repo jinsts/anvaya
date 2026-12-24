@@ -21,6 +21,7 @@ const WHAT: Record<string, string> = {
   'child-write': 'the child writes them',
   'parent-write': 'the child exits; the parent writes them',
   'file-uncached': 'read 64 uncached file pages',
+  'child-file': 'fork; the child reads those file pages',
 };
 const model = modelSteps(64);
 const rows = Object.keys(WHAT).map((step) => {
