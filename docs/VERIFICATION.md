@@ -6806,3 +6806,8 @@ Computed from the lesson’s tested model, with a lab test that checks the scene
 
 A heap is split, freed and merged. It replaces the allocator stepper. The text said ten calls where the model makes eleven; corrected.
 Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: memory and concurrency chapters” entry above.
+
+## Race conditions and critical sections: animated scene — 2026-12-24
+
+One bad schedule of the booking program, and the same with a lock. The interleaving explorer stays.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: memory and concurrency chapters” entry above.
