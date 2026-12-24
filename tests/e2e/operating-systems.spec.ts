@@ -13,10 +13,9 @@ test('the process stepper takes a prediction and steps by keyboard', async ({
   });
   await stepper.scrollIntoViewIfNeeded();
   // Astro visible hydration has completed when the island drops `ssr`.
-  await expect(page.locator('astro-island').first()).not.toHaveAttribute(
-    'ssr',
-    '',
-  );
+  await expect(
+    page.locator('astro-island', { has: stepper }),
+  ).not.toHaveAttribute('ssr', '');
   const status = stepper.getByRole('status');
   const prediction = stepper.getByRole('combobox', {
     name: 'Predict: which process will init adopt?',
@@ -40,10 +39,9 @@ test('the scheduler stepper takes predictions and steps by keyboard', async ({
     name: 'Interactive scheduler stepper',
   });
   await stepper.scrollIntoViewIfNeeded();
-  await expect(page.locator('astro-island').first()).not.toHaveAttribute(
-    'ssr',
-    '',
-  );
+  await expect(
+    page.locator('astro-island', { has: stepper }),
+  ).not.toHaveAttribute('ssr', '');
   const status = stepper.getByRole('status');
   const prediction = stepper.getByRole('combobox', {
     name: 'Predict: who runs next?',
@@ -68,10 +66,9 @@ test('the page-walk stepper takes a prediction and steps by keyboard', async ({
     name: 'Interactive page-walk stepper',
   });
   await stepper.scrollIntoViewIfNeeded();
-  await expect(page.locator('astro-island').first()).not.toHaveAttribute(
-    'ssr',
-    '',
-  );
+  await expect(
+    page.locator('astro-island', { has: stepper }),
+  ).not.toHaveAttribute('ssr', '');
   const status = stepper.getByRole('status');
   await stepper
     .getByRole('combobox', { name: 'Access to translate' })
@@ -98,10 +95,9 @@ test('the allocator stepper takes a prediction and steps by keyboard', async ({
     name: 'Interactive allocator stepper',
   });
   await stepper.scrollIntoViewIfNeeded();
-  await expect(page.locator('astro-island').first()).not.toHaveAttribute(
-    'ssr',
-    '',
-  );
+  await expect(
+    page.locator('astro-island', { has: stepper }),
+  ).not.toHaveAttribute('ssr', '');
   const status = stepper.getByRole('status');
   const prediction = stepper.getByRole('combobox', {
     name: 'Predict: after the last free, how many bytes does the allocator hold?',
@@ -125,10 +121,9 @@ test('the interleaving explorer schedules workers by keyboard', async ({
     name: 'Interactive interleaving explorer',
   });
   await explorer.scrollIntoViewIfNeeded();
-  await expect(page.locator('astro-island').first()).not.toHaveAttribute(
-    'ssr',
-    '',
-  );
+  await expect(
+    page.locator('astro-island', { has: explorer }),
+  ).not.toHaveAttribute('ssr', '');
   const status = explorer.getByRole('status');
   const a = explorer.getByRole('button', { name: 'Step worker A' });
   const b = explorer.getByRole('button', { name: 'Step worker B' });
@@ -152,10 +147,9 @@ test('the queue stepper takes a prediction and steps by keyboard', async ({
     name: 'Interactive queue stepper',
   });
   await stepper.scrollIntoViewIfNeeded();
-  await expect(page.locator('astro-island').first()).not.toHaveAttribute(
-    'ssr',
-    '',
-  );
+  await expect(
+    page.locator('astro-island', { has: stepper }),
+  ).not.toHaveAttribute('ssr', '');
   const status = stepper.getByRole('status');
   const prediction = stepper.getByRole('combobox', {
     name: 'Predict: who is blocked right after C2 takes?',
@@ -187,10 +181,9 @@ test('the marking stepper takes a prediction and steps by keyboard', async ({
     name: 'Interactive marking stepper',
   });
   await stepper.scrollIntoViewIfNeeded();
-  await expect(page.locator('astro-island').first()).not.toHaveAttribute(
-    'ssr',
-    '',
-  );
+  await expect(
+    page.locator('astro-island', { has: stepper }),
+  ).not.toHaveAttribute('ssr', '');
   const status = stepper.getByRole('status');
   await stepper.getByRole('checkbox', { name: 'Write barrier on' }).focus();
   await page.keyboard.press('Space');
@@ -214,10 +207,9 @@ test('the G-M-P stepper takes a prediction and steps by keyboard', async ({
     name: 'Interactive G-M-P stepper',
   });
   await stepper.scrollIntoViewIfNeeded();
-  await expect(page.locator('astro-island').first()).not.toHaveAttribute(
-    'ssr',
-    '',
-  );
+  await expect(
+    page.locator('astro-island', { has: stepper }),
+  ).not.toHaveAttribute('ssr', '');
   const status = stepper.getByRole('status');
   await stepper
     .getByRole('combobox', { name: 'Predict: which P runs g8?' })

@@ -14,7 +14,7 @@ test('the cache explorer takes a prediction and changes organization by keyboard
   await explorer.scrollIntoViewIfNeeded();
   // Astro visible hydration has completed when the island drops `ssr`.
   await expect(
-    page.locator('astro-island[component-export="default"]'),
+    page.locator('astro-island', { has: explorer }),
   ).not.toHaveAttribute('ssr', '');
   const status = explorer.getByRole('status');
   await expect(status).toContainText('Next: read address 0');
@@ -41,7 +41,7 @@ test('the binary32 explorer flips bits and takes a prediction by keyboard', asyn
   });
   await explorer.scrollIntoViewIfNeeded();
   await expect(
-    page.locator('astro-island[component-export="default"]'),
+    page.locator('astro-island', { has: explorer }),
   ).not.toHaveAttribute('ssr', '');
   const status = explorer.getByRole('status');
 
@@ -70,7 +70,7 @@ test('the layout explorer reorders fields by keyboard and keeps focus', async ({
   });
   await explorer.scrollIntoViewIfNeeded();
   await expect(
-    page.locator('astro-island[component-export="default"]'),
+    page.locator('astro-island', { has: explorer }),
   ).not.toHaveAttribute('ssr', '');
   await expect(explorer).toContainText('sizeof = 24 bytes');
   const up = explorer.getByRole('button', { name: 'Move ratio up' });
@@ -94,7 +94,7 @@ test('the byte explorer flips the sign bit and scores flag predictions by keyboa
   });
   await explorer.scrollIntoViewIfNeeded();
   await expect(
-    page.locator('astro-island[component-export="default"]'),
+    page.locator('astro-island', { has: explorer }),
   ).not.toHaveAttribute('ssr', '');
   const status = explorer.getByRole('status');
   await explorer.getByRole('button', { name: /^Bit 7,/ }).focus();
@@ -119,7 +119,7 @@ test('the datapath stepper predicts and steps by keyboard', async ({
   });
   await stepper.scrollIntoViewIfNeeded();
   await expect(
-    page.locator('astro-island[component-export="default"]'),
+    page.locator('astro-island', { has: stepper }),
   ).not.toHaveAttribute('ssr', '');
   const status = stepper.getByRole('status');
   await stepper.getByRole('button', { name: 'A register' }).focus();
@@ -141,7 +141,7 @@ test('the assembly stepper asks for jump predictions by keyboard', async ({
   });
   await stepper.scrollIntoViewIfNeeded();
   await expect(
-    page.locator('astro-island[component-export="default"]'),
+    page.locator('astro-island', { has: stepper }),
   ).not.toHaveAttribute('ssr', '');
   const status = stepper.getByRole('status');
   const step = stepper.getByRole('button', { name: 'Step', exact: true });
@@ -171,7 +171,7 @@ test('the call stack stepper asks before each lifetime question by keyboard', as
   });
   await stepper.scrollIntoViewIfNeeded();
   await expect(
-    page.locator('astro-island[component-export="default"]'),
+    page.locator('astro-island', { has: stepper }),
   ).not.toHaveAttribute('ssr', '');
   const status = stepper.getByRole('status');
   const next = stepper.getByRole('button', { name: 'Next event' });
@@ -194,7 +194,7 @@ test('the pipeline stepper advances cycles by keyboard and explains a bubble', a
   });
   await stepper.scrollIntoViewIfNeeded();
   await expect(
-    page.locator('astro-island[component-export="default"]'),
+    page.locator('astro-island', { has: stepper }),
   ).not.toHaveAttribute('ssr', '');
   const status = stepper.getByRole('status');
   await stepper.getByLabel('Your prediction: cycles lost').selectOption('1');
@@ -215,7 +215,7 @@ test('the branch predictor takes calls and reports accuracy by keyboard', async 
   });
   await explorer.scrollIntoViewIfNeeded();
   await expect(
-    page.locator('astro-island[component-export="default"]'),
+    page.locator('astro-island', { has: explorer }),
   ).not.toHaveAttribute('ssr', '');
   const status = explorer.getByRole('status');
   await explorer.getByRole('button', { name: 'It will mispredict' }).focus();
@@ -235,7 +235,7 @@ test('the vector loop stepper splits a loop by keyboard', async ({ page }) => {
   });
   await stepper.scrollIntoViewIfNeeded();
   await expect(
-    page.locator('astro-island[component-export="default"]'),
+    page.locator('astro-island', { has: stepper }),
   ).not.toHaveAttribute('ssr', '');
   const status = stepper.getByRole('status');
   await stepper.getByLabel('Predict: vector iterations').selectOption('2');
@@ -255,7 +255,7 @@ test('the MESI stepper checks predictions by keyboard', async ({ page }) => {
   });
   await stepper.scrollIntoViewIfNeeded();
   await expect(
-    page.locator('astro-island[component-export="default"]'),
+    page.locator('astro-island', { has: stepper }),
   ).not.toHaveAttribute('ssr', '');
   const status = stepper.getByRole('status');
   await stepper.getByLabel('Predict: Core A').selectOption('E');
@@ -283,7 +283,7 @@ test('the DMA stepper refuses an early reclaim by keyboard', async ({
   });
   await stepper.scrollIntoViewIfNeeded();
   await expect(
-    page.locator('astro-island[component-export="default"]'),
+    page.locator('astro-island', { has: stepper }),
   ).not.toHaveAttribute('ssr', '');
   const status = stepper.getByRole('status');
   await stepper.getByLabel('Predict: owner afterwards').selectOption('device');

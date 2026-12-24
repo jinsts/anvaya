@@ -6608,3 +6608,35 @@ No screen reader was used.
 On the merged tree: type check passed (0 errors), lint and format passed,
 1,305 unit and lab tests passed with 8 skipped for tools missing here, the
 build validated 85 pages, and all browser tests passed.
+
+## Animated scenes: the shared framework — 2026-12-24
+
+Lessons can now show a mechanism as an animated scene. A scene is plain data
+that a lab computes from its tested model at build time; one island draws and
+plays it, and the static page lists every step for readers without
+JavaScript. ADR 0011 records the decision (Proposed) and
+`docs/playbooks/add-scene.md` the way to add one. There is no new dependency.
+
+`sceneProblems` checks each scene in its lab's test: unique ids, cells that
+exist, links to things on screen, short text that changes with every step, and
+questions with one listed answer. Component tests cover the controls,
+playback, predictions and the reduced-motion path. A new browser test drives
+every scene of every lesson by keyboard, on desktop and mobile. The existing
+widget tests waited for "the" island on a page; they now wait for the island
+that holds the widget under test, because a page can hold several.
+
+The steps of `pnpm verify` were run separately on the tree that also held the
+22 Computer Architecture & Execution lessons and the five of the first
+Operating Systems chapter recorded below, with the GCC, binutils, aarch64 GCC,
+strace and Go variables set: zero type errors, warnings or hints; lint and
+formatting passed; 1,369 unit and lab tests in 202 files passed and 8 were
+skipped for tools missing here (JDK 21, Docker); 85 pages built and
+validated; 398 browser tests passed. The lessons were then committed one by
+one; the single commits were not verified on their own.
+
+The first browser run had 38 failures. Most were the island waits above; two
+scenes repeated a step's text, which a screen reader would not announce, and
+`sceneProblems` now rejects that.
+
+For owner review: ADR 0011, the 2.8-second playback step, and the look. No
+screen reader was used.

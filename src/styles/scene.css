@@ -1,0 +1,370 @@
+/* Animated lesson scenes: the player shell and the isometric drawing. */
+.scene-figure {
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.scene-figure > .scene-text {
+  margin: 0;
+  padding: var(--space-3) var(--space-5) var(--space-4);
+  border-top: 1px solid var(--border);
+}
+.scene-head {
+  padding: var(--space-4) var(--space-5);
+}
+.prose .scene-head h3 {
+  margin: 0;
+  font-size: var(--text-xl);
+  line-height: var(--leading-tight);
+}
+.scene-head p {
+  margin: var(--space-1) 0 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-snug);
+}
+.scene-stage {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-3) var(--space-4);
+  border-block: 1px solid var(--border);
+  background-color: var(--bg);
+  background-image: radial-gradient(var(--border-strong) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+.scene-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+}
+.scene-stats div {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: 2px var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  font-size: var(--text-sm);
+}
+.scene-stats dt {
+  color: var(--muted);
+}
+.scene-stats dd {
+  margin: 0;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.scene-canvas {
+  display: block;
+  width: 100%;
+  max-height: 27rem;
+}
+.scene-canvas text {
+  fill: var(--text);
+  font-size: var(--text-base);
+  font-weight: 650;
+  text-anchor: middle;
+}
+.scene-canvas .cell-name {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+.scene-canvas text.deck-label {
+  text-anchor: start;
+  font-size: var(--text-base);
+  paint-order: stroke;
+  stroke: var(--surface);
+  stroke-width: 4;
+  stroke-linejoin: round;
+}
+.scene-canvas .tone-plain {
+  --piece: var(--border-strong);
+}
+.scene-canvas .tone-blue {
+  --piece: var(--tone-blue);
+}
+.scene-canvas .tone-violet {
+  --piece: var(--tone-violet);
+}
+.scene-canvas .tone-teal {
+  --piece: var(--tone-teal);
+}
+.scene-canvas .tone-amber {
+  --piece: var(--tone-amber);
+}
+.scene-canvas .tone-rose {
+  --piece: var(--tone-rose);
+}
+.scene-canvas .tone-green {
+  --piece: var(--tone-green);
+}
+.scene-canvas polygon {
+  stroke: var(--diagram-edge);
+  stroke-linejoin: round;
+}
+.scene-canvas .face-top {
+  fill: color-mix(in srgb, var(--piece) 14%, var(--surface));
+}
+.scene-canvas .face-left {
+  fill: color-mix(in srgb, var(--piece) 26%, var(--surface));
+}
+.scene-canvas .face-right {
+  fill: color-mix(in srgb, var(--piece) 48%, var(--surface));
+}
+.scene-canvas .deck .face-top {
+  fill: color-mix(in srgb, var(--piece) 9%, var(--surface));
+}
+.scene-canvas .deck .cell {
+  fill: var(--surface);
+  stroke: color-mix(in srgb, var(--piece) 60%, var(--border-strong));
+  stroke-dasharray: 3 3;
+}
+.scene-canvas .is-active polygon,
+.scene-canvas .is-active path,
+.scene-canvas .is-active circle {
+  stroke: var(--accent);
+  stroke-width: 2.5;
+}
+.scene-canvas .is-active .face-top {
+  fill: color-mix(in srgb, var(--piece) 40%, var(--surface));
+}
+.scene-canvas .is-muted {
+  --piece: var(--border-strong);
+}
+.scene-canvas .is-muted polygon,
+.scene-canvas .is-muted path,
+.scene-canvas .is-muted circle {
+  stroke-dasharray: 3 2;
+}
+.scene-canvas .pawn path,
+.scene-canvas .pawn circle {
+  fill: color-mix(in srgb, var(--piece) 26%, var(--surface));
+  stroke: var(--piece);
+  stroke-width: 1.5;
+}
+.scene-canvas .pawn .shadow {
+  fill: var(--diagram-edge);
+  opacity: 0.35;
+}
+.scene-canvas .pill {
+  fill: var(--surface);
+  stroke: var(--piece);
+  stroke-width: 1.5;
+}
+.scene-canvas .link path {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+.scene-canvas .link text {
+  fill: var(--accent);
+  font-size: var(--text-sm);
+  paint-order: stroke;
+  stroke: var(--bg);
+  stroke-width: 4px;
+}
+.scene-canvas marker path {
+  fill: var(--accent);
+}
+.scene-canvas .stem {
+  stroke: var(--text);
+  stroke-width: 1.5;
+}
+.scene-canvas .tag rect {
+  fill: var(--text);
+}
+.scene-canvas .tag text {
+  fill: var(--surface);
+  font-size: var(--text-sm);
+}
+.scene-body {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+}
+.scene-story {
+  min-width: 0;
+  min-height: 7rem;
+}
+.scene-story strong {
+  color: var(--accent);
+  font-size: var(--text-sm);
+}
+.scene-story p {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-base);
+  line-height: var(--leading);
+}
+.scene-ask {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+}
+.scene-ask legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.scene-ask button {
+  min-height: 36px;
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--text-sm);
+}
+.scene-ask button[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.scene-ask p {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: var(--text-sm);
+}
+.scene-ask p:empty {
+  display: none;
+}
+.scene-code {
+  display: grid;
+  min-width: 0;
+}
+/* Listings share one cell, so switching them does not move the page. */
+.scene-code > div {
+  grid-area: 1 / 1;
+  min-width: 0;
+  visibility: hidden;
+}
+.scene-code > .shown {
+  visibility: visible;
+}
+.scene-code p {
+  margin: 0 0 var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+.scene .scene-code ol {
+  margin: 0;
+  padding: var(--space-2) 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--code-bg);
+  list-style: none;
+}
+.scene .scene-code li {
+  margin: 0;
+  padding: 1px var(--space-3);
+  border-left: 3px solid transparent;
+}
+.scene .scene-code li[aria-current] {
+  border-left-color: var(--accent);
+  background: var(--accent-soft);
+}
+.scene .scene-code li code {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: var(--text-xs);
+  line-height: var(--leading);
+  white-space: pre-wrap;
+}
+.scene-controls {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border-bottom: 1px solid var(--border);
+  background: var(--subtle);
+}
+.scene ol.scene-chapters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.scene ol.scene-chapters li {
+  margin: 0;
+}
+.scene-chapters button {
+  gap: var(--space-2);
+  min-height: 32px;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-full);
+  font-size: var(--text-xs);
+}
+.scene-chapters button.done {
+  color: var(--muted);
+}
+.scene-chapters button[aria-current] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 650;
+}
+.scene-controls input[type='range'] {
+  width: 100%;
+  min-height: 24px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--accent);
+}
+.scene-buttons {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.scene-buttons button {
+  gap: var(--space-1);
+  min-width: 5.25rem;
+  padding-inline: var(--space-2);
+}
+.scene-buttons svg {
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+.scene-buttons button[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: default;
+}
+.scene-count {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+@media (min-width: 761px) {
+  .scene-body.has-code {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  }
+}
+@media (max-width: 480px) {
+  .scene-head,
+  .scene-body,
+  .scene-controls {
+    padding-inline: var(--space-4);
+  }
+  .scene-buttons {
+    gap: var(--space-1);
+  }
+  .scene-buttons button {
+    min-width: 4.75rem;
+  }
+  .scene-count {
+    font-size: var(--text-xs);
+  }
+}

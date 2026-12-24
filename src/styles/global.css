@@ -1,4 +1,5 @@
 @import './explorer.css';
+@import './scene.css';
 
 /* Tokens. Components use these; scripts/lint-styles.mjs rejects raw sizes and colors elsewhere. */
 :root {
