@@ -6645,3 +6645,8 @@ screen reader was used.
 
 Three instructions pass the datapath stage by stage. It replaces the datapath stepper.
 The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Architecture and performance: Explain where the time goes: animated scene — 2026-12-24
+
+The serial part of a job stays while the parallel part shrinks with more cores.
+The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
