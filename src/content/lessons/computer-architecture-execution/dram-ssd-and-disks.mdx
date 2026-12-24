@@ -76,9 +76,10 @@ sources:
     url: https://pages.cs.wisc.edu/~remzi/OSTEP/file-disks.pdf
 ---
 
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/computer-architecture-execution/dram-ssd-and-disks/scene';
+import { dramScene } from '../../../../labs/computer-architecture-execution/dram-ssd-and-disks/dramScene';
 import DiskTime from '../../../components/diagrams/DiskTime.astro';
-import DramRowBuffer from '../../../components/diagrams/DramRowBuffer.astro';
-import FlashBlocks from '../../../components/diagrams/FlashBlocks.astro';
 import LatencyLadder from '../../../components/diagrams/LatencyLadder.astro';
 import WorkingSetSweep from '../../../components/diagrams/WorkingSetSweep.astro';
 
@@ -174,7 +175,7 @@ request, with the compiler, CPU and `lscpu --caches` output in the same file.
 
 ## DRAM reads a whole row at a time
 
-<DramRowBuffer />
+<ScenePlayer scene={dramScene} />
 
 A DRAM bank is a grid of cells. A read first **activates** a row, copying the
 whole row into sense amplifiers, then reads the requested **column** from them.
@@ -182,15 +183,16 @@ While the row stays open, more reads from it need only the column step. Reading
 another row first **precharges**, closing the open one. DRAM cells also leak,
 so every row is refreshed periodically.
 
-A memory system has several banks per chip and one or more channels, so a
-controller can overlap work on different banks and channels. That is why
+A request travels from the memory controller over a channel to a DIMM, one of
+its ranks, the chips in that rank, and finally a bank. A memory system has
+several banks per chip and one or more channels, so a controller can overlap work on different banks and channels. That is why
 sequential access is fast twice over: it reuses open rows, and it lets caches
 use whole lines and prefetchers run ahead. Random access pays the full
 activate-and-read sequence and leaves bandwidth idle.
 
 ## Flash writes once, then erases a block
 
-<FlashBlocks />
+<ScenePlayer scene={scene} />
 
 Flash is read and written in **pages** of a few kilobytes, but a page can be
 written again only after its whole **erase block**, often 128 or 256 KiB, is
