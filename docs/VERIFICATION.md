@@ -6867,3 +6867,91 @@ full gate was rerun with the same command and environment: zero type errors,
 warnings or hints (729 files); formatting and lint passed; 1,378 tests in 173
 files passed, none skipped; 88 pages built and validated; 362 browser tests
 passed. `pnpm format:check` and `pnpm lint` were run again after this entry.
+
+## Depth-first search and topological order: draft lesson — 2026-12-24
+
+**Scope.** Drafted `dsa/depth-first-search` ("Depth-first search and
+topological order: Finish before you list") with the draft-lesson skill, from
+the planned topic "Depth-first search and topological order" on main, as the
+fourth lesson of the stacked branch and the last DSA page of the 2026-12-16
+split. It teaches directed graphs, the recursive search with white, grey and
+black vertices, why the reversed finish order respects every edge, why an
+edge to a grey vertex closes a cycle and one to a black vertex does not, an
+explicit stack of frames that keeps the recursive order, Open Data
+Structures' push-all variant and what it cannot do, the O(n + m) cost, and
+the mistake of listing vertices on entry. The DSA path's `planned` list is now
+empty.
+
+**Models and tests.** `labs/dsa/depth-first-search/model.ts` holds directed
+adjacency lists, the recursive search with an event log, the explicit-stack
+search, the push-all search, topological order, an order check, a chain and
+the lab contract. Its 14 tests assert every value the figures show, including
+the exact backward edges of the enter order (2 → 3, 4 → 5, 6 → 4) and none in
+the reversed finish order; card 01's two answers; that on 300 seeded random
+directed graphs with self-loops and repeated edges the explicit stack returns
+exactly what the recursion returns; that on 400 more, half acyclic by
+construction, a cycle is reported exactly when peeling vertices with no
+incoming edge fails (more than 50 cycles seen), each cycle is a real cycle of
+distinct vertices, and otherwise every edge points forward and every list is
+scanned once; that the push-all search reaches exactly the recursively
+reachable vertices on 200 graphs; that the recursion throws `RangeError`
+("Maximum call stack size exceeded") on a 100,000-vertex path while the
+explicit stack orders it with 100,000 frames; and refusals and frozen inputs.
+`depthFirstSearchExample()` is asserted with `toBe`. The attempt lab has 9
+hidden cases (one vertex, a reversed chain, a diamond, a three-cycle, a
+self-loop after a finished part, no edges, edge order changing the result on
+frozen input, a cycle not through vertex 0, refusals); `pnpm lab
+dsa/depth-first-search` fails all 9 against the starter. An independent
+Python implementation, iterative with a stack of list iterators, agreed on
+1,013 of 1,013 inputs (the contract cases, the lesson's graph with and
+without the extra edge, and 1,000 seeded random inputs, 359 with cycles and
+65 refused).
+
+**Figures.** `CourseGraph` (the prerequisite graph, and with the extra edge
+and the reported cycle inside the second "Check after predicting"),
+`DfsTrace` (one row per event with the open and finished vertices, inside the
+first) and `OrderCheck` (both orders with forward and backward edges as arcs)
+import the model. Vertex positions are a drawing choice.
+
+**Sources and problems.** Opened on 2026-12-24: Open Data Structures 12.3
+(depth-first search as recursion with white, grey and black; the recursive
+code "will fail for many large graphs by causing a stack overflow"; `dfs2`
+with an explicit stack that pushes all neighbours; Theorem 12.4, O(n + m) for
+both; a grey-to-grey edge reveals a cycle), 12.2 (`addEdge(i, j)` appends j to
+i's list) and algs4 section 4.2 (preorder, postorder and reverse postorder; a
+digraph has a topological order if and only if it is a DAG; reverse postorder
+in a DAG is a topological sort; time proportional to V + E). LeetCode's
+GraphQL `question(titleSlug:)` returned, on 2026-12-24: Course Schedule, Course
+Schedule II and Find Eventual Safe States, all Medium and none paid-only.
+NeetCode's data lists Course Schedule in Blind 75 and NeetCode 150, Course
+Schedule II in NeetCode 150 only, and Find Eventual Safe States in neither.
+Hints are original and contain no code. `tests/e2e/practice.spec.ts` now
+counts 55 problems, 31 medium, and admits the three titles in the mock
+interview; the path progress reads "1 of 10" and `catalog.spec.ts` reads
+"Lesson 1 of 10".
+
+**Command and results.** Same command and environment as the binary trees
+entry: zero type errors, warnings or hints (739 files); formatting and lint
+passed; 1,401 tests in 175 files passed, none skipped; 89 pages built and
+validated; 366 browser tests passed. `pnpm subject:report
+dsa/depth-first-search`: 30 minutes, 3 objectives, 5 interview questions, 3
+sources, 2 predictions both gated, 3 figures from labs, 1 verified output
+asserted, 9 lab cases, 3 problems, no flags.
+
+**Visual review.** `pnpm shots dsa/depth-first-search` and a Playwright
+capture with every disclosure open, at 1280 and 390 px in light and dark
+themes, and the page without JavaScript; every image opened, no overflow.
+Review of the order figure showed three backward edges in the enter order
+where the prose named two; the pitfall and the concept check now name 4 → 5
+as well, and a test asserts the exact set.
+
+**Self-review.** "1,000 random graphs" became "1,000 random inputs", because
+some of the cross-check's inputs are refused before any graph is built. The
+second prediction's answer points out that the edge that closes the cycle is
+2 → 3, not the newly added 5 → 2, which the model's event log confirms.
+
+**Limits and owner review.** The ball-of-thread analogy is new in the
+catalog. Card 02's answer (four terms) was traced by hand along the model's
+topological order; the learner writes `terms` and its test. The recursion
+depth at which Node overflows depends on the engine and its stack size; only
+the 100,000-vertex failure is asserted.

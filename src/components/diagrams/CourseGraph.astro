@@ -1,0 +1,155 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  CYCLE_EDGE,
+  LESSON_EDGES,
+  LESSON_N,
+  dfs,
+  digraph,
+} from '../../../labs/dsa/depth-first-search/model';
+// The lesson's prerequisite graph from the tested model, each arrow from a
+// prerequisite to a course that needs it. Vertex positions are a drawing
+// choice. With `cycle`, the extra edge is added and the cycle the search
+// reports is marked.
+interface Props {
+  cycle?: boolean;
+}
+const { cycle = false } = Astro.props;
+const edges = cycle ? [...LESSON_EDGES, CYCLE_EDGE] : [...LESSON_EDGES];
+const found = cycle ? dfs(digraph(LESSON_N, edges)).cycle! : [];
+const onCycle = new Set(
+  found.map((v, i) => `${v}-${found[(i + 1) % found.length]}`),
+);
+const at: Record<number, [number, number]> = {
+  0: [40, 120],
+  1: [150, 50],
+  2: [150, 190],
+  3: [270, 90],
+  4: [270, 240],
+  5: [390, 160],
+  6: [150, 290],
+};
+const R = 19;
+const lines = edges.map(([a, b]) => {
+  const [x1, y1] = at[a]!;
+  const [x2, y2] = at[b]!;
+  const len = Math.hypot(x2 - x1, y2 - y1);
+  const ux = (x2 - x1) / len;
+  const uy = (y2 - y1) / len;
+  return {
+    a,
+    b,
+    x1: x1 + ux * R,
+    y1: y1 + uy * R,
+    x2: x2 - ux * (R + 2),
+    y2: y2 - uy * (R + 2),
+    hot: onCycle.has(`${a}-${b}`),
+    added: cycle && a === CYCLE_EDGE[0] && b === CYCLE_EDGE[1],
+  };
+});
+const id = cycle ? 'course-cycle' : 'course-plain';
+const caption = cycle
+  ? `Model: the same courses with one more edge, ${CYCLE_EDGE[0]} → ${CYCLE_EDGE[1]} (dashed). The search reports the cycle ${[...found, found[0]].join(' → ')} (heavier): no order can put each of these courses after the one before it.`
+  : `Model: ${LESSON_N} courses and ${LESSON_EDGES.length} prerequisite edges. An arrow from a to b means a must come before b.`;
+const description = `Edges: ${edges.map(([a, b]) => `${a} to ${b}`).join(', ')}.${cycle ? ` Cycle: ${found.join(', ')}.` : ''}`;
+const vertices = Object.entries(at).map(([k, [x, y]]) => ({
+  v: Number(k),
+  x,
+  y,
+}));
+---
+
+<DiagramFrame caption={caption}>
+  <svg
+    viewBox="0 0 430 330"
+    role="img"
+    aria-labelledby={`${id}-t ${id}-d`}
+    class="course"
+  >
+    <title id={`${id}-t`}>Directed prerequisite graph</title>
+    <desc id={`${id}-d`}>{description}</desc>
+    <defs>
+      <marker
+        id={`${id}-arrow`}
+        viewBox="0 0 8 8"
+        refX="7"
+        refY="4"
+        markerWidth="7"
+        markerHeight="7"
+        orient="auto-start-reverse"
+      >
+        <path d="M0 0 L8 4 L0 8 Z" class="head" />
+      </marker>
+      <marker
+        id={`${id}-hot`}
+        viewBox="0 0 8 8"
+        refX="7"
+        refY="4"
+        markerWidth="6"
+        markerHeight="6"
+        orient="auto-start-reverse"
+      >
+        <path d="M0 0 L8 4 L0 8 Z" class="head hot" />
+      </marker>
+    </defs>
+    {lines.map((l) => (
+      <line
+        class:list={['edge', { hot: l.hot, added: l.added }]}
+        x1={l.x1}
+        y1={l.y1}
+        x2={l.x2}
+        y2={l.y2}
+        marker-end={`url(#${id}-${l.hot ? 'hot' : 'arrow'})`}
+      />
+    ))}
+    {vertices.map(({ v, x, y }) => (
+      <g class:list={['vertex', { hot: found.includes(v) }]}>
+        <circle cx={x} cy={y} r={R} />
+        <text x={x} y={y} text-anchor="middle" dy="0.35em">
+          {v}
+        </text>
+      </g>
+    ))}
+  </svg>
+</DiagramFrame>
+<style>
+  svg.course {
+    display: block;
+    width: 100%;
+    max-width: 28rem;
+    height: auto;
+  }
+  .edge {
+    stroke: var(--border-strong);
+    stroke-width: 2;
+  }
+  .edge.hot {
+    stroke: var(--error);
+    stroke-width: 3.5;
+  }
+  .edge.added {
+    stroke-dasharray: 7 4;
+  }
+  .head {
+    fill: var(--border-strong);
+  }
+  .head.hot {
+    fill: var(--error);
+  }
+  .vertex circle {
+    fill: var(--tone-blue-soft);
+    stroke: var(--tone-blue);
+    stroke-width: 2;
+  }
+  .vertex.hot circle {
+    fill: var(--surface);
+    stroke: var(--error);
+    stroke-width: 3;
+  }
+  .vertex text {
+    fill: var(--text);
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+</style>
