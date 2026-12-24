@@ -69,7 +69,8 @@ sources:
     url: https://diveintosystems.org/book/C7-x86_64/structs.html#_data_alignment_and_structs
 ---
 
-import ByteOrderLanes from '../../../components/diagrams/ByteOrderLanes.astro';
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/computer-architecture-execution/text-encoding-and-memory-layout/scene';
 import TextLadder from '../../../components/diagrams/TextLadder.astro';
 import Utf8Encoding from '../../../components/diagrams/Utf8Encoding.astro';
 import StructLayoutExplorer from '../../../components/interactive/StructLayoutExplorer';
@@ -135,11 +136,14 @@ half; truncating code points can strip an accent from its letter.
 
 ## Byte order decides which byte comes first
 
-<ByteOrderLanes />
-
 Memory is addressed in bytes, so a 32-bit value occupies four consecutive
 addresses. **Little-endian** machines store the least significant byte at the
 lowest address; **big-endian** machines store the most significant byte there.
+x86-64 and most ARM systems are little-endian. Only whole bytes change places;
+the bits inside each byte do not.
+
+<ScenePlayer scene={scene} />
+
 Arithmetic in registers does not depend on it. It matters when bytes leave the
 machine or are reinterpreted: the file in the opening read `12 34 56 78` as a
 little-endian value and got 0x78563412, which is 2,018,915,346.
