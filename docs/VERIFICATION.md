@@ -6765,3 +6765,8 @@ The scene is computed from the lesson’s tested model, and a lab test checks th
 
 A thread shares memory and open files; a forked child gets copies. The values are those `share.c` recorded.
 The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Scheduling: Sharing a CPU fairly: animated scene — 2026-12-24
+
+Virtual runtime is shown as a race in which the last task runs next. The scheduler stepper stays.
+The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
