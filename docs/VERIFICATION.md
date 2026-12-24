@@ -6750,3 +6750,8 @@ The scenes are computed from the lesson’s tested model, and a lab test checks 
 
 Recorded timings are sorted into median and tail.
 The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## System calls: The kernel's front door: animated scene — 2026-12-24
+
+`getpid` goes through the kernel’s table and `clock_gettime` does not. The call numbers come from the committed header listing. It replaces the path figure.
+The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
