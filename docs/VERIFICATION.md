@@ -6933,3 +6933,8 @@ Computed from the lesson’s tested model, with a lab test that checks the scene
 
 Objects move from white to grey to black while the program moves a pointer, with and without the write barrier. It replaces the marking stepper.
 Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: runtimes, JVM and Go chapters” entry above.
+
+## Bytecode, interpretation and JIT tiers: animated scenes — 2026-12-24
+
+Two scenes. One runs a turn of the loop in the recorded `javap` listing on an operand stack; its small interpreter is tested against `Hot.java`’s arithmetic. The other warms a method up through the tiers, with invented thresholds.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: runtimes, JVM and Go chapters” entry above.

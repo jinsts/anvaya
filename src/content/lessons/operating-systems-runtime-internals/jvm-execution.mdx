@@ -53,6 +53,9 @@ sources:
     url: https://docs.oracle.com/en/java/javase/21/docs/specs/man/javap.html
 ---
 
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/operating-systems-runtime-internals/jvm-execution/scene';
+import { stackScene } from '../../../../labs/operating-systems-runtime-internals/jvm-execution/stackScene';
 import TierRuns from '../../../components/diagrams/TierRuns.astro';
 import WarmupRecorded from '../../../components/diagrams/WarmupRecorded.astro';
 
@@ -99,6 +102,10 @@ this listing does not change.
   language="text"
 />
 
+Here is one turn of that loop, on the stack:
+
+<ScenePlayer scene={stackScene(hotJavap)} />
+
 ## From the interpreter to tier 4
 
 HotSpot "executes all bytecode by the interpreter except for hot methods,
@@ -113,7 +120,14 @@ message to the console every time a method is compiled", with the tier.
 The tested model counts calls and compiles at two thresholds. With
 illustrative numbers, 2,000 calls:
 
+<ScenePlayer scene={scene} />
+
+<details>
+<summary>Check after stepping: two of these runs as bars</summary>
+
 <TierRuns />
+
+</details>
 
 ## The recorded warm-up
 
