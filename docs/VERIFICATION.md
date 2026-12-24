@@ -6300,3 +6300,117 @@ Node 24.23.0: zero type errors, warnings or hints (674 files); formatting and
 lint passed; 1,243 tests in 163 files passed, none skipped; 83 pages built
 and validated; 340 browser tests passed. After this paragraph was written,
 `pnpm format:check` and `pnpm lint` were run again.
+
+## Stacks: draft lesson — 2026-12-17
+
+**Scope.** Drafted `dsa/stacks` ("Stacks: Work from the top") with the
+draft-lesson skill, from the planned topic "Stacks" on main (split from
+"Stacks & queues" on 2026-12-16). It teaches the array-backed stack: push and
+pop touch one cell at the end, a full buffer doubles, and the buffer halves
+only when a pop leaves it a quarter full, because halving at half full copies
+the whole stack on every operation that alternates across the boundary. It
+then uses last-in, first-out order to check brackets and name the first error.
+It continues the arrays lesson's readings 12, 24, 36 and 48, and links the
+Call frames lesson for the call stack.
+
+**Models and tests.** `labs/dsa/stacks/model.ts` holds the stack (`push`,
+`pop` with either shrink rule, `peek`), `runStack`, which records every step,
+the boundary run for both rules and the bracket checker. Its 20 tests assert
+the figures' buffers exactly; that halving at half full copies all n values on
+every boundary operation for n = 4, 16 and 64, against 4 in total at a quarter
+full; that, starting from one cell, every resize leaves the buffer exactly
+half full and the capacity stays below four cells per value, over every
+sequence of up to 12 operations; that every valid sequence of up to 10
+operations from capacities 1 to 8 copies at most two values per operation;
+the bracket checker's three kinds of error, its agreement with repeatedly
+deleting adjacent pairs on every bracket string up to length 6, and that
+JavaScript's `pop` returns `undefined` on an empty array; underflow and
+invalid capacities; and that no input is mutated. `stacksExample()` is asserted
+with `toBe`. The attempt lab has 9 hidden cases (growth from one cell, a shrink,
+a long drain, a large starting buffer that shrinks, an empty run, a frozen input
+and refusals). `pnpm lab dsa/stacks` fails all 9 against the starter. An
+independent Python stack, written from the README's rules, reproduced every
+contract case and card 01's case; Python also reproduced the lesson's run
+(`[12, 24, 48, 60, 72]`, capacity 8, 4 copies), the per-operation copies of
+both shrink rules (4 on each of 8 operations, against 4 then 0) and all five
+bracket results in the lesson and card 02.
+
+**Figures.** `StackBuffer` (fill, reuse after a pop, growth), `ResizePolicies`
+(copies per operation under both shrink rules, inside the first "Check after
+predicting") and `BracketTrace` (the balanced example, and the mismatch inside
+the third disclosure) import the model; no value is typed by hand.
+
+**Sources and problems.** Opened on 2026-12-17: Open Data Structures 2.1
+(ArrayStack doubles when full, shrinks when the array is at least three times
+the size, and the amortized resize cost), algs4 section 1.3 and
+`ResizingArrayStack.java` (doubles when full and halves when a quarter full)
+and ECMAScript's `Array.prototype.pop` (an empty array returns `undefined`).
+LeetCode's GraphQL `question(titleSlug:)` returned, on 2026-12-17: Valid
+Parentheses (Easy), Min Stack (Medium) and Evaluate Reverse Polish Notation
+(Medium), none paid-only. NeetCode's `.problemSiteData.json` lists Valid
+Parentheses in Blind 75 and NeetCode 150, and the other two in NeetCode 150
+only. The existing Exclusive Time of Functions (Medium, not in either list) now
+also names this lesson. Hints are original and contain no code.
+`tests/e2e/practice.spec.ts` now counts 32 problems, 16 medium, and admits Min
+Stack and Evaluate Reverse Polish Notation in the mock interview; the path
+progress text reads "1 of 3", `catalog.spec.ts` reads "Lesson 1 of 3", and the
+Hash Maps step of `foundation.spec.ts` follows the "Previous lesson" link by
+name now that Hash Maps has a next lesson.
+
+**Command and results.** Same command and environment as the planning entry
+above: zero type errors, warnings or hints (665 files); formatting and lint
+passed; 1,216 tests in 161 files passed, none skipped; 82 pages built and
+validated; 336 browser tests passed. `pnpm subject:report dsa/stacks`: 30
+minutes, 3 objectives, 5 interview questions, 4 sources, 3 predictions all
+gated, 3 figures from labs, 1 verified output asserted, 9 lab cases, 4
+problems, no flags.
+
+**Visual review.** `pnpm shots dsa/stacks` and a Playwright capture with every
+disclosure open, at 1280 and 390 px in light and dark themes, and the page
+without JavaScript; every image opened. Review changed four things: the
+copies table was clipped at 390 px (it became three columns: operation and
+one per rule); its bars were scaled to the column width, so equal copies drew
+unequal bars (they now share a fixed track); the bracket table clipped its
+"Stack after" column at 390 px (index and bracket share a column, and the
+actions are shorter); and the "cleared" key showed on stages without a pop (it
+now shows only when a step clears a cell).
+
+**Limits and owner review.** The plate-dispenser analogy is new in the
+catalog. The lesson states that the potential argument Open Data Structures
+gives for its three-times rule also works for the quarter rule, which makes
+pop amortized O(1); the tests check the copy bound over every short sequence,
+not the proof. The Min Stack and Reverse Polish Notation hints apply the stack
+beyond the page's two examples.
+
+## Stacks: pre-PR lesson audit — 2026-12-17
+
+**Scope.** A lesson-scoped audit-subject review of `dsa/stacks` at `ed25c8f`,
+written to `docs/reviews/dsa-audit-2026-12-17-stacks.md`. It found no factual
+error and no P0–P2 gap, so the lesson is unchanged. Four P3s remain open: no
+page on monotonic stacks, Min Stack's hints going beyond the page, the quarter
+rule's amortized bound argued rather than cited, and the links to Linked lists
+and Queues that wait for those branches to merge.
+
+**Checks.** `pnpm subject:report dsa/stacks` (no flags); `pnpm lab dsa/stacks`
+(9 of 9 failed against the starter); `pnpm exec vitest run labs/dsa/stacks/`
+(29 passed in 2 files); the four cited pages reread for the claims cited to
+them. The audit adds one Markdown file and this entry, so the lesson's full
+gate above still stands; `pnpm format:check` and `pnpm lint` passed after both
+were written.
+
+## Merge `main` into the stacks branch — 2026-12-17
+
+`main` was merged into this branch after the linked lists pull request
+merged. Three files conflicted. In this file both sides' records are kept,
+`main`'s first. In `src/content/paths/dsa-foundations.yaml` the lessons are
+arrays, hash maps, linked lists and stacks, and the planned list keeps "Two
+pointers" and drops both drafted titles. In `tests/e2e/practice.spec.ts` the
+counts are the combined ones, 36 problems and 18 medium, and the mock
+interview admits all four new medium titles. The path progress text ("1 of 4
+complete") and `catalog.spec.ts` ("Lesson 1 of 4") merged without a conflict
+at the old count and were updated by hand. `pnpm verify` with the native and
+network toolchain variables, on Node 24.23.0: zero type errors, warnings or
+hints (675 files); formatting and lint passed; 1,246 tests in 163 files
+passed, none skipped; 83 pages built and validated; 340 browser tests passed.
+After this paragraph was written, `pnpm format:check` and `pnpm lint` were run
+again.
