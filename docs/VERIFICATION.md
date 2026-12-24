@@ -6892,3 +6892,8 @@ Computed from the lesson’s tested model, with a lab test that checks the scene
 
 A quota is spent and refilled, for one thread and for four. Text corrected: the group averages one CPU over the first period, not over the run.
 Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: I/O, event loop, container and diagnosis chapters” entry above.
+
+## Memory limits and OOM kills: animated scene — 2026-12-24
+
+Page cache is dropped, the group is slowed, then killed. The figure shows the whole run.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: I/O, event loop, container and diagnosis chapters” entry above.
