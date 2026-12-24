@@ -81,7 +81,8 @@ sources:
     url: https://man7.org/linux/man-pages/man2/posix_fadvise.2.html
 ---
 
-import CowPages from '../../../components/diagrams/CowPages.astro';
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/operating-systems-runtime-internals/page-faults/scene';
 import FaultCounts from '../../../components/diagrams/FaultCounts.astro';
 import Overcommit from '../../../components/diagrams/Overcommit.astro';
 
@@ -128,9 +129,9 @@ getrusage(2) counts them in two groups. A **minor** fault is "serviced without
 any I/O": the zero page, a new or copied frame, a cached file page. A
 **major** fault "required I/O", and costs a trip to storage.
 
-<CowPages />
+<ScenePlayer scene={scene} />
 
-The figure follows the lesson's example through the tested model. Just after
+The scene follows the lesson's example through the tested model. Just after
 the fork, P1 and P2 map the same two frames and the zero page, all read-only.
 P2's write to page 0 gives it a copy in a new frame. P1's write to page 0 then finds
 its frame mapped by no one else, so the kernel reuses it, still at the cost of
