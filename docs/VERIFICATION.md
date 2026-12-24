@@ -6761,3 +6761,95 @@ gate was rerun with the same command and environment: zero type errors,
 warnings or hints (718 files); formatting and lint passed; 1,357 tests in 171
 files passed, none skipped; 87 pages built and validated; 358 browser tests
 passed. `pnpm format:check` and `pnpm lint` were run again after this entry.
+
+## Graphs and breadth-first search: draft lesson — 2026-12-24
+
+**Scope.** Drafted `dsa/breadth-first-search` ("Graphs and breadth-first
+search: Explore by distance") with the draft-lesson skill, from the planned
+topic "Graphs and breadth-first search" on main, as the third lesson of the
+stacked branch. It defines vertices, edges and paths, compares adjacency lists
+with an adjacency matrix, traces breadth-first search with its queue, argues
+why the first distance a vertex receives is the fewest edges, rebuilds paths
+from parent links, preloads several sources, derives the O(n + m) cost, and
+warns against marking vertices when they are dequeued. The queues lesson's
+mention of breadth-first search now links here, closing its audit's F4.
+
+**Models and tests.** `labs/dsa/breadth-first-search/model.ts` holds
+adjacency lists and the matrix, the search with a record of every dequeue,
+paths from parents, the late-marking mistake with its full queue, complete
+graphs and the lab contract. Its 13 tests assert every value the figures show;
+on 300 seeded random graphs of up to 25 vertices with self-loops and repeated
+edges, that the distances equal those from repeatedly relaxing every edge
+without a queue; on 300 more, that vertices leave in non-decreasing distance,
+that the queue holds at most two adjacent distances in order, that each parent
+is a neighbour one edge nearer, that each rebuilt path has distance + 1
+vertices, that each reached vertex is enqueued once and that the entries
+scanned equal the reached vertices' list lengths; and, on graphs with every
+pair joined for n = 2, 8, 64 and 512, that late marking enqueues
+1 + n(n − 1)/2 times with a queue peak of n(n − 1)/2 − n + 2, against n and
+n − 1. They also check card 01's two traces, two sources at once, refusals and
+that inputs are not mutated. `breadthFirstSearchExample()` is asserted with
+`toBe`. The attempt lab has 8 hidden cases (one vertex, a path from the
+middle, a cycle, a disconnected graph, edge order changing parents, self-loops
+and repeated edges, a frozen star, refusals); `pnpm lab
+dsa/breadth-first-search` fails all 8 against the starter. An independent
+Python implementation using `collections.deque` and dictionaries agreed on
+1,011 of 1,011 inputs (the contract cases, the lesson's graph and 1,000 seeded
+random inputs, 418 of them refused).
+
+**Figures.** `GraphPicture` (the graph, and with distances and parent links
+heavier), `AdjacencyLists` (lists beside the matrix), `BfsTrace` (one row per
+dequeue, inside the first "Check after predicting") and `MarkTiming` (enqueues
+by when a vertex is marked, inside the pitfall's disclosure) import the model.
+Vertex positions in `GraphPicture` are a drawing choice; every edge, distance
+and parent comes from the model.
+
+**Sources and problems.** Opened on 2026-12-24: Open Data Structures chapter 12
+(graphs, vertices, edges, paths), 12.1 (Theorem 12.1: the matrix answers edge
+queries in constant time, lists a vertex's edges in O(n), in O(n²) space),
+12.2 (Theorem 12.2: adjacency lists add an edge in constant time, check an
+edge in O(deg(i)), use O(n + m) space; `addEdge(i, j)` appends j to i's list
+only) and 12.3 (breadth-first search with a seen array and a queue, O(n + m)
+with adjacency lists, visits vertices in order of distance, the parent array
+rebuilds shortest paths), and algs4 section 4.1 (adjacency-lists
+representation; breadth-first search computes a shortest path to every
+reachable vertex, no path has fewer edges, and takes time proportional to
+V + E). LeetCode's GraphQL `question(titleSlug:)` returned, on 2026-12-24:
+Find if Path Exists in Graph (Easy), Shortest Path in Binary Matrix (Medium)
+and Rotting Oranges (Medium), none paid-only. NeetCode's data lists Rotting
+Oranges in NeetCode 150 only, Shortest Path in Binary Matrix in neither list,
+and does not list Find if Path Exists. Hints are original and contain no code.
+`tests/e2e/practice.spec.ts` now counts 52 problems, 28 medium, and admits the
+two new medium titles in the mock interview; the path progress reads "1 of 9"
+and `catalog.spec.ts` reads "Lesson 1 of 9".
+
+**Command and results.** Same command and environment as the binary trees
+entry: zero type errors, warnings or hints (729 files); formatting and lint
+passed; 1,378 tests in 173 files passed, none skipped; 88 pages built and
+validated; 362 browser tests passed. `pnpm subject:report
+dsa/breadth-first-search`: 30 minutes, 3 objectives, 5 interview questions, 5
+sources, 2 predictions both gated, 4 figures from labs, 1 verified output
+asserted, 8 lab cases, 3 problems, no flags.
+
+**Visual review.** `pnpm shots dsa/breadth-first-search` and a Playwright
+capture with every disclosure open, at 1280 and 390 px in light and dark
+themes, and the page without JavaScript; every image opened. Review moved
+vertex 5's distance label below the vertex, where it had crossed the 4–5 edge,
+and cut the late-marking table to three columns with short headers so that it
+fits at 390 px without scrolling; the queue peak moved into its caption, and a
+test now asserts it.
+
+**Self-review.** Rereading changed three sentences. The first prediction's
+answer explained 5's parent with a muddled pair of distances; it now says 6 is
+at distance 2 and 4 at distance 3, and why 6 leaves the queue first. The
+pitfall said a tree's level-order walk "might" mark on dequeue; it now says
+why that is harmless in a tree and not in a graph. "Algorithms, 4th Edition
+proves" became "states", because the opened page gives the proposition, not a
+proof.
+
+**Limits and owner review.** The ripple analogy is new in the catalog. The
+argument that the queue holds at most two adjacent distances is the lesson's
+own, backed by a test on random graphs and by the sources' statement that the
+search finds shortest paths. The sentence that weighted shortest paths need "a
+different algorithm" names none, because no registered page on one was
+opened.

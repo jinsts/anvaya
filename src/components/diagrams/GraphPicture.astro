@@ -1,0 +1,146 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  LESSON_EDGES,
+  LESSON_N,
+  adjacencyLists,
+  bfs,
+} from '../../../labs/dsa/breadth-first-search/model';
+// The lesson's graph from the tested model. The vertex positions are a
+// drawing choice; every edge, distance and parent comes from the model. With
+// `distances`, each vertex shows its distance from 0 and the edges that found
+// a vertex (parent links) are drawn heavier.
+interface Props {
+  distances?: boolean;
+}
+const { distances = false } = Astro.props;
+const graph = adjacencyLists(LESSON_N, LESSON_EDGES);
+const run = bfs(graph, 0);
+const at: Record<number, [number, number]> = {
+  0: [44, 120],
+  1: [140, 46],
+  2: [140, 194],
+  3: [250, 120],
+  4: [360, 46],
+  5: [360, 194],
+  6: [250, 250],
+  7: [440, 250],
+};
+const R = 20;
+// Distance labels go below these vertices, clear of the edges above them.
+const below = new Set([5]);
+const tree = new Set(
+  run.parent.flatMap((p, v) => (p === null ? [] : [`${p}-${v}`, `${v}-${p}`])),
+);
+const lines = LESSON_EDGES.map(([a, b]) => ({
+  a,
+  b,
+  hot: distances && tree.has(`${a}-${b}`),
+}));
+const show = (v: number) => run.distance[v];
+const caption = distances
+  ? `Model: distances from 0, in edges. The heavier edges are the parent links breadth-first search recorded, a tree of shortest paths. Vertex ${run.distance.findIndex((d) => d === null)} is never reached.`
+  : `Model: ${LESSON_N} vertices and ${LESSON_EDGES.length} undirected edges. Vertex 7 has no edges.`;
+const description = distances
+  ? run.distance
+      .map(
+        (d, v) =>
+          `vertex ${v}: ${d === null ? 'unreachable' : `distance ${d}, parent ${run.parent[v] ?? 'none'}`}`,
+      )
+      .join('; ')
+  : `Edges: ${LESSON_EDGES.map(([a, b]) => `${a}–${b}`).join(', ')}`;
+const id = distances ? 'graph-distances' : 'graph-plain';
+---
+
+<DiagramFrame caption={caption}>
+  <svg
+    viewBox="0 0 490 290"
+    role="img"
+    aria-labelledby={`${id}-t ${id}-d`}
+    class="graph"
+  >
+    <title id={`${id}-t`}>Undirected graph</title>
+    <desc id={`${id}-d`}>{description}.</desc>
+    {lines.map((l) => (
+      <line
+        class:list={['edge', { hot: l.hot }]}
+        x1={at[l.a]![0]}
+        y1={at[l.a]![1]}
+        x2={at[l.b]![0]}
+        y2={at[l.b]![1]}
+      />
+    ))}
+    {Object.entries(at).map(([key, [x, y]]) => {
+      const v = Number(key);
+      const d = show(v);
+      return (
+        <g
+          class:list={[
+            'vertex',
+            {
+              source: distances && v === 0,
+              unreached: distances && d === null,
+            },
+          ]}
+        >
+          <circle cx={x} cy={y} r={R} />
+          <text x={x} y={y} text-anchor="middle" dy="0.35em">
+            {v}
+          </text>
+          {distances && (
+            <text
+              class="d"
+              x={x}
+              y={below.has(v) ? y + R + 16 : y - R - 8}
+              text-anchor="middle"
+            >
+              {d === null ? '–' : `d ${d}`}
+            </text>
+          )}
+        </g>
+      );
+    })}
+  </svg>
+</DiagramFrame>
+<style>
+  svg.graph {
+    display: block;
+    width: 100%;
+    max-width: 32rem;
+    height: auto;
+    font-family: var(--font-body);
+  }
+  .edge {
+    stroke: var(--border-strong);
+    stroke-width: 2;
+  }
+  .edge.hot {
+    stroke: var(--accent);
+    stroke-width: 3.5;
+  }
+  .vertex circle {
+    fill: var(--tone-blue-soft);
+    stroke: var(--tone-blue);
+    stroke-width: 2;
+  }
+  .vertex.source circle {
+    stroke: var(--accent);
+    stroke-width: 3.5;
+  }
+  .vertex.unreached circle {
+    fill: var(--surface);
+    stroke: var(--muted);
+    stroke-dasharray: 4 3;
+  }
+  .vertex text {
+    fill: var(--text);
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+  .vertex text.d {
+    fill: var(--muted);
+    font-size: var(--text-xs);
+    font-weight: 400;
+  }
+</style>

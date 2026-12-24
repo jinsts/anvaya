@@ -1,0 +1,10 @@
+title: Rotting Oranges
+url: https://leetcode.com/problems/rotting-oranges/
+difficulty: medium
+lessons: [dsa/breadth-first-search]
+topics: [graph, breadth-first-search, queue, simulation]
+lists: [neetcode-150]
+hints:
+  - Many cells start the spread at once. What happens if you put all of them in the queue at distance 0 before the search begins?
+  - The distance a search records for a cell is then the minute it changes. The answer is the largest distance reached.
+  - Count the cells that should change before you start, and subtract as they do. What does a non-zero count at the end tell you?

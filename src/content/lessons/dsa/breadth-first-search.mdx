@@ -1,0 +1,371 @@
+---
+title: 'Graphs and breadth-first search: Explore by distance'
+shortTitle: 'Graphs and breadth-first search'
+summary: 'Store a graph as adjacency lists, explore it from a source with a queue so that vertices are reached in order of distance, and rebuild a shortest path, counted in edges, from the parent each vertex was found through.'
+subject: dsa
+path: dsa-foundations
+difficulty: foundation
+estimatedMinutes: 30
+learningObjectives:
+  - Represent a graph as adjacency lists or an adjacency matrix, and say what each costs in space and in finding a vertex's neighbours
+  - Trace breadth-first search with its queue, recording each vertex's distance and parent, and rebuild a shortest path from the parents
+  - Explain why the search costs O(n + m) with adjacency lists, and why a vertex must be marked when it is enqueued rather than when it is dequeued
+prerequisites: [dsa/queues, dsa/binary-trees]
+tags: [graphs, queues, traversal]
+skills: []
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: Why does breadth-first search find shortest paths in an unweighted graph?
+    answer: >-
+      It takes vertices from a queue, and every vertex it enqueues is one edge
+      further from the source than the vertex being scanned. So the queue holds
+      vertices at distance d followed by vertices at distance d + 1, and
+      vertices leave it in order of distance. The first time a vertex is seen,
+      it is reached from a vertex at the smallest possible distance, so its
+      recorded distance is the fewest edges any path needs. Following parent
+      links back from it rebuilds one such path.
+    followUps:
+      - Why does the same argument fail when edges have different weights?
+  - prompt: When would you store a graph as adjacency lists, and when as an adjacency matrix?
+    answer: >-
+      Adjacency lists use space proportional to n + m and give a vertex's
+      neighbours in time proportional to its degree, which suits sparse graphs
+      and traversals. A matrix uses n² cells whatever the number of edges, but
+      answers "is there an edge from i to j?" in constant time. Choose the
+      matrix for a dense graph or when edge queries dominate, and lists
+      otherwise; a traversal over a matrix costs O(n²) because it reads a whole
+      row per vertex.
+  - prompt: What goes wrong if breadth-first search marks a vertex as visited only when it leaves the queue?
+    answer: >-
+      Until it leaves, nothing stops other vertices from enqueuing it again, so
+      a vertex can be queued once for every edge that reaches it first. The
+      visit order and distances can stay correct if repeats are skipped when
+      dequeued, but the queue can grow with the number of edges rather than
+      the number of vertices. On a graph with every pair joined that is
+      1 + n(n − 1)/2 enqueues instead of n. Mark a vertex, and set its distance
+      and parent, when you enqueue it.
+  - prompt: How would you find every cell's distance to the nearest of several starting cells?
+    answer: >-
+      Run one breadth-first search with all the starting cells in the queue at
+      distance 0 before it begins. The queue then holds distance-0 cells, then
+      distance-1 cells, and so on, so each cell is first reached from its
+      nearest start. That costs one O(n + m) search, rather than one search per
+      start.
+  - prompt: How do you count the connected components of an undirected graph?
+    answer: >-
+      Scan the vertices; whenever one has not been seen, start a search from it
+      and count one component. Each search marks exactly the vertices of that
+      component. Because a vertex is marked once across all the searches, the
+      total cost is O(n + m), not one O(n + m) search per vertex.
+sources:
+  - label: 'Open Data Structures, chapter 12 — Graphs: vertices, edges, paths and the Graph interface'
+    url: 'https://opendatastructures.org/ods-java/12_Graphs.html'
+  - label: 'Open Data Structures, section 12.1 — AdjacencyMatrix: constant-time edge queries in n² space'
+    url: 'https://opendatastructures.org/ods-java/12_1_AdjacencyMatrix_Repres.html'
+  - label: 'Open Data Structures, section 12.2 — AdjacencyLists: a list of neighbours per vertex in O(n + m) space'
+    url: 'https://opendatastructures.org/ods-java/12_2_AdjacencyLists_Graph_a.html'
+  - label: 'Open Data Structures, section 12.3 — Graph Traversal: breadth-first search and its O(n + m) cost'
+    url: 'https://opendatastructures.org/ods-java/12_3_Graph_Traversal.html'
+  - label: 'Algorithms, 4th Edition, section 4.1 — Undirected Graphs: breadth-first search finds shortest paths'
+    url: 'https://algs4.cs.princeton.edu/41graph/'
+---
+
+import AdjacencyLists from '../../../components/diagrams/AdjacencyLists.astro';
+import BfsTrace from '../../../components/diagrams/BfsTrace.astro';
+import GraphPicture from '../../../components/diagrams/GraphPicture.astro';
+import MarkTiming from '../../../components/diagrams/MarkTiming.astro';
+import modelSource from '../../../../labs/dsa/breadth-first-search/model.ts?raw';
+import exampleSource from '../../../../labs/dsa/breadth-first-search/example.ts?raw';
+
+## Ripples from a stone
+
+A social network suggests people you may know: friends of your friends who
+are not yet your friends. A route planner looks for the trip with the fewest
+changes. Both ask how many links separate two things, and both can be answered
+by exploring outward from one starting point, nearest first.
+
+Drop a stone in a pond: the ripple reaches every point one metre away before
+any point two metres away. Breadth-first search explores a graph the same way,
+one edge further at each step. The analogy stops at how the ripple spreads. It
+reaches every point at the same distance at once and keeps no record of the
+way it came; the search takes vertices one at a time from a queue, and
+remembers, for each vertex, the vertex it was reached from.
+
+The queue is the one from the [queues lesson](/learn/dsa/queues/), and the
+search extends the level-order walk of the
+[binary trees lesson](/learn/dsa/binary-trees/) from trees to any graph.
+
+## Vertices, edges and adjacency lists
+
+A **graph** is a set of n **vertices** and a set of m **edges**, each joining
+two vertices. In this lesson the vertices are the numbers 0 to n − 1 and an
+edge has no direction: if 0 is joined to 1, then 1 is joined to 0. The
+vertices an edge joins are **neighbours**, and a **path** is a sequence of
+vertices in which each is joined to the next. Its length is its number of
+edges. Here is the lesson's graph:
+
+<GraphPicture />
+
+A program needs a vertex's neighbours quickly. **Adjacency lists** keep, for
+each vertex, a list of its neighbours; an undirected edge appears in both of
+its endpoints' lists. An **adjacency matrix** keeps an n × n table with a 1
+where an edge joins the row's vertex to the column's.
+
+<AdjacencyLists />
+
+_Open Data Structures_ gives the trade-off. The matrix answers "is there an
+edge from i to j?" in constant time but uses n² space, and listing a vertex's
+neighbours means reading its whole row, O(n). The lists use O(n + m) space and
+hand over a vertex's neighbours directly, but checking one edge means
+scanning a list. A graph whose edges have a direction stores each edge once,
+in its source's list; nothing below changes.
+
+## Breadth-first search
+
+Start with the source in a queue, marked as seen at distance 0. Then repeat
+until the queue is empty: take the vertex at the front, scan its list, and for
+every neighbour not yet seen, mark it, give it a distance one more than the
+vertex's, record the vertex as its **parent**, and add it to the back of the
+queue.
+
+**Predict:** run the search from 0 on the lesson's graph, scanning each list
+in the order shown above. In what order are the vertices taken from the
+queue, what distance does 5 get, and through which neighbour is it found?
+
+<details>
+<summary>Check after predicting</summary>
+
+<BfsTrace />
+
+The order is 0, 1, 2, 3, 6, 4, 5. Vertex 5 gets distance 3 and is found
+through 6, which is at distance 2. Its other neighbour, 4, is at distance 3:
+6 was enqueued while 2 was scanned, before 4 was even seen, so 6 leaves the
+queue first and reaches 5 first.
+
+</details>
+
+Why is the first distance a vertex gets the shortest? Every vertex enqueued
+while scanning a vertex at distance d gets distance d + 1, and vertices leave
+in the order they arrived. So the queue only ever holds vertices at distance d
+followed by vertices at distance d + 1, and the search takes vertices in order
+of distance. A vertex first seen from a vertex at distance d cannot be
+reached in fewer than d + 1 edges, or a vertex nearer than d would have seen
+it first. _Algorithms, 4th Edition_ states the same property for its
+breadth-first search: no path from the source has fewer edges than the one it
+finds.
+
+## Paths from parents
+
+The search keeps one parent per vertex, so to rebuild a shortest path to a
+vertex, follow parents back to the source and reverse the result. The heavier
+edges below are the parent links; together they form a tree of shortest paths
+rooted at the source.
+
+<GraphPicture distances />
+
+The path to 5 is 0 → 2 → 6 → 5, three edges. Vertex 7 is never reached, so it
+keeps no distance and no parent: no path joins it to 0. A graph can have
+several shortest paths to a vertex; 4 can be reached as 0 → 1 → 3 → 4 or
+0 → 2 → 3 → 4. Which one the parents record depends on the order of the
+lists, but the distance does not.
+
+## Several starting points
+
+The queue may start with more than one vertex, all at distance 0. The search
+then measures each vertex's distance to the nearest start, in one pass: from 0
+and 5 together, vertex 4 gets distance 1 instead of 3. Problems that spread
+from many places at once, such as cells changing minute by minute, are this
+search with the queue preloaded.
+
+## The cost
+
+Each reached vertex is enqueued once and dequeued once, and its list is
+scanned once, when it is dequeued. The lists hold 2m entries for m undirected
+edges, so the search does O(n) queue work and scans at most 2m entries:
+O(n + m) time. On the lesson's graph it scans 16 entries and enqueues 7
+vertices. _Open Data Structures_ and _Algorithms, 4th Edition_ both state this
+bound. On a matrix, finding a vertex's neighbours reads a row of n cells, so
+the same search costs O(n²).
+
+<ComplexityTable
+  label="Graph and breadth-first search complexity"
+  caption="n vertices, m edges, undirected and unweighted"
+  rows={[
+    {
+      operation: 'Build adjacency lists',
+      time: 'O(n + m)',
+      notes: 'Each edge appended to two lists; O(n + m) space.',
+    },
+    {
+      operation: 'Breadth-first search, lists',
+      time: 'O(n + m)',
+      notes: 'Each vertex queued once, each list scanned once; O(n) extra space.',
+    },
+    {
+      operation: 'Breadth-first search, matrix',
+      time: 'O(n²)',
+      notes: 'A row of n cells read per vertex.',
+    },
+    {
+      operation: 'Rebuild one path',
+      time: 'O(length)',
+      notes: 'Follow parents back to the source.',
+    },
+  ]}
+>
+
+The search counts edges and treats every edge as costing the same. If edges
+carry different weights, the path with the fewest edges need not be the
+cheapest, and a different algorithm is needed.
+
+</ComplexityTable>
+
+### Pitfall: marking a vertex when it leaves the queue
+
+It is tempting to mark a vertex as visited when it is dequeued. In a tree that
+is harmless, because each node has one parent to find it; in a graph, a vertex
+can then be enqueued again by every neighbour scanned before it leaves the
+queue.
+
+**Predict:** on the lesson's graph, from 0, which vertices would enter the
+queue twice if vertices were marked only when dequeued?
+
+<details>
+<summary>Check after predicting</summary>
+
+Vertices 3 and 5. Vertex 3 is enqueued by 1 and again by 2, both scanned
+before 3 leaves the queue; 5 is enqueued by 6 and again by 4. That is 9
+enqueues instead of 7. The extra copies are skipped when they come out, so the
+visit order is the same, but the waste grows with the edges:
+
+<MarkTiming />
+
+</details>
+
+Mark a vertex, and set its distance and parent, at the moment you enqueue it.
+Then each vertex enters the queue once and the queue never holds more than n
+vertices.
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample title="Graph and breadth-first search model" code={modelSource} />
+
+<CodeExample
+  title="The lesson's graph, its search from 0 and the late-marking count"
+  code={exampleSource}
+  verified
+  output={
+    '8 vertices, 8 edges: 0:[1,2] 1:[0,3] 2:[0,3,6] 3:[1,2,4] 4:[3,5] 5:[6,4] 6:[2,5] 7:[]\nbfs from 0 visits 0 1 2 3 6 4 5\ndistance 0 1 1 2 3 3 2 –\nparent   – 0 0 1 3 6 2 –\nshortest path to 5: 0 → 2 → 6 → 5; to 7: unreachable\n16 list entries scanned, 7 enqueues; marking on dequeue instead: 9 enqueues'
+  }
+/>
+
+</details>
+
+The tests check this output exactly and every value the figures show. On 300
+seeded random graphs with up to 25 vertices, self-loops and repeated edges,
+they check that the distances equal those found by repeatedly relaxing every
+edge, with no queue. On 300 more, they check that vertices leave the queue in
+non-decreasing distance, that the queue never holds more than two distances,
+that every parent is a neighbour one edge nearer, that each rebuilt path has
+distance + 1 vertices, that each reached vertex is enqueued once, and that the
+entries scanned equal the total length of the reached vertices' lists. On
+graphs with every pair joined, up to 512 vertices, late marking enqueues
+1 + n(n − 1)/2 times against n. Vertices and sources out of range are refused.
+A separate Python implementation, built on `collections.deque` and
+dictionaries, gives the same results on the lab contract and 1,000 random
+inputs.
+
+## Practice
+
+<LabCard
+  title="01 / Distances and parents"
+  command="pnpm lab dsa/breadth-first-search"
+>
+  Implement `solve(n, edges, source)` in `starter.ts`, following
+  `labs/dsa/breadth-first-search/README.md`: build the adjacency lists in edge
+  order, search from the source, and return the visit order and every vertex's
+  distance and parent, with `null` for vertices the search never reaches. Refuse
+  vertices out of range with a `RangeError`. The hidden cases include a single
+  vertex, a cycle, a disconnected graph, self-loops and repeated edges. Before
+  running the tests, predict the order and the parent of 2 for `n = 5`, edges
+  `[[0, 1], [1, 2], [0, 3], [3, 2], [2, 4]]` and source 0, then predict what
+  changes if `[0, 3]` is listed first.
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+0's list is `[1, 3]`, so the search takes 0, 1, 3, 2, 4; 2 is first seen while
+scanning 1, so its parent is 1, and the distances are 0, 1, 2, 1, 3. Listing
+`[0, 3]` first makes 0's list `[3, 1]`: the order becomes 0, 3, 1, 2, 4 and 2's
+parent becomes 3. The distances do not change, because both 1 and 3 are one
+edge from 0.
+
+</details>
+
+<LabCard
+  title="02 / Count the components"
+  command="pnpm exec vitest run labs/dsa/breadth-first-search/"
+>
+  Add `components(graph)` to `model.ts`: the number of connected components,
+  found by starting a search from every vertex not yet seen, and sharing one
+  `seen` array across all the searches. Predict its answer for the lesson's
+  graph, for 5 vertices with no edges and for `completeGraph(64)`, then assert
+  them in `model.test.ts`, along with a check that the total enqueues across all
+  the searches equal n.
+</LabCard>
+
+<details>
+<summary>Check after testing</summary>
+
+The lesson's graph has 2 components: vertices 0 to 6, and vertex 7 alone. Five
+vertices with no edges make 5, and a graph with every pair joined makes 1.
+Because the `seen` array is shared, a vertex marked by one search is never
+queued by another, so all the searches together enqueue each vertex exactly
+once and cost O(n + m), however many components there are.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="breadth-first-search-marking"
+  question="A breadth-first search on a dense graph of 10,000 vertices returns the right distances, but its queue grows to tens of millions of entries. What is the most likely cause?"
+  options={[
+    {
+      label:
+        'It marks vertices when they leave the queue, so a vertex is enqueued once for every edge that reaches it first.',
+      correct: true,
+      explanation:
+        'Marking on dequeue leaves every queued vertex open to being queued again. With every pair joined, 10,000 vertices have about 50 million edges, and the search can queue close to one entry per edge instead of one per vertex.',
+    },
+    {
+      label:
+        'Breadth-first search always queues every edge, so the queue must reach m entries.',
+      explanation:
+        'Marked when enqueued, each vertex enters the queue once, so it never holds more than n = 10,000 vertices. The edges are scanned, not queued.',
+    },
+    {
+      label:
+        'The graph is stored as adjacency lists; a matrix would keep the queue short.',
+      explanation:
+        'The representation changes how neighbours are found, not what is queued. A matrix makes the search O(n²) and leaves the queue size unchanged.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- A **graph** has n vertices and m edges; **adjacency lists** store it in
+  O(n + m) space, a **matrix** in n².
+- **Breadth-first search** takes vertices from a queue and enqueues each
+  unseen neighbour one edge further away, so vertices are reached in order of
+  distance.
+- The first distance a vertex gets is the **fewest edges** from the source;
+  **parent** links rebuild a shortest path.
+- With adjacency lists the search costs **O(n + m)**; preloading several
+  sources measures the distance to the nearest one.
+- **Mark when enqueued**, not when dequeued, or vertices are queued once per
+  edge.
