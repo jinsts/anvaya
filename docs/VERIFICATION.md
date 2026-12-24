@@ -6747,3 +6747,17 @@ analytic expectation 2(1 + 1/n)Hₙ − 3; that formula appears only in the test
 and this record, not in the lesson, because no registered page opened states
 it. The fifth interview answer contrasts tree and hash-map costs from the
 Hash maps lesson and this one; it cites no benchmark.
+
+## Binary search trees: lesson audit — 2026-12-24
+
+Ran the audit-subject single-lesson review on `dsa/binary-search-trees` at
+b9c5380 and wrote `docs/reviews/dsa-audit-2026-12-24-binary-search-trees.md`:
+P0 0, P1 0, P2 1, P3 2. The P2 (L6) is fixed here: the hook's analogy said an
+unlucky order "builds one long road with every turn the same way", which hinted
+at the answer to the second prediction, and now says only that the order of
+arrivals decides how long the roads become. The P3s are removal taught in one
+sentence and self-balancing trees without a page. After the fix, the full
+gate was rerun with the same command and environment: zero type errors,
+warnings or hints (718 files); formatting and lint passed; 1,357 tests in 171
+files passed, none skipped; 87 pages built and validated; 358 browser tests
+passed. `pnpm format:check` and `pnpm lint` were run again after this entry.
