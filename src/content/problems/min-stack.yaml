@@ -1,0 +1,10 @@
+title: Min Stack
+url: https://leetcode.com/problems/min-stack/
+difficulty: medium
+lessons: [dsa/stacks]
+topics: [stack, design]
+lists: [neetcode-150]
+hints:
+  - A single variable holding the minimum breaks when a pop removes that minimum. What was the minimum before that value was pushed?
+  - Store with each pushed value the minimum of the stack up to and including it. The top entry then always knows the current minimum, and a pop restores the previous one for free.
+  - Every operation touches only the top, so each is O(1); the extra minimum per entry doubles the space, which is still O(n).

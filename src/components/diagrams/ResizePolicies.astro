@@ -1,0 +1,106 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  BOUNDARY_FILL,
+  boundaryRun,
+  type Step,
+} from '../../../labs/dsa/stacks/model';
+// Every capacity and copy count comes from the lab model: the same operations
+// from a full four-cell buffer, under each shrink rule.
+const half = boundaryRun('half');
+const quarter = boundaryRun('quarter');
+const label = (step: Step) =>
+  step.op === 'pop' ? 'pop' : `push ${step.value}`;
+const most = Math.max(...half.steps.map((step) => step.copied));
+const bar = (copied: number) => `width: ${(copied / most) * 100}%`;
+---
+
+<DiagramFrame
+  caption={`Model: starting from [${BOUNDARY_FILL.join(', ')}] in a full buffer of ${BOUNDARY_FILL.length} cells, the same ${half.steps.length} operations alternate across the boundary. Halving at half full copies ${half.copies} values; halving at a quarter full copies ${quarter.copies}. Unit-cost copies; no allocator or cache effects.`}
+>
+  <div
+    class="table-scroll"
+    tabindex="0"
+    role="region"
+    aria-label="Values copied and capacity after each operation under two shrink rules"
+  >
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Operation</th>
+          <th scope="col">Halve at half full</th>
+          <th scope="col">Halve at a quarter full</th>
+        </tr>
+      </thead>
+      <tbody>
+        {half.steps.map((step, i) => (
+          <tr>
+            <th scope="row">
+              <code>{label(step)}</code>
+            </th>
+            {[step, quarter.steps[i]!].map((policy) => (
+              <td>
+                <span class="count">{policy.copied} copied</span>
+                <span class="track">
+                  <span class="bar" style={bar(policy.copied)} />
+                </span>
+                <span class="cap">{policy.buffer.length} cells</span>
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+      <tfoot>
+        <tr>
+          <th scope="row">Total</th>
+          <td>{half.copies} copied</td>
+          <td>{quarter.copies} copied</td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+</DiagramFrame>
+<style>
+  .table-scroll {
+    margin: 0;
+  }
+  th,
+  td {
+    padding-inline: var(--space-2);
+  }
+  .count {
+    white-space: nowrap;
+  }
+  td,
+  tfoot th {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+  tbody th code {
+    font-size: var(--text-sm);
+    white-space: nowrap;
+  }
+  .count,
+  .cap {
+    display: block;
+  }
+  .cap {
+    color: var(--muted);
+    font-size: var(--text-xs);
+  }
+  .track {
+    display: block;
+    width: 4.5rem;
+  }
+  .bar {
+    display: block;
+    height: 0.375rem;
+    margin-top: var(--space-1);
+    border-radius: var(--radius-sm);
+    background: var(--accent);
+  }
+  tfoot th,
+  tfoot td {
+    font-weight: 600;
+  }
+</style>

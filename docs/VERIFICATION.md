@@ -6039,3 +6039,523 @@ passed; 1,217 tests in 161 files passed, none skipped; 82 pages built and
 validated; 338 browser tests passed, including the eight-chapter networking
 catalog test. After this paragraph was written, `pnpm format:check` and
 `pnpm lint` were run again.
+
+## Register _Computer Networks: A Systems Approach_ — 2026-12-16
+
+Registers `computer-networks-systems-approach` for the Computer Networking
+subject, as the owner approved on 2026-12-16 (proposal decision 7). No lesson
+cites it yet. Opened on 2026-12-16, each answering HTTP 200 with the title
+read: the table of contents at `https://book.systemsapproach.org/` ("Computer
+Networks: A Systems Approach (6th Edition)", by Larry Peterson and Bruce
+Davie), the preface, section 1.3 "Architecture" and section 2.6 "Multi-Access
+Networks". Every chapter the proposal plans to cite lives under the registered
+URL, so it needs no extra prefixes.
+
+`pnpm verify` with the native toolchain variables, on Node 24.23.0: zero
+type errors, warnings or hints (655 files); formatting and lint passed; 1,187
+tests in 159 files passed; 81 pages built and validated; 332 browser tests
+passed. After this paragraph was written, `pnpm format:check` and `pnpm lint`
+were run again.
+
+## Register _High Performance Browser Networking_ — 2026-12-16
+
+Registers `hpbn` for the Computer Networking subject, as the owner approved on
+2026-12-16 (proposal decision 7). No lesson cites it yet. Opened on
+2026-12-16, each answering HTTP 200 with the title read: the book's home and
+table of contents at `https://hpbn.co/` ("High Performance Browser Networking
+(O'Reilly)", © Ilya Grigorik) and the chapter "Primer on Latency and
+Bandwidth" at `https://hpbn.co/primer-on-latency-and-bandwidth/`, which the
+proposal plans to cite for page 4. Chapters live under the registered URL, so
+it needs no extra prefixes.
+
+`pnpm verify` with the native toolchain variables, on Node 24.23.0: zero
+type errors, warnings or hints (655 files); formatting and lint passed; 1,187
+tests in 159 files passed; 81 pages built and validated; 332 browser tests
+passed. After this paragraph was written, `pnpm format:check` and `pnpm lint`
+were run again.
+
+## Register the _Wireshark User's Guide_ — 2026-12-16
+
+Registers `wireshark-users-guide` for the Computer Networking subject, as the
+owner approved on 2026-12-16 (proposal decision 7). No lesson cites it yet.
+Opened on 2026-12-16, each answering HTTP 200 with the title read: the
+project's documentation page at `https://www.wireshark.org/docs/` ("Wireshark •
+Go Deep | Documentation"), the guide's table of contents at
+`https://www.wireshark.org/docs/wsug_html_chunked/` ("Wireshark User's Guide",
+version 5.1.0, by Richard Sharpe, Ed Warnicke and Ulf Lamping) and section 7.2
+"Following Protocol Streams". The guide's pages live under the registered URL,
+so it needs no extra prefixes. Lessons record captures with `tcpdump`; the
+guide is cited for reading captures and filters, not for installing Wireshark.
+
+`pnpm verify` with the native toolchain variables, on Node 24.23.0: zero
+type errors, warnings or hints (655 files); formatting and lint passed; 1,187
+tests in 159 files passed; 81 pages built and validated; 332 browser tests
+passed. After this paragraph was written, `pnpm format:check` and `pnpm lint`
+were run again.
+
+## Merge `main` into the networking sources branch — 2026-12-17
+
+`main` was merged into this branch after the DSA planning pull request
+merged. Only this file conflicted, and both sides' records are kept, `main`'s
+first. The Docker daemon in this container had stopped and was restarted
+before the run. `pnpm verify` with the native and network toolchain
+variables, on Node 24.23.0: zero type errors, warnings or hints (655 files);
+formatting and lint passed; 1,187 tests in 159 files passed; 81 pages built
+and validated; 332 browser tests passed. After this paragraph was written,
+`pnpm format:check` and `pnpm lint` were run again.
+
+## Merge `main` into the networking sources branch after linked lists — 2026-12-17
+
+`main` was merged into this branch again after the linked lists pull request
+merged. Only this file conflicted, and both sides' records are kept, `main`'s
+first. `pnpm verify` with the native and network toolchain variables, on Node
+24.23.0: zero type errors, warnings or hints (665 files); formatting and lint
+passed; 1,217 tests in 161 files passed, none skipped; 82 pages built and
+validated; 336 browser tests passed. After this paragraph was written,
+`pnpm format:check` and `pnpm lint` were run again.
+
+## Network namespaces in the shared native runner — 2026-12-16
+
+Adds the platform change that the approved Computer Networking proposal plans
+before its first lesson: the shared runner (ADR 0010, amended) gains a
+network namespace and `tcpdump`, `ip`/`ss` and `dig`, a `netns` artifact kind
+(drift-checked after `normalizeNetwork`) and a `netns` measurement kind (raw
+output, recorded with provenance), and
+`scripts/setup-network-tools-ubuntu.sh`. Recording now writes to a subject's
+`toolchain.json` only the tools its registry uses. `verify-change.md` gains
+the setup rows and the gate variables, and the authoring guide's lab layout
+names network scripts. No subject registers a network script yet; the
+networking lessons will.
+
+Evidence. On this container (Ubuntu 24.04.5, kernel 6.18.44, util-linux
+2.39.3, Node 24.23.0), the setup script ran with
+`ANVAYA_UBUNTU_SUITE=resolute` into an empty folder and again over an earlier
+extraction: 14 packages extracted each time, and the wrappers
+reported tcpdump 4.99.6, iproute2 6.19.0 (`ip` and `ss`) and DiG
+9.20.24-1ubuntu0.5-Ubuntu. With the four variables set,
+`tests/unit/native-runner.test.ts` passed five times in a row as root: the
+real-tool tests captured a loopback SYN and SYN-ACK and compared a second run
+as unchanged, showed that the namespace has only its own loopback, resolved
+`10.0.0.2` across a veth pair to a peer namespace (ARP request and reply,
+then `REACHABLE`), measured a hex dump of a SYN (`4500`, total length 60)
+without comparing it, and queried a local DNS server with dig. The runner
+was also run as an unprivileged user (uid 65534, through `setpriv`) on a
+loopback capture: the namespace and tcpdump were present, the capture was
+recorded, and `id -u` printed 0 inside the namespace. The ephemeral range
+the normalizer assumes, 32768–60999, was read from
+`/proc/sys/net/ipv4/ip_local_port_range` on the host and inside a namespace.
+
+Tests. The stand-in tools test the runner on every machine: detection and
+identities of the four tools; the refusal paths (no namespace where one may
+not be created, and then no tcpdump either; no tcpdump where it may not
+capture; a tool the script did not declare; a capture that sees fewer
+packets than it waits for); skipping a network artifact without a namespace,
+or when it was recorded on another kernel series; normalization of ports in
+both notations, SYN and SYN-ACK numbers, windows, options, verbose headers
+and dig, and the refusal of a hex dump; a measurement's raw output and
+provenance; and that recording writes only the tools a registry uses.
+
+`pnpm verify` with the native toolchain variables and the four network
+variables, on Node 24.23.0: zero type errors, warnings or hints (655 files);
+formatting and lint passed; 1,200 tests in 159 files passed, none skipped,
+including the architecture and Operating Systems drift checks with no
+artifact skipped; 81 pages built and validated; 332 browser tests passed. The
+authoring guide's row was edited while this run was in progress, after its
+formatting check.
+
+Not checked: the owner's WSL2 machine, where user namespaces, veth pairs and
+captures were not tried; `nft` and `tc netem`, which this change does not
+add. After this paragraph was written, `pnpm format:check` and `pnpm lint`
+were run again.
+
+## Merge `main` into the network tools branch — 2026-12-17
+
+`main` was merged into this branch after the DSA planning pull request
+merged. Only this file conflicted, and both sides' records are kept, `main`'s
+first. The Docker daemon in this container had stopped and was restarted
+before the run. `pnpm verify` with the native toolchain variables and the
+four network variables (`ANVAYA_UNSHARE`, `ANVAYA_IPROUTE2`, `ANVAYA_TCPDUMP`
+and `ANVAYA_DIG`), on Node 24.23.0: zero type errors, warnings or hints (655
+files); formatting and lint passed; 1,200 tests in 159 files passed, none
+skipped, including the runner's namespace tests with the real tools; 81
+pages built and validated; 332 browser tests passed. After this paragraph was
+written, `pnpm format:check` and `pnpm lint` were run again.
+
+## Merge `main` into the network tools branch after linked lists — 2026-12-17
+
+`main` was merged into this branch again after the linked lists pull request
+merged. Only this file conflicted, and both sides' records are kept, `main`'s
+first. `pnpm verify` with the native toolchain variables and the four network
+variables (`ANVAYA_UNSHARE`, `ANVAYA_IPROUTE2`, `ANVAYA_TCPDUMP` and
+`ANVAYA_DIG`), on Node 24.23.0: zero type errors, warnings or hints (665
+files); formatting and lint passed; 1,230 tests in 161 files passed, none
+skipped, including the runner's namespace tests with the real tools; 82
+pages built and validated; 336 browser tests passed. After this paragraph was
+written, `pnpm format:check` and `pnpm lint` were run again.
+
+## Two pointers: draft lesson — 2026-12-16
+
+**Scope.** Drafted `dsa/two-pointers` ("Two pointers: Walk in from both
+ends") with the draft-lesson skill, from the planned topic "Two pointers"
+on main. It teaches the inward scan on a sorted array: which pointer moves
+after each sum, why each move rules out a whole row or column of pairs, and
+why the scan computes at most n − 1 sums. It continues the arrays lesson's
+readings, `[12, 24, 30, 36, 48]` after inserting 30, with targets 66 (found
+after four sums) and 50 (absent after four). The arrays lesson's closing
+paragraph now links here instead of calling two pointers a future lesson.
+
+**Models and tests.** `labs/dsa/two-pointers/model.ts` holds the scan
+(`inwardScan`, and `findPair`, which refuses unsorted or non-integer input),
+the pair grid, a brute force over all pairs and `countPairsAtMost` for card 02. Its 18 tests assert both traces and both grids exactly; that the scan
+finds a pair exactly when brute force does, within n − 1 sums, for every
+non-decreasing array of length 0–6 over −3..3 (1,716 arrays) and every
+target from −7 to 7; the four pitfall examples (an unsorted array whose two
+pairs are both missed, pointers that meet, moving both pointers, which pair
+is returned) and a floating-point sum that rounds; that moving j after a
+sum below the target skips 5 + 9 in `[1, 5, 9]` (the concept check's wrong
+option); and the pair count
+against counting every pair. `twoPointersExample()` is asserted with `toBe`.
+The attempt lab has 8 hidden cases (misses, duplicates, negatives, several
+matching pairs, no mutation, three kinds of refusal). `pnpm lab
+dsa/two-pointers` fails all 8 against the starter. Every contract case, the
+lesson's traces, the card 01 and README cases and card 02's count were
+recomputed by an independent Python scan and brute force, which also agreed
+with each other on 2,400 random sorted arrays.
+
+**Figures.** `PointerTrace` (start state, and the full trace inside the first
+"Check after predicting") and `PairGrid` (the hit in the body, the miss inside
+the second disclosure) import the model; no value is typed by hand.
+
+**Sources and problems.** Opened on 2026-12-16: algs4 section 1.4 (2-sum by
+brute force in N² and by sorting and binary search in N log N) and section
+2.3 (partitioning scans from both ends and exchanges until the indices
+cross). LeetCode's GraphQL `question(titleSlug:)` returned, on 2026-12-16:
+Two Sum II - Input Array Is Sorted (Medium), Valid Palindrome (Easy), 3Sum
+(Medium) and Container With Most Water (Medium), none paid-only. NeetCode's
+`.problemSiteData.json` lists Two Sum II in NeetCode 150 only, and the other
+three in both Blind 75 and NeetCode 150. Hints are original and contain no
+code. `tests/e2e/practice.spec.ts` now counts 33 problems, 17 medium, and
+admits the three medium titles in the mock interview; the path progress text
+reads "1 of 3", `catalog.spec.ts` reads "Lesson 1 of 3", and the Hash Maps
+step of `foundation.spec.ts` follows the "Previous lesson" link by name now
+that Hash Maps has a next lesson.
+
+**Command and results.** Same command and environment as the previous entry:
+zero type errors, warnings or hints (664 files); formatting and lint passed;
+1,213 tests in 161 files passed, none skipped; 82 pages built and validated;
+336 browser tests passed. These counts are from the rerun after the pre-PR
+review below. `pnpm subject:report dsa/two-pointers`: 25
+minutes, 2 figures from labs, 1 verified output asserted, 8 lab cases, 4
+problems, no flags.
+
+**Visual review.** `pnpm shots dsa/two-pointers` and a Playwright capture with
+every disclosure open, at 1280 and 390 px in light and dark themes; every
+image opened. Review changed three things: the pair grid overflowed the page
+by 24 px at 390 px (its cells and caption were narrowed, and the screen-reader
+caption became a visible key); the trace wrapped its fifth cell at 390 px (the
+cells became a five-column grid); and the found step read "66 = 66" (now "30 + 36 = 66: found", and the
+verified output changed with it).
+
+**Pre-PR review.** A lesson-scoped audit
+(`docs/reviews/dsa-audit-2026-12-16-two-pointers.md`) found one P0: the
+concept check's third explanation claimed that moving j could skip the pair
+`values[i] + values[j − 1]`, which the sorted order rules out. It now explains
+that moving j can skip a pair that uses `values[j]`, with the `[1, 5, 9]`
+example the new test asserts. Four P3s remain open and are listed in the
+audit.
+
+**Limits and owner review.** The calipers analogy is new in the catalog. The
+hook's "check" for two readings that sum to 66 is a framing, not a real
+monitoring rule. The lesson states that quicksort's partition uses the same
+two-scan idea, citing algs4 2.3; the lesson does not teach quicksort.
+Valid Palindrome uses the walk from both ends without the pair-elimination
+argument; it is linked because it is the simplest opposite-ends scan.
+
+## Merge `main` into the two pointers branch — 2026-12-17
+
+`main` was merged into this branch after the DSA planning pull request
+merged. This file conflicted, and both sides' records are kept, `main`'s
+first. `src/content/paths/dsa-foundations.yaml` merged without a conflict:
+`dsa/two-pointers` follows `dsa/hash-maps` in the lessons, and the planned
+list is `main`'s split list without "Two pointers", with the split comment
+kept. `pnpm verify` with the native and network toolchain variables, on Node
+24.23.0: zero type errors, warnings or hints (664 files); formatting and lint
+passed; 1,213 tests in 161 files passed; 82 pages built and validated; 336
+browser tests passed. After this paragraph was written, `pnpm format:check`
+and `pnpm lint` were run again.
+
+## Merge `main` into the two pointers branch after linked lists — 2026-12-17
+
+`main` was merged into this branch again after the linked lists pull request
+merged. Three files conflicted. In this file both sides' records are kept,
+`main`'s first. In `src/content/paths/dsa-foundations.yaml` the lessons are
+arrays, hash maps, two pointers and linked lists, the planned order, and
+neither title stays planned. In `tests/e2e/practice.spec.ts` the counts are
+the combined ones, 37 problems and 19 medium, and the mock interview admits
+all five new medium titles. The path progress text ("1 of 4 complete") and
+`catalog.spec.ts` ("Lesson 1 of 4") merged without a conflict at the old
+count and were updated by hand. The arrays lesson merged cleanly with both
+new links. `pnpm verify` with the native and network toolchain variables, on
+Node 24.23.0: zero type errors, warnings or hints (674 files); formatting and
+lint passed; 1,243 tests in 163 files passed, none skipped; 83 pages built
+and validated; 340 browser tests passed. After this paragraph was written,
+`pnpm format:check` and `pnpm lint` were run again.
+
+## Stacks: draft lesson — 2026-12-17
+
+**Scope.** Drafted `dsa/stacks` ("Stacks: Work from the top") with the
+draft-lesson skill, from the planned topic "Stacks" on main (split from
+"Stacks & queues" on 2026-12-16). It teaches the array-backed stack: push and
+pop touch one cell at the end, a full buffer doubles, and the buffer halves
+only when a pop leaves it a quarter full, because halving at half full copies
+the whole stack on every operation that alternates across the boundary. It
+then uses last-in, first-out order to check brackets and name the first error.
+It continues the arrays lesson's readings 12, 24, 36 and 48, and links the
+Call frames lesson for the call stack.
+
+**Models and tests.** `labs/dsa/stacks/model.ts` holds the stack (`push`,
+`pop` with either shrink rule, `peek`), `runStack`, which records every step,
+the boundary run for both rules and the bracket checker. Its 20 tests assert
+the figures' buffers exactly; that halving at half full copies all n values on
+every boundary operation for n = 4, 16 and 64, against 4 in total at a quarter
+full; that, starting from one cell, every resize leaves the buffer exactly
+half full and the capacity stays below four cells per value, over every
+sequence of up to 12 operations; that every valid sequence of up to 10
+operations from capacities 1 to 8 copies at most two values per operation;
+the bracket checker's three kinds of error, its agreement with repeatedly
+deleting adjacent pairs on every bracket string up to length 6, and that
+JavaScript's `pop` returns `undefined` on an empty array; underflow and
+invalid capacities; and that no input is mutated. `stacksExample()` is asserted
+with `toBe`. The attempt lab has 9 hidden cases (growth from one cell, a shrink,
+a long drain, a large starting buffer that shrinks, an empty run, a frozen input
+and refusals). `pnpm lab dsa/stacks` fails all 9 against the starter. An
+independent Python stack, written from the README's rules, reproduced every
+contract case and card 01's case; Python also reproduced the lesson's run
+(`[12, 24, 48, 60, 72]`, capacity 8, 4 copies), the per-operation copies of
+both shrink rules (4 on each of 8 operations, against 4 then 0) and all five
+bracket results in the lesson and card 02.
+
+**Figures.** `StackBuffer` (fill, reuse after a pop, growth), `ResizePolicies`
+(copies per operation under both shrink rules, inside the first "Check after
+predicting") and `BracketTrace` (the balanced example, and the mismatch inside
+the third disclosure) import the model; no value is typed by hand.
+
+**Sources and problems.** Opened on 2026-12-17: Open Data Structures 2.1
+(ArrayStack doubles when full, shrinks when the array is at least three times
+the size, and the amortized resize cost), algs4 section 1.3 and
+`ResizingArrayStack.java` (doubles when full and halves when a quarter full)
+and ECMAScript's `Array.prototype.pop` (an empty array returns `undefined`).
+LeetCode's GraphQL `question(titleSlug:)` returned, on 2026-12-17: Valid
+Parentheses (Easy), Min Stack (Medium) and Evaluate Reverse Polish Notation
+(Medium), none paid-only. NeetCode's `.problemSiteData.json` lists Valid
+Parentheses in Blind 75 and NeetCode 150, and the other two in NeetCode 150
+only. The existing Exclusive Time of Functions (Medium, not in either list) now
+also names this lesson. Hints are original and contain no code.
+`tests/e2e/practice.spec.ts` now counts 32 problems, 16 medium, and admits Min
+Stack and Evaluate Reverse Polish Notation in the mock interview; the path
+progress text reads "1 of 3", `catalog.spec.ts` reads "Lesson 1 of 3", and the
+Hash Maps step of `foundation.spec.ts` follows the "Previous lesson" link by
+name now that Hash Maps has a next lesson.
+
+**Command and results.** Same command and environment as the planning entry
+above: zero type errors, warnings or hints (665 files); formatting and lint
+passed; 1,216 tests in 161 files passed, none skipped; 82 pages built and
+validated; 336 browser tests passed. `pnpm subject:report dsa/stacks`: 30
+minutes, 3 objectives, 5 interview questions, 4 sources, 3 predictions all
+gated, 3 figures from labs, 1 verified output asserted, 9 lab cases, 4
+problems, no flags.
+
+**Visual review.** `pnpm shots dsa/stacks` and a Playwright capture with every
+disclosure open, at 1280 and 390 px in light and dark themes, and the page
+without JavaScript; every image opened. Review changed four things: the
+copies table was clipped at 390 px (it became three columns: operation and
+one per rule); its bars were scaled to the column width, so equal copies drew
+unequal bars (they now share a fixed track); the bracket table clipped its
+"Stack after" column at 390 px (index and bracket share a column, and the
+actions are shorter); and the "cleared" key showed on stages without a pop (it
+now shows only when a step clears a cell).
+
+**Limits and owner review.** The plate-dispenser analogy is new in the
+catalog. The lesson states that the potential argument Open Data Structures
+gives for its three-times rule also works for the quarter rule, which makes
+pop amortized O(1); the tests check the copy bound over every short sequence,
+not the proof. The Min Stack and Reverse Polish Notation hints apply the stack
+beyond the page's two examples.
+
+## Stacks: pre-PR lesson audit — 2026-12-17
+
+**Scope.** A lesson-scoped audit-subject review of `dsa/stacks` at `ed25c8f`,
+written to `docs/reviews/dsa-audit-2026-12-17-stacks.md`. It found no factual
+error and no P0–P2 gap, so the lesson is unchanged. Four P3s remain open: no
+page on monotonic stacks, Min Stack's hints going beyond the page, the quarter
+rule's amortized bound argued rather than cited, and the links to Linked lists
+and Queues that wait for those branches to merge.
+
+**Checks.** `pnpm subject:report dsa/stacks` (no flags); `pnpm lab dsa/stacks`
+(9 of 9 failed against the starter); `pnpm exec vitest run labs/dsa/stacks/`
+(29 passed in 2 files); the four cited pages reread for the claims cited to
+them. The audit adds one Markdown file and this entry, so the lesson's full
+gate above still stands; `pnpm format:check` and `pnpm lint` passed after both
+were written.
+
+## Merge `main` into the stacks branch — 2026-12-17
+
+`main` was merged into this branch after the linked lists pull request
+merged. Three files conflicted. In this file both sides' records are kept,
+`main`'s first. In `src/content/paths/dsa-foundations.yaml` the lessons are
+arrays, hash maps, linked lists and stacks, and the planned list keeps "Two
+pointers" and drops both drafted titles. In `tests/e2e/practice.spec.ts` the
+counts are the combined ones, 36 problems and 18 medium, and the mock
+interview admits all four new medium titles. The path progress text ("1 of 4
+complete") and `catalog.spec.ts` ("Lesson 1 of 4") merged without a conflict
+at the old count and were updated by hand. `pnpm verify` with the native and
+network toolchain variables, on Node 24.23.0: zero type errors, warnings or
+hints (675 files); formatting and lint passed; 1,246 tests in 163 files
+passed, none skipped; 83 pages built and validated; 340 browser tests passed.
+After this paragraph was written, `pnpm format:check` and `pnpm lint` were run
+again.
+
+## Queues: draft lesson — 2026-12-17
+
+**Scope.** Drafted `dsa/queues` ("Queues: Serve in arrival order") with the
+draft-lesson skill, from the planned topic "Queues" on main (split from "Stacks
+& queues" on 2026-12-16). It teaches the ring buffer: dequeueing index 0 of a
+plain array shifts every later value, while a ring keeps a head index and a
+size, writes at (head + size) mod capacity, and wraps at the end. It shows why
+the size, not two equal indices, tells a full ring from an empty one, and why a
+full ring must be copied front first when it doubles. A deque gets one
+paragraph. It continues the arrays lesson's readings 12, 24, 36 and 48, uses
+that lab's `removeAt` for the shifting queue, and links the io_uring lesson for
+its submission and completion rings.
+
+**Models and tests.** `labs/dsa/queues/model.ts` holds the ring (`enqueue`,
+`dequeue`, `front`, growth front first), the copying mistake for the figure,
+`runQueue`, which records every step, and the shifting drain. Its 14 tests
+assert every cell the figures show; that draining n values by shifting moves
+n(n − 1)/2 of them for n = 1, 2, 8 and 64 while the ring moves none; the wrap
+from the last cell to cell 0; growth in queue order and the cell-by-cell
+mistake; that the next free cell equals head both when the ring is empty and
+when it is full; and that 200 seeded runs of 40 operations from capacities 1 to
+5 dequeue in the same order as a shifting array and never hold more than twice
+the largest size reached, or the starting capacity. Underflow, invalid
+capacities and mutation are refused or checked. `queuesExample()` is asserted
+with `toBe`. The attempt lab has 8 hidden cases (wraps, growth from a wrapped
+ring, a one-cell ring, a long drain, a frozen input and refusals). `pnpm lab
+dsa/queues` fails all 8 against the starter. An independent Python ring,
+written from the README's rules, reproduced every contract case, the lesson's
+run, the README's example and card 01's answer; Python also reproduced card
+02's front insertion (`[5, 6, 4]`, head 2), the shifting drain (3, 2, 1, 0) and
+the mistake's front-to-back order.
+
+**Figures.** `ShiftDrain` (moves per dequeue, inside the first "Check after
+predicting"), `RingBuffer` (fill; the wrap inside the second disclosure; the
+full ring) and `RingGrowth` (both copies, inside the third) import the model;
+no value is typed by hand.
+
+**Sources and problems.** Opened on 2026-12-17: Open Data Structures 2.3
+(ArrayQueue's head index and count, the mod operator, growth that copies from
+the head, shrinking at three times the size, and Theorem 2.2's O(m) resize
+total from an empty queue) and 2.4 (ArrayDeque keeps the same ring and moves
+head back to add at the front), algs4 `ResizingArrayQueue.java` (doubles when
+full, wraps the back to 0, and copies from `first` into cells 0 onward, then
+sets `first` to 0, and halves at a quarter full) and ECMAScript's
+`Array.prototype.shift` (every later element moves down one index). LeetCode's
+GraphQL `question(titleSlug:)` returned, on 2026-12-17: Design Circular Deque
+(Medium) and Number of Recent Calls (Easy), none paid-only; neither is in
+NeetCode's `.problemSiteData.json`. The existing Design Circular Queue (Medium)
+now also names this lesson. Hints are original and contain no code.
+`tests/e2e/practice.spec.ts` now counts 31 problems, 15 medium, and admits
+Design Circular Deque in the mock interview; the path progress text reads "1 of
+3", `catalog.spec.ts` reads "Lesson 1 of 3", and the Hash Maps step of
+`foundation.spec.ts` follows the "Previous lesson" link by name.
+
+**Command and results.** Same command and environment as the planning entry
+above: zero type errors, warnings or hints (665 files); formatting and lint
+passed; 1,209 tests in 161 files passed, none skipped; 82 pages built and
+validated; 336 browser tests passed. These counts are from the rerun after the
+self-review below. `pnpm subject:report dsa/queues`: 30 minutes, 3 objectives,
+5 interview questions, 4 sources, 3 predictions all gated, 3 figures from labs,
+1 verified output asserted, 8 lab cases, 3 problems, no flags.
+
+**Visual review.** `pnpm shots dsa/queues` and a Playwright capture with every
+disclosure open, at 1280 and 390 px in light and dark themes, and the page
+without JavaScript; every image opened. Review changed the growth figure: its
+two rows are now labelled "Mistake:" and "Correct:", with the mistake's title
+in the error colour rather than the accent, and its caption now says the
+wrapped values sit before the head, outside the four cells the queue reads,
+instead of "behind the back of the queue".
+
+**Self-review.** The first gate stopped at the type check: a bar width written
+as `moved[i]! / most` inside a template expression did not parse in
+`ShiftDrain`. The widths are now computed in the frontmatter, and the ring
+column's moves come from the model's step records instead of a typed 0.
+Rereading the page changed five things: the heading "Grow in queue order" gave
+away the third prediction and is now "Grow a full ring"; the deque paragraph
+said a deque "also adds and removes at the front", although a queue already
+removes there, and now says it adds and removes at both ends, with the cell
+each new operation uses; the Open Data Structures theorem now keeps its
+condition, starting from an empty queue; a sentence notes that algs4's
+ResizingArrayQueue grows the same way and both books' queues shrink; and card
+02's JavaScript expression uses an ASCII minus so it can be typed as shown.
+
+**Limits and owner review.** The deli ticket-roll analogy is new in the
+catalog. The pitfall says an engine may make `shift` faster than its definition
+but the language promises nothing; no engine was measured. The fifth interview
+answer's examples of fixed-size rings (device and kernel queues, audio buffers,
+logs of recent entries) are general knowledge; only io_uring has a lesson
+behind it. Breadth-first search is named as a later lesson without a link,
+because no page exists yet.
+
+## Queues: pre-PR lesson audit — 2026-12-17
+
+**Scope.** A lesson-scoped audit-subject review of `dsa/queues` at `8ebb97c`,
+written to `docs/reviews/dsa-audit-2026-12-17-queues.md`. It found no factual
+error and no P0–P2 gap, so the lesson is unchanged. Four P3s remain open: no
+page or plan for priority queues and the monotonic deque, links to Stacks and
+Linked lists that wait for those branches to merge, uncited examples of
+bounded rings in one interview answer, and breadth-first search named without
+a link until its page is drafted.
+
+**Checks.** `pnpm subject:report dsa/queues` (no flags); `pnpm lab dsa/queues`
+(8 of 8 failed against the starter); `pnpm exec vitest run labs/dsa/queues/`
+(22 passed in 2 files); the four cited pages reread for the claims cited to
+them. The audit adds one Markdown file and this entry, so the lesson's full
+gate above still stands; `pnpm format:check` and `pnpm lint` passed after both
+were written.
+
+## Merge `main` into the queues branch — 2026-12-17
+
+`main` was merged into this branch after the linked lists pull request
+merged. Three files conflicted. In this file both sides' records are kept,
+`main`'s first. In `src/content/paths/dsa-foundations.yaml` the lessons are
+arrays, hash maps, linked lists and queues, and the planned list keeps "Two
+pointers" and "Stacks" and drops both drafted titles. In
+`tests/e2e/practice.spec.ts` the counts are the combined ones, 35 problems
+and 17 medium, and the mock interview admits all three new medium titles. The
+path progress text ("1 of 4 complete") and `catalog.spec.ts` ("Lesson 1 of
+4") merged without a conflict at the old count and were updated by hand.
+`pnpm verify` with the native and network toolchain variables, on Node
+24.23.0: zero type errors, warnings or hints (675 files); formatting and lint
+passed; 1,239 tests in 163 files passed, none skipped; 83 pages built and
+validated; 340 browser tests passed. After this paragraph was written,
+`pnpm format:check` and `pnpm lint` were run again.
+
+## Combine the five open branches into one — 2026-12-24
+
+At the owner's request, the five open pull requests (networking sources,
+network tools, two pointers, stacks and queues) are merged into one branch
+from `main` at the networking planning merge, so they can land together
+without further conflicts. Each branch's pushed head was merged as it
+stood; no lesson, lab or test changed beyond conflict resolution. This file
+keeps `main`'s records first, then each branch's own entries in merge order.
+`src/content/paths/dsa-foundations.yaml` lists arrays, hash maps, two
+pointers, linked lists, stacks and queues, and plans only the four tree and
+graph pages. `tests/e2e/practice.spec.ts` counts 42 problems, 22 medium, and
+admits all eight new medium titles in the mock interview; the path progress
+text reads "1 of 6 complete" and `catalog.spec.ts` reads "Lesson 1 of 6". The
+Docker daemon in this container had stopped and was restarted before the
+run. `pnpm verify` with the native toolchain variables and the four network
+variables, on Node 24.23.0: zero type errors, warnings or hints (694 files);
+formatting and lint passed; 1,307 tests in 167 files passed, none skipped; 85
+pages built and validated; 350 browser tests passed. After this paragraph was
+written, `pnpm format:check` and `pnpm lint` were run again.
