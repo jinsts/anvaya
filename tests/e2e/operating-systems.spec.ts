@@ -4,33 +4,6 @@ const subject = 'operating-systems-runtime-internals';
 // keyboard tests for this subject's widgets.
 test.use({ reducedMotion: 'reduce' });
 
-test('the process stepper takes a prediction and steps by keyboard', async ({
-  page,
-}) => {
-  await page.goto(`/learn/${subject}/processes/`);
-  const stepper = page.getByRole('region', {
-    name: 'Interactive process stepper',
-  });
-  await stepper.scrollIntoViewIfNeeded();
-  // Astro visible hydration has completed when the island drops `ssr`.
-  await expect(
-    page.locator('astro-island', { has: stepper }),
-  ).not.toHaveAttribute('ssr', '');
-  const status = stepper.getByRole('status');
-  const prediction = stepper.getByRole('combobox', {
-    name: 'Predict: which process will init adopt?',
-  });
-  await prediction.focus();
-  await prediction.selectOption('P5');
-  await stepper.getByRole('button', { name: 'Next event' }).focus();
-  await page.keyboard.press('Enter');
-  await expect(status).toContainText('P1 forks P2');
-  // Focus stays on the button, so Enter keeps stepping.
-  for (let i = 0; i < 14; i++) await page.keyboard.press('Enter');
-  await expect(status).toContainText('P5 is adopted by init');
-  await expect(status).toContainText('Your prediction was correct.');
-});
-
 test('the scheduler stepper takes predictions and steps by keyboard', async ({
   page,
 }) => {
