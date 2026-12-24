@@ -57,9 +57,11 @@ sources:
     url: https://docs.kernel.org/networking/napi.html
 ---
 
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/computer-architecture-execution/polling-interrupts-and-dma/scene';
+import { burstScene } from '../../../../labs/computer-architecture-execution/polling-interrupts-and-dma/burstScene';
 import CompletionBurst from '../../../components/diagrams/CompletionBurst.astro';
 import PollingTimeline from '../../../components/diagrams/PollingTimeline.astro';
-import TransferTimeline from '../../../components/diagrams/TransferTimeline.astro';
 
 import model from '../../../../labs/computer-architecture-execution/polling-interrupts-and-dma/notification.ts?raw';
 
@@ -91,7 +93,7 @@ and memory. The CPU still sets up the operation, telling the engine where the
 data is, how much to move and which device takes it, and handles completion
 and errors.
 
-<TransferTimeline />
+<ScenePlayer scene={scene} />
 
 OSTEP's devices chapter draws the same contrast: with PIO the CPU is busy for
 the whole copy, while with DMA it can run another process until the engine
@@ -138,10 +140,12 @@ device can **coalesce** interrupts: wait a little before raising one, so that
 completions arriving meanwhile share it. Waiting saves handler entries and adds
 latency.
 
-Predict before opening the trace: five completions arrive at times 9 through 13. Compare polling every 4 units, an interrupt per completion, and a device
+Predict before you step: five completions arrive at times 9 through 13. Compare polling every 4 units, an interrupt per completion, and a device
 that raises one interrupt when three completions are waiting or four units
 after the oldest. Which costs the most handler entries, and which delays some
 completion the longest?
+
+<ScenePlayer scene={burstScene} />
 
 <details>
 <summary>Check after predicting: the burst</summary>

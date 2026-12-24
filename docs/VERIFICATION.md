@@ -6740,3 +6740,8 @@ The scene is computed from the lesson’s tested model, and a lab test checks th
 
 Ownership of a buffer passes between CPU and device. The DMA stepper stays.
 The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Polling, interrupts and DMA: Separate moving the bytes from noticing them: animated scenes — 2026-12-24
+
+Two scenes: who carries the bytes under each scheme, and one interrupt for many completions. They replace the timeline.
+The scenes are computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
