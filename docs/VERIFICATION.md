@@ -6640,3 +6640,8 @@ scenes repeated a step's text, which a screen reader would not announce, and
 
 For owner review: ADR 0011, the 2.8-second playback step, and the look. No
 screen reader was used.
+
+## Program execution: Follow the changing state: animated scene — 2026-12-24
+
+Three instructions pass the datapath stage by stage. It replaces the datapath stepper.
+The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.

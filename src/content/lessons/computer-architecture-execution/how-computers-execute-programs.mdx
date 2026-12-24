@@ -64,7 +64,8 @@ sources:
 ---
 
 import BranchTimeline from '../../../components/diagrams/BranchTimeline.astro';
-import DatapathStepper from '../../../components/interactive/DatapathStepper';
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/computer-architecture-execution/how-computers-execute-programs/scene';
 
 import example from '../../../../labs/computer-architecture-execution/how-computers-execute-programs/example.ts?raw';
 import datapath from '../../../../labs/computer-architecture-execution/how-computers-execute-programs/datapath.ts?raw';
@@ -99,28 +100,15 @@ signals: which registers to read, what the **ALU** (arithmetic logic unit)
 should compute, and whether data memory is read or written. Meanwhile a small
 adder computes the next PC.
 
-The stepper runs three instructions that increment a value in memory, the same
+The scene runs three instructions that increment a value in memory, the same
 load, add and store that the compiled C function `bump` performs in a later
-lesson. Before each step, predict which state changes besides the PC.
+lesson. Predict which state changes, besides the PC, before each write.
 
-<DiagramFrame caption="A single-cycle teaching datapath. Highlighted units and wires are the ones the tested model reports for the current instruction. A real ISA with 4-byte instructions adds 4 to the PC instead of 1.">
-  <DatapathStepper client:visible />
-</DiagramFrame>
-
-<details>
-<summary>Check after stepping: the same trace without JavaScript</summary>
-
-| Step | Instruction        | Path through the datapath                                | State after              |
-| ---- | ------------------ | -------------------------------------------------------- | ------------------------ |
-| 1    | `load R0, [1000]`  | ALU passes the address; data memory returns 7 to R0      | PC 1, R0 7, [1000] 7     |
-| 2    | `add R0, R0, 1`    | R0 and the constant enter the ALU; the result goes to R0 | PC 2, R0 8, [1000] 7     |
-| 3    | `store R0, [1000]` | ALU passes the address; R0's value is written to memory  | PC 3, R0 8, [1000] **8** |
+<ScenePlayer scene={scene} />
 
 Only the store changes memory. Between the load and the store the new value
-exists only in R0, which is why a crash or another thread reading memory in
-between would still see 7.
-
-</details>
+exists only in R0, which is why a crash, or another thread reading memory in
+between, would still see the old value.
 
 <details>
 <summary>Inspect the tested datapath model and expected output</summary>
