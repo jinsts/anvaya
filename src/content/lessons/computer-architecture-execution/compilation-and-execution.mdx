@@ -69,6 +69,8 @@ sources:
     url: https://developer.mozilla.org/en-US/docs/Glossary/Just_In_Time_Compilation
 ---
 
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { relocationScene } from '../../../../labs/computer-architecture-execution/compilation-and-execution/scene';
 import objectSymbols from '../../../../labs/computer-architecture-execution/compilation-and-execution/native/object-symbols.txt?raw';
 
 import nativeSource from '../../../../labs/computer-architecture-execution/compilation-and-execution/native/program.c?raw';
@@ -76,7 +78,8 @@ import unoptimized from '../../../../labs/computer-architecture-execution/compil
 import optimized from '../../../../labs/computer-architecture-execution/compilation-and-execution/native/bump-O2.txt?raw';
 
 import ArtifactPipeline from '../../../components/diagrams/ArtifactPipeline.astro';
-import RelocationPatch from '../../../components/diagrams/RelocationPatch.astro';
+import objectText from '../../../../labs/computer-architecture-execution/compilation-and-execution/native/scale-object.txt?raw';
+import linkedText from '../../../../labs/computer-architecture-execution/compilation-and-execution/native/scale-linked.txt?raw';
 
 import example from '../../../../labs/computer-architecture-execution/compilation-and-execution/example.ts?raw';
 
@@ -130,7 +133,7 @@ section computes that distance from the recorded link.
 
 ## Compute the patch the linker wrote
 
-<RelocationPatch />
+<ScenePlayer scene={relocationScene(objectText, linkedText)} />
 
 The call stores a **displacement**: how far to jump from the next instruction.
 The relocation type `R_X86_64_PLT32` tells the linker to store S + A − P: the
@@ -139,10 +142,9 @@ being patched. The addend −4 accounts for the processor measuring from the end
 of those four bytes. A lab test computes the bytes from the recorded addresses
 and checks that they are the ones the linker wrote.
 
-Because the displacement is relative, moving the whole executable to another
-base address leaves it correct. That is what lets the loader place a
-position-independent executable at a random address without patching its
-calls again.
+A relative distance survives moving the whole executable. That is what lets the
+loader place a position-independent executable at a random address without
+patching its calls again.
 
 The lab also has a small teaching linker that does the same job with absolute
 word addresses: it lays out two modules at a chosen base, collects their

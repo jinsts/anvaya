@@ -6680,3 +6680,8 @@ The scene is computed from the lesson’s tested model, and a lab test checks th
 
 Frames are pushed and popped at the committed stack offsets. It replaces the depth figure.
 The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Compilation: Connect source code to a running program: animated scene — 2026-12-24
+
+The linker fills in one call address from the committed listings. It replaces the relocation figure.
+The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
