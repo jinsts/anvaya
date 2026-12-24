@@ -6968,3 +6968,8 @@ Computed from the lesson’s tested model, with a lab test that checks the scene
 
 Happens-before arrows for the memory model’s example and its swapped version.
 Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: runtimes, JVM and Go chapters” entry above.
+
+## Choosing a runtime and sizing pools: animated scene — 2026-12-24
+
+One load, and the threads or processes each runtime needs, with a fast and a slow database.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: runtimes, JVM and Go chapters” entry above.

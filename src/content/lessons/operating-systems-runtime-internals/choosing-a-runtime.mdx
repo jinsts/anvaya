@@ -59,6 +59,8 @@ sources:
     url: https://go.dev/doc/gc-guide
 ---
 
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/operating-systems-runtime-internals/choosing-a-runtime/scene';
 import SizingPlans from '../../../components/diagrams/SizingPlans.astro';
 import RuntimeEvidence from '../../../components/diagrams/RuntimeEvidence.astro';
 import ModelFinishes from '../../../components/diagrams/ModelFinishes.astro';
@@ -91,7 +93,14 @@ service; and the CPU needed equals the rate times each request's CPU time. For
 in flight and 2 cores of CPU, whatever the runtime. What differs is what holds
 those 22 requests:
 
+<ScenePlayer scene={scene} />
+
+<details>
+<summary>Check after stepping: the plans for `work`'s load side by side</summary>
+
 <SizingPlans />
+
+</details>
 
 A thread pool holds each request on a platform thread for its whole life, so
 it needs 22 threads, the
