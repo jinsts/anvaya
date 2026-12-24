@@ -63,6 +63,8 @@ sources:
     url: https://man7.org/linux/man-pages/man2/fcntl.2.html
 ---
 
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/operating-systems-runtime-internals/epoll/scene';
 import ReadinessTicks from '../../../components/diagrams/ReadinessTicks.astro';
 
 import readySource from '../../../../labs/operating-systems-runtime-internals/epoll/ready.c?raw';
@@ -104,20 +106,20 @@ when new data arrives.
 
 Two client connections share one loop. In the first tick 3,000 bytes arrive on
 a and 500 on b; later 500 more arrive on b. Each handler reads at most 1,000
-bytes per report. Level-triggered, it looks like this:
+bytes per report.
 
-<ReadinessTicks modes={['level']} />
+## Step through both loops
 
-## Predict the edge-triggered loop
+The first part below is level-triggered. The second gives the same loop, with
+the same handlers, edge-triggered reports: predict what becomes of a's
+remaining bytes before you go on.
 
-Now the same loop with edge-triggered reports and the same handlers. Predict
-before opening: in which ticks is a reported, and how many of its bytes are
-left at the end?
+<ScenePlayer scene={scene} />
 
 <details>
-<summary>Check after predicting: both modes side by side</summary>
+<summary>Check after stepping: both modes side by side</summary>
 
-<ReadinessTicks modes={['level', 'edge']} />
+<ReadinessTicks />
 
 Edge-triggered, a is reported once, in the tick its 3,000 bytes arrived; the
 handler reads 1,000 and the remaining 2,000 are never reported again, because
@@ -129,7 +131,8 @@ tick 3. epoll(7) describes exactly this with a pipe: the next `epoll_wait`
 
 The fix epoll(7) suggests: with edge-triggered epoll, use non-blocking
 descriptors and wait for another event "only after read(2) or write(2) return
-EAGAIN", that is, drain the descriptor on each report.
+EAGAIN", that is, drain the descriptor on each report, as the scene's last
+part does.
 
 ## The same rules on a real pipe
 
