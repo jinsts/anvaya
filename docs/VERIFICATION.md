@@ -6730,3 +6730,8 @@ The scenes are computed from the lesson’s tested model, and a lab test checks 
 
 Three scenes: a lost increment, a line that moves between two cores, and a flag seen before its data. They replace the lost-update figure; the MESI stepper stays.
 The scenes are computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Hardware and software: Cross the boundary deliberately: animated scene — 2026-12-24
+
+A system call, a fault and an interrupt enter the kernel and return.
+The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
