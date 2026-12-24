@@ -6735,3 +6735,8 @@ The scenes are computed from the lesson’s tested model, and a lab test checks 
 
 A system call, a fault and an interrupt enter the kernel and return.
 The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## I/O mechanisms: Follow a request to completion: animated scene — 2026-12-24
+
+Ownership of a buffer passes between CPU and device. The DMA stepper stays.
+The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
