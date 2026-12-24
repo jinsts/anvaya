@@ -1,0 +1,169 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  READINGS,
+  TARGET,
+  findPair,
+  type Step,
+} from '../../../labs/dsa/two-pointers/model';
+
+interface Props {
+  /** 'start': where the pointers begin; 'trace': every step of the scan. */
+  stage: 'start' | 'trace';
+}
+const { stage } = Astro.props;
+// Every index, sum and move comes from the lab model.
+const values = [...READINGS];
+const { steps } = findPair(values, TARGET);
+const n = values.length;
+const start: Step = { i: 0, j: n - 1, sum: 0, move: 'found' };
+const rows = stage === 'start' ? [start] : steps;
+const decision = (s: Step) =>
+  s.move === 'found'
+    ? `${s.sum}: found`
+    : s.move === 'left'
+      ? `${s.sum} < ${TARGET}: move i right`
+      : `${s.sum} > ${TARGET}: move j left`;
+const caption =
+  stage === 'start'
+    ? `Model: the readings in ascending order and a target of ${TARGET}. i starts at the first index and j at the last; values outside i..j are ruled out as the scan goes.`
+    : `Model: each row is one sum. A sum below ${TARGET} moves i right and a sum above it moves j left; struck-out values are ruled out.`;
+---
+
+<DiagramFrame caption={caption}>
+  <div class="trace">
+    <p class="eyebrow">
+      target {TARGET} · {n} values
+    </p>
+    <ol class="steps" aria-label="Two-pointer scan">
+      {rows.map((s, k) => (
+        <li class="step">
+          {stage === 'trace' && <span class="number">sum {k + 1}</span>}
+          <ol
+            class="cells"
+            style={`--n: ${n}`}
+            aria-label={`i at ${s.i}, j at ${s.j}`}
+          >
+            {values.map((v, index) => {
+              const inside = index >= s.i && index <= s.j;
+              return (
+                <li
+                  class:list={[
+                    'cell',
+                    { out: !inside, pointed: index === s.i || index === s.j },
+                  ]}
+                >
+                  <span class="index">[{index}]</span>
+                  {inside ? (
+                    <span class="value">{v}</span>
+                  ) : (
+                    <s class="value">
+                      {v}
+                      <span class="sr-only"> (ruled out)</span>
+                    </s>
+                  )}
+                  <span class="marker">
+                    {index === s.i ? 'i' : index === s.j ? 'j' : ''}
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+          {stage === 'trace' && (
+            <p class="decision">
+              <code>{`${values[s.i]} + ${values[s.j]}`}</code> = {decision(s)}
+            </p>
+          )}
+        </li>
+      ))}
+    </ol>
+  </div>
+</DiagramFrame>
+<style>
+  .trace {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .eyebrow {
+    margin: 0;
+    color: var(--accent);
+  }
+  .steps,
+  .cells {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .steps {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .step {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: var(--space-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--diagram-cell);
+  }
+  .number {
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+  }
+  .cells {
+    display: grid;
+    grid-template-columns: repeat(var(--n), minmax(0, 4rem));
+    gap: var(--space-2);
+  }
+  .cell {
+    display: grid;
+    justify-items: center;
+    margin: 0;
+    padding: var(--space-1) var(--space-2);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+  }
+  .cell.pointed {
+    border: 2px solid var(--accent);
+  }
+  .cell.out {
+    border-style: dashed;
+    background: transparent;
+  }
+  .index {
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+  }
+  .value {
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: var(--text-base);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .out .value {
+    color: var(--muted);
+    font-weight: 400;
+  }
+  .marker {
+    min-height: 1.4em;
+    color: var(--accent);
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    font-weight: 700;
+  }
+  .decision {
+    margin: 0;
+    font-size: var(--text-sm);
+  }
+  .decision code {
+    padding: 0;
+    border: 0;
+    background: none;
+    font-size: var(--text-sm);
+  }
+</style>

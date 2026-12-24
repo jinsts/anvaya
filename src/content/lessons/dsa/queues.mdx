@@ -1,0 +1,352 @@
+---
+title: 'Queues: Serve in arrival order'
+shortTitle: Queues
+summary: 'Dequeue from the front without shifting by keeping the queue in a ring buffer: track the front and the count, wrap at the end, and grow by copying in queue order.'
+subject: dsa
+path: dsa-foundations
+difficulty: foundation
+estimatedMinutes: 30
+learningObjectives:
+  - Explain why removing from the front of a plain array costs O(n) per dequeue, and how a ring buffer's head index avoids moving any value
+  - Trace enqueues and dequeues through a ring buffer, computing the cell each one uses with (head + size) mod capacity as the back wraps
+  - Grow a full ring buffer without breaking first-in, first-out order, and explain why the count, not two equal indices, tells full from empty
+prerequisites: [dsa/arrays]
+tags: [queues, arrays, complexity]
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: How do you implement a queue on an array so that enqueue and dequeue are both O(1)?
+    answer: >-
+      Keep the values in a ring buffer: an array, the index of the front value
+      and the count. Enqueue writes at `(head + count) mod capacity`; dequeue
+      reads the head cell and moves head forward one cell, wrapping to 0 after
+      the last. No value moves, so both are O(1), except an enqueue onto a full
+      ring, which grows it and copies every value. With doubling, that copying
+      averages out, so enqueue is amortized O(1).
+    followUps:
+      - Why not dequeue by removing index 0 of a dynamic array?
+  - prompt: In a ring buffer, how do you tell a full queue from an empty one?
+    answer: >-
+      With only a head and a tail index, both states look the same: the next
+      free cell equals the head when the ring is empty and when it is full.
+      Keep a count of the values, which is 0 or the capacity, or leave one cell
+      unused so that full means the tail is one behind the head. The count costs
+      a field; the unused cell costs a slot of capacity.
+  - prompt: What goes wrong if you resize a ring buffer by copying the array as it is?
+    answer: >-
+      After the back has wrapped, the oldest values sit at the end of the array
+      and the newest at its start. Copying cell by cell into a larger array and
+      keeping the head leaves the wrapped values before the head, so the queue
+      reads empty cells where they should be. Copy front first, value by value,
+      into cells 0, 1 and so on, and reset the head to 0. The copy is O(n), and
+      doubling keeps enqueue amortized O(1).
+  - prompt: Why is `array.shift()` in a loop a poor queue in JavaScript?
+    answer: >-
+      ECMAScript defines `shift` as removing the first element and moving every
+      later element down one index, so by its definition a dequeue costs O(n)
+      and draining n values costs O(n²) moves. An engine may find a faster
+      route, but the language does not promise one. A ring buffer, or an index
+      that walks forward through the array, makes each dequeue O(1).
+    followUps:
+      - Where does this pattern appear in breadth-first search code?
+  - prompt: When would you use a fixed-size ring that rejects or overwrites values instead of growing?
+    answer: >-
+      When memory must be bounded or a slow consumer must not hold up a fast
+      producer, as in device and kernel queues, audio buffers or logs that keep
+      only the most recent entries. Rejecting a value pushes back on the
+      producer; overwriting the oldest value drops data but keeps the newest.
+      Growing never loses data but can use unbounded memory, and one enqueue
+      pays to copy everything.
+sources:
+  - label: 'Open Data Structures, section 2.3 — ArrayQueue: an array-based queue'
+    url: 'https://opendatastructures.org/ods-java/2_3_ArrayQueue_Array_Based_.html'
+  - label: 'Open Data Structures, section 2.4 — ArrayDeque: fast deque operations'
+    url: 'https://opendatastructures.org/ods-java/2_4_ArrayDeque_Fast_Deque_O.html'
+  - label: 'Algorithms, 4th Edition — ResizingArrayQueue.java'
+    url: 'https://algs4.cs.princeton.edu/13stacks/ResizingArrayQueue.java.html'
+  - label: 'ECMAScript specification — Array.prototype.shift'
+    url: 'https://tc39.es/ecma262/multipage/indexed-collections.html#sec-array.prototype.shift'
+---
+
+import RingBuffer from '../../../components/diagrams/RingBuffer.astro';
+import RingGrowth from '../../../components/diagrams/RingGrowth.astro';
+import ShiftDrain from '../../../components/diagrams/ShiftDrain.astro';
+import modelSource from '../../../../labs/dsa/queues/model.ts?raw';
+import exampleSource from '../../../../labs/dsa/queues/example.ts?raw';
+
+## Oldest first
+
+A team shares one printer. Jobs arrive while it is busy, and it prints them in
+the order they were sent: the oldest waiting job goes next. A **queue** keeps
+items in that order, **first in, first out** (FIFO). **Enqueue** adds an item
+at the **back**, **dequeue** removes the item at the **front**, and **front**
+(or peek) reads it without removing it.
+
+Think of the ticket roll at a deli counter. Each customer takes the next
+number, the counter serves the lowest number still waiting, and after 99 the
+numbers start again at 00. The analogy stops at a full house: the ticket
+numbers wrap however many people wait, but a ring buffer that fills up must
+grow, copying its values into a larger ring.
+
+This lesson keeps a queue in the dynamic array from the
+[arrays lesson](/learn/dsa/arrays/), using its readings 12, 24, 36 and 48.
+
+## Take from the front without shifting
+
+An array adds cheaply at its end, so enqueue can append there. Dequeue must
+remove the oldest value at index 0, and the arrays lesson's removal shifts
+every later value one place left to fill the gap.
+
+**Predict:** a queue holds the four readings, and each dequeue removes index 0
+of the array. How many values move to dequeue all four? How many would move if
+the queue kept an index of its front and advanced it instead?
+
+<details>
+<summary>Check after predicting</summary>
+
+<ShiftDrain />
+
+The shifts are 3, 2, 1 and 0: six moves. Draining n values moves
+n(n − 1)/2 of them, which is O(n²), or O(n) per dequeue. Advancing a front
+index moves nothing: each dequeue reads one cell and changes one number.
+
+</details>
+
+## Wrap around the end
+
+A **ring buffer** keeps a queue in a fixed array of cells, the queue's
+**capacity**, plus two numbers: **head**, the cell of the front value, and
+**size**, the number of values. The values occupy head, head + 1, and so on,
+counted **mod** the capacity: past the last cell, the count continues at cell 0.
+Enqueue writes at cell (head + size) mod capacity and adds one to the size.
+Dequeue reads the head cell, clears it, moves head forward one cell the same way
+and subtracts one from the size.
+
+<RingBuffer stage="fill" />
+
+Now dequeue twice: 12 and then 24 leave, and head moves to cell 2, the cell
+of 36. Enqueue 48 next: (2 + 1) mod 4 = 3, the last cell.
+
+**Predict:** enqueue 60. Which cell does it go into, and in what order will the
+queue give back its three values?
+
+<details>
+<summary>Check after predicting</summary>
+
+<RingBuffer stage="wrap" />
+
+(2 + 2) mod 4 = 0, so 60 wraps to cell 0, the cell 12 left empty. The queue
+still gives back 36, 48 and then 60: the order comes from head and the count,
+not from the cell numbers.
+
+</details>
+
+Keeping the size, not just a second index for the back, matters. The next free
+cell is (head + size) mod capacity. When the ring is empty, that is head. When
+it is full, the size is the whole capacity, one lap of the ring, so it is head
+again. An index for the back alone cannot tell the two apart; the size can.
+Rings that keep two indices instead leave one cell unused, so that full means
+the back is one cell behind the front.
+
+## Grow a full ring
+
+One more enqueue, 72, fills the ring:
+
+<RingBuffer stage="full" />
+
+Enqueueing 84 must grow the ring first. Doubling it, as the arrays lesson's
+dynamic array does, keeps enqueue amortized O(1).
+
+**Predict:** suppose the growth copied the four cells into the same cells of an
+eight-cell array and kept head at 2. After 36 and 48, what would the queue give
+back next?
+
+<details>
+<summary>Check after predicting</summary>
+
+<RingGrowth />
+
+Cells 4 and 5, which are empty. 60 and 72 had wrapped to cells 0 and 1; in the
+larger ring they sit before the head, outside the four cells the queue reads.
+Growth must copy the values front first, 36, 48, 60 and 72, into cells 0 to 3,
+and set head to 0. Then 84 goes to cell 4.
+
+</details>
+
+The copy costs one move per value, O(n) for that enqueue, the same price the
+arrays lesson pays for doubling. _Algorithms, 4th Edition_'s ResizingArrayQueue
+grows the same way, copying from its front into the new array's first cells.
+Our model never shrinks, but both books' queues do. ResizingArrayQueue halves
+at a quarter full. _Open Data Structures_' ArrayQueue shrinks when the array is
+at least three times the size, and the book proves that, starting from an empty
+queue, resizing costs O(m) in total over any m operations.
+
+<ComplexityTable
+  label="Ring buffer queue complexity"
+  caption="n values in the queue · double when full, never shrink"
+  rows={[
+    {
+      operation: 'Enqueue',
+      time: 'O(1) amortized; O(n) worst',
+      notes:
+        'One write at (head + size) mod capacity; a full ring is doubled first.',
+    },
+    {
+      operation: 'Dequeue',
+      time: 'O(1)',
+      notes: 'Read and clear the head cell, then advance head.',
+    },
+    {
+      operation: 'Front, size, is empty',
+      time: 'O(1)',
+      notes: 'Read the head cell or the size; nothing changes.',
+    },
+    {
+      operation: 'Dequeue by shifting an array',
+      time: 'O(n)',
+      notes: 'Every later value moves left; draining n values is O(n²).',
+    },
+  ]}
+>
+
+Unit-cost reads, writes and moves are assumed, and allocating k cells costs
+O(k). Space is O(capacity): with doubling and no shrinking, the capacity is at
+most twice the largest size the queue has reached, or its starting capacity.
+
+</ComplexityTable>
+
+## Where queues appear
+
+Anything that must be handled in arrival order waits in a queue: print jobs,
+network packets, requests for a worker pool. Breadth-first search, a later
+lesson, visits a graph in order of distance by keeping the places still to
+visit in a queue. Fixed-size rings also carry work between a program and the
+kernel: the [io_uring lesson](/learn/operating-systems-runtime-internals/io-uring/)
+submits operations through a submission ring and collects results from a
+completion ring, both shared with the kernel.
+
+A **deque**, or double-ended queue, adds and removes at both ends. Adding at
+the front moves head back one cell, to (head − 1 + capacity) mod capacity, and
+writes there; removing from the back reads the last value, at
+(head + size − 1) mod capacity, and lowers the size. _Open Data Structures_'
+ArrayDeque keeps the same ring.
+
+### Pitfall: `shift` is a dequeue that shifts
+
+JavaScript arrays have `shift`, which removes and returns the first element,
+and it is tempting to use `push` and `shift` as a queue. ECMAScript defines
+`shift` as moving every later element down one index, which is exactly the
+shifting queue above: O(n) per dequeue by its definition. An engine may find a
+faster way, but the language promises none. For a queue that can grow long,
+use a ring buffer, or keep an index of the front and advance it.
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample title="Ring buffer queue" code={modelSource} />
+
+<CodeExample
+  title="The lesson's queue, its growth and the copying mistake"
+  code={exampleSource}
+  verified
+  output={
+    'drain [12, 24, 36, 48] by shifting: 6 moves; by a ring: 0\nenqueue 12, enqueue 24, enqueue 36, dequeue → 12, dequeue → 24, enqueue 48, enqueue 60: [60, ·, 36, 48], head 2\nenqueue 72, enqueue 84: [36, 48, 60, 72, 84, ·, ·, ·], head 0, 4 copies\ncopied in index order instead: front to back [36, 48, ·, ·]'
+  }
+/>
+
+</details>
+
+The tests check this output exactly, every cell the figures show, that draining
+n values by shifting moves n(n − 1)/2 of them for n up to 64 while the ring
+moves none, the wrap from the last cell to cell 0, the growth in queue order and
+the cell-by-cell mistake, that the next free cell equals head both when the ring
+is empty and when it is full, and that 200 seeded random runs of 40 operations,
+from capacities 1 to 5, dequeue in the same order as a plain array queue and
+never hold more than twice the largest size reached, or the starting capacity.
+They also check that underflow and invalid capacities are refused. A separate
+Python implementation of the lab contract gives the same results.
+
+## Practice
+
+<LabCard title="01 / Run the ring" command="pnpm lab dsa/queues">
+  Implement `solve(ops, capacity)` in `starter.ts`, following
+  `labs/dsa/queues/README.md`: apply enqueues and dequeues to an empty ring of
+  `capacity` cells, wrapping the back and the head, doubling a full ring in
+  queue order, and return the dequeued values, the final buffer, head and the
+  values copied. Refuse underflow and an invalid capacity with a `RangeError`.
+  The hidden cases include wraps, growth from a wrapped ring, emptying the queue
+  and a one-cell ring. Before running the tests, predict the buffer and head for
+  `[1, 2, 'dequeue', 3]` with capacity 2.
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+1 and 2 fill cells 0 and 1. The dequeue returns 1, clears cell 0 and moves
+head to 1. Then 3 goes to (1 + 1) mod 2 = 0: the buffer is `[3, 2]` with head
+1, no growth and no copies, and the queue gives back 2 before 3. Compute every
+cell from head and size; an enqueue never needs to look for an empty cell.
+
+</details>
+
+<LabCard
+  title="02 / Add to the front"
+  command="pnpm exec vitest run labs/dsa/queues/"
+>
+  Add `enqueueFront(ring, value)` to `model.ts`: grow a full ring as `enqueue`
+  does, then move head back one cell and write there. Predict the buffer, head
+  and front-to-back order after enqueueing 5 and 6 into a three-cell ring and
+  then calling `enqueueFront` with 4. Assert your prediction in `model.test.ts`
+  and run the tests.
+</LabCard>
+
+<details>
+<summary>Check after testing</summary>
+
+5 and 6 fill cells 0 and 1 with head at 0. Moving head back one cell from 0
+wraps to the last cell: (0 − 1 + 3) mod 3 = 2. So 4 goes to cell 2, the buffer
+is `[5, 6, 4]` with head 2, and the order is 4, 5, 6. In JavaScript,
+`(head - 1) % capacity` is −1 here, because `%` keeps the sign of its left
+operand; add the capacity before taking the remainder.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="queues-full-or-empty"
+  question="A ring buffer keeps only a head index and a back index, the next free cell. After some operations, the two are equal. What does that tell you?"
+  options={[
+    {
+      label:
+        'Nothing yet: the ring is either empty or full, so it also needs a count, or must leave one cell unused.',
+      correct: true,
+      explanation:
+        'The next free cell comes round to head both when no value is stored and when every cell holds one. A count, or a rule that keeps one cell empty, separates the two.',
+    },
+    {
+      label:
+        'The ring is empty, because the back has caught up with the front.',
+      explanation:
+        'A full ring also wraps its back round to head. Treating it as empty would discard every value it holds.',
+    },
+    {
+      label: 'The ring is full, so the next enqueue must grow it.',
+      explanation:
+        'An empty ring has the same equal indices. Growing it would copy nothing, and a dequeue would read an empty cell.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- A queue gives items back in arrival order: **enqueue** at the back,
+  **dequeue** from the front (first in, first out).
+- Dequeueing index 0 of a plain array shifts every later value, O(n) each.
+  JavaScript's `shift` is defined that way.
+- A **ring buffer** keeps head and size: enqueue writes at
+  (head + size) mod capacity, dequeue advances head, and both wrap at the end.
+- Equal head and back indices mean empty **or** full; keep a count, or leave a
+  cell unused.
+- Grow a full ring by copying **front first** into the new array and resetting
+  head; copying cell by cell breaks the order.

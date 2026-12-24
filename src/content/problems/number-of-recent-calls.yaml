@@ -1,0 +1,10 @@
+title: Number of Recent Calls
+url: https://leetcode.com/problems/number-of-recent-calls/
+difficulty: easy
+lessons: [dsa/queues]
+topics: [queue, sliding-window]
+lists: []
+hints:
+  - Calls arrive in increasing time order, so the oldest call is always the first to fall out of the window.
+  - Enqueue each new time, then dequeue from the front while the front is older than the window allows. What is left is the answer.
+  - Each time is enqueued once and dequeued at most once, so the work is amortized O(1) per call, with space for the calls inside the window.
