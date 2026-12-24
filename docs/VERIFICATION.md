@@ -6655,3 +6655,8 @@ The scene is computed from the lesson’s tested model, and a lab test checks th
 
 One addition is worked out column by column and read as unsigned and signed.
 The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Floating point: Trade exactness for range: animated scene — 2026-12-24
+
+The same five values are added in two orders. It replaces the summation figure.
+The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
