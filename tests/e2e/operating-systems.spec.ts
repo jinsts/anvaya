@@ -57,40 +57,6 @@ test('the interleaving explorer schedules workers by keyboard', async ({
   await expect(status).toContainText('the seat was sold twice');
 });
 
-test('the queue stepper takes a prediction and steps by keyboard', async ({
-  page,
-}) => {
-  await page.goto(`/learn/${subject}/condition-variables/`);
-  const stepper = page.getByRole('region', {
-    name: 'Interactive queue stepper',
-  });
-  await stepper.scrollIntoViewIfNeeded();
-  await expect(
-    page.locator('astro-island', { has: stepper }),
-  ).not.toHaveAttribute('ssr', '');
-  const status = stepper.getByRole('status');
-  const prediction = stepper.getByRole('combobox', {
-    name: 'Predict: who is blocked right after C2 takes?',
-  });
-  await prediction.focus();
-  await prediction.selectOption('P');
-  await stepper.getByRole('button', { name: 'Next' }).focus();
-  await page.keyboard.press('Enter');
-  await expect(status).toContainText('P takes the lock and checks');
-  // Focus stays on the button, so Enter keeps stepping.
-  await page.keyboard.press('Enter');
-  await expect(status).toContainText('P puts a in the queue.');
-  // The scrubber is a native range input: arrows move one step.
-  await stepper.getByRole('slider', { name: 'Step' }).focus();
-  await page.keyboard.press('ArrowRight');
-  await expect(status).toContainText('P signals not_empty');
-  await stepper.getByRole('button', { name: 'C2 takes' }).focus();
-  await page.keyboard.press('Enter');
-  await stepper.getByRole('button', { name: 'Next' }).focus();
-  await page.keyboard.press('Enter');
-  await expect(status).toContainText('You predicted P; asleep now: C2.');
-});
-
 test('the marking stepper takes a prediction and steps by keyboard', async ({
   page,
 }) => {

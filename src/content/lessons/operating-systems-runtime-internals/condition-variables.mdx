@@ -64,10 +64,11 @@ sources:
     url: https://man7.org/linux/man-pages/man3/pthread_cond_broadcast.3p.html
 ---
 
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { mesaScene } from '../../../../labs/operating-systems-runtime-internals/condition-variables/mesaScene';
+import { queueScene } from '../../../../labs/operating-systems-runtime-internals/condition-variables/scene';
 import EmptyWakeups from '../../../components/diagrams/EmptyWakeups.astro';
-import MesaWakeup from '../../../components/diagrams/MesaWakeup.astro';
 import QueueSteps from '../../../components/diagrams/QueueSteps.astro';
-import QueueStepper from '../../../components/interactive/QueueStepper';
 
 import bufferSource from '../../../../labs/operating-systems-runtime-internals/condition-variables/buffer.c?raw';
 import model from '../../../../labs/operating-systems-runtime-internals/condition-variables/queue.ts?raw';
@@ -111,10 +112,10 @@ and sleeps on one of the two condition variables. The highlighted line is
 where that thread is in `buffer.c`, the program recorded below (its own queue
 has four slots). Predict: who is blocked right after C2 tries to take?
 
-<QueueStepper client:visible source={bufferSource} />
+<ScenePlayer scene={queueScene(bufferSource)} />
 
 <details>
-<summary>Check after stepping: the same events without JavaScript</summary>
+<summary>Check after stepping: the queue after every event</summary>
 
 <QueueSteps />
 
@@ -124,7 +125,7 @@ P's next item goes straight to it. Nobody is blocked at the end.
 
 </details>
 
-The stepper always lets a woken thread take the lock next, so that the events
+The scene always lets a woken thread take the lock next, so that the events
 alone decide the outcome. Real condition variables do not promise that, which
 the next section is about.
 
@@ -136,7 +137,7 @@ other thread may take the mutex and change the state. OSTEP calls this
 the rule from it: "always use while loops". POSIX adds that spurious wakeups,
 with no signal at all, "may occur" (pthread_cond_wait(3p)).
 
-<MesaWakeup />
+<ScenePlayer scene={mesaScene} />
 
 `buffer.c` moves 200,000 numbers from one producer to three consumers through
 a pthread queue of four slots, every wait in a while loop. Each consumer
