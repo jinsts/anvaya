@@ -6963,3 +6963,8 @@ Computed from the lesson’s tested model, with a lab test that checks the scene
 
 The heap grows to its target and is swept, for two GOGC values and a memory limit.
 Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: runtimes, JVM and Go chapters” entry above.
+
+## Channels, the memory model and data races: animated scene — 2026-12-24
+
+Happens-before arrows for the memory model’s example and its swapped version.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: runtimes, JVM and Go chapters” entry above.
