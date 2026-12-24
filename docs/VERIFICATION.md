@@ -6657,3 +6657,93 @@ and wrote `docs/reviews/dsa-audit-2026-12-24-binary-trees.md`: P0 0, P1 0, P2
 that the next commit adds, and the hook's uncited branching examples). No
 lesson file changed, so the gate recorded above still applies; `pnpm
 format:check` and `pnpm lint` were run after this entry.
+
+## Binary search trees: draft lesson — 2026-12-24
+
+**Scope.** Drafted `dsa/binary-search-trees` ("Binary search trees: One
+comparison per level") with the draft-lesson skill, from the planned topic
+"Binary search trees" on main, as the second lesson of the stacked branch. It
+teaches the ordering rule over whole subtrees, why an inorder walk lists the
+keys in increasing order, search and insertion along one path, and how the
+insertion order decides the height and so the cost: middle-first, random and
+sorted orders compared. A pitfall shows a tree that passes a children-only
+check but breaks the rule. Removal is left to Open Data Structures 6.2 in one
+sentence. It reuses the binary trees lab's nodes, traversal and height, and
+the binary trees lesson's pitfall now links here.
+
+**Models and tests.** `labs/dsa/binary-search-trees/model.ts` holds search,
+insertion, building from a key sequence, the bounded check and the
+children-only mistake, average hit cost, a seeded Fisher–Yates shuffle, the
+middle-first order and the random-order statistics. Its 21 tests assert every
+value the figures show; on 300 seeded sequences of up to 50 keys with repeats,
+that the rule holds, inorder gives the distinct keys sorted, duplicates are
+counted and ignored, and a search finds exactly the stored keys; on 200 random
+trees, that every search compares at most h + 1 keys; that middle-first order
+gives height ⌊log₂ n⌋ for n up to 1,023 and height 19 for 1,000,000 keys; that
+increasing order builds a chain with n(n − 1)/2 comparisons and an average
+hit of (n + 1)/2; and that 200 seeded random orders give averages within 3%
+of the analytic value 2(1 + 1/n)Hₙ − 3, below 2 ln n, above the shortest
+tree's, and with a ratio to 2 ln n that rises from n = 7 to 127 to 1,023.
+Non-finite keys and mutation are refused or checked.
+`binarySearchTreesExample()` is asserted with `toBe`. The attempt lab has 8
+hidden cases (an empty and a one-key tree, a mixed tree with hits and misses,
+chains in both directions, repeats, fractions and negatives, frozen inputs,
+refusals). `pnpm lab dsa/binary-search-trees` fails all 8 against the
+starter. An independent Python implementation that stores child links in
+dictionaries and walks without recursion agreed on 509 of 509 inputs (the
+contract cases, the lesson's tree and 500 seeded runs). Card 01's answer and
+card 02's ceilings (70 for 65, none for 85) were traced by hand against the
+model's search paths.
+
+**Figures.** `BinaryTreeSvg` draws a tree from the binary trees model, with a
+search path, a new node or a flagged node marked. `BstSearch` (the hit, and
+the miss and insertion inside the first "Check after predicting"),
+`BstShapes` (inside the second), `BstCost` and `ChildrenOnly` import the
+model; no value is typed by hand.
+
+**Sources and problems.** Opened on 2026-12-24: Open Data Structures 6.2 (the
+binary search tree property, search, addition at the end of the search path,
+a key stored once, removal, and Theorem 6.1's O(n) because the tree can become
+a chain), algs4 section 3.2 (search hits and inserts in a BST built from N
+random keys need about 2 ln N, or 1.39 lg N, compares on average; inorder
+traversal prints the keys in order; operations take time proportional to the
+height in the worst case) and the Java SE 21 `TreeMap` API page (a red-black
+tree with guaranteed log(n) cost for `containsKey`, `get`, `put` and
+`remove`). LeetCode's GraphQL `question(titleSlug:)` returned, on 2026-12-24:
+Validate Binary Search Tree (Medium), Search in a Binary Search Tree (Easy),
+Insert into a Binary Search Tree (Medium) and Kth Smallest Element in a BST
+(Medium), none paid-only. NeetCode's data lists Validate and Kth Smallest in
+Blind 75 and NeetCode 150, Insert in neither, and does not list Search. Hints
+are original and contain no code. `tests/e2e/practice.spec.ts` now counts 49
+problems, 26 medium, and admits the three new medium titles in the mock
+interview; the path progress text reads "1 of 8" and `catalog.spec.ts` reads
+"Lesson 1 of 8".
+
+**Command and results.** Same command and environment as the binary trees
+entry: zero type errors, warnings or hints (718 files); formatting and lint
+passed; 1,357 tests in 171 files passed, none skipped; 87 pages built and
+validated; 358 browser tests passed. `pnpm subject:report
+dsa/binary-search-trees`: 30 minutes, 3 objectives, 5 interview questions, 3
+sources, 2 predictions both gated, 4 figures from labs, 1 verified output
+asserted, 8 lab cases, 4 problems, no flags.
+
+**Visual review.** `pnpm shots dsa/binary-search-trees` and a Playwright
+capture with every disclosure open, at 1280 and 390 px in light and dark
+themes, and the page without JavaScript; every image opened. Review shortened
+the cost table's headers ("Middle", "Random", "Sorted") so that every column
+fits at 390 px, and its caption now says what h stands for.
+
+**Self-review.** Rereading changed three sentences. The hook said a sorted
+array "finds a key quickly by halving", which no earlier lesson teaches; it
+now says only that inserting shifts larger keys. "The measured averages sit
+just below that estimate" overstated the fit at n = 7, so it now says they sit
+below it and approach it as n grows, which a test asserts. "Both books go on
+to structures that keep the height O(log n)" claimed more than the opened
+algs4 page shows, so the sentence names only Open Data Structures.
+
+**Limits and owner review.** The signpost analogy is new in the catalog. The
+random-order averages are a seeded simulation, cross-checked against the
+analytic expectation 2(1 + 1/n)Hₙ − 3; that formula appears only in the tests
+and this record, not in the lesson, because no registered page opened states
+it. The fifth interview answer contrasts tree and hash-map costs from the
+Hash maps lesson and this one; it cites no benchmark.

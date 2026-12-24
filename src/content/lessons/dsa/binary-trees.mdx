@@ -239,7 +239,8 @@ default settings, the recursive traversal handles a chain of 1,000 nodes but
 throws `RangeError: Maximum call stack size exceeded` on a chain of 100,000.
 The exact limit depends on the runtime and on how much each frame holds, so do
 not rely on one. Inserting sorted keys into a binary search tree builds exactly
-such a chain, as the next lesson shows. When the height is not bounded, keep an
+such a chain, as the [binary search trees lesson](/learn/dsa/binary-search-trees/)
+shows. When the height is not bounded, keep an
 explicit stack in an array, which can grow, or traverse in level order.
 
 <details>

@@ -1,0 +1,88 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  balancedOrder,
+  randomShapes,
+  shapeOf,
+} from '../../../labs/dsa/binary-search-trees/model';
+// Average comparisons for a successful search, and heights, for three
+// insertion orders of the keys 1…n, from the tested model. The random column
+// averages 200 seeded shuffles.
+const TRIALS = 200;
+const SEED = 7;
+const rows = [7, 127, 1023].map((n) => {
+  const balanced = shapeOf(balancedOrder(n));
+  const random = randomShapes(n, TRIALS, SEED);
+  const sorted = shapeOf(Array.from({ length: n }, (_, i) => i + 1));
+  return { n, balanced, random, sorted, ln: 2 * Math.log(n) };
+});
+const fmt = (x: number, digits = 1) =>
+  x.toLocaleString('en-US', {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  });
+const big = rows.at(-1)!;
+---
+
+<DiagramFrame
+  caption={`Model: average compares to find a key, and the tree's height, for the keys 1 to n inserted middle first, in ${TRIALS} seeded random orders, and sorted, in increasing order; h is the height. At n = ${fmt(big.n, 0)}, a random order averages ${fmt(big.random.meanAverageHit)} compares against ${fmt(big.balanced.averageHit)} for the shortest tree and ${fmt(big.sorted.averageHit)} for the chain; algs4's estimate for random keys, 2 ln n, is ${fmt(big.ln)}.`}
+>
+  <div
+    class="table-scroll"
+    tabindex="0"
+    role="region"
+    aria-label="Average search compares and height by insertion order"
+  >
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Keys</th>
+          <th scope="col">Middle</th>
+          <th scope="col">Random</th>
+          <th scope="col">Sorted</th>
+          <th scope="col">2 ln n</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr>
+            <th scope="row">{fmt(row.n, 0)}</th>
+            <td>
+              {fmt(row.balanced.averageHit)}
+              <span class="h">h {fmt(row.balanced.height, 0)}</span>
+            </td>
+            <td>
+              {fmt(row.random.meanAverageHit)}
+              <span class="h">h {fmt(row.random.meanHeight)}</span>
+            </td>
+            <td>
+              {fmt(row.sorted.averageHit)}
+              <span class="h">h {fmt(row.sorted.height, 0)}</span>
+            </td>
+            <td>{fmt(row.ln)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+</DiagramFrame>
+<style>
+  .table-scroll {
+    margin: 0;
+  }
+  th,
+  td {
+    padding-inline: var(--space-2);
+  }
+  td {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    white-space: nowrap;
+  }
+  .h {
+    display: block;
+    color: var(--muted);
+    font-size: var(--text-xs);
+  }
+</style>
