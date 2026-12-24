@@ -52,6 +52,8 @@ sources:
     url: https://docs.oracle.com/en/java/javase/21/docs/specs/man/java.html
 ---
 
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/operating-systems-runtime-internals/jvm-g1/scene';
 import G1Cycle from '../../../components/diagrams/G1Cycle.astro';
 import G1Recorded from '../../../components/diagrams/G1Recorded.astro';
 
@@ -93,9 +95,16 @@ regions (GC tuning guide). Its cycle has two phases:
 
 "As backup, if the application runs out of memory while gathering liveness
 information, G1 performs an in-place stop-the-world full heap compaction
-(Full GC)". Here is an illustrative log, read by the tested model:
+(Full GC)". Here is an illustrative cycle, read from a log by the tested model:
+
+<ScenePlayer scene={scene} />
+
+<details>
+<summary>Check after stepping: the pauses in order, as the log lists them</summary>
 
 <G1Cycle />
+
+</details>
 
 ## The work service in a small heap
 

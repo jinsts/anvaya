@@ -6938,3 +6938,8 @@ Computed from the lesson’s tested model, with a lab test that checks the scene
 
 Two scenes. One runs a turn of the loop in the recorded `javap` listing on an operand stack; its small interpreter is tested against `Hot.java`’s arithmetic. The other warms a method up through the tiers, with invented thresholds.
 Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: runtimes, JVM and Go chapters” entry above.
+
+## Heap generations and the G1 collector: animated scene — 2026-12-24
+
+The example log replayed on a heap of regions. The log gives the totals and pauses; the split into eden, survivor and old regions is invented, and the scene says so.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: runtimes, JVM and Go chapters” entry above.
