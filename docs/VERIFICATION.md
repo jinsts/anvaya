@@ -6852,3 +6852,8 @@ Computed from the lesson’s tested model, with a lab test that checks the scene
 
 A ready list under level and edge triggering. The tick figure now always shows both.
 Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: I/O, event loop, container and diagnosis chapters” entry above.
+
+## Completion-based I/O with io_uring: animated scene — 2026-12-24
+
+Requests and results travel through two rings.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: I/O, event loop, container and diagnosis chapters” entry above.
