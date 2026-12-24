@@ -6745,3 +6745,8 @@ The scene is computed from the lesson’s tested model, and a lab test checks th
 
 Two scenes: who carries the bytes under each scheme, and one interrupt for many completions. They replace the timeline.
 The scenes are computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Measuring performance: Benchmarks and hardware counters: animated scene — 2026-12-24
+
+Recorded timings are sorted into median and tail.
+The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
