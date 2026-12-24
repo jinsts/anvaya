@@ -58,6 +58,8 @@ sources:
     url: https://man7.org/linux/man-pages/man2/unshare.2.html
 ---
 
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/operating-systems-runtime-internals/namespaces/scene';
 import NsBoxes from '../../../components/diagrams/NsBoxes.astro';
 import NsRecorded from '../../../components/diagrams/NsRecorded.astro';
 
@@ -101,19 +103,19 @@ instance" (namespaces(7)). Each type wraps one kind of name:
 A container runtime starts the container's first process in a fresh set of
 these, and adds cgroups to limit its resources, the next lesson's subject.
 
-<NsBoxes />
-
 ## Who has which PID?
 
 The host runs init and a shell; then the container's entrypoint starts and
-forks a worker. Predict before opening: what PIDs do the entrypoint and the
+forks a worker. Predict before stepping: what PIDs do the entrypoint and the
 worker have inside the container, and what PIDs does the host's shell see for
 them?
 
-<details>
-<summary>Check after predicting: both views</summary>
+<ScenePlayer scene={scene} />
 
-<NsBoxes numbers />
+<details>
+<summary>Check after stepping: both views</summary>
+
+<NsBoxes />
 
 Inside, the entrypoint is 1 and the worker 2: the container's namespace
 numbers its own processes from 1. The host's namespace numbers every process

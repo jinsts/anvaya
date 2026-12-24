@@ -6882,3 +6882,8 @@ Computed from the lesson’s tested model, with a lab test that checks the scene
 
 A signal is sent, blocked, delivered and handled.
 Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: I/O, event loop, container and diagnosis chapters” entry above.
+
+## Namespaces: What a container sees: animated scene — 2026-12-24
+
+One process seen from two PID namespaces. The figure now always shows the numbers.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: I/O, event loop, container and diagnosis chapters” entry above.
