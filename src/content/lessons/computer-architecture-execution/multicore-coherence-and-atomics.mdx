@@ -71,9 +71,12 @@ sources:
     url: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Atomics
 ---
 
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/computer-architecture-execution/multicore/scene';
+import { publishScene } from '../../../../labs/computer-architecture-execution/multicore/publishScene';
+import { sharingScene } from '../../../../labs/computer-architecture-execution/multicore/sharingScene';
 import FalseSharing from '../../../components/diagrams/FalseSharing.astro';
 import LitmusOutcomes from '../../../components/diagrams/LitmusOutcomes.astro';
-import LostUpdate from '../../../components/diagrams/LostUpdate.astro';
 import MesiTransitions from '../../../components/diagrams/MesiTransitions.astro';
 import MesiStepper from '../../../components/interactive/MesiStepper';
 
@@ -145,7 +148,11 @@ needs exclusive ownership is the part that shapes performance.
 
 Coherence does not know about variables, only lines. Two threads that write
 different counters in one 64-byte line take the line from each other on every
-write, though they share no data. This is **false sharing**. Padding the
+write, though they share no data. This is **false sharing**.
+
+<ScenePlayer scene={sharingScene} />
+
+Padding the
 counters onto separate lines leaves each line with one writer, and after the
 first write each core keeps its line Modified:
 
@@ -190,6 +197,10 @@ release store may appear after it, and no access after an acquire load may
 appear before it. When the reader's acquire load sees the writer's release
 store, everything the writer did before the release is visible after the
 acquire.
+
+<ScenePlayer scene={publishScene} />
+
+Those are two of the possible runs. The table lists every outcome:
 
 <LitmusOutcomes />
 
@@ -239,7 +250,7 @@ Two threads incrementing one counter shows that coherence and atomicity are
 different. An ordinary `counter++` is a load, an add and a store, and the other
 thread can run between them:
 
-<LostUpdate />
+<ScenePlayer scene={scene} />
 
 Coherence was working the whole time: every load read the current value of the
 line. What went wrong is that B's load came between A's load and A's store. An
@@ -249,9 +260,8 @@ makes the load, the add and the store one indivisible operation:
 
 <CodeExample title="count_hit, x86-64 -O2" code={countHit} language="text" />
 
-A racing plain `counter++` in C is undefined behavior, so the figure is a model
-of the steps, not a prediction of what a compiler would emit. The native lab
-does run the atomic version for real: two threads each call `count_hit` a
+A racing plain `counter++` in C is undefined behavior, so the scene models the
+steps and does not predict what a compiler would emit. The native lab does run the atomic version for real: two threads each call `count_hit` a
 million times, and the total is exactly 2,000,000 at `-O0` and `-O2`. In
 JavaScript, `Atomics` provides atomic operations, including add, on shared
 typed arrays.

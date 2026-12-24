@@ -6725,3 +6725,8 @@ The scenes are computed from the lesson’s tested model, and a lab test checks 
 
 Two scenes: four additions in one instruction, and a sum that changes when its order does. They replace two figures.
 The scenes are computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Multicore: Coherence, memory ordering and atomics: animated scenes — 2026-12-24
+
+Three scenes: a lost increment, a line that moves between two cores, and a flag seen before its data. They replace the lost-update figure; the MESI stepper stays.
+The scenes are computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
