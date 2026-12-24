@@ -1,0 +1,10 @@
+title: Binary Tree Inorder Traversal
+url: https://leetcode.com/problems/binary-tree-inorder-traversal/
+difficulty: easy
+lessons: [dsa/binary-trees]
+topics: [tree, stack, recursion]
+lists: []
+hints:
+  - Inorder records a node after its whole left subtree and before its right subtree. Write the recursive version first and check it on a tree with a missing left child.
+  - Without recursion, keep the path in a stack. Go left as far as possible, pushing each node; pop one, record it, then continue from its right child.
+  - Both versions are O(n) time and O(h) space for a tree of height h. The stack version moves the limit from the call stack to an array that can grow.

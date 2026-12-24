@@ -187,7 +187,7 @@ test('study navigation is contextual and invalid path queries use the default', 
       '/learn/dsa/hash-maps/',
     );
     await expect(page.locator('.path-position:not([hidden])')).toContainText(
-      'Lesson 1 of 6',
+      'Lesson 1 of 7',
     );
   }
   await page

@@ -1,0 +1,359 @@
+---
+title: 'Binary trees: Visit every node in order'
+shortTitle: 'Binary trees'
+summary: 'Describe a binary tree by its depths and height, visit its nodes in preorder, inorder, postorder or level order, and see why recursion needs space for the height while level order needs space for the widest level.'
+subject: dsa
+path: dsa-foundations
+difficulty: foundation
+estimatedMinutes: 30
+learningObjectives:
+  - Find the depth of each node and the height of a binary tree, counting edges, with −1 for an empty tree
+  - Produce the preorder, inorder, postorder and level-order sequences of a small tree, and name where each records a node relative to its subtrees
+  - Read a tree from a level-order list with nulls, and explain why recursive traversal uses O(height) stack space while level order's queue holds up to a whole level
+prerequisites: [dsa/linked-lists, dsa/queues]
+tags: [trees, recursion, queues]
+skills: []
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: What are preorder, inorder, postorder and level order, and when would you choose each?
+    answer: >-
+      The three depth-first orders make the same two recursive calls and differ
+      only in when they record the node: before both subtrees (preorder),
+      between them (inorder) or after both (postorder). Preorder suits copying
+      or writing out a tree, since a parent comes before its children.
+      Postorder suits work that needs the children's results first, such as
+      sizes, heights or freeing nodes. Level order visits by depth with a
+      queue, so it reaches the shallowest matching node first.
+    followUps:
+      - Which order gives a binary search tree's keys in sorted order, and why?
+  - prompt: How do you compute the height of a binary tree, and what does it cost?
+    answer: >-
+      Recursively: an empty tree has height −1 and any other tree has one more
+      than the taller of its two subtrees, so a single node has height 0. Each
+      node is visited once, which is O(n) time. The recursion is as deep as the
+      tree is tall, so it needs O(h) stack space: O(log n) for a balanced tree
+      but O(n) for one shaped like a list. Some definitions count nodes instead
+      of edges; state which you use.
+  - prompt: Why can a recursive traversal crash, and how do you avoid it?
+    answer: >-
+      Each active call holds a stack frame, and a traversal is height + 1 calls
+      deep at its deepest. A tree whose nodes each have one child is as tall as
+      it has nodes, so a long one can exceed the runtime's fixed call stack; in
+      JavaScript that throws a `RangeError`. Keeping your own stack in an array
+      replaces the call stack with one that can grow, and level order uses a
+      queue instead. Both still need O(h) or O(width) memory; only the limit
+      moves.
+    followUps:
+      - How would you write inorder traversal with an explicit stack?
+  - prompt: How does level-order traversal work, and how much memory does it need?
+    answer: >-
+      Put the root in a queue. Repeatedly dequeue the front node, record it and
+      enqueue its left and then right child. Nodes leave in the order they
+      arrived, so every node of one depth leaves before any of the next. Time
+      is O(n). The queue can hold a whole level at once: for a perfect tree
+      that is the bottom level, more than half of the nodes, so O(n) space,
+      while a chain needs only one slot.
+  - prompt: How would you write a binary tree to a list and read it back?
+    answer: >-
+      Write it in level order with a marker such as null for each missing
+      child, and drop the markers at the end. To read it, keep the nodes built
+      so far in a queue: after the root, each pair of entries is the next
+      waiting node's left and right child, and each real child joins the queue.
+      A null joins nothing, so no later entries belong to it. Both directions
+      are O(n).
+sources:
+  - label: 'Open Data Structures, chapter 6 — Binary Trees: depth, height, leaves and external nodes'
+    url: 'https://opendatastructures.org/ods-java/6_Binary_Trees.html'
+  - label: 'Open Data Structures, section 6.1 — BinaryTree: recursive algorithms and traversal'
+    url: 'https://opendatastructures.org/ods-java/6_1_BinaryTree_Basic_Binary.html'
+  - label: 'Open Data Structures, section 6.3 — Discussion and Exercises: pre-, in- and post-order'
+    url: 'https://opendatastructures.org/ods-java/6_3_Discussion_Exercises.html'
+---
+
+import LevelList from '../../../components/diagrams/LevelList.astro';
+import LevelQueue from '../../../components/diagrams/LevelQueue.astro';
+import TraversalOrders from '../../../components/diagrams/TraversalOrders.astro';
+import TraversalSpace from '../../../components/diagrams/TraversalSpace.astro';
+import TreeShape from '../../../components/diagrams/TreeShape.astro';
+import modelSource from '../../../../labs/dsa/binary-trees/model.ts?raw';
+import exampleSource from '../../../../labs/dsa/binary-trees/example.ts?raw';
+
+## Two branches at every node
+
+A file system, a company's reporting lines and a parsed arithmetic expression
+all branch: one thing at the top, each part splitting into smaller parts. A
+**tree** keeps data in that shape, and in a **binary tree** each node has at
+most two children, a **left** and a **right**.
+
+Think of the wall chart of a knockout tournament. The final sits at the top,
+fed by two semi-finals, each fed by two earlier matches, and a match can be
+played only once both matches that feed it are done. The analogy stops at
+shape: a knockout chart is full, with every match fed by two and the first
+round on one row. A binary tree's node may have two children, one or none, one
+side can run far deeper than the other, and every node holds a value, not only
+the ones at the bottom.
+
+A node is like a [linked list](/learn/dsa/linked-lists/) node with two links
+instead of one: a value, a reference to its left child and a reference to its
+right child, either of which may be null.
+
+## Depth and height
+
+The node with no parent is the **root**. A node with no children is a
+**leaf**. The **depth** of a node is the number of edges on the path from the
+root down to it, so the root has depth 0. The **height** of a node is the
+number of edges on the longest path from it down to a leaf, and the height of a
+tree is the height of its root. This lesson counts edges, as _Open Data
+Structures_ does, so a single node has height 0 and an empty tree has height
+−1.
+
+<TreeShape />
+
+Every left subtree is drawn to the left of its node and every right subtree to
+the right. The height is 3 because of the path 1, 2, 5, 7. Recursion computes
+it directly: the height of a node is one more than the taller of its two
+subtrees, and an empty subtree counts −1.
+
+## Four orders
+
+To **traverse** a tree is to visit every node once. A depth-first traversal
+visits a node and both of its subtrees, and there are three places to record
+the node: **preorder** records it before both subtrees, **inorder** between
+them and **postorder** after both. The code is the same two recursive calls
+each time; only the line that records the node moves.
+
+**Predict:** list the lesson tree's values in preorder and in postorder. Start
+with the root's place in each.
+
+<details>
+<summary>Check after predicting</summary>
+
+<TraversalOrders />
+
+Preorder starts at the root and goes down the left side first: 1, 2, 4, then
+5 and its child 7, and only then the right subtree, 3 and 6. Postorder records
+a node only when both subtrees are finished, like the tournament chart, so the
+root comes last. Inorder needs no work at all on this drawing: read the nodes
+from left to right, because each node sits between its two subtrees.
+
+</details>
+
+A fourth order goes **level by level** instead: depth 0, then depth 1, and so
+on, left to right within each level. Recursion does not give this order,
+because it finishes one subtree before it starts the other.
+
+## Level order with a queue
+
+Level order keeps the nodes it has found but not yet visited in a
+[queue](/learn/dsa/queues/). Start with the root in the queue. Repeatedly
+dequeue the front node, record it, then enqueue its left child and its right
+child, skipping missing ones. Every node of one depth was enqueued before any
+of the next, so first in, first out gives the levels in order.
+
+**Predict:** run the steps on the lesson tree. What does the queue hold just
+after 3 is dequeued and its child added?
+
+<details>
+<summary>Check after predicting</summary>
+
+<LevelQueue />
+
+4, 5 and 6, front first. Dequeuing 2 added 4 and 5 behind 3; dequeuing 3 added
+its one child, 6. Each node is enqueued and dequeued once, so level order is
+O(n), like the depth-first orders.
+
+</details>
+
+## Write a tree as a list
+
+Trees arrive in exercises and tests as level-order lists: the root, then each
+node's left and right child in turn, with `null` for a missing child.
+LeetCode's examples write their trees this way. Reading one back is level order
+again. Keep the nodes built so far in a queue; after the root, each pair of
+entries belongs to the next waiting node, as its left and then its right child.
+
+<LevelList />
+
+A `null` entry holds no node, so nothing waits for its children and no later
+entries belong to it. That is why `[1, null, 2, 3]` makes 3 the left child of
+2, not a child of the missing left of 1. Nulls at the end can be dropped, since
+nothing after them needs their places. Drawn with its empty places, the lesson
+tree has one more empty place than it has nodes:
+
+<TreeShape nulls />
+
+## Recursion is as deep as the tree is tall
+
+Each recursive call that has not returned holds a frame on the call stack, as
+the [stacks lesson](/learn/dsa/stacks/) describes. A depth-first traversal is
+deepest when it reaches the deepest node, so it is height + 1 calls deep. The
+queue in level order instead holds nodes waiting at the next levels, at most
+about one full level.
+
+<TraversalSpace />
+
+Shape decides which costs more. A perfect tree is short and wide: its height is
+about log₂ n, so recursion is cheap, but its bottom level holds more than half
+of its nodes, all waiting in the queue at once. A chain, where each node has a
+single child, is the opposite: one queue slot, but recursion as deep as the
+tree has nodes.
+
+<ComplexityTable
+  label="Binary tree traversal complexity"
+  caption="n nodes, height h, widest level w"
+  rows={[
+    {
+      operation: 'Preorder, inorder or postorder, recursive',
+      time: 'O(n)',
+      notes: 'O(h) stack: h + 1 calls at the deepest.',
+    },
+    {
+      operation: 'Level order with a queue',
+      time: 'O(n)',
+      notes: 'O(w) queue: up to a whole level waits at once.',
+    },
+    {
+      operation: 'Height or size, recursive',
+      time: 'O(n)',
+      notes: 'A postorder: both subtrees answer before the node does.',
+    },
+    {
+      operation: 'Read or write a level-order list',
+      time: 'O(n)',
+      notes: 'One queue entry per node; each list entry is read once.',
+    },
+  ]}
+>
+
+Each node visit is assumed to cost O(1). The height h is between about
+log₂ n and n − 1, so O(h) stack space ranges from O(log n) for a balanced tree
+to O(n) for a chain.
+
+</ComplexityTable>
+
+### Pitfall: a tall tree overflows the call stack
+
+The call stack has a fixed size. In the lab's tests, on Node 24.23.0 with its
+default settings, the recursive traversal handles a chain of 1,000 nodes but
+throws `RangeError: Maximum call stack size exceeded` on a chain of 100,000.
+The exact limit depends on the runtime and on how much each frame holds, so do
+not rely on one. Inserting sorted keys into a binary search tree builds exactly
+such a chain, as the next lesson shows. When the height is not bounded, keep an
+explicit stack in an array, which can grow, or traverse in level order.
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample title="Binary tree model" code={modelSource} />
+
+<CodeExample
+  title="The lesson tree: its shape, four orders and recursion depth"
+  code={exampleSource}
+  verified
+  output={
+    'tree [1, 2, 3, 4, 5, null, 6, null, null, 7]: 7 nodes, height 3\nlevels: [1] [2, 3] [4, 5, 6] [7]\npreorder: 1 2 4 5 7 3 6\ninorder: 4 2 7 5 1 3 6\npostorder: 4 7 5 2 6 3 1\nlevel order: 1 2 3 4 5 6 7; the queue held at most 3\ndeepest recursion: 4 calls here; 7 nodes in a left chain: 7; a perfect tree of 7: 3'
+  }
+/>
+
+</details>
+
+The tests check this output exactly, every value the figures show, and the
+queue at each step. On 200 seeded random trees of up to 40 nodes each, they
+check that every order visits each node once, that the root comes first in
+preorder, after its left subtree in inorder and last in postorder, that level
+order equals the levels read top to bottom, that the height is the greatest
+depth, that recursion goes height + 1 calls deep and that there are n + 1
+empty child places. Writing 300 random trees to lists and reading them back
+gives the same trees. A perfect tree's queue peaks at its bottom level, a
+chain's at one node, and the overflow above is checked on Node 24.23.0. They
+also check that misplaced entries and values that are not finite numbers are
+refused. A separate Python implementation, which traverses with explicit
+stacks rather than recursion, gives the same results on the lab contract and
+500 random lists.
+
+## Practice
+
+<LabCard title="01 / Read and walk a tree" command="pnpm lab dsa/binary-trees">
+  Implement `solve(list)` in `starter.ts`, following
+  `labs/dsa/binary-trees/README.md`: read a tree from a level-order list with
+  nulls, and return its preorder, inorder, postorder and level-order values and
+  its height in edges. Refuse an entry with no node to attach to with a
+  `RangeError`, and a value that is not a finite number with a `TypeError`. The
+  hidden cases include empty and one-node trees, chains on either side and nulls
+  in the middle and at the end. Before running the tests, predict all five
+  results for `[6, null, 7, 8]`.
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+6 is the root with no left child and 7 on its right; 8 is the next entry, so it
+belongs to the next waiting node, 7, as its left child. Preorder and level order
+are 6, 7, 8. Inorder is 6, 8, 7: 6 has no left subtree, and 8 comes before 7
+because it is 7's left child. Postorder is 8, 7, 6, and the height is 2. Keep
+the waiting nodes in a queue and the pairing is automatic.
+
+</details>
+
+<LabCard
+  title="02 / Walk without recursion"
+  command="pnpm exec vitest run labs/dsa/binary-trees/"
+>
+  Add `inorderWithStack(root)` to `model.ts`: keep the path in an array used as
+  a stack instead of recursing, and return the inorder values with the most
+  nodes the stack held at once. Predict that peak for `leftChain(5)` and for the
+  lesson tree, then assert your predictions, and that the order matches the
+  recursive inorder on random trees, in `model.test.ts`.
+</LabCard>
+
+<details>
+<summary>Check after testing</summary>
+
+Push nodes while going left, pop one to record it, then go to its right child.
+On `leftChain(5)` all five nodes are pushed before the first pop, so the peak
+is 5. On the lesson tree the peak is 3, not height + 1 = 4: the deepest path is
+1, 2, 5, 7, but 2 is popped and recorded before the walk goes right to 5, so 1, 5
+and 7 are the most the stack holds together. The bound is still O(h).
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="binary-trees-space"
+  question="A recursive inorder traversal of a 100,000-node binary tree overflows the call stack, but a level-order traversal of the same tree runs with a small queue. What does that tell you about the tree?"
+  options={[
+    {
+      label:
+        'It is tall and narrow: recursion needs space for the height, the queue for the widest level.',
+      correct: true,
+      explanation:
+        'Recursion is height + 1 calls deep, and the queue holds at most about one level. A tree that is deep but has few nodes on each level, like a chain, overflows one and not the other.',
+    },
+    {
+      label: 'It has too many nodes for any recursive traversal.',
+      explanation:
+        'A tree of 100,000 nodes filled level by level has height 16, so recursion is only 17 calls deep. The number of nodes alone does not decide the depth; the shape does.',
+    },
+    {
+      label: 'Inorder visits each node more times than level order does.',
+      explanation:
+        'Both visit each node exactly once, in O(n) time. They differ in what they keep waiting: a stack of frames along one path, or a queue across one level.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- A binary tree's nodes each have at most a **left** and a **right** child.
+  **Depth** counts edges down from the root; **height** counts edges on the
+  longest path down, with −1 for an empty tree.
+- **Preorder**, **inorder** and **postorder** make the same two recursive
+  calls and record the node before, between or after them.
+- **Level order** visits depth by depth with a **queue**: dequeue a node,
+  record it, enqueue its children.
+- A level-order list with nulls describes a tree; reading it pairs entries with
+  waiting nodes through a queue, and a null takes no entries.
+- Traversal is O(n) time. Recursion needs O(h) stack, which overflows on a tall
+  chain; level order needs room for the widest level.

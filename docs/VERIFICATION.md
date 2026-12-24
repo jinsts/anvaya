@@ -6559,3 +6559,92 @@ variables, on Node 24.23.0: zero type errors, warnings or hints (694 files);
 formatting and lint passed; 1,307 tests in 167 files passed, none skipped; 85
 pages built and validated; 350 browser tests passed. After this paragraph was
 written, `pnpm format:check` and `pnpm lint` were run again.
+
+## Binary trees: draft lesson — 2026-12-24
+
+**Scope.** Drafted `dsa/binary-trees` ("Binary trees: Visit every node in
+order") with the draft-lesson skill, from the planned topic "Binary trees and
+traversal" on main (split from "Trees & graphs" on 2026-12-16). It is the first
+lesson of the stacked branch the owner chose on 2026-12-24, which carries the
+remaining DSA pages in one pull request, one commit per lesson. It teaches
+depth and height counted in edges (−1 for an empty tree), the three
+depth-first orders as one recursion that records the node before, between or
+after its subtrees, level order with a queue, reading a tree from a level-order
+list with nulls, and why recursion needs O(h) stack while level order's queue
+holds up to a whole level. It links Linked lists, Queues and Stacks, and the
+Queues lesson now links back for level order.
+
+**Models and tests.** `labs/dsa/binary-trees/model.ts` holds the level-order
+reader and writer, the entry-to-parent pairing the list figure shows, size,
+height, levels, the recursive traversal with a frame counter, the level-order
+walk with its queue at each step, and chain and perfect-tree builders. Its 29
+tests assert every value the figures show; on 200 seeded random trees of up to
+40 nodes, that each order visits every node once, that the root is first in
+preorder, after its left subtree in inorder and last in postorder, that level
+order equals the levels read top to bottom, that height is the greatest depth,
+that recursion goes height + 1 calls deep and that a tree of n nodes has n + 1
+empty child places; that 300 random trees round-trip through lists; that a
+perfect tree's queue peaks at its bottom level (2^h) and a chain's at 1; that
+100,000 nodes filled level by level have height 16; and that on Node 24.23.0 a
+recursive traversal of a 1,000-node chain succeeds while a 100,000-node chain
+throws `RangeError: Maximum call stack size exceeded`. Misplaced entries,
+non-finite values and mutation are refused or checked. `binaryTreesExample()`
+is asserted with `toBe`. The attempt lab has 8 hidden cases (empty and one-node
+trees, chains on both sides, nulls in the middle and at the end, duplicates
+and negatives, a frozen input, refusals). `pnpm lab dsa/binary-trees` fails all
+8 against the starter. An independent Python implementation that traverses
+with explicit stacks reproduced every contract case and 500 seeded random
+lists, 176 of them refused (512 of 512 agree); it found that the first draft
+of unseen case 5 had a hand-typed inorder with two values swapped, which was
+corrected to the model's value before the contract was committed. Python also
+confirmed card 02's stack peaks (5 for a five-node left chain, 3 for the
+lesson tree).
+
+**Figures.** `TreeShape` (the lesson tree by depth, and again with its empty
+child places), `TraversalOrders` (inside the first "Check after predicting"),
+`LevelQueue` (inside the second), `LevelList` and `TraversalSpace` import the
+model; no value is typed by hand.
+
+**Sources and problems.** Opened on 2026-12-24: Open Data Structures chapter 6
+(root, parent, depth and height as path lengths, leaves, and n + 1 external
+nodes), section 6.1 (height of nil is −1, recursion as deep as the height can
+crash, non-recursive traversal needs a stack without parent links, and
+breadth-first traversal with a queue) and section 6.3 (definitions of pre-,
+in- and post-order). LeetCode's GraphQL `question(titleSlug:)` returned, on
+2026-12-24: Maximum Depth of Binary Tree (Easy), Binary Tree Level Order
+Traversal (Medium) and Binary Tree Inorder Traversal (Easy), none paid-only;
+their `exampleTestcases` write trees as level-order lists with `null`, which
+the lesson states. NeetCode's `.problemSiteData.json` lists the first two in
+Blind 75 and NeetCode 150 and the third in neither. Hints are original and
+contain no code. `tests/e2e/practice.spec.ts` now counts 45 problems, 23
+medium, and admits Binary Tree Level Order Traversal in the mock interview;
+the path progress text reads "1 of 7" and `catalog.spec.ts` reads "Lesson 1 of
+7".
+
+**Command and results.** `pnpm verify` with the native toolchain variables
+and the four network variables, on Node 24.23.0: zero type errors, warnings or
+hints (706 files); formatting and lint passed; 1,336 tests in 169 files
+passed, none skipped; 86 pages built and validated; 354 browser tests passed.
+The first run failed one native test because the Docker daemon in this
+container had stopped; it was restarted and the whole gate rerun, with the
+results above. `pnpm subject:report dsa/binary-trees`: 30 minutes, 3
+objectives, 5 interview questions, 3 sources, 2 predictions both gated, 5
+figures from labs, 1 verified output asserted, 8 lab cases, 3 problems, no
+flags.
+
+**Visual review.** `pnpm shots dsa/binary-trees` and a Playwright capture with
+every disclosure open, at 1280 and 390 px in light and dark themes, and the
+page without JavaScript; every image opened. Review changed two figures: the
+tree drawing was narrowed and moved right so that "depth 2" no longer touches
+node 4 at 390 px, and the space table's columns were shortened ("Call depth",
+"Queue peak", "Chain") and its caption's numbers formatted with separators.
+The list figure's caption now says no later entry belongs to a null, instead
+of saying nulls "take no places".
+
+**Limits and owner review.** The knockout-tournament analogy is new in the
+catalog. The overflow limit is a measurement in the Vitest worker on this
+container's Node 24.23.0; the lesson says the exact limit depends on the
+runtime and frame size. "LeetCode's examples write their trees this way" rests
+on the GraphQL example test cases of the problems linked here. The pitfall
+says inserting sorted keys into a binary search tree builds a chain, which the
+next lesson in this branch demonstrates.

@@ -1,0 +1,10 @@
+title: Binary Tree Level Order Traversal
+url: https://leetcode.com/problems/binary-tree-level-order-traversal/
+difficulty: medium
+lessons: [dsa/binary-trees]
+topics: [tree, queue, breadth-first-search]
+lists: [blind-75, neetcode-150]
+hints:
+  - A queue gives the nodes in level order, but the answer groups them by level. What does the queue hold at the moment the last node of one level has just been dequeued?
+  - Before starting a level, read the queue's length. Dequeue exactly that many nodes into one group, enqueuing their children; whatever is left in the queue is the next level.
+  - Each node is enqueued and dequeued once, so time is O(n). The queue holds the rest of one level and part of the next, which is O(w) space for the widest level w.

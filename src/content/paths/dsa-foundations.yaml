@@ -12,6 +12,7 @@ sections:
       - dsa/linked-lists
       - dsa/stacks
       - dsa/queues
+      - dsa/binary-trees
     # Owner-approved topics from the bootstrap hierarchy (§3.1) and verification notes.
     # Split on 2026-12-16 (owner decision: one mechanism per page, C4).
     # "Stacks & queues" became two pages and "Trees & graphs" four:
@@ -26,7 +27,6 @@ sections:
     # - Depth-first search and topological order: visited states, cycle
     #   detection and an order that respects every edge.
     planned:
-      - Binary trees and traversal
       - Binary search trees
       - Graphs and breadth-first search
       - Depth-first search and topological order
