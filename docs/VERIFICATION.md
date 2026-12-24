@@ -6690,3 +6690,8 @@ The scene is computed from the lesson’s tested model, and a lab test checks th
 
 A buffer outlives the call that made it, and a stack address does not. It replaces the call-stack stepper.
 The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Memory hierarchy: Follow the missing cache line: animated scenes — 2026-12-24
+
+Two scenes: reads through a small cache, and one matrix walked by row and by column. They replace two figures.
+The scenes are computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
