@@ -1,0 +1,8 @@
+name: 'Computer Networks: A Systems Approach'
+kind: book
+by: Larry Peterson and Bruce Davie
+url: https://book.systemsapproach.org/
+description: >-
+  The authors' sixth edition, published free online, explains network
+  architecture, direct links and switching, internetworking, end-to-end
+  protocols, congestion control and applications from a systems point of view.
