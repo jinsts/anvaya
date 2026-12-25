@@ -7440,3 +7440,42 @@ built and validated; 382 browser tests passed. After the gate, three
 sentences of the review were corrected (a pitfall's name, "figure" for
 "layout", and the runner's refusal scope). `pnpm format:check` and
 `pnpm lint` were run again after those corrections and this entry.
+
+## Native runner: NAT, HTTP and link tools — 2026-12-25
+
+**Scope.** The tooling for Networking Chapter 2, approved by the owner before
+the chapter: `nft`, `curl`, `arping`, `tc` and a `netem` capability for
+networking scripts, a PATH that holds only what a script declares, and the
+end of every process a script leaves running. ADR 0010 has an amendment;
+the native README, the verification playbook and both Ubuntu setup scripts
+follow it. No lesson and no recording changes.
+
+**Evidence.** `scripts/setup-network-tools-ubuntu.sh` was run from scratch and
+installed all the tools. `tests/unit/native-runner.test.ts` has 43 tests, all
+passing: with stand-in tools, the identity and absence of each tool, the
+refusal by name of every known tool a script has not declared, an unknown
+command not found, a kernel without netem or nf_tables, a leftover process
+ended, and connection-tracking lines normalized; with the real tools, a page
+fetched by `curl` through a masquerading router, and an `arping` announcement
+on a link shaped by `tc`. The four Chapter 1 recordings still compare as
+`same`. The networking registry took about 17 seconds; before, the latency
+lesson's forgotten server held it until the runner's 120-second limit.
+
+**Command and results.** Same command as the layers and encapsulation entry,
+with `ANVAYA_NFT`, `ANVAYA_CURL` and `ANVAYA_ARPING` also set: zero type errors
+or warnings and one hint, an unused parameter in the latency lesson's
+`server.mjs` that is already on main (793 files); formatting and lint passed; 1,502 tests in 184 files
+passed; 94 pages built and validated; 382 browser tests passed.
+`pnpm format:check` and `pnpm lint` were run again after this entry.
+
+**First-run failures, fixed.** The setup script asked for a superseded curl
+package and got 404, so a failed download now refreshes the package list
+once. Ubuntu 26.04's libedit needs a newer glibc than this machine has, so
+nft uses the machine's own. The leftover-process test first took a process
+that had ended but was not yet reaped for a running one.
+
+**Limits and owner review.** The PATH limit prevents an accidental
+dependency; it is not a sandbox, because a script can name an absolute path.
+This machine's kernel has no netem, so `netem` was tested only as absent and
+delayed-link recordings still need another machine. CI has none of these
+tools and skips the real-tool tests.
