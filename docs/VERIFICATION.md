@@ -7398,3 +7398,22 @@ or delayed ACKs, so its times are lower bounds. The recording counts round
 trips and the initial window but measures no times. The evidence differs
 from the proposal's plan, as explained above. Card 02's answer follows
 HPBN's text; the learner writes `initialWindow` and its test.
+
+## Latency and bandwidth: lesson audit — 2026-12-25
+
+Ran the audit-subject single-lesson review on
+`computer-networking/latency-and-bandwidth` at 7edd6dc and wrote
+`docs/reviews/computer-networking-audit-2026-12-25-latency-and-bandwidth.md`:
+P0 0, P1 0, P2 1, P3 3. The P2 (C6, E9) is fixed here. The model sends
+HPBN's 1,460-byte segments, while the layers lesson measured 1,448 once
+timestamps are on, and the page did not say so. It now explains the
+difference and links the layers lesson; the model's comment names its
+figure; and a new test checks that 1,448-byte segments give the same segment
+count for the page and the same three rounds for HPBN's file. One P3 is also
+fixed: the 0-RTT step no longer says more than HPBN does. The others,
+measuring times with a delayed link and the change of evidence from the
+proposal, are left for the owner. After the fix, the full gate was rerun
+with the same command and environment: zero type errors, warnings or hints
+(793 files); formatting and lint passed; 1,492 tests in 184 files passed,
+none skipped; 94 pages built and validated; 382 browser tests passed.
+`pnpm format:check` and `pnpm lint` were run again after this entry.

@@ -5,7 +5,10 @@
 // longer. Times are in milliseconds, bandwidth in megabits per second.
 // No loss and no queues: the model gives a lower bound.
 
-/** Bytes of payload in one TCP segment on a 1,500-byte Ethernet link. */
+/**
+ * Bytes of payload in one TCP segment on a 1,500-byte Ethernet link without
+ * TCP options, as HPBN counts; with timestamps, Linux carries 1,448.
+ */
 export const MSS = 1460;
 /** Segments a new connection may send before its first ACK (RFC 6928). */
 export const INITIAL_WINDOW = 10;

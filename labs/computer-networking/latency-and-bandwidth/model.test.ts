@@ -67,6 +67,20 @@ describe('the book’s numbers', () => {
     expect(warm.done).toBeCloseTo(96, 3);
   });
 
+  it('counts the same rounds with 1,448-byte segments', () => {
+    // The layers lesson measured 1,448 bytes per segment with timestamps.
+    const rounds = (bytes: number, mss: number) => {
+      let left = Math.ceil(bytes / mss);
+      let n = 0;
+      for (let cwnd = INITIAL_WINDOW; left > 0; cwnd *= 2, n++) left -= cwnd;
+      return n;
+    };
+    expect(Math.ceil(PAGE.bytes / 1448)).toBe(Math.ceil(PAGE.bytes / MSS));
+    expect(rounds(PAGE.bytes, 1448)).toBe(rounds(PAGE.bytes, MSS));
+    expect(rounds(65536, 1448)).toBe(3);
+    expect(fetchTiming(56, instant, book).rounds).toHaveLength(3);
+  });
+
   it('adds transmission time at the book’s 5 Mbps', () => {
     const cold = fetchTiming(56, 5, book);
     // The last round carries 65,536 − 30 × 1,460 = 21,736 bytes.

@@ -118,8 +118,7 @@ Before a client can send its request over a new connection, HPBN counts:
 - **TCP**: one round trip for the three-way handshake. The client may send
   its request right after its final ACK.
 - **TLS**: two more round trips for a full TLS 1.2 handshake, one for TLS 1.3,
-  and none for a TLS 1.3 session resumed with 0-RTT, which sends the request
-  with its first flight.
+  and none for a resumed TLS 1.3 session (0-RTT).
 - **DNS**: this lesson's model charges one round trip of the same length to
   look up the name, an assumption: a nearby resolver or a cache often answers
   faster.
@@ -175,7 +174,11 @@ systems (RFC 6928), and the window grows by a segment for every
 acknowledgment, so it doubles every round trip. The recorded connection shows
 ss(8)'s `cwnd:10` on a new connection before any data. The 50 KiB page is 36
 segments of 1,460 bytes, sent in rounds of 10, 20 and 6: two extra round trips
-after the first byte.
+after the first byte. The model uses HPBN's 1,460 bytes, the MSS the recorded
+SYN announces; the [layers lesson](/learn/computer-networking/layers-and-encapsulation/)
+measured 1,448 in each data segment once TCP timestamps take their 12 bytes.
+That changes no count here: the page is still 36 segments, and HPBN's 64 KB
+file still takes three rounds.
 
 The model reproduces HPBN's own example, a 64 KB file over a 56 ms round trip
 with a 40 ms server: 264 ms on a new connection, in rounds of 10, 20 and 15,
@@ -253,7 +256,8 @@ new connection and one on the reused one, and that ss reported the model's
 initial window of 10 segments. They reproduce HPBN's numbers: the 64 KB fetch
 on a new and a reused connection, the fibre round trips of its Table 1-1,
 the transmission example, the window limit and the window needed to fill
-10 Mbps. They check each setup step's round trips, a receive window capping
+10 Mbps, and that 1,448-byte segments give the same rounds. They check each
+setup step's round trips, a receive window capping
 every round, the switch to bandwidth-bound rounds, that more bandwidth or a
 shorter round trip never makes a request slower, and the README's and card
 01's answers. On 300 seeded random requests, the model agrees with a
