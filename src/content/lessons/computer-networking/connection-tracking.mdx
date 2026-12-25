@@ -116,7 +116,9 @@ takes it to the router, whose outside address is `203.0.113.1`. If the packet
 went on unchanged, the reply would be addressed to `10.0.0.1`, which means
 nothing outside. So the router replaces the source with its own address:
 **network address translation**, here of the source, or **SNAT**. When the
-reply comes to `203.0.113.1`, it reverses the change.
+reply comes to `203.0.113.1`, it reverses the change. The other direction, a
+service behind NAT that strangers can reach, needs a fixed mapping set up in
+advance for its port, which RFC 3022 also describes and this page leaves out.
 
 One address then stands for many hosts, so the router also uses ports. RFC
 3022 describes the mapping from a local address and port to the router's

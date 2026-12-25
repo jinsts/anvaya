@@ -7643,3 +7643,18 @@ when the client sends, so the recorded failure is a server's update. The
 flow story is a static list instead of the proposed stepper. The model does not
 follow TCP's states. That Linux may recover when the client speaks first rests
 on the kernel's documentation of `nf_conntrack_tcp_loose`, not on a recording.
+
+## NAT and stateful firewalls: lesson audit — 2026-12-25
+
+Ran the audit-subject single-lesson review on
+`computer-networking/connection-tracking` at 51206e4 and wrote
+`docs/reviews/computer-networking-audit-2026-12-25-connection-tracking.md`: P0
+0, P1 0, P2 0, P3 3. One P3 is fixed here: the page now says that it leaves out
+the fixed mappings that make a service behind NAT reachable, after RFC 3022.
+The others are a list where the proposal planned a stepper, and the recovery of
+an expired connection when the client speaks first, which is not recorded.
+After the fix, the full gate was rerun with the same command and environment:
+zero type errors, warnings or hints (834 files); formatting and lint passed;
+1,575 tests in 190 files passed; 97 pages built and validated; 394 browser
+tests passed. `pnpm format:check` and `pnpm lint` were run again after this
+entry.
