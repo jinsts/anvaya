@@ -7372,7 +7372,7 @@ round trips for a full TLS handshake, TLS 1.3 at 1-RTT and 0-RTT resumed);
 ss(8) (`cwnd`). No problems are linked; the proposal lists none.
 
 **Command and results.** Same command and environment as the layers and
-encapsulation entry: zero type errors, warnings or hints (793 files);
+encapsulation entry: zero type errors or warnings, one hint (793 files);
 formatting and lint passed; 1,491 tests in 184 files passed, none skipped,
 including the networking native test with no drift; 94 pages built and
 validated; 382 browser tests passed. `pnpm subject:report
@@ -7413,7 +7413,7 @@ count for the page and the same three rounds for HPBN's file. One P3 is also
 fixed: the 0-RTT step no longer says more than HPBN does. The others,
 measuring times with a delayed link and the change of evidence from the
 proposal, are left for the owner. After the fix, the full gate was rerun
-with the same command and environment: zero type errors, warnings or hints
+with the same command and environment: zero type errors or warnings, one hint
 (793 files); formatting and lint passed; 1,492 tests in 184 files passed,
 none skipped; 94 pages built and validated; 382 browser tests passed.
 `pnpm format:check` and `pnpm lint` were run again after this entry.
@@ -7434,7 +7434,7 @@ audit, I checked the runner and found that it refuses only undeclared
 from a script. That is recorded under F5. `pnpm subject:report
 computer-networking#net-local-delivery` and its JSON form reported four
 lessons and no flags. The full gate ran on the audit with the same command
-and environment: zero type errors, warnings or hints (793 files); formatting
+and environment: zero type errors or warnings, one hint (793 files); formatting
 and lint passed; 1,492 tests in 184 files passed, none skipped; 94 pages
 built and validated; 382 browser tests passed. After the gate, three
 sentences of the review were corrected (a pitfall's name, "figure" for
@@ -7479,3 +7479,11 @@ dependency; it is not a sandbox, because a script can name an absolute path.
 This machine's kernel has no netem, so `netem` was tested only as absent and
 delayed-link recordings still need another machine. CI has none of these
 tools and skips the real-tool tests.
+
+## Earlier entries corrected — 2026-12-25
+
+The latency lesson's entry, its audit's and the Chapter 1 audit's said the
+type check gave zero hints. It gave one, an unused parameter in
+`labs/computer-networking/latency-and-bandwidth/server.mjs`. The three entries
+now say so, and the parameter is renamed, so the check reports none. The
+lesson's recording is unchanged.

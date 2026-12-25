@@ -2,7 +2,7 @@
 import { createServer } from 'node:http';
 const size = Number(process.argv[2]);
 const body = Buffer.alloc(size, 'x');
-const server = createServer((request, response) => {
+const server = createServer((_request, response) => {
   response.writeHead(200, { 'content-length': size });
   response.end(body);
 });
