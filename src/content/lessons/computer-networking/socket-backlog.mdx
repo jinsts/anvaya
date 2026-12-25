@@ -1,0 +1,357 @@
+---
+title: 'Accepting connections: Backlog and port reuse'
+shortTitle: 'Backlog and port reuse'
+summary: 'Stop a server program while clients keep connecting, see which of them the kernel lets in and which wait a full second, and find out why a restarted server is sometimes told that its own port is in use.'
+subject: computer-networking
+path: engineering-fundamentals
+difficulty: intermediate
+estimatedMinutes: 24
+learningObjectives:
+  - Predict which clients are connected, which wait and which give up while a server does not accept
+  - Read the length and the limit of an accept queue, and decide whether a larger backlog would help
+  - Explain what keeps a port in use after a restart, and choose between SO_REUSEADDR and SO_REUSEPORT
+prerequisites:
+  - computer-networking/socket-framing
+  - computer-networking/tcp-connections
+  - computer-networking/tcp-reliability
+tags: [networking, tcp]
+skills: []
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: A client's `connect` succeeds, its request is sent, and no answer ever comes. The server's log shows nothing. How is that possible?
+    answer: >-
+      The kernel completes the handshake without the program. The connection then waits in the accept queue until the program calls `accept`, and its kernel can even take in the request's bytes. So a hung or overloaded program
+      still looks reachable. I would run `ss -ltn` on the server: a Recv-Q above
+      zero on the listening socket means that connections wait there. This is also why a health
+      check should wait for an answer, not just for a connection.
+    followUps:
+      - What does the client see if that process is killed now?
+  - prompt: Most requests are fast, but some take almost exactly one second longer. What do you suspect?
+    answer: >-
+      One second is the first timeout of a SYN. So I suspect that SYNs are lost, and a
+      full accept queue is a common reason, because Linux then drops the SYN without telling
+      the client. I would compare Recv-Q and Send-Q of the listening socket and
+      watch the counter `ListenOverflows`. If it grows, the program accepts too
+      slowly at times. Otherwise, I would look for packet loss on the path.
+  - prompt: Connections are dropped because the accept queue is full. Should you raise the backlog?
+    answer: >-
+      It depends on whether the program catches up. A larger backlog takes in a burst or a
+      short pause, and then it is the right fix. Check `somaxconn` too, because it caps the
+      value silently. If connections arrive faster than the program accepts them all the
+      time, any queue fills up. A longer one then only makes clients wait longer, perhaps past
+      their own timeouts, so the server spends work on requests nobody waits for.
+    followUps:
+      - What can make a program with free CPU accept slowly?
+  - prompt: You restart a server and it fails with `EADDRINUSE`. What can be on the port, and what do you do?
+    answer: >-
+      Either another socket is still listening, for example the old process, or only old
+      connections are left, open or in TIME-WAIT. `ss -tanp` shows which. If
+      it is a listener, that process has to stop first. If it is old connections,
+      `SO_REUSEADDR` solves it, provided that the old server had set it too.
+      Servers should therefore always set it before `bind`.
+  - prompt: What does `SO_REUSEPORT` give you, and what can go wrong with it?
+    answer: >-
+      Several sockets can listen on the same port, each with its own accept queue, and the
+      kernel spreads new connections over them. That lets every process
+      accept without a shared queue, and lets a new version start before the old one
+      stops. The kernel does not look at how busy a process is, so a slow one still gets its
+      share. And when one of them closes, the connections waiting in its queue are
+      reset by default.
+sources:
+  - label: 'listen(2) — the backlog, and its cap in somaxconn'
+    url: 'https://man7.org/linux/man-pages/man2/listen.2.html'
+  - label: 'accept(2) — taking a connection from the queue'
+    url: 'https://man7.org/linux/man-pages/man2/accept.2.html'
+  - label: 'socket(7) — SO_REUSEADDR and SO_REUSEPORT'
+    url: 'https://man7.org/linux/man-pages/man7/socket.7.html'
+  - label: 'Linux kernel — IP sysctl: overflow, SYN cookies, SYN retries, closing a listener'
+    url: 'https://docs.kernel.org/networking/ip-sysctl.html'
+---
+
+import AcceptQueue from '../../../components/diagrams/AcceptQueue.astro';
+import PauseTimeline from '../../../components/diagrams/PauseTimeline.astro';
+import PortReuse from '../../../components/diagrams/PortReuse.astro';
+import modelSource from '../../../../labs/computer-networking/socket-backlog/model.ts?raw';
+import exampleSource from '../../../../labs/computer-networking/socket-backlog/example.ts?raw';
+import scriptSource from '../../../../labs/computer-networking/socket-backlog/backlog.sh?raw';
+import clientsSource from '../../../../labs/computer-networking/socket-backlog/clients.mjs?raw';
+import recordedSource from '../../../../labs/computer-networking/socket-backlog/backlog.txt?raw';
+import bindSource from '../../../../labs/computer-networking/socket-backlog/bind.c?raw';
+import bindRecorded from '../../../../labs/computer-networking/socket-backlog/bind.txt?raw';
+
+## A server that is reachable and does not answer
+
+A server pauses for a second and a half. Its garbage collector is busy, or one
+request blocks the [event loop](/learn/operating-systems-runtime-internals/blocking-the-loop/).
+The dashboards show something odd: some new clients connected at once, as if nothing
+had happened. Others needed two seconds just to connect, longer than the
+pause itself.
+
+Think of a doctor's practice with a few chairs in the waiting room. While the
+doctor is out, patients still come in and sit down, and from the street
+everything looks open. Once the chairs are taken, the next patient has to go
+home and try again later. The analogy stops at the door: a patient sees that the
+room is full, but a client whose attempt is dropped is told nothing. It only
+notices that no answer came.
+
+The [previous lesson](/learn/computer-networking/socket-framing/) read messages
+from a connection. This one looks at how the program gets the connection.
+
+## The kernel answers the door
+
+A server program calls `listen` once and then `accept` again and again. The
+handshake with a client is not its business. The **kernel** answers the SYN,
+gets the last ACK and puts the finished connection into the socket's **accept
+queue**. `accept` only takes the oldest one out, or waits if there is none.
+
+The number passed to `listen`, the **backlog**, limits this queue. (Handshakes that
+are not finished yet are counted separately, up to `tcp_max_syn_backlog`.)
+
+We started `relay` from the previous lesson with a backlog of 2 and stopped its
+program with a signal. Its kernel went on, of course. Then five clients
+connected, one after the other, and each sent a message as soon as it was
+connected.
+
+**Predict:** how many of the five are connected, and what do the others
+experience? What does each of them know about the server's program?
+
+<details>
+<summary>Check after predicting</summary>
+
+<AcceptQueue />
+
+Three are connected, one more than the backlog, because Linux drops a SYN only when the queue
+holds **more** than the backlog. They have sent their messages, too. Nothing tells
+them that no program has seen them yet. The other two sent a SYN that was
+dropped. They got neither an answer nor an error, so for them it looks like a
+lost packet.
+
+When the program ran again, it accepted the three at once. The other two connected
+after 1 second and got their answers as well.
+
+</details>
+
+So **connected does not mean accepted**. A check that only opens a connection
+finds a hung server healthy. And when we killed the stopped program instead, all
+the clients in its queue got `ECONNRESET`, although it had never done
+anything with them.
+
+## Why exactly one second
+
+The client treats a dropped SYN like any [lost
+SYN](/learn/computer-networking/tcp-reliability/): it repeats it after a timeout. The
+first timeout is one second, and Linux sends the first repetitions one second
+apart. We saw them in a capture at 0, 1, 2 and 3 seconds. A client can only
+get in at one of these moments, even if the queue has had room for a long time:
+
+<PauseTimeline />
+
+Clients 4 and 5 come only 100 and 200 ms after client 3, but each needs two seconds to connect. The program was ready again after 1.5 seconds, but their next SYN
+was not due yet. Waits that lie close to whole seconds are the trace of this problem in
+a latency chart.
+
+## Is the backlog too small?
+
+Two places show whether an accept queue overflows:
+
+- `ss -ltn` lists listening sockets. For them, the columns mean something else than for a
+  [connection](/learn/computer-networking/tcp-flow-control/): **Recv-Q** is how
+  many connections wait in the queue, and **Send-Q** is the backlog.
+- The kernel counts `ListenOverflows`. In our recording it went up by 2, once
+  for each dropped SYN.
+
+With a backlog of 4 or more, the clients in the figure would all have been
+connected at once, and answered soon after the pause. So a larger backlog helps
+against **bursts and short pauses**. Two things to know when raising it:
+
+- The value is capped by `/proc/sys/net/core/somaxconn` without a warning. The
+  default is 4096 since Linux 5.4, and it was 128 before. So `listen(10000)` may
+  not do what it says.
+- The program has to catch up. If connections arrive faster than it accepts them
+  for good, every queue fills up. A longer one only means that clients
+  wait longer before they are served, perhaps longer than they are willing to.
+
+### Pitfall: SYN cookies are not a bigger queue
+
+An attacker can send SYNs and never finish a handshake, to fill the kernel's memory
+of unfinished ones. Against such a **SYN flood**, Linux answers with **SYN cookies**: it
+puts what it needs to know into its sequence number instead of storing it. The
+kernel's documentation calls this a fallback and warns against relying on it for
+legitimate load. It does not make room in the accept queue. If the log
+reports a possible SYN flood while real users are the only traffic, the program or its limits
+are the problem.
+
+## A port that is still in use
+
+Now the server is restarted, and the new process fails at once with
+`EADDRINUSE`. Something of the old one is still on the port. It can be a
+[connection in TIME-WAIT](/learn/computer-networking/tcp-connections/), a
+connection that is still open, or a socket that still listens.
+
+Two options, set before `bind`, change what the kernel allows:
+
+- **`SO_REUSEADDR`**: old connections do not matter, only a listening socket does.
+- **`SO_REUSEPORT`**: several sockets may listen on the same address and port, if
+  all of them have set it and belong to the same user.
+
+**Predict:** the old server never set an option. Is it enough that the new one sets
+`SO_REUSEADDR`? And does it help against an old process that still listens?
+
+<details>
+<summary>Check after predicting</summary>
+
+<PortReuse />
+
+Twice no. The connections of the old server keep the setting of their listening
+socket, and the kernel asks **both** sides. So set `SO_REUSEADDR` in every version of a
+server, not just when a restart has failed. Node and Go do it for you. C and Python's plain `socket` module do not.
+
+With a listening socket on the port, `SO_REUSEADDR` changes nothing, and that is a
+good thing: two servers would not know of each other. Find the old process with
+`ss -ltnp` and stop it.
+
+</details>
+
+`SO_REUSEPORT` is meant for several listeners on purpose, for example one for each
+process of a server. Each gets **its own accept queue**, and the kernel spreads the new
+connections over them. In our test with 64 connections and two sockets, each got some. This has a
+downside when one of them stops: by default, the connections in its queue are reset, even if
+the others have room. The option `tcp_migrate_req` can change that.
+
+The same care is needed for any restart. Whoever closes a listening socket
+also ends the connections waiting in its queue. The clean order is: keep new connections
+away first, for example at the load balancer, accept what is waiting, and then
+close.
+
+<details>
+<summary>Inspect the recordings and the programs that made them</summary>
+
+The clients are one network namespace and the server another, on one Linux
+machine. `SIGSTOP` stops the program, and its kernel goes on. `relay.ts` is shown in
+the [previous lesson](/learn/computer-networking/socket-framing/). `peer`, `in_peer`
+and the capture functions come from the shared runner. `bind.c` closes the old
+connection from the server's side, so that TIME-WAIT is there.
+
+<CodeExample title="backlog.sh" language="bash" code={scriptSource} />
+
+<CodeExample title="clients.mjs" language="js" code={clientsSource} />
+
+<CodeExample title="Recorded output" language="text" code={recordedSource} />
+
+<CodeExample title="bind.c" language="c" code={bindSource} />
+
+<CodeExample title="Its recorded output" language="text" code={bindRecorded} />
+
+</details>
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample title="A listening socket and its clients" code={modelSource} />
+
+<CodeExample
+  title="The clients of the second figure"
+  code={exampleSource}
+  verified
+  output={
+    'client 1: connect took 0 ms, accepted at 1500\nclient 2: connect took 0 ms, accepted at 1600\nclient 3: connect took 0 ms, accepted at 1700\nclient 4: connect took 2000 ms, accepted at 2300\nclient 5: connect took 2000 ms, accepted at 2400'
+  }
+/>
+
+</details>
+
+The tests check this output exactly. They compare the model with the recorded
+queue, check the seconds between the repeated SYNs, and check every field of the
+table above. The model ignores the time a handshake takes, and it repeats
+SYNs every second without end, as Linux does only for the first few. It
+also leaves out handshakes that are under way when the queue fills up.
+
+## Practice
+
+<LabCard
+  title="01 / Let clients in"
+  command="pnpm lab computer-networking/socket-backlog"
+>
+  Implement `solve({'{'} backlog, patience, arrivals, accepts {'}'})` in
+  `starter.ts`, following `labs/computer-networking/socket-backlog/README.md`:
+  return when each client is connected and when it is accepted. The hidden cases
+  include a program that never accepts, one that waits for clients, and clients
+  that give up. Before running the tests, predict: the backlog is 1, clients
+  come at 0, 10, 20 and 1,015 ms, and the program accepts at 1,010 and 1,030.
+  When does the client that came at 20 connect?
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+At 2,020 ms, if it has the patience. Clients 1 and 2 fill the queue. The first call to
+`accept` makes room at 1,010, but the client that comes at 1,015 takes it, 5 ms before the
+repeated SYN at 1,020. At 1,030 there is room again, and the next SYN comes
+at 2,020. The queue is fair only to those who are in it.
+
+</details>
+
+<LabCard
+  title="02 / How large is large enough?"
+  command="pnpm exec vitest run labs/computer-networking/socket-backlog/"
+>
+  A program pauses for `P` seconds, and `r` clients arrive per second. On paper,
+  estimate the smallest backlog with which no SYN is dropped. Then add a test
+  with the model: a pause of 1,500 ms, a new client every 10 ms for 3 seconds,
+  and afterwards one `accept` every 5 ms. Which backlog is just enough, and what
+  happens if the program accepts only every 12 ms?
+</LabCard>
+
+<details>
+<summary>Check after testing</summary>
+
+About `r × P` connections wait at the end of the pause: 100 per second for 1.5
+seconds, so 150. The queue has room for one more than the backlog, and at the same
+moment the program comes before the client, so 149 is just enough in the model. After the
+pause the queue shrinks, because the program is twice as fast as the clients. With 12 ms
+per connection it is slower than they are. The queue goes on growing after the
+pause, and a larger backlog only delays the first drop.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="socket-backlog-health"
+  question="A load balancer checks a server by opening a TCP connection every 5 seconds. The server's program has hung. What happens?"
+  options={[
+    {
+      label:
+        'The first check fails, because a hung program cannot answer the SYN',
+      explanation:
+        'The kernel answers the SYN. The program is not needed until the connection is accepted.',
+    },
+    {
+      label:
+        'The checks succeed as long as the accept queue has room, so the server keeps getting requests that nobody answers',
+      correct: true,
+      explanation:
+        'Each check may even take up a place itself. Only when the queue is full do the checks time out. A check that sends a request and waits for the answer finds the problem at once.',
+    },
+    {
+      label: 'The checks get ECONNREFUSED as soon as the queue is full',
+      explanation:
+        'By default, Linux drops the SYN and says nothing, so the check runs into its timeout. A refusal means that nothing listens on the port.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- The kernel completes handshakes and queues the connections. A client can be
+  connected, and send data, before the program has seen it.
+- The accept queue holds one more than the backlog, and the backlog is capped by
+  `somaxconn`. When it is full, Linux drops SYNs without a word.
+- Such a client tries again a second later. Watch Recv-Q of the listening socket
+  and `ListenOverflows`.
+- A larger backlog helps with bursts, not with a program that is too slow all
+  the time.
+- Set `SO_REUSEADDR` on every server, so that old connections do not block a
+  restart. `SO_REUSEPORT` is for several listeners on purpose, each with its own
+  queue.

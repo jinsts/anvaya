@@ -1,0 +1,56 @@
+connected after 0.0 s
+server has everything
+# sent, third
+seq 1:1001
+seq 1001:2001
+seq 2001:3001
+seq 3001:4001
+seq 4001:5001
+seq 5001:6001
+seq 6001:7001
+seq 7001:8001
+seq 8001:9001
+seq 9001:10001
+seq 2001:3001
+repeated after 0.0 s
+# acknowledged, third
+ack 1001 x1
+ack 2001 x8
+ack 10001 x1
+ack 10002 x1
+sack 1 {3001:10001}
+connected after 0.0 s
+server has everything
+# sent, last
+seq 1:1001
+seq 1001:2001
+seq 2001:3001
+seq 3001:4001
+seq 4001:5001
+seq 5001:6001
+seq 6001:7001
+seq 7001:8001
+seq 8001:9001
+seq 9001:10001
+seq 9001:10001
+repeated after 0.2 s
+# acknowledged, last
+ack 1001 x1
+ack 2001 x1
+ack 3001 x1
+ack 4001 x1
+ack 5001 x1
+ack 6001 x1
+ack 7001 x1
+ack 8001 x1
+ack 9001 x1
+ack 10001 x1
+ack 10002 x1
+# first SYN lost
+connected after 1.0 s
+server has everything
+# nothing arrives
+timeout 0.2 s, ran out x0
+timeout 0.4 s, ran out x1
+timeout 0.8 s, ran out x2
+timeout 1.6 s, ran out x3

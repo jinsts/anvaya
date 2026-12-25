@@ -1,0 +1,23 @@
+# writes
+write 25
+write 38
+write 22
+write 46
+# segments
+client sends 25
+server acknowledges
+client sends 106
+server acknowledges
+# reads
+read 20: parses
+read 64: SyntaxError
+read 64: SyntaxError
+read 3: SyntaxError
+# datagrams
+datagram 25: parses
+datagram 38: parses
+datagram 22: parses
+datagram 46: parses
+# short write
+offered 1000000, taken 85312
+offered 1000000, EAGAIN

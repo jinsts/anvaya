@@ -1,0 +1,115 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import recorded from '../../../labs/computer-networking/socket-framing/cuts.txt?raw';
+import { pieces } from '../../../labs/computer-networking/socket-framing/recording';
+// The same recorded bytes three times: as written, as sent, and as read.
+const writes = pieces(recorded, 'writes').map((p) => p.bytes);
+const total = writes.reduce((a, b) => a + b, 0);
+const ends = writes.map((_, i) =>
+  writes.slice(0, i + 1).reduce((a, b) => a + b, 0),
+);
+/** The parts of messages in the bytes from `from` to `to`. */
+const inside = (from: number, to: number) =>
+  ends.flatMap((end, i) => {
+    const bytes = Math.min(to, end) - Math.max(from, end - writes[i]!);
+    return bytes > 0 ? [{ message: i + 1, bytes }] : [];
+  });
+const rows = (
+  [
+    ['writes', 'client writes'],
+    ['segments', 'segments sent'],
+    ['reads', 'server reads'],
+  ] as const
+).map(([name, label]) => {
+  let from = 0;
+  const parts = pieces(recorded, name).map((piece) => {
+    const part = {
+      bytes: piece.bytes,
+      from,
+      holds: inside(from, from + piece.bytes),
+    };
+    from += piece.bytes;
+    return part;
+  });
+  return { label, parts };
+});
+---
+
+<DiagramFrame
+  caption={`Recorded on Linux: ${total} bytes that hold four messages, numbered 1 to 4. Each frame is one write, one segment or one read of up to 64 bytes.`}
+>
+  <ol aria-label="How the same bytes are cut">
+    {rows.map((row) => (
+      <li>
+        <span class="label">{row.label}</span>
+        <span class="sizes">{row.parts.map((p) => p.bytes).join(' + ')}</span>
+        <span class="strip">
+          {row.parts.map((part) => (
+            <span
+              class="piece"
+              style={`left:${(100 * part.from) / total}%;width:calc(${(100 * part.bytes) / total}% - 3px)`}
+            >
+              {part.holds.map(({ message, bytes }) => (
+                <span
+                  class:list={['part', message % 2 ? 'odd' : 'even']}
+                  style={`flex-grow:${bytes}`}
+                >
+                  <span class:list={[bytes < total / 16 && 'sr-only']}>
+                    <span class="sr-only">{bytes} bytes of message </span>
+                    {message}
+                  </span>
+                </span>
+              ))}
+            </span>
+          ))}
+        </span>
+      </li>
+    ))}
+  </ol>
+</DiagramFrame>
+<style>
+  ol {
+    display: grid;
+    gap: var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--text-sm);
+  }
+  li {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: var(--space-1) var(--space-3);
+    margin: 0;
+  }
+  .label {
+    font-weight: 700;
+  }
+  .sizes {
+    font-variant-numeric: tabular-nums;
+  }
+  .strip {
+    position: relative;
+    grid-column: 1 / -1;
+    height: 2.25rem;
+  }
+  .piece {
+    position: absolute;
+    display: flex;
+    height: 100%;
+    border: 2px solid var(--text);
+  }
+  .part {
+    flex-basis: 0;
+    min-width: 0;
+    padding-block: var(--space-1);
+    text-align: center;
+  }
+  .odd {
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+  .even {
+    background: var(--subtle);
+  }
+</style>

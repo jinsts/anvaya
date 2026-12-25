@@ -1,0 +1,13 @@
+TIME-WAIT, none: EADDRINUSE
+TIME-WAIT, new SO_REUSEADDR: EADDRINUSE
+TIME-WAIT, both SO_REUSEADDR: listens
+TIME-WAIT, both SO_REUSEPORT: listens
+open connection, none: EADDRINUSE
+open connection, new SO_REUSEADDR: EADDRINUSE
+open connection, both SO_REUSEADDR: listens
+open connection, both SO_REUSEPORT: listens
+listening socket, none: EADDRINUSE
+listening socket, new SO_REUSEADDR: EADDRINUSE
+listening socket, both SO_REUSEADDR: EADDRINUSE
+listening socket, both SO_REUSEPORT: listens
+64 connections: each listener got some

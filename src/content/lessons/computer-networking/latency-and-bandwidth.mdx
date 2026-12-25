@@ -115,8 +115,9 @@ keep growing; round trips can mostly be made fewer or shorter, not faster.
 
 Before a client can send its request over a new connection, HPBN counts:
 
-- **TCP**: one round trip for the three-way handshake. The client may send
-  its request right after its final ACK.
+- **TCP**: one round trip for the
+  [three-way handshake](/learn/computer-networking/tcp-connections/). The client
+  may send its request right after its final ACK.
 - **TLS**: two more round trips for a full TLS 1.2 handshake, one for TLS 1.3,
   and none for a resumed TLS 1.3 session (0-RTT).
 - **DNS**: this lesson's model charges one round trip of the same length to
@@ -168,7 +169,8 @@ round trips.
 ## The response, in rounds
 
 After the first byte, the rest of the response does not simply stream at the
-link's rate. HPBN explains **slow start**: a new connection may have only its
+link's rate. HPBN explains
+[slow start](/learn/computer-networking/tcp-congestion-control/): a new connection may have only its
 **congestion window** of segments unacknowledged, ten segments on current
 systems (RFC 6928), and the window grows by a segment for every
 acknowledgment, so it doubles every round trip. The recorded connection shows
@@ -219,8 +221,9 @@ most the window divided by the round trip. The book's examples, which the
 model reproduces: a 16 KB window over a 100 ms round trip allows 1.31 Mbps
 however fast the link, and filling 10 Mbps over 100 ms needs a window of at
 least 122.1 KB. TCP's window field holds at most 65,535 bytes, so larger
-windows need the window scaling option, which both sides announce in the
-handshake.
+windows need the
+[window scaling](/learn/computer-networking/tcp-flow-control/) option, which
+both sides announce in the handshake.
 
 ### Pitfall: blaming the link for a window limit
 

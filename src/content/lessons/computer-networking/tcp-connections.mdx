@@ -1,0 +1,431 @@
+---
+title: 'TCP connection lifecycle: Handshake, teardown and states'
+shortTitle: 'TCP connection lifecycle'
+summary: 'Follow both ends of a TCP connection from the first SYN to the last ACK, recorded and as a state machine, and see why the end that closes first keeps a port busy for a minute afterwards.'
+subject: computer-networking
+path: engineering-fundamentals
+difficulty: intermediate
+estimatedMinutes: 30
+learningObjectives:
+  - Trace the states of both ends of a connection through its opening and closing, segment by segment
+  - Explain what TIME-WAIT protects against, which end holds it, and when it makes a client run out of ports
+  - Tell a refused, an unanswered, an aborted and a closed connection apart from the packets and the errors
+prerequisites: [computer-networking/latency-and-bandwidth]
+tags: [networking, tcp]
+skills: []
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: Why does TCP need three messages to open a connection, and not two?
+    answer: >-
+      Each end picks a starting sequence number and must know that the other
+      received it. The SYN carries the client's, the SYN-ACK confirms it and
+      carries the server's, and the third message confirms that one. The third
+      also protects against an old, delayed SYN: the server answers it, but the
+      client did not ask for that connection and replies with a reset. With two
+      messages the server would already treat it as open.
+    followUps:
+      - Can the third message already carry data?
+  - prompt: What is TIME-WAIT for, and which end of the connection is in it?
+    answer: >-
+      The end that closes first stays in it after the last ACK. If that ACK is
+      lost, the other end repeats its FIN, and somebody has to be there to
+      acknowledge it again. It also keeps the same pair of addresses and ports
+      from being used while old segments may still arrive. RFC 9293 asks for
+      twice the maximum segment lifetime, and Linux uses 60 seconds. It costs
+      little memory, so it only becomes a problem when ports run out.
+  - prompt: >-
+      Under load, a service fails to connect to a backend with "cannot assign
+      requested address". What do you look for?
+    answer: >-
+      I would count sockets by state with `ss -tan`. If tens of thousands are in
+      TIME-WAIT towards that one backend address and port, the service opens a
+      connection for each request, closes it first and has used up its local
+      ports. The remedy is to reuse connections with a pool or HTTP keep-alive,
+      which also saves the handshakes. If that is not enough, more backend
+      addresses or a wider local port range raise the limit. I would not start
+      with the kernel's TIME-WAIT settings.
+    followUps:
+      - Why might a load test on localhost not show this failure?
+  - prompt: A server has thousands of connections in CLOSE-WAIT. What does that tell you?
+    answer: >-
+      The clients have closed, and the server's own program has not. The kernel
+      acknowledged each FIN and told the program, which sees the end of the
+      stream, but TCP has no timer that ends CLOSE-WAIT, so only the program can. It is a
+      leak: a code path, often an error path, that never closes the
+      socket. It ends with the process running out of file descriptors, and
+      kernel settings do not help.
+  - prompt: How do "connection refused", "connection timed out" and "connection reset" differ?
+    answer: >-
+      Refused means the SYN reached the machine and it answered with a reset,
+      usually because no program listens on that port. A timeout
+      while connecting means no answer came at all: a firewall dropped the packets, the host is gone or
+      the route is wrong. Reset means a connection existed and was cut off: the
+      peer aborted it, or restarted and no longer knows it. The first two tell
+      me that the request was never processed; after a reset it may have been.
+  - prompt: What is a SYN flood, and how do SYN cookies help?
+    answer: >-
+      An attacker sends many SYNs, often with forged source addresses, and never
+      completes the handshakes. The server keeps an entry for each connection
+      in SYN-RECEIVED, and when that list is full, real clients are turned
+      away. With SYN cookies, the server stores nothing: it encodes what it
+      needs in the sequence number of its SYN-ACK and rebuilds the connection
+      from the client's ACK. Some TCP options may be lost, so Linux uses them
+      only when the list overflows.
+sources:
+  - label: 'RFC 9293 — Transmission Control Protocol, sections 3.3.2, 3.5, 3.6 and 3.10'
+    url: 'https://www.rfc-editor.org/rfc/rfc9293'
+  - label: 'RFC 4987 — TCP SYN Flooding Attacks and Common Mitigations, sections 2 and 3.6'
+    url: 'https://www.rfc-editor.org/rfc/rfc4987'
+  - label: 'Linux kernel — IP sysctl: local ports, TIME-WAIT reuse, SYN cookies'
+    url: 'https://docs.kernel.org/networking/ip-sysctl.html'
+  - label: 'ss(8) — listing sockets and their states'
+    url: 'https://man7.org/linux/man-pages/man8/ss.8.html'
+---
+
+import ConnectionExplorer from '../../../components/interactive/ConnectionExplorer';
+import TcpLadder from '../../../components/diagrams/TcpLadder.astro';
+import TcpStates from '../../../components/diagrams/TcpStates.astro';
+import {
+  ABORT,
+  BOTH_CLOSE,
+  LIFE,
+  LOST_ACK,
+  OPEN,
+} from '../../../../labs/computer-networking/tcp-connections/model';
+import modelSource from '../../../../labs/computer-networking/tcp-connections/model.ts?raw';
+import exampleSource from '../../../../labs/computer-networking/tcp-connections/example.ts?raw';
+import scriptSource from '../../../../labs/computer-networking/tcp-connections/lifecycle.sh?raw';
+import clientSource from '../../../../labs/computer-networking/tcp-connections/client.mjs?raw';
+import serverSource from '../../../../labs/computer-networking/tcp-connections/server.mjs?raw';
+import recordedSource from '../../../../labs/computer-networking/tcp-connections/lifecycle.txt?raw';
+
+## Connections that are over but not gone
+
+A service calls a payment API for every order, over a new connection each time.
+On a busy afternoon some calls fail before they leave the machine: "cannot
+assign requested address". The API is healthy and the CPU is idle. But
+`ss -tan`, which lists TCP sockets, shows 28,000 connections to the API, and
+almost all of them are finished. Their state is TIME-WAIT.
+
+Think of two radio operators ending a call. One says "out", the other answers
+"roger, out", and the first confirms with a last "roger". Nobody confirms that
+one, so the first operator stays at the radio a little longer: if "roger, out"
+comes again, the last word was lost and has to be repeated. The analogy stops at
+how the two know each other. An operator recognizes a voice, but TCP knows a
+connection only by two addresses and two ports, so something late from an old
+call could be taken for part of a new one.
+
+The [latency lesson](/learn/computer-networking/latency-and-bandwidth/) counted
+the handshake as one round trip. This page looks at what each end knows after
+each segment.
+
+## Opening: what each end knows
+
+There is no wire between client and server that is connected or not. A
+connection is a record in each kernel, and its **state** says what that end has
+sent and heard so far. The two change at different moments. In this diagram,
+time runs downwards:
+
+<TcpLadder
+  events={OPEN}
+  skip={1}
+  title="Opening a connection"
+  caption="The three-way handshake, with each end's state. Segments, numbers and states come from the tested model and match the recorded packets and what ss listed. seq is counted from each side's own start."
+/>
+
+1. The client sends a **SYN**, which announces its starting sequence number, and
+   waits in SYN-SENT.
+2. The server answers with a **SYN-ACK**: its own starting number, and an
+   acknowledgement of the client's. A SYN counts as one number, so the
+   acknowledgement is one higher. The server is in SYN-RECEIVED.
+3. The client is now ESTABLISHED and says so with an **ACK**. When it arrives,
+   the server is too.
+
+RFC 9293 gives the main reason for the third message: old duplicates. A SYN
+that was delayed in the network can arrive after its client has given up. The
+server cannot tell and answers as usual. The client has no such connection, so
+it replies with a reset, **RST**, and the server goes back to LISTEN. With only
+two messages, the server would have a connection that nobody else knows of.
+
+In between, the server has to remember every client that has not answered yet.
+An attacker can send SYNs from forged addresses until that list is full, a **SYN
+flood**. Linux then falls back to **SYN cookies**: it keeps nothing, and encodes
+what it needs in the sequence number of its SYN-ACK, which a real client sends
+back.
+
+In the recording, a program listens on the server's port, so there is a socket
+in LISTEN before anything arrives. On Linux it stays there for further
+clients, and each connection gets its own record. The model on this page
+follows one connection, so its LISTEN turns into SYN-RECEIVED.
+
+## Closing: each direction on its own
+
+A **FIN** means "I have no more data to send". It says nothing about the other
+direction, so each end closes its own, and each FIN is acknowledged.
+
+**Predict:** the client closes first, and the server's program waits a little
+before it closes too. During that pause, which direction can still carry data,
+and what is each end waiting for?
+
+<details>
+<summary>Check after predicting</summary>
+
+<TcpLadder
+  events={LIFE}
+  skip={5}
+  title="Closing a connection"
+  caption="The client closes first. These are the last four of the seven recorded packets. In the pause before the server closed, ss listed FIN-WAIT-2 and CLOSE-WAIT."
+/>
+
+The server can still send. The client is in FIN-WAIT-2: its FIN is
+acknowledged, and it waits for the server's. The server is in CLOSE-WAIT and
+waits for its own program. After the last ACK the server has no record left, and the client is in TIME-WAIT. When `ss` looked, just after
+the close, its timer had 59 seconds left.
+
+</details>
+
+### Pitfall: CLOSE-WAIT is your own program
+
+CLOSE-WAIT waits for the local program. The kernel has acknowledged the peer's
+FIN and reports the end of the stream, for example as a read of 0 bytes. TCP has
+no timer that ends this state. If the program never closes the socket, it stays there as long
+as the process does. So many sockets in CLOSE-WAIT point to a leak in the
+program on **that** machine, while many in TIME-WAIT are the normal trace of
+closed connections.
+
+## Every state on one map
+
+Here are all eleven states. Follow the thick arrows for the client you have just
+seen and the dashed ones for its server:
+
+<TcpStates />
+
+The end that closes first goes down the left side, and the other down the right.
+Nothing here is reserved for clients: if the server closes first, it takes the
+left side.
+
+Now decide yourself what happens and when. A segment travels until you deliver
+or lose it. Try to bring **both** ends into TIME-WAIT.
+
+**Predict** first: what must be true when the first FIN arrives?
+
+<ConnectionExplorer client:visible />
+
+<details>
+<summary>Check after predicting</summary>
+
+<TcpLadder
+  events={BOTH_CLOSE}
+  skip={5}
+  title="Both ends close at once"
+  caption="Simultaneous close, as in Figure 13 of RFC 9293. The FINs cross, so neither acknowledges the other. Computed with the tested model."
+/>
+
+Both ends must have closed before either FIN arrives. Each then sees a FIN while
+it still waits for the ACK of its own, which is the state CLOSING. Each of them
+has sent a last ACK that nobody confirms, so each has to wait.
+
+</details>
+
+## What TIME-WAIT is for
+
+The end that closes first sends the last ACK, and it cannot know whether it
+arrives. This is what happens if it does not:
+
+<TcpLadder
+  events={LOST_ACK}
+  skip={8}
+  title="The last ACK is lost"
+  caption="The server's timer repeats the FIN, and the client, still in TIME-WAIT, acknowledges it again. Computed with the tested model."
+/>
+
+Without TIME-WAIT the repeated FIN would find no connection and be answered
+with a reset, so the server's program could see an error after a clean close.
+
+The second reason is the operator who hears a voice from the last call. A new
+connection between the same two addresses and ports could receive a delayed
+segment of the old one. RFC 9293 therefore asks for a wait of twice the **maximum
+segment lifetime**, which it takes to be 2 minutes, so 4 minutes in all. Linux
+waits 60 seconds. The setting `tcp_fin_timeout` does not change that, although
+its default is also 60: it limits FIN-WAIT-2 after the program has let go of the
+socket.
+
+### When the ports run out
+
+During TIME-WAIT, a client's port is not free for another connection to the
+**same** address and port. By default Linux picks from 28,232 local ports, 32768
+to 60999. A client that closes first and holds each port for 60 seconds can open
+28,232 / 60, about 470 connections a second, to one server port. That is the
+payment service's problem.
+
+To see it with one connection, the recording limits the client to a single local
+port and connects three times in a row. When the client closes first, the first
+connection works and the other two fail with `EADDRNOTAVAIL`, Node's name for
+"cannot assign requested address". When the server closes first, all three work.
+The server holds the TIME-WAIT then, and Linux accepted the client's new SYN on
+the same ports, which RFC 9293 allows if the new segments cannot be confused
+with old ones.
+
+What helps, in this order:
+
+- **Reuse connections**, with a pool or HTTP keep-alive. That also saves the
+  round trips of every handshake.
+- Give the client more to choose from: a wider port range, or more server
+  addresses.
+- Linux can reuse a client's port in TIME-WAIT when timestamps make it safe
+  (`tcp_tw_reuse`). By default it does so only on the loopback interface, so a
+  test against `localhost` may not show the problem that production has. The
+  kernel's documentation advises against changing the setting without an
+  expert.
+
+## Resets: no goodbye
+
+A **RST** ends a connection at once. Whoever receives it forgets the
+connection, sends nothing back and does not enter TIME-WAIT. Data still on its
+way is lost. The recording has two cases, and one that looks similar from the
+outside:
+
+- **Refused.** The client connects to port 9, where nobody listens. The answer
+  to the SYN is a RST, and the program gets `ECONNREFUSED` after one round trip.
+- **Aborted.** The client resets an open connection. The server's program gets
+  `ECONNRESET`. A kernel also sends a RST if a program [closes a socket with received data that it never read](/learn/computer-networking/socket-timeouts/), or if a segment arrives for a connection it
+  no longer knows, for example after a restart.
+- **No answer.** The client's side drops the SYN-ACK, as a firewall might. The
+  client is in SYN-SENT and the server in SYN-RECEIVED, and both keep repeating
+  until they give up. The program sees nothing until then, and finally a
+  timeout.
+
+<TcpLadder
+  events={ABORT}
+  skip={5}
+  title="Aborting a connection"
+  caption="The client aborts an open connection. One segment ends it on both sides, and neither end waits. Computed with the tested model, which matches the recorded abort."
+/>
+
+<details>
+<summary>Inspect the recording and the scripts that made it</summary>
+
+The client is one network namespace and the server another, on one Linux
+machine. `peer`, `in_peer` and the capture functions come from the shared
+runner. Ports from 32768 up are renamed E1, E2 …, and sequence numbers are
+relative to each connection's start.
+
+<CodeExample title="lifecycle.sh" language="bash" code={scriptSource} />
+
+<CodeExample title="client.mjs" language="js" code={clientSource} />
+
+<CodeExample title="server.mjs" language="js" code={serverSource} />
+
+<CodeExample title="Recorded output" language="text" code={recordedSource} />
+
+</details>
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample title="TCP state model" code={modelSource} />
+
+<CodeExample
+  title="The recorded connection"
+  code={exampleSource}
+  verified
+  output={
+    'server: listen => CLOSED / LISTEN\nclient: connect, sends SYN => SYN-SENT / LISTEN\nserver: gets SYN, sends SYN-ACK => SYN-SENT / SYN-RECEIVED\nclient: gets SYN-ACK, sends ACK => ESTABLISHED / SYN-RECEIVED\nserver: gets ACK => ESTABLISHED / ESTABLISHED\nclient: close, sends FIN => FIN-WAIT-1 / ESTABLISHED\nserver: gets FIN, sends ACK => FIN-WAIT-1 / CLOSE-WAIT\nclient: gets ACK => FIN-WAIT-2 / CLOSE-WAIT\nserver: close, sends FIN => FIN-WAIT-2 / LAST-ACK\nclient: gets FIN, sends ACK => TIME-WAIT / LAST-ACK\nserver: gets ACK => TIME-WAIT / CLOSED'
+  }
+/>
+
+</details>
+
+The tests check this output exactly, and that the model sends the seven recorded
+packets with the same sequence and acknowledgement numbers and passes through
+the states `ss` listed. They try every action in every situation of one
+connection, with up to two segments on their way to each end, and compare the
+changes they find with RFC 9293's Figure 5. They lose each of the seven segments
+in turn and check that the connection still ends in TIME-WAIT and CLOSED. The
+refusal, the abort, the lost SYN-ACK and the single local port are compared with
+the recording. The model carries no data, has no clock and trusts every RST,
+where a real TCP first checks its sequence number.
+
+## Practice
+
+<LabCard
+  title="01 / Follow both ends"
+  command="pnpm lab computer-networking/tcp-connections"
+>
+  Implement `solve(events)` in `starter.ts`, following
+  `labs/computer-networking/tcp-connections/README.md`: return both states after
+  every event. The hidden cases include crossing FINs, a port without a
+  listener, aborts and a client that gives up while connecting. Before running
+  the tests, predict this one: on an open connection the client closes, the
+  server receives the FIN and then **aborts** instead of closing, and the client
+  receives everything on its way. Which states does it pass through, and does it
+  enter TIME-WAIT?
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+FIN-WAIT-1, then FIN-WAIT-2 when the ACK of its FIN arrives, then CLOSED when
+the RST does. There is no TIME-WAIT: a reset is not acknowledged, so there is no
+last ACK that could be lost.
+
+</details>
+
+<LabCard
+  title="02 / Stop waiting for the other side"
+  command="pnpm exec vitest run labs/computer-networking/tcp-connections/"
+>
+  Once the program has let go of its socket, Linux leaves FIN-WAIT-2 after
+  `tcp_fin_timeout`. Let `expire` do that in the model: from FIN-WAIT-2 to
+  CLOSED. Before you write it, predict: the server's program closes ten minutes
+  later. What does its FIN meet, and in which state does the server end? Write a
+  test for it, and see which existing test now has to change.
+</LabCard>
+
+<details>
+<summary>Check after testing</summary>
+
+The FIN meets no connection, so the client's kernel answers with a RST. The
+server is in LAST-ACK and goes to CLOSED. The test against Figure 5 fails until
+you add the new change: it is Linux's own and not in the RFC's diagram.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="tcp-connections-who-waits"
+  question="A web server closes every connection itself after its response. Its clients open many connections a second. Where do the sockets in TIME-WAIT pile up?"
+  options={[
+    {
+      label: 'On the server, because it closes first',
+      correct: true,
+      explanation:
+        'TIME-WAIT belongs to the end that sends the first FIN. All of them share the server’s one listening port, so it does not run out of ports; each only costs some memory.',
+    },
+    {
+      label: 'On the clients, because they opened the connections',
+      explanation:
+        'Who opened does not matter. A client that closes second goes through CLOSE-WAIT and LAST-ACK and then forgets the connection.',
+    },
+    {
+      label: 'On both, because both send a FIN',
+      explanation:
+        'Both ends enter TIME-WAIT only when their FINs cross. Here the client closes after it has seen the server’s.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- A connection is a record at each end. The three-way handshake confirms both
+  starting sequence numbers and exposes old duplicate SYNs.
+- A FIN closes one direction. CLOSE-WAIT means that the local program has not
+  closed yet.
+- The end that closes first stays in TIME-WAIT, to repeat a lost last ACK and to
+  keep old segments out of a new connection. Linux waits 60 seconds.
+- A client that closes first can run out of ports towards one server address and
+  port. Reuse connections.
+- A RST ends a connection at once. Refused means nobody listens, reset means the
+  connection was cut off, and a timeout means no answer came.

@@ -45,6 +45,18 @@ are the proposal's own, so they skip 8 and 22.
 The original text below, including "Decisions for the owner", is kept as
 proposed.
 
+On 2026-12-25 the owner approved two teaching homes that the chapter audits had
+left open (Chapter 1's F1 and Chapter 2's F1). Slow start belongs to page 12,
+and page 4 keeps the count of round trips it costs. TCP keepalive belongs to
+page 7. The duplication check and pages 12 and 15 say so; no planned title
+changed.
+
+After the Chapter 3 audit, the owner approved two more points on the same day
+(its F1 and F2). Page 28 puts the three limits of a sender side by side: its
+retransmission timer, the receiver's window and its congestion window. The
+`relay` service starts on page 13, because pages 9 to 12 recorded their faults
+with a few lines of client and server each. No planned title changed.
+
 ## Intake (needs the owner's answers)
 
 Phase 1 of create-subject needs the owner's answers, and the agent did not
@@ -95,7 +107,7 @@ bytes behind a socket descriptor do on the wire.
 | Cryptographic primitives (hashes, MACs, AEAD, key exchange), key management, PKI operations | Security, Performance & Reliability ("Cryptography fundamentals"); networking names them and links            |
 | L4 and L7 load-balancing mechanics, health checks, draining                                 | Networking (pages 23–24)                                                                                      |
 | Load distribution as a scaling decision; service meshes as architecture                     | Distributed Systems ("Scalability and architectural trade-offs")                                              |
-| Round trips, bandwidth-delay product, keep-alive and pool sizing                            | Networking (pages 4, 25)                                                                                      |
+| Round trips, bandwidth-delay product, keep-alive and pool sizing                            | Networking (pages 4 and 25; TCP keepalive, page 7)                                                            |
 | Load testing, capacity planning, tracing across services                                    | Security, Performance & Reliability                                                                           |
 | Retries, timeouts and idempotency as a protocol between services                            | Distributed Systems ("Retries, timeouts, and idempotency"); networking owns where a timeout fires on the wire |
 | Wireless, physical layer, BGP internals, SDN, network hardware design                       | Out of scope (recommended exclusion)                                                                          |
@@ -138,8 +150,9 @@ bytes behind a socket descriptor do on the wire.
   `.test` is reserved for testing, so nothing resolves outside the namespace.
 - **`relay`.** A small Node.js TCP service that reads length-prefixed
   messages and echoes them, with switches for a slow reader, an early close
-  and a small backlog. It carries the transport and socket pages (9–15) and
-  the timeout-mismatch page (25).
+  and a small backlog. It starts on page 13 and carries the socket pages
+  (13–15) and the timeout-mismatch page (25). The transport pages (9–12) use
+  their own small programs, one for each fault they record.
 
 ## Toolchain and evidence plan (E3–E6)
 
@@ -380,12 +393,13 @@ the web chapter because QUIC builds on it. "Sources" are pages opened on
   client. A phone call where both sides say goodbye; it stops at RST, an
   abrupt hang-up the protocol defines.
 - **Figures:** a state-diagram stepper driven by a TCP state model; the
-  recorded `relay` capture beside it.
-- **Worked example:** `relay`'s connect, echo and close, from the capture.
+  recorded capture beside it.
+- **Worked example:** a connect and close, from the capture.
 - **Lab:** `solve(events)` returns both endpoints' states after each event.
   Hidden cases: simultaneous close, RST in ESTABLISHED, a SYN to a closed
   port. Cross-checked against the recorded capture and `ss` states.
-- **Evidence:** capture and `ss -tan` of `relay` in a namespace.
+- **Evidence:** capture and `ss -tan` of a small client and server in a
+  namespace.
 - **Interview themes:** why three ways; TIME_WAIT and port exhaustion; SYN
   floods and SYN cookies.
 - **Problems:** none fits.
@@ -419,13 +433,13 @@ the web chapter because QUIC builds on it. "Sources" are pages opened on
 - **Prerequisites:** 10, 4.
 - **Objectives:** trace the window as a slow reader falls behind; compute the
   window a path needs from its BDP; explain a zero-window stall.
-- **Hook and analogy:** `relay`'s slow-reader mode makes the sender block.
+- **Hook and analogy:** a slow reader makes the sender block.
   A sink whose drain you control; it stops at window scaling.
 - **Figures:** a window timeline computed by a sliding-window model; recorded
   `ss` send and receive queue sizes.
 - **Lab:** `solve(bufferSize, writes, reads)` returns the advertised window
   over time. Hidden cases: zero window, window update, scaling.
-- **Evidence:** `relay` slow reader on loopback; `ss -tm` queues recorded.
+- **Evidence:** a slow reader in a namespace; its `ss` queues recorded.
 - **Interview themes:** flow vs congestion control; why throughput drops on a
   long path with small buffers.
 - **Problems:** none fits.
@@ -436,6 +450,9 @@ the web chapter because QUIC builds on it. "Sources" are pages opened on
 - **Unit:** the congestion window: slow start, avoidance, reaction to loss;
   how CUBIC and BBR differ.
 - **Prerequisites:** 10, 11.
+- **Builds on page 4:** which already counts the rounds a new connection needs
+  for a small response. This page explains the rule behind them, and links page
+  4 for the latency cost instead of teaching it again.
 - **Objectives:** trace cwnd through slow start and a loss; explain why a new
   connection is slow; contrast loss-based and model-based control.
 - **Hook and analogy:** a fresh connection downloads slowly, then speeds up.
@@ -495,6 +512,7 @@ the web chapter because QUIC builds on it. "Sources" are pages opened on
 - **Unit:** `shutdown` versus `close`, when a reset is sent, and connect,
   read and idle timeouts.
 - **Prerequisites:** 14.
+- **Leaves out:** TCP keepalive, which page 7 teaches; one sentence and a link.
 - **Objectives:** predict the packets for each way of closing; explain
   `ECONNRESET` and `EPIPE`; place a timeout for each phase of a call.
 - **Hook and analogy:** a client sees "connection reset by peer" only for
@@ -780,7 +798,9 @@ the web chapter because QUIC builds on it. "Sources" are pages opened on
 - **Hook and analogy:** the capstone: the running request fails in five
   different ways. None; the page uses the earlier analogies' limits instead.
 - **Figures:** a decision tree computed from the diagnosis model, with each
-  recorded failure's path.
+  recorded failure's path; a table of what holds a sender back (its
+  retransmission timer, the receiver's window, its congestion window) and how
+  each looks in `ss`, from the recordings of pages 10 to 12, which it links.
 - **Lab:** `solve(evidence)` returns the phase, component and mechanism.
   Hidden cases: DNS NXDOMAIN, SYN timeout to a dropped port, a certificate
   mismatch, an idle-timeout reset, a zero-window stall.
@@ -792,17 +812,20 @@ the web chapter because QUIC builds on it. "Sources" are pages opened on
 
 ## Duplication check (C5)
 
-| Concept                         | Single teaching home              | Other mentions                                       |
-| ------------------------------- | --------------------------------- | ---------------------------------------------------- |
-| Readiness, `epoll`, event loops | OS `epoll`, `event-loop`          | Pages 13–15 link; no re-teaching                     |
-| Network namespaces              | OS `namespaces`                   | Used as the lab tool from page 1 on, with a link     |
-| Bandwidth-delay product         | Page 4                            | Pages 11 and 12 remind in one sentence               |
-| Head-of-line blocking           | Page 20 (TCP-level)               | Page 19 (within HTTP/1.1); page 21 contrasts         |
-| Idempotency                     | Page 19 (HTTP method semantics)   | Distributed Systems owns retry protocols             |
-| Signals and graceful shutdown   | OS `signals`                      | Page 24 links                                        |
-| Little's law                    | SPR (planned)                     | Page 25 states it in one line and links when drafted |
-| Consistent hashing              | Distributed Systems               | Page 23 links                                        |
-| Cryptographic primitives        | SPR ("Cryptography fundamentals") | Page 16 names them and links                         |
+| Concept                         | Single teaching home                              | Other mentions                                                                                                                |
+| ------------------------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Readiness, `epoll`, event loops | OS `epoll`, `event-loop`                          | Pages 13–15 link; no re-teaching                                                                                              |
+| Network namespaces              | OS `namespaces`                                   | Used as the lab tool from page 1 on, with a link                                                                              |
+| Bandwidth-delay product         | Page 4                                            | Pages 11 and 12 remind in one sentence                                                                                        |
+| Slow start                      | Page 12 (how the window grows, avoidance, loss)   | Page 4 counts the round trips it costs; page 12 links there for them                                                          |
+| TCP keepalive                   | Page 7, with the idle limits of NAT and firewalls | Page 15 owns a socket's own deadlines and page 25 idle timeouts between pools and proxies; both, and page 22, remind and link |
+| What limits a slow transfer     | Page 28 (the three limits side by side)           | Pages 10, 11 and 12 each teach one limit; page 11's pitfall only separates the receiver from the rest                         |
+| Head-of-line blocking           | Page 20 (TCP-level)                               | Page 19 (within HTTP/1.1); page 21 contrasts                                                                                  |
+| Idempotency                     | Page 19 (HTTP method semantics)                   | Distributed Systems owns retry protocols                                                                                      |
+| Signals and graceful shutdown   | OS `signals`                                      | Page 24 links                                                                                                                 |
+| Little's law                    | SPR (planned)                                     | Page 25 states it in one line and links when drafted                                                                          |
+| Consistent hashing              | Distributed Systems                               | Page 23 links                                                                                                                 |
+| Cryptographic primitives        | SPR ("Cryptography fundamentals")                 | Page 16 names them and links                                                                                                  |
 
 Planned titles are new across all subjects; the planning change runs
 `pnpm subject:report` to confirm no duplicate titles.

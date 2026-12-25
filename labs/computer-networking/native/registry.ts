@@ -21,6 +21,8 @@ import {
   parseOffload,
   parseSegment,
 } from '../layers-and-encapsulation/syn-bytes.ts';
+import { parseExchange } from '../socket-framing/recording.ts';
+import { parseBottleneck } from '../tcp-congestion-control/recording.ts';
 
 const directory = dirname(fileURLToPath(import.meta.url));
 
@@ -98,6 +100,94 @@ export const ARTIFACTS: Artifact[] = [
     uses: ['tcpdump', 'nft', 'curl'],
     file: 'connection-tracking/nat.txt',
   },
+  // tcp-connections: both ends' states and the packets as a connection opens
+  // and closes, a lost SYN-ACK, a refusal, an abort, and a client with two
+  // ports.
+  {
+    kind: 'netns',
+    script: 'tcp-connections/lifecycle.sh',
+    files: ['tcp-connections/client.mjs', 'tcp-connections/server.mjs'],
+    uses: ['tcpdump', 'nft'],
+    file: 'tcp-connections/lifecycle.txt',
+  },
+  // tcp-reliability: a lost segment repaired by duplicate ACKs and by the
+  // timer, a lost SYN, and the timer backing off.
+  {
+    kind: 'netns',
+    script: 'tcp-reliability/loss.sh',
+    files: ['tcp-reliability/client.mjs', 'tcp-reliability/server.mjs'],
+    uses: ['tcpdump', 'nft'],
+    file: 'tcp-reliability/loss.txt',
+  },
+  // tcp-flow-control: a program that does not read, a window that closes, and
+  // a lost window update that only the sender's probe repairs.
+  {
+    kind: 'netns',
+    script: 'tcp-flow-control/window.sh',
+    files: [
+      'tcp-flow-control/client.mjs',
+      'tcp-flow-control/read.mjs',
+      'tcp-flow-control/server.mjs',
+    ],
+    uses: ['tcpdump', 'nft'],
+    file: 'tcp-flow-control/window.txt',
+  },
+  // socket-framing: where writes, segments and reads cut the same bytes,
+  // datagrams for comparison, and a write that is only partly taken.
+  {
+    kind: 'netns',
+    script: 'socket-framing/cuts.sh',
+    files: [
+      'socket-framing/cuts-client.mjs',
+      'socket-framing/cuts-server.mjs',
+      'socket-framing/short.mjs',
+    ],
+    uses: ['tcpdump'],
+    file: 'socket-framing/cuts.txt',
+  },
+  // socket-backlog: a listening socket whose program is stopped, runs again
+  // and is killed, and the SYNs of a client that finds its queue full.
+  {
+    kind: 'netns',
+    script: 'socket-backlog/backlog.sh',
+    files: [
+      'socket-backlog/clients.mjs',
+      'socket-framing/model.ts',
+      'socket-framing/relay.ts',
+    ],
+    uses: ['tcpdump'],
+    file: 'socket-backlog/backlog.txt',
+  },
+  // socket-backlog: whether a new server can listen on an old one's port.
+  {
+    kind: 'output',
+    source: 'socket-backlog/bind.c',
+    flags: ['-std=gnu17', '-O1', '-Wall', '-Wextra', '-Werror'],
+    file: 'socket-backlog/bind.txt',
+  },
+  // socket-timeouts: what each call returns while a connection is closed, and
+  // an answer sent before the request was read.
+  {
+    kind: 'output',
+    source: 'socket-timeouts/calls.c',
+    flags: ['-std=gnu17', '-O1', '-Wall', '-Wextra', '-Werror'],
+    file: 'socket-timeouts/calls.txt',
+  },
+  // socket-timeouts: the packets of three ways to close, and clients that wait
+  // for a silent and for a slow server.
+  {
+    kind: 'netns',
+    script: 'socket-timeouts/closing.sh',
+    files: [
+      'socket-timeouts/packets.mjs',
+      'socket-timeouts/wait.mjs',
+      'socket-timeouts/drip.mjs',
+      'socket-framing/model.ts',
+      'socket-framing/relay.ts',
+    ],
+    uses: ['tcpdump'],
+    file: 'socket-timeouts/closing.txt',
+  },
 ];
 
 export const MEASUREMENTS: Measurement[] = [
@@ -129,6 +219,35 @@ export const MEASUREMENTS: Measurement[] = [
     uses: ['tcpdump'],
     file: 'layers-and-encapsulation/offload.json',
     parse: (stdout: string) => parseOffload(stdout),
+  },
+  // tcp-congestion-control: the window and the round trip of long transfers
+  // with three algorithms through a slow link with a short or a long queue.
+  {
+    kind: 'netns',
+    script: 'tcp-congestion-control/bottleneck.sh',
+    files: [
+      'tcp-congestion-control/client.mjs',
+      'tcp-congestion-control/server.mjs',
+    ],
+    uses: ['tc'],
+    file: 'tcp-congestion-control/bottleneck.json',
+    args: { quick: ['0.3', '1'], full: ['6', '2'] },
+    parse: (stdout: string) => parseBottleneck(stdout),
+  },
+  // socket-framing: requests to the relay whose length and message are written
+  // separately or together, and the packets of one of them.
+  {
+    kind: 'netns',
+    script: 'socket-framing/exchange.sh',
+    files: [
+      'socket-framing/exchange.mjs',
+      'socket-framing/model.ts',
+      'socket-framing/relay.ts',
+    ],
+    uses: ['tcpdump'],
+    file: 'socket-framing/exchange.json',
+    args: { quick: ['1', '3'], full: ['3', '21'] },
+    parse: (stdout: string) => parseExchange(stdout),
   },
 ];
 

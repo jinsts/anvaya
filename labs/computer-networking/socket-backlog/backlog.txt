@@ -1,0 +1,25 @@
+# stopped
+listening socket: Recv-Q 3, Send-Q 2
+clients in ESTAB: 3
+clients in SYN-SENT: 2
+SYNs dropped because the queue was full: 2
+client 1: connected after 0 s
+client 2: connected after 0 s
+client 3: connected after 0 s
+# running again
+client 1: answered
+client 2: answered
+client 3: answered
+client 4: answered
+client 4: connected after 1 s
+client 5: answered
+client 5: connected after 1 s
+# a stopped server that is killed
+client 1: ECONNRESET
+client 2: ECONNRESET
+client 3: ECONNRESET
+# the SYNs of a client that finds the queue full
+SYN after 0 s
+SYN after 1 s
+SYN after 2 s
+SYN after 3 s
