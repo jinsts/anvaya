@@ -8227,3 +8227,12 @@ reported all 14 as the same. Which recording it was is not known.
 type errors, warnings or hints (932 files); formatting and lint passed; 1,730
 tests in 205 files passed; 104 pages built and validated; 424 browser tests
 passed.
+
+## Closing and timing out: lesson audit — 2026-12-25
+
+**Scope.** `docs/reviews/computer-networking-audit-2026-12-25-socket-timeouts.md` scores the lesson against every ID: P0 0, P1 0, P2 0, P3 3. No lesson or lab changed.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (932 files); formatting and lint passed; 1,730
+tests in 205 files passed; 104 pages built and validated; 424 browser tests
+passed.
