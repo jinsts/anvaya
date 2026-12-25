@@ -227,8 +227,8 @@ sections:
     # ip-addressing, longest-prefix-routing, connection-tracking
     lessons:
       - computer-networking/ip-addressing
+      - computer-networking/longest-prefix-routing
     planned:
-      - 'Routing tables: Longest-prefix match'
       - 'NAT and stateful firewalls: Connection tracking'
   - id: net-transport
     title: Transport

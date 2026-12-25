@@ -76,6 +76,15 @@ export const ARTIFACTS: Artifact[] = [
     uses: ['tcpdump'],
     file: 'latency-and-bandwidth/rounds.txt',
   },
+  // longest-prefix-routing: a client's routing table, the kernel's choices
+  // from it, and which machine answers probes with short TTLs.
+  {
+    kind: 'netns',
+    script: 'longest-prefix-routing/routes.sh',
+    files: ['longest-prefix-routing/probe.mjs'],
+    uses: ['tcpdump'],
+    file: 'longest-prefix-routing/routes.txt',
+  },
 ];
 
 export const MEASUREMENTS: Measurement[] = [

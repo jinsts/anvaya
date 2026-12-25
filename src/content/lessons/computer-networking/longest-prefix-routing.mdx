@@ -1,0 +1,353 @@
+---
+title: 'Routing tables: Longest-prefix match'
+shortTitle: 'Routing tables'
+summary: 'Read a routing table and predict where a packet goes: the longest matching prefix wins, each router looks the destination up again in its own table, and the TTL ends packets that go in circles.'
+subject: computer-networking
+path: engineering-fundamentals
+difficulty: intermediate
+estimatedMinutes: 25
+learningObjectives:
+  - Choose the route a packet takes from a table with overlapping prefixes, a default route and metrics
+  - Explain why the longest prefix wins, and predict which destinations a new route moves
+  - Trace a packet hop by hop with its TTL, and read what a traceroute-style probe reports
+prerequisites: [computer-networking/ip-addressing]
+tags: [networking, ip, routing, traceroute]
+skills: []
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: A table has routes for 0.0.0.0/0, 10.0.0.0/8 and 10.1.0.0/16. Which one does a packet to 10.1.2.3 take, and why?
+    answer: >-
+      All three prefixes hold 10.1.2.3, and the longest one, 10.1.0.0/16,
+      decides. The order of the table does not matter. The longest prefix is
+      the most specific statement about that destination: it can carry an
+      exception to a wider route, so one route can cover a large block while a
+      part of it goes elsewhere. The default route has length 0, matches
+      everything and therefore wins only when nothing else matches.
+  - prompt: After connecting to a VPN, one internal service is unreachable and everything else still works. How do you investigate?
+    answer: >-
+      I would ask the kernel which route it uses for that address, with ip
+      route get on Linux, and compare the answer with the VPN disconnected. A
+      VPN client typically adds routes, and a prefix that also holds the
+      service's address, and is longer than the route used before, takes that
+      traffic. Other destinations keep working because a longer prefix still
+      covers them or the new one does not hold them. The fix is a narrower
+      prefix on the VPN or a more specific route for the service.
+    followUps:
+      - Why would lowering the metric of the old route not help?
+  - prompt: How does traceroute find the routers on a path?
+    answer: >-
+      Every router takes at least one from a packet's TTL and discards the
+      packet when that leaves zero, sending an ICMP Time Exceeded message to
+      the source. Traceroute sends probes with a TTL of 1, then 2, and so on,
+      so each set dies one router further along and the reports name the
+      routers in order. It stops when the destination itself answers, for UDP
+      probes with port unreachable. A star means no answer in time, which can
+      be a filter or a router that does not report, not necessarily a broken
+      path.
+  - prompt: What is a default gateway, and what happens without one?
+    answer: >-
+      It is the next hop of the default route, 0.0.0.0/0 or ::/0, which matches
+      every address with length 0 and so is used only when no other route
+      matches. Without it, a host reaches its own subnet and any prefix it has
+      a route for, and for the rest the lookup finds nothing. On Linux the
+      sender then gets an error at once, network is unreachable, which is
+      different from a timeout, where a route exists but no answer comes back.
+  - prompt: Two routers have default routes pointing at each other. What happens to a packet for an address neither knows?
+    answer: >-
+      Each looks the address up, finds only its default route and sends the
+      packet to the other, so it loops. The TTL ends the loop: every router
+      takes one from it, and the one that reaches zero drops the packet and
+      reports time exceeded. Until then each packet uses the link many times. A
+      router that advertises a block as a whole should therefore discard
+      addresses in it that it has no more specific route for, instead of
+      sending them back to its default.
+sources:
+  - label: 'RFC 1812 — Requirements for IP Version 4 Routers, sections 5.2.4.3 (next hop) and 5.3.1 (TTL)'
+    url: 'https://www.rfc-editor.org/rfc/rfc1812'
+  - label: 'RFC 4632 — Classless Inter-domain Routing (CIDR), section 5.1: longest match and aggregates'
+    url: 'https://www.rfc-editor.org/rfc/rfc4632'
+  - label: 'Computer Networks: A Systems Approach, section 3.3.5 — IP Forwarding Revisited'
+    url: 'https://book.systemsapproach.org/internetworking/basic-ip.html'
+  - label: 'ip-route(8) — routing table management'
+    url: 'https://man7.org/linux/man-pages/man8/ip-route.8.html'
+  - label: 'traceroute(8) — print the route packets trace to a network host'
+    url: 'https://man7.org/linux/man-pages/man8/traceroute.8.html'
+---
+
+import ClientRoutes from '../../../components/diagrams/ClientRoutes.astro';
+import HopByHop from '../../../components/diagrams/HopByHop.astro';
+import ProbeReports from '../../../components/diagrams/ProbeReports.astro';
+import RouteChoices from '../../../components/diagrams/RouteChoices.astro';
+import RouteNest from '../../../components/diagrams/RouteNest.astro';
+import modelSource from '../../../../labs/computer-networking/longest-prefix-routing/model.ts?raw';
+import exampleSource from '../../../../labs/computer-networking/longest-prefix-routing/example.ts?raw';
+import scriptSource from '../../../../labs/computer-networking/longest-prefix-routing/routes.sh?raw';
+import recordedSource from '../../../../labs/computer-networking/longest-prefix-routing/routes.txt?raw';
+
+## The VPN that broke one service
+
+You connect to a VPN, and an internal service at `10.20.5.9` stops answering.
+Another at `10.20.70.1`, in the same `10.20.0.0/16`, still works, and so does
+the internet. Nothing was removed: connecting only **added** one line to your
+machine's routing table. That line now carries the packets for `10.20.5.9`
+somewhere else, and leaves the others alone.
+
+Think of the signs at a road junction. One says "All other directions",
+another "Airport", a third "Airport, terminal 2". Driving to terminal 2, you
+follow the most specific sign that includes your destination, wherever it
+stands among the others. And you read new signs at the next junction, because
+these ones only tell you which way to leave. The analogy stops at ties: two
+equally specific signs leave a driver to choose, while a routing table needs
+a number, the metric, to decide.
+
+The [addressing lesson](/learn/computer-networking/ip-addressing/) ended a
+host's decision at "a neighbour, or the router". This lesson replaces that
+with the general rule, for a machine with many routes.
+
+## A table of prefixes
+
+A **route** says where to send packets for one block of destinations. It has
+the block's prefix and either a **next hop**, the address of a router on one of
+the machine's own links, or no next hop, when the block is itself on a link.
+Here is the table of the client used on this page:
+
+<ClientRoutes />
+
+The first line is the previous lesson's test for a neighbour, stored as a
+route. `0.0.0.0/0` is the **default route**: a prefix of zero bits, which holds
+every address. Its next hop is the **default gateway**. A route for one
+address, here `10.20.64.10`, is a /32.
+
+These blocks overlap: `10.20.64.10` is inside four of the five. RFC 1812, the
+requirements for IPv4 routers, settles it with two rules. Keep the routes
+whose prefix holds the destination. Of those, keep the ones with the
+**longest prefix**. The order of the table has no say.
+
+**Predict:** which next hop does each of these get: `10.0.0.2`, `10.20.5.9`,
+`10.20.70.1`, `10.20.64.10` and `203.0.113.80`? And why did the VPN's route
+move the first service of the story but not the second?
+
+<details>
+<summary>Check after predicting</summary>
+
+<RouteChoices />
+
+Before the VPN, the default route was the only match for `10.20.5.9`, so it
+went to `10.0.0.254`. The VPN's /16 is longer than that. `10.20.70.1` is in
+the /16 too, but it already had a route for a /18, which is longer still. Of
+the other three, `10.20.64.10` keeps its /32, and two are outside
+`10.20.0.0/16`.
+
+</details>
+
+## Why the longest one
+
+Two CIDR blocks never overlap partly: either one is inside the other, or they
+share nothing. So all the prefixes that hold a destination form a chain, each
+inside the one before:
+
+<RouteNest />
+
+A longer prefix is therefore always an exception to the shorter ones around
+it. That makes tables small. A distant router can keep one route for all of
+`10.20.0.0/16`, a nearer one a route for each /18, and the last a route for
+each subnet, and a site that moves needs only one more specific route, not a
+rewrite of the wide one. RFC 4632 states the rule for the whole internet:
+forwarding is done on a longest-match basis.
+
+Two routes with the same prefix are a tie, and Linux then uses the lower
+**metric**. In the recording at the end of this page, of two default routes
+with metrics 50 and 100, the kernel uses the first. If nothing matches, there
+is no route: with the default route removed, the lookup fails at once with
+"Network is unreachable".
+
+### Pitfall: a better metric does not beat a longer prefix
+
+To get `10.20.5.9` back without leaving the VPN, it is tempting to lower the
+metric of the office's route, or to raise the VPN's. Neither helps. The
+metric is compared only between routes of the same prefix, and the VPN's /16
+is longer than the default's /0 whatever the numbers say. What works is a
+longer prefix: a route for `10.20.5.9/32` through `10.0.0.254`, or a VPN that
+announces less than the whole /16. To see which route is used, ask instead of
+reading the table: `ip route get 10.20.5.9` prints the kernel's choice.
+
+## Hop by hop
+
+A next hop is only the first step. The host finds the router's MAC address as
+the [address resolution
+lesson](/learn/computer-networking/address-resolution/) showed, and puts the
+packet, still addressed to `203.0.113.80`, in a frame for it. The router then
+starts over: it looks the same destination up in **its own** table. No machine
+knows the whole path:
+
+<HopByHop />
+
+Each router also takes one from the packet's **TTL** (time to live), a number
+the sender sets. RFC 1812 requires a router to discard a packet whose TTL
+reaches zero and to tell the sender with an ICMP Time Exceeded message. That
+limits the damage of a routing mistake, because no packet can circulate
+forever.
+
+It is also how `traceroute` works. It sends probes with a TTL of 1, then 2,
+and so on, and each report reveals the router where the TTL ran out, until the
+destination itself answers.
+
+**Predict:** the client sends datagrams to `203.0.113.80` with TTLs of 1, 2
+and 3, to a port nobody listens on. Who answers each? Then it sends one with
+a TTL of 64 to `198.51.100.9`, which no machine here has. Router 1's default
+route points to router 2, and router 2's to router 1. What comes back?
+
+<details>
+<summary>Check after predicting</summary>
+
+<ProbeReports />
+
+Router 1 and router 2 report the first two, and the third reaches the server,
+which has no program on that port. The last one goes back and forth between the
+two routers until its TTL runs out, after 64 routers in the model, and
+router 2 reports it. The same report, "time exceeded", means a short TTL in
+one case and a loop in the other. In `traceroute`, a loop shows as the same
+two routers alternating.
+
+</details>
+
+RFC 4632 has a rule against such loops: a router that announces a wide block
+must discard packets for the parts of it that it has no longer prefix for,
+rather than send them back along its default route.
+
+## Looking up fast
+
+Testing every route costs more as the table grows. Because prefixes nest, a
+**trie** does better: a binary tree with one level per bit. A lookup walks down
+the destination's bits, remembers the last route it passed and stops when the
+path ends. That is at most 32 steps for IPv4 and 128 for IPv6, however many
+routes there are. The model has both versions, and they agree on 1,000 random
+lookups. _A Systems Approach_ names a compact form of this tree, PATRICIA, as
+the best-known algorithm for the task.
+
+<details>
+<summary>Inspect the recording and the script that made it</summary>
+
+The client, two routers and the server each run in a network namespace of
+their own on one Linux machine. `anvaya-net.sh`, the shared runner's helper,
+provides `peer`, `in_peer` and the capture functions. Ports are renamed E1 and
+E2.
+
+<CodeExample title="routes.sh" language="bash" code={scriptSource} />
+
+<CodeExample title="Recorded output" language="text" code={recordedSource} />
+
+</details>
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample title="Routing model" code={modelSource} />
+
+<CodeExample
+  title="The lesson’s choices and probes"
+  code={exampleSource}
+  verified
+  output={
+    '10.0.0.2: 2 match, longest 10.0.0.1/24 on the link\n10.20.5.9: 2 match, longest 10.20.0.0/16 via 10.0.0.253\n10.20.70.1: 3 match, longest 10.20.64.0/18 via 10.0.0.252\n10.20.64.10: 4 match, longest 10.20.64.10/32 via 10.0.0.254\n203.0.113.80: 1 match, longest 0.0.0.0/0 via 10.0.0.254\nTTL 1 to 203.0.113.80: TTL expired after 2 machines, report from 10.0.0.254\nTTL 2 to 203.0.113.80: TTL expired after 3 machines, report from 192.0.2.2\nTTL 3 to 203.0.113.80: delivered after 4 machines, report from 203.0.113.80\nTTL 64 to 198.51.100.9: TTL expired after 65 machines, report from 192.0.2.2'
+  }
+/>
+
+</details>
+
+The tests check this output exactly and hold the model against the recording:
+the table the kernel printed, its next hop for all five destinations, its
+choice by metric, the missing route, and which machine reported each probe.
+They reproduce RFC 1812's example of longest match, check that the VPN's route
+moves only `10.20.5.9` and that metrics cannot move it back, and that the
+order of the table does not matter. The trie gives the same route as the scan
+on 1,000 seeded random lookups within 32 steps. Two routes with the same
+prefix and metric, a malformed prefix and a TTL outside 1 to 255 are refused.
+The model leaves out policy rules, load splitting between equal routes and
+failing links.
+
+## Practice
+
+<LabCard
+  title="01 / Choose the route"
+  command="pnpm lab computer-networking/longest-prefix-routing"
+>
+  Implement `solve(routes, destination)` in `starter.ts`, following
+  `labs/computer-networking/longest-prefix-routing/README.md`: return the route
+  a packet takes, or fail with "No route". The hidden cases include nested
+  prefixes, a tie decided by metric, a table with only a default route, no route
+  and IPv6. Before running the tests, predict the next hop of `10.20.127.255`,
+  `10.20.128.0`, `10.21.0.1` and `11.0.0.1` with these routes: `0.0.0.0/0` via
+  `10.0.0.254`, `10.0.0.0/8` via `10.0.0.253`, `10.20.0.0/16` via `10.0.0.252`
+  and `10.20.128.0/17` via `10.0.0.251`.
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+`10.20.127.255` is the last address before the /17, so the /16 decides:
+`10.0.0.252`. `10.20.128.0` is the /17's first: `10.0.0.251`. `10.21.0.1` is
+only in the /8 and the default: `10.0.0.253`. `11.0.0.1` has the default alone:
+`10.0.0.254`.
+
+</details>
+
+<LabCard
+  title="02 / Remove what changes nothing"
+  command="pnpm exec vitest run labs/computer-networking/longest-prefix-routing/"
+>
+  Add `redundant(routes)` to `model.ts`: return the routes that can be removed
+  one at a time without changing any destination's next hop. Test it on the
+  client's table with one more route, `10.20.80.0/20` via `10.0.0.252`. Before
+  writing it, predict: the /32 for `10.20.64.10` uses the same router as the
+  default route. Can it be removed?
+</LabCard>
+
+<details>
+<summary>Check after testing</summary>
+
+No. Without the /32, `10.20.64.10` falls to the next longest match, the /18
+through `10.0.0.252`, not to the default. What matters is the nearest prefix
+around a route: if that one has the same next hop, the route changes nothing.
+So only the new /20, inside the /18 with the same router, is redundant.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="longest-prefix-routing-choice"
+  question="A table has 0.0.0.0/0 via A with metric 10, 172.16.0.0/12 via B with metric 500, and 172.16.5.0/24 via C with metric 0. Where does a packet to 172.16.6.1 go?"
+  options={[
+    {
+      label: 'To B',
+      correct: true,
+      explanation:
+        'The /24 holds only 172.16.5.x. Of the two routes that match, the /12 is longer than the default, and its high metric does not matter.',
+    },
+    {
+      label: 'To A, because its metric is lower than B’s',
+      explanation:
+        'Metrics are compared only between routes with the same prefix. The /12 is longer than the /0, so it wins first.',
+    },
+    {
+      label: 'To C, because it has the longest prefix',
+      explanation:
+        'A route must hold the destination before its length counts. 172.16.6.1 differs from 172.16.5.0 within the first 24 bits.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- A route maps a prefix to a next hop, or to a link the machine is on. The
+  default route has zero bits and matches everything.
+- Of the routes that hold the destination, the longest prefix wins. Metrics
+  only break ties between equal prefixes, and order never matters.
+- A new route moves exactly the destinations it holds that no longer prefix
+  already covers. `ip route get` shows the choice.
+- Every router looks the destination up again in its own table and takes one
+  from the TTL.
+- A TTL that runs out makes a router report itself: traceroute uses this on
+  purpose, and a routing loop ends with it.

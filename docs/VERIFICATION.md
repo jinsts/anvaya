@@ -7546,3 +7546,41 @@ and environment: zero type errors, warnings or hints (805 files); formatting
 and lint passed; 1,526 tests in 186 files passed; 95 pages built and validated;
 386 browser tests passed. `pnpm format:check` and `pnpm lint` were run again
 after this entry.
+
+## Routing tables: lesson — 2026-12-25
+
+**Scope.** `longest-prefix-routing`, planned on main, with its lab, five
+figures and one recording. The path moves the topic from planned to lessons,
+and the addressing lesson now links to it.
+
+**Evidence.** `routes.sh` builds a client, two routers and a server in network
+namespaces and records the client's table, the kernel's next hop for five
+destinations, a tie between two metrics, a missing route, and the ICMP report
+each of four probes caused. The model is held against all of it. The trie and
+the scan agree on 1,000 seeded lookups. A separate Python implementation on
+`ipaddress` agreed on 1,500 of 1,500 random tables, 44 of them ties refused by
+both. `pnpm lab computer-networking/longest-prefix-routing` failed 8 of 8
+against the starter, and 27 tests pass on the reference. Card 02's answer was
+run in a scratch test and is not in the repository. The recording compared as
+`same` in two further runs.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (820 files); formatting and lint passed; 1,553
+tests in 188 files passed; 96 pages built and validated; 390 browser tests
+passed. `pnpm subject:report computer-networking/longest-prefix-routing`: 25
+minutes, 3 objectives, 5 interview questions, 5 sources, 2 predictions both
+gated, 5 figures from labs, 1 verified output asserted, 8 lab cases, no
+problem, no flags. `pnpm format:check` and `pnpm lint` were run again after
+this entry.
+
+**Visual review.** The same captures as for the addressing lesson. Review
+merged columns that a phone cut off in two tables, replaced a Markdown table
+that broke addresses in the middle with a figure read from the recording, and
+corrected the language label of the script and the recording. Rereading
+changed the first prediction, whose second question the hook had answered.
+
+**Limits and owner review.** The road-sign analogy. The loop between two
+default routes is recorded for one packet with a TTL of 64. The model leaves
+out policy rules, load splitting and failing links. That a site can move with
+one more specific route follows from the rule and RFC 4632's text on
+multi-homing; no recording shows it.
