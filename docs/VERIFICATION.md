@@ -7584,3 +7584,16 @@ default routes is recorded for one packet with a TTL of 64. The model leaves
 out policy rules, load splitting and failing links. That a site can move with
 one more specific route follows from the rule and RFC 4632's text on
 multi-homing; no recording shows it.
+
+## Routing tables: lesson audit — 2026-12-25
+
+Ran the audit-subject single-lesson review on
+`computer-networking/longest-prefix-routing` at 429c823 and wrote
+`docs/reviews/computer-networking-audit-2026-12-25-longest-prefix-routing.md`:
+P0 0, P1 0, P2 0, P3 3. The three are nested boxes where the proposal planned a
+trie, no IPv6 route in the text, and no account of a next hop that does not
+answer. The lesson is unchanged. The full gate was rerun with the same command
+and environment: zero type errors, warnings or hints (820 files); formatting
+and lint passed; 1,553 tests in 188 files passed; 96 pages built and validated;
+390 browser tests passed. `pnpm format:check` and `pnpm lint` were run again
+after this entry.
