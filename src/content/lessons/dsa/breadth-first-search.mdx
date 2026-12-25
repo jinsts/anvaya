@@ -71,8 +71,11 @@ sources:
     url: 'https://algs4.cs.princeton.edu/41graph/'
 ---
 
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene as lateScene } from '../../../../labs/dsa/breadth-first-search/lateScene';
+import { scene as searchScene } from '../../../../labs/dsa/breadth-first-search/scene';
+import { scene as startsScene } from '../../../../labs/dsa/breadth-first-search/startsScene';
 import AdjacencyLists from '../../../components/diagrams/AdjacencyLists.astro';
-import BfsTrace from '../../../components/diagrams/BfsTrace.astro';
 import GraphPicture from '../../../components/diagrams/GraphPicture.astro';
 import MarkTiming from '../../../components/diagrams/MarkTiming.astro';
 import modelSource from '../../../../labs/dsa/breadth-first-search/model.ts?raw';
@@ -133,17 +136,7 @@ queue.
 in the order shown above. In what order are the vertices taken from the
 queue, what distance does 5 get, and through which neighbour is it found?
 
-<details>
-<summary>Check after predicting</summary>
-
-<BfsTrace />
-
-The order is 0, 1, 2, 3, 6, 4, 5. Vertex 5 gets distance 3 and is found
-through 6, which is at distance 2. Its other neighbour, 4, is at distance 3:
-6 was enqueued while 2 was scanned, before 4 was even seen, so 6 leaves the
-queue first and reaches 5 first.
-
-</details>
+<ScenePlayer scene={searchScene} />
 
 Why is the first distance a vertex gets the shortest? Every vertex enqueued
 while scanning a vertex at distance d gets distance d + 1, and vertices leave
@@ -173,10 +166,15 @@ lists, but the distance does not.
 ## Several starting points
 
 The queue may start with more than one vertex, all at distance 0. The search
-then measures each vertex's distance to the nearest start, in one pass: from 0
-and 5 together, vertex 4 gets distance 1 instead of 3. Problems that spread
-from many places at once, such as cells changing minute by minute, are this
-search with the queue preloaded.
+then measures each vertex's distance to the nearest start, in one pass.
+
+**Predict:** start from 0 and 5 together. Which vertex ends up farthest from
+its nearest start?
+
+<ScenePlayer scene={startsScene} />
+
+Problems that spread from many places at once, such as cells changing minute
+by minute, are this search with the queue preloaded.
 
 Such problems are often set on a grid rather than a list of edges. A grid is a
 graph whose lists are never stored: each open cell is a vertex, and its
@@ -236,17 +234,12 @@ queue.
 **Predict:** on the lesson's graph, from 0, which vertices would enter the
 queue twice if vertices were marked only when dequeued?
 
-<details>
-<summary>Check after predicting</summary>
+<ScenePlayer scene={lateScene} />
 
-Vertices 3 and 5. Vertex 3 is enqueued by 1 and again by 2, both scanned
-before 3 leaves the queue; 5 is enqueued by 6 and again by 4. That is 9
-enqueues instead of 7. The extra copies are skipped when they come out, so the
-visit order is the same, but the waste grows with the edges:
+The extra copies are skipped when they come out, so the visit order is the
+same, but the waste grows with the edges:
 
 <MarkTiming />
-
-</details>
 
 Mark a vertex, and set its distance and parent, at the moment you enqueue it.
 Then each vertex enters the queue once and the queue never holds more than n
