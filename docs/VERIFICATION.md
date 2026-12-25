@@ -7997,3 +7997,13 @@ the model.
 type errors, warnings or hints (889 files); formatting and lint passed; 1,659
 tests in 199 files passed; 101 pages built and validated; 412 browser tests
 passed.
+
+## Networking Chapter 3: audit — 2026-12-25
+
+**Scope.** `docs/reviews/computer-networking-chapter-3-audit-2026-12-25.md` scores the chapter `net-transport` against every ID: P0 0, P1 0, P2 0, P3 5. No page puts the three limits of a transfer side by side, the planned `relay` program does not appear, the overview has no experiment from this chapter, two mechanisms are described and not drawn, and four statements about Linux are inferred, computed or cited. No lesson changed.
+
+**Command and results.** `pnpm subject:report
+computer-networking#net-transport`: four lessons, no planned topics, no flags.
+Full `pnpm verify` with every tool variable set: zero type errors, warnings or
+hints (889 files); formatting and lint passed; 1,659 tests in 199 files passed;
+101 pages built and validated; 412 browser tests passed.
