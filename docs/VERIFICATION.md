@@ -8224,3 +8224,10 @@ Three scenes: the mask applied bit by bit, two hosts with different prefix lengt
 Computed from the lesson’s tested model, with a lab test that checks the scenes. Every step was captured at 1,280 px and two per scene at 390 px, and reviewed.
 
 On the tree with all three Chapter 2 lessons: `pnpm check` 0 errors, warnings or hints; `pnpm lint` and `pnpm format:check` pass; `pnpm build` 97 pages validated; `pnpm exec playwright test` 532 passed, desktop and mobile; `pnpm vitest run` 272 files, 1,767 passed and 4 skipped; `pnpm subject:report computer-networking` no flags. Not run: `pnpm shots`, a screen reader.
+
+## Longest-prefix routing: animated scenes — 2026-12-25
+
+Four scenes: the longest match before and after the VPN, metric against prefix length, one packet hop by hop, and short TTLs with a loop. The tests hold the choices and the reports against the recording. They replace `RouteChoices`, `HopByHop` and `ProbeReports`, whose files stay, unused, until the owner decides.
+Computed from the lesson’s tested model, with a lab test that checks the scenes. Every step was captured at 1,280 px and two per scene at 390 px, and reviewed.
+
+The checks are in the “IP addressing: animated scenes” entry above.
