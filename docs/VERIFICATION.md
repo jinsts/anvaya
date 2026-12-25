@@ -7837,3 +7837,57 @@ selective acknowledgements and reordering are not drawn, and the reason for the
 type errors, warnings or hints (862 files); formatting and lint passed; 1,619
 tests in 195 files passed; 99 pages built and validated; 404 browser tests
 passed.
+
+## Flow control: lesson — 2026-12-25
+
+**Scope.** New draft `computer-networking/tcp-flow-control`: the receive window,
+the two rules by which it closes and opens, a sender that falls into step with a
+slow reader, a window of zero and its probes, what Recv-Q and Send-Q say, and
+window scaling. The bandwidth-delay product stays in the latency lesson, which
+now links here for scaling.
+
+**Evidence.** `window.sh` stalls a transfer of 80,000 bytes between two network
+namespaces and lets it go on, while `ss` and tcpdump watch. `window.txt` holds
+the queues at five moments, the announced windows and the probe that repairs a
+window update dropped by nftables. Six prototype runs at the same time gave
+identical output, and five registry comparisons gave `same`. Tests assert that
+the right edge never moves back, that the queues and the bytes read add up to
+80,000, that a read of 500 bytes opens nothing, and that a probe repairs the lost
+update.
+
+**Models and tests.** The receiver follows RFC 9293's rules for the window. A
+second implementation in Python agreed on 4,000 of 4,000 random histories (10,701
+events, of which 907 are refused). `pnpm lab
+computer-networking/tcp-flow-control` failed 8 of 8 against the starter. Card 02's
+change was run in a scratch copy: one window update with the rule and 1,000
+without it, and seven tests fail.
+
+**Sources.** RFC 9293, RFC 7323, the kernel's IP sysctl page, ss(8), netstat(8)
+and send(2) were opened. No problem fits.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (876 files); formatting and lint passed; 1,638
+tests in 197 files passed; 100 pages built and validated; 408 browser tests
+passed. `pnpm subject:report computer-networking/tcp-flow-control`: 25 minutes,
+3 objectives, 5 interview questions, 6 sources, 1 prediction, gated, 3 figures
+from labs, 1 verified output asserted, 8 lab cases, no problem, no flags.
+
+**First-run failures.** A signal meant for the server reached only its wrapper
+shell, so the script now asks the server to read over a second connection.
+Segments of 1,000 bytes filled the kernel's memory for packets before the
+window, so packets now carry up to 8,000 bytes. Delayed ACKs merged answers and
+are switched off for the route. One run stopped waiting too early and now waits
+for the closed window and the persist timer. The figure of the queues first had the
+name of the condition variables lesson's `QueueSteps` and replaced it. This was
+seen in the list of changed files before the gate finished; the original is
+restored, and the new figure is called `SocketQueues`.
+
+**Visual review.** Every figure at 1280 and 390 px in both themes with the
+answers open. Review moved a clipped number into its row's label, and changed the
+slow reader's round trip because the chart never showed the buffer full.
+
+**Limits and owner review.** Both ends run on one machine. That the announced
+shift of 7 follows from this machine's largest buffer of 4 MiB is inferred from
+the setting and the RFC, not from the kernel's source. The proposal asked for the
+bandwidth-delay product as an objective; it is linked instead, to keep one home.
+There is no interactive window explorer.

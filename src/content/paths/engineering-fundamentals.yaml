@@ -237,8 +237,8 @@ sections:
     lessons:
       - computer-networking/tcp-connections
       - computer-networking/tcp-reliability
+      - computer-networking/tcp-flow-control
     planned:
-      - 'Flow control: The receive window'
       - 'Congestion control: Slow start, CUBIC and BBR'
   - id: net-sockets
     title: Sockets

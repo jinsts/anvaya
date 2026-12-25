@@ -117,6 +117,19 @@ export const ARTIFACTS: Artifact[] = [
     uses: ['tcpdump', 'nft'],
     file: 'tcp-reliability/loss.txt',
   },
+  // tcp-flow-control: a program that does not read, a window that closes, and
+  // a lost window update that only the sender's probe repairs.
+  {
+    kind: 'netns',
+    script: 'tcp-flow-control/window.sh',
+    files: [
+      'tcp-flow-control/client.mjs',
+      'tcp-flow-control/read.mjs',
+      'tcp-flow-control/server.mjs',
+    ],
+    uses: ['tcpdump', 'nft'],
+    file: 'tcp-flow-control/window.txt',
+  },
 ];
 
 export const MEASUREMENTS: Measurement[] = [

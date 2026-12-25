@@ -220,8 +220,9 @@ most the window divided by the round trip. The book's examples, which the
 model reproduces: a 16 KB window over a 100 ms round trip allows 1.31 Mbps
 however fast the link, and filling 10 Mbps over 100 ms needs a window of at
 least 122.1 KB. TCP's window field holds at most 65,535 bytes, so larger
-windows need the window scaling option, which both sides announce in the
-handshake.
+windows need the
+[window scaling](/learn/computer-networking/tcp-flow-control/) option, which
+both sides announce in the handshake.
 
 ### Pitfall: blaming the link for a window limit
 
