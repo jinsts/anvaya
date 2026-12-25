@@ -220,3 +220,34 @@ export function stormCopies(
   }
   return counts;
 }
+
+/** A copy of a broadcast crossing one link during a hop. */
+export interface Copy {
+  readonly from: number;
+  readonly to: number;
+}
+
+/**
+ * The same flood as stormCopies, naming each copy's two switches. A copy that
+ * is flooded on by one link keeps its place in the list; extra copies follow
+ * it. Meant for a few hops: the list can double at every one.
+ */
+export function stormHops(
+  links: readonly (readonly [number, number])[],
+  start: number,
+  hops: number,
+): Copy[][] {
+  const leaving = (at: number, arrivedBy: number) =>
+    links.flatMap(([a, b], link) =>
+      link === arrivedBy || (a !== at && b !== at)
+        ? []
+        : [{ link, from: at, to: a === at ? b : a }],
+    );
+  const result: Copy[][] = [];
+  let flight = leaving(start, -1);
+  for (let hop = 0; hop < hops; hop++) {
+    result.push(flight.map(({ from, to }) => ({ from, to })));
+    flight = flight.flatMap((copy) => leaving(copy.to, copy.link));
+  }
+  return result;
+}

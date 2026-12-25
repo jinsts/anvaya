@@ -7926,3 +7926,8 @@ Not checked: a screen reader, and each commit on its own. `pnpm shots` was not r
 
 Two scenes: a request wrapped, carried across a router and unwrapped, and path MTU discovery through a tunnel. The second replaces the prose that described it; all figures stay. New recording `router.json` (`router.sh`, network namespaces in the cloud container): the same SYN on both sides of a router, 74 bytes each, differing only in the Ethernet addresses, TTL (64, then 63) and IP checksum. The 100-byte request and the 80-byte tunnel are stated assumptions.
 Computed from the lesson’s tested model and recordings, with a lab test that checks the scenes against it. Every step was captured at 1,280 px in light, two per scene at 390 px in dark, and reviewed. The checks are in the “Animated scenes: trees and graphs in the player” entry above.
+
+## Ethernet and switches: animated scenes — 2026-12-25
+
+Three scenes: a switch learning, a host that moves, and a broadcast storm. They replace both `SwitchTrace` tables; the other figures stay.
+Computed from the lesson’s tested model, with a lab test that checks the scenes against it. Every step was captured at 1,280 px in light, two per scene at 390 px in light, and reviewed. The checks are in the “Animated scenes: trees and graphs in the player” entry above.
