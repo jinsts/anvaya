@@ -17,7 +17,11 @@ export const relay = (limit = 65_536) =>
     socket.on('error', () => {});
   });
 
-// node relay.ts ADDRESS PORT
-const [address, port] = process.argv.slice(2);
+// node relay.ts ADDRESS PORT [BACKLOG]
+const [address, port, backlog] = process.argv.slice(2);
 if (process.argv[1]?.endsWith('relay.ts'))
-  relay().listen(Number(port), address);
+  relay().listen({
+    host: address,
+    port: Number(port),
+    backlog: Number(backlog ?? 511),
+  });

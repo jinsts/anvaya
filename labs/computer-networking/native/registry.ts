@@ -145,6 +145,26 @@ export const ARTIFACTS: Artifact[] = [
     uses: ['tcpdump'],
     file: 'socket-framing/cuts.txt',
   },
+  // socket-backlog: a listening socket whose program is stopped, runs again
+  // and is killed, and the SYNs of a client that finds its queue full.
+  {
+    kind: 'netns',
+    script: 'socket-backlog/backlog.sh',
+    files: [
+      'socket-backlog/clients.mjs',
+      'socket-framing/model.ts',
+      'socket-framing/relay.ts',
+    ],
+    uses: ['tcpdump'],
+    file: 'socket-backlog/backlog.txt',
+  },
+  // socket-backlog: whether a new server can listen on an old one's port.
+  {
+    kind: 'output',
+    source: 'socket-backlog/bind.c',
+    flags: ['-std=gnu17', '-O1', '-Wall', '-Wextra', '-Werror'],
+    file: 'socket-backlog/bind.txt',
+  },
 ];
 
 export const MEASUREMENTS: Measurement[] = [

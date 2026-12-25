@@ -21,5 +21,10 @@
   },
   "tc": {
     "version": "tc utility, iproute2-6.19.0, libbpf 1.6.3"
+  },
+  "cc": {
+    "version": "(Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+    "target": "x86_64-linux-gnu",
+    "binutils": "GNU objdump (GNU Binutils for Ubuntu) 2.46"
   }
 }

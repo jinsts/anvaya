@@ -8088,3 +8088,50 @@ only sets a maximum of 500 ms.
 type errors, warnings or hints (906 files); formatting and lint passed; 1,685
 tests in 201 files passed; 102 pages built and validated; 416 browser tests
 passed.
+
+## Backlog and port reuse: lesson — 2026-12-25
+
+**Scope.** New draft `computer-networking/socket-backlog`: the kernel completes
+handshakes and queues them for `accept`, what a full queue does to clients, how to
+read and size it, and what keeps a port in use after a restart. `relay.ts` takes a
+backlog as an optional argument now.
+
+**Evidence.** `backlog.txt` is recorded in network namespaces and compared on every
+native check: with a backlog of 2 and a stopped program, three clients are connected
+and two are not, two SYNs are counted as dropped, and those two clients connect 1
+second later; clients of a killed server get `ECONNRESET`; and a refused client's SYNs
+come after 0, 1, 2 and 3 seconds. Repeated 40 times beside four busy loops, its output was identical 40
+times. `bind.txt` is the output of a C program that tries 12
+combinations of what the old server left and which option is set. That Node and Go set
+`SO_REUSEADDR` by themselves was seen with strace, and that Python's plain socket does
+not with `getsockopt`.
+
+**Models and tests.** 19 lab tests. They compare the model with the recorded queue and
+check both practice answers. A second implementation in Python agreed on 2,000 of 2,000
+random cases. `pnpm lab computer-networking/socket-backlog` failed 8 of 8 against the
+starter.
+
+**Sources.** listen(2), accept(2), bind(2), socket(7), tcp(7) and the kernel's IP sysctl
+page were opened. No problem fits.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (918 files); formatting and lint passed; 1,704
+tests in 203 files passed; 103 pages built and validated; 420 browser tests
+passed. `pnpm subject:report computer-networking/socket-backlog`: 24 minutes, 3
+objectives, 5 interview questions, 4 sources, 2 predictions both gated, 3
+figures from labs, 1 verified output asserted, 8 lab cases, no problem, no
+flags.
+
+**First-run failures.** The first recording did not end, because the runner's closing
+signal does not reach a stopped program. The script now kills it itself.
+
+**Visual review.** Every figure at 1280 and 390 px in both themes with the answers
+open. Review rebuilt the port table, whose columns were cut off and then collided at
+390 px, made the timeline smaller on wide screens, and restored the dashed border of
+clients whose SYN was dropped.
+
+**Limits and owner review.** The analogy is a waiting room with a few chairs. The model
+repeats SYNs every second without end and leaves out unfinished handshakes. That the
+kernel spreads connections over `SO_REUSEPORT` sockets without regard to how busy they
+are is inferred from socket(7), not measured. SYN cookies and `tcp_migrate_req` are
+cited, not recorded.

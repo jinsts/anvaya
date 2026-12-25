@@ -245,8 +245,8 @@ sections:
     # socket-framing, socket-backlog, socket-timeouts
     lessons:
       - computer-networking/socket-framing
+      - computer-networking/socket-backlog
     planned:
-      - 'Accepting connections: Backlog and port reuse'
       - 'Closing and timing out: Half-close, resets and deadlines'
   - id: net-secure
     title: Secure connections
