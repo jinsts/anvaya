@@ -1,0 +1,124 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  LESSON_EDGES,
+  LESSON_N,
+  dfs,
+  digraph,
+  topologicalOrder,
+} from '../../../labs/dsa/depth-first-search/model';
+// Two orders of the lesson's courses from the tested model, each in a row
+// with every edge drawn as an arc: above the row when it points forward,
+// below and flagged when it points backward.
+const graph = digraph(LESSON_N, LESSON_EDGES);
+const run = dfs(graph);
+const orders = [
+  { name: 'Enter order (preorder)', order: run.preorder },
+  {
+    name: 'Reverse finish order',
+    order: topologicalOrder(graph).order!,
+  },
+];
+const COL = 54;
+const LEFT = 30;
+const ROW_Y = 70;
+const HEIGHT = 140;
+const R = 16;
+const drawn = orders.map(({ name, order }, k) => {
+  const x = (v: number) => LEFT + order.indexOf(v) * COL;
+  const arcs = LESSON_EDGES.map(([a, b]) => {
+    const forward = order.indexOf(a) < order.indexOf(b);
+    const x1 = x(a);
+    const x2 = x(b);
+    const lift = 14 + Math.abs(order.indexOf(b) - order.indexOf(a)) * 7;
+    const y = ROW_Y + (forward ? -R : R);
+    const cy = forward ? y - lift : y + lift;
+    return {
+      a,
+      b,
+      forward,
+      d: `M ${x1} ${y} Q ${(x1 + x2) / 2} ${cy} ${x2} ${y}`,
+    };
+  });
+  const backward = arcs.filter((arc) => !arc.forward);
+  return { name, order, arcs, backward, k, x };
+});
+const width = LEFT * 2 + (LESSON_N - 1) * COL;
+---
+
+<DiagramFrame
+  caption={`Model: each course in a row, edges as arcs. Above the row an edge points forward, from an earlier course to a later one; below the row, flagged, it points backward. The enter order has ${drawn[0]!.backward.length} backward edges (${drawn[0]!.backward.map((e) => `${e.a} → ${e.b}`).join(', ')}); the reverse finish order has ${drawn[1]!.backward.length}.`}
+>
+  <div class="orders">
+    {drawn.map((row) => (
+      <figure>
+        <figcaption>{row.name}</figcaption>
+        <svg
+          viewBox={`0 0 ${width} ${HEIGHT}`}
+          role="img"
+          aria-labelledby={`order-${row.k}-t order-${row.k}-d`}
+        >
+          <title id={`order-${row.k}-t`}>{row.name}</title>
+          <desc id={`order-${row.k}-d`}>
+            {`Order ${row.order.join(', ')}. ${
+              row.backward.length
+                ? `Backward edges: ${row.backward.map((e) => `${e.a} to ${e.b}`).join(', ')}.`
+                : 'Every edge points forward.'
+            }`}
+          </desc>
+          {row.arcs.map((arc) => (
+            <path class:list={['arc', { back: !arc.forward }]} d={arc.d} />
+          ))}
+          {row.order.map((v) => (
+            <g class="vertex">
+              <circle cx={row.x(v)} cy={ROW_Y} r={R} />
+              <text x={row.x(v)} y={ROW_Y} text-anchor="middle" dy="0.35em">
+                {v}
+              </text>
+            </g>
+          ))}
+        </svg>
+      </figure>
+    ))}
+  </div>
+</DiagramFrame>
+<style>
+  .orders {
+    display: grid;
+    gap: var(--space-3);
+  }
+  figure {
+    margin: 0;
+  }
+  figcaption {
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+  svg {
+    display: block;
+    width: 100%;
+    max-width: 26rem;
+    height: auto;
+  }
+  .arc {
+    fill: none;
+    stroke: var(--tone-blue);
+    stroke-width: 2;
+  }
+  .arc.back {
+    stroke: var(--error);
+    stroke-width: 2.5;
+    stroke-dasharray: 6 4;
+  }
+  .vertex circle {
+    fill: var(--tone-blue-soft);
+    stroke: var(--tone-blue);
+    stroke-width: 2;
+  }
+  .vertex text {
+    fill: var(--text);
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+</style>

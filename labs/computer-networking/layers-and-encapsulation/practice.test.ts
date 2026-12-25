@@ -1,4 +1,3 @@
-// The quality gate runs the same contracts against the reference model.
-import { split } from './encapsulation';
+import { solve } from './model';
 import { contracts } from './contracts';
-contracts(split);
+contracts(solve);

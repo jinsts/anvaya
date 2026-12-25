@@ -1,73 +1,67 @@
 ---
 import DiagramFrame from '../learning/DiagramFrame.astro';
 import {
-  HEADERS,
-  MTU,
-  split,
-} from '../../../labs/computer-networking/layers-and-encapsulation/encapsulation';
-// Message sizes from one byte up, each cut and wrapped by the tested model.
-const rows = [1, 100, 1448, 100_000].map((message) => {
-  const run = split(message, MTU, HEADERS);
+  ETHERNET_MTU,
+  LESSON_HEADERS,
+  encapsulate,
+} from '../../../labs/computer-networking/layers-and-encapsulation/model';
+// Efficiency by message size with the lesson's headers, from the tested model.
+const sizes = [1, 10, 100, 1000, 1448, 1449, 3000, 65536];
+const rows = sizes.map((n) => {
+  const e = encapsulate(n, ETHERNET_MTU, LESSON_HEADERS);
   return {
-    message: message.toLocaleString('en-US'),
-    packets: `${run.segments.length} ${run.segments.length === 1 ? 'packet' : 'packets'}`,
-    link: run.linkBytes.toLocaleString('en-US'),
-    share: `${(run.efficiency * 100).toFixed(1)}%`,
-    width: `width: ${run.efficiency * 100}%`,
+    n,
+    frames: e.segments.length,
+    bytes: e.frameBytes,
+    eff: e.efficiency,
   };
 });
-const each = HEADERS.reduce((sum, h) => sum + h.bytes, 0);
+const fmt = (n: number) => n.toLocaleString('en-US');
 ---
 
 <DiagramFrame
-  caption={`Model: messages of four sizes, each packet with ${each} bytes of Ethernet, IPv4 and TCP headers, on a link with an MTU of ${MTU.toLocaleString('en-US')}. The filled part is message; the rest is headers. Acknowledgements and the connection’s setup are not counted.`}
+  caption={`Model: Ethernet, IPv4 and TCP with timestamps, MTU ${ETHERNET_MTU}. Small messages are mostly headers; large ones approach ${(rows.at(-1)!.eff * 100).toFixed(1)}%, the share of a full frame that is payload. One byte past a full segment costs a whole second frame.`}
 >
-  <ul>
-    {rows.map((r) => (
-      <li>
-        <span>
-          <strong>{r.message}-byte message</strong>, {r.packets}, {r.link} bytes
-          on the link
-        </span>
-        <span class="share">{r.share} message</span>
-        <span class="track">
-          <span class="bar" style={r.width} />
-        </span>
-      </li>
-    ))}
-  </ul>
+  <div
+    class="table-scroll"
+    tabindex="0"
+    role="region"
+    aria-label="Efficiency by message size"
+  >
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Message bytes</th>
+          <th scope="col">Frames</th>
+          <th scope="col">Bytes sent</th>
+          <th scope="col">Payload share</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr>
+            <th scope="row">{fmt(r.n)}</th>
+            <td>{fmt(r.frames)}</td>
+            <td>{fmt(r.bytes)}</td>
+            <td>{(r.eff * 100).toFixed(1)}%</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
 </DiagramFrame>
 <style>
-  ul {
-    display: grid;
-    gap: var(--space-4);
+  .table-scroll {
     margin: 0;
-    padding: 0;
-    list-style: none;
   }
-  li {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: var(--space-1) var(--space-3);
-    margin: 0;
-    font-size: var(--text-sm);
+  th,
+  td {
+    padding-inline: var(--space-2);
   }
-  .share {
+  td,
+  th[scope='row'] {
+    font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
-  }
-  .track {
-    display: block;
-    flex-basis: 100%;
-    height: 0.75rem;
-    overflow: hidden;
-    border: 1px solid var(--border-strong);
-    border-radius: var(--radius-sm);
-    background: var(--tone-rose-soft);
-  }
-  .bar {
-    display: block;
-    height: 100%;
-    background: var(--tone-green);
+    text-align: right;
   }
 </style>

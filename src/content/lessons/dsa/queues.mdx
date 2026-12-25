@@ -198,9 +198,10 @@ most twice the largest size the queue has reached, or its starting capacity.
 ## Where queues appear
 
 Anything that must be handled in arrival order waits in a queue: print jobs,
-network packets, requests for a worker pool. Breadth-first search, a later
-lesson, visits a graph in order of distance by keeping the places still to
-visit in a queue. Fixed-size rings also carry work between a program and the
+network packets, requests for a worker pool. The
+[binary trees lesson](/learn/dsa/binary-trees/) visits a tree level by level
+with a queue, and [breadth-first search](/learn/dsa/breadth-first-search/)
+visits a graph in order of distance the same way. Fixed-size rings also carry work between a program and the
 kernel: the [io_uring lesson](/learn/operating-systems-runtime-internals/io-uring/)
 submits operations through a submission ring and collects results from a
 completion ring, both shared with the kernel.

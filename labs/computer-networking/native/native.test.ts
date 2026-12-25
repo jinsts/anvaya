@@ -1,9 +1,10 @@
 import { execFileSync } from 'node:child_process';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Report } from '../../../scripts/native.ts';
-// Runs this subject's native registry with whichever tools are set (see
-// README.md). Artifacts are compared only on the kernel series and tool
-// versions they were recorded with.
+// Runs this subject's native registry with whichever network tools are set
+// (see README.md). A tool whose variable is unset has its test skipped here,
+// and the runner reports everything that needs it as skipped, with the
+// reason. Artifacts are compared only with the recorded tool versions.
 const VARIABLES = {
   netns: 'ANVAYA_UNSHARE',
   iproute2: 'ANVAYA_IPROUTE2',
@@ -34,10 +35,14 @@ describe.skipIf(!anyTool)('native lab', () => {
 
   for (const [tool, variable] of Object.entries(VARIABLES))
     it.skipIf(!process.env[variable])(
-      `reports ${tool} as present, or says why not`,
+      `runs everything that needs ${tool}`,
       () => {
-        const info = report.tools[tool as keyof typeof VARIABLES];
-        if (info.status !== 'present') expect(info.reason).toBeTruthy();
+        expect(report.tools[tool as keyof typeof VARIABLES].status).toBe(
+          'present',
+        );
+        expect(
+          report.skipped.filter((s) => s.reason.includes(`${tool} is absent`)),
+        ).toEqual([]);
       },
     );
 });

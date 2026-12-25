@@ -1,0 +1,10 @@
+title: Find Eventual Safe States
+url: https://leetcode.com/problems/find-eventual-safe-states/
+difficulty: medium
+lessons: [dsa/depth-first-search]
+topics: [graph, depth-first-search, recursion]
+lists: []
+hints:
+  - A vertex is unsafe if some path from it can go round forever. What does a depth-first search see when it walks into that?
+  - With three colours, a vertex that reaches an open (grey) vertex, or a vertex already known to be unsafe, is unsafe; one whose search finishes cleanly is safe.
+  - Keep each vertex's verdict once its search ends, so later searches stop there. Each vertex and edge is then handled once.

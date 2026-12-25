@@ -1,0 +1,139 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  PAGE,
+  PAGE_BANDWIDTH,
+  PAGE_RTTS,
+  fetchTiming,
+  type Phase,
+} from '../../../labs/computer-networking/latency-and-bandwidth/model';
+// The running request's time budget at two round-trip times, from the
+// tested model, on one scale.
+const groups = [
+  {
+    name: 'setup: DNS, TCP and TLS handshakes',
+    css: 'setup',
+    has: (p: Phase) =>
+      p.name !== 'request' && p.name !== 'server' && p.name !== 'response',
+  },
+  {
+    name: 'request: to the server, and its work',
+    css: 'ask',
+    has: (p: Phase) => p.name === 'request' || p.name === 'server',
+  },
+  {
+    name: 'response: back, in rounds',
+    css: 'answer',
+    has: (p: Phase) => p.name === 'response',
+  },
+];
+const label: Record<Phase['name'], string> = {
+  dns: 'DNS',
+  tcp: 'TCP',
+  tls12: 'TLS 1.2',
+  tls13: 'TLS 1.3',
+  'tls13-0rtt': 'TLS 0-RTT',
+  request: 'request',
+  server: 'server',
+  response: 'response',
+};
+const ms = (n: number) => n.toFixed(1);
+const runs = PAGE_RTTS.map((rtt) => {
+  const t = fetchTiming(rtt, PAGE_BANDWIDTH, PAGE);
+  return {
+    rtt,
+    t,
+    parts: groups.map((g) =>
+      t.phases.filter(g.has).reduce((n, p) => n + p.end - p.start, 0),
+    ),
+  };
+});
+const widest = Math.max(...runs.map((r) => r.t.done));
+---
+
+<DiagramFrame
+  caption={`Model: an HTTPS request for a ${PAGE.bytes / 1024} KiB page over a new connection at ${PAGE_BANDWIDTH} Mbps, with a ${PAGE.serverMs} ms server, both bars on one scale. The round-trip times are illustrative. No loss and no queues, so these are lower bounds.`}
+>
+  <div class="bars">
+    <ul class="legend" aria-label="Parts of the request">
+      {groups.map((g) => (
+        <li>
+          <span class={`swatch ${g.css}`} />
+          {g.name}
+        </li>
+      ))}
+    </ul>
+    {runs.map((r) => (
+      <div class="run">
+        <p>
+          <strong>RTT {r.rtt} ms</strong>: first byte at {ms(r.t.firstByte)} ms,
+          last at {ms(r.t.done)} ms ={' '}
+          {r.t.phases
+            .map((p) => `${label[p.name]} ${ms(p.end - p.start)}`)
+            .join(' + ')}
+        </p>
+        <span
+          class="stack"
+          aria-hidden="true"
+          style={`width: ${(r.t.done / widest) * 100}%`}
+        >
+          {groups.map((g, i) => (
+            <span
+              class={`segment ${g.css}`}
+              style={`flex-grow: ${r.parts[i]}`}
+            />
+          ))}
+        </span>
+      </div>
+    ))}
+  </div>
+</DiagramFrame>
+<style>
+  .bars {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .run p {
+    margin: 0 0 var(--space-1);
+    font-size: var(--text-sm);
+  }
+  .stack {
+    display: flex;
+    gap: 2px;
+    min-width: 4px;
+  }
+  .segment {
+    min-width: 2px;
+    height: 16px;
+    border-radius: 4px;
+  }
+  .setup {
+    background: var(--chart-1);
+  }
+  .ask {
+    background: var(--chart-2);
+  }
+  .answer {
+    background: var(--chart-3);
+  }
+  .legend {
+    display: grid;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--text-xs);
+  }
+  .bars .legend li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+  }
+  .swatch {
+    flex: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+  }
+</style>

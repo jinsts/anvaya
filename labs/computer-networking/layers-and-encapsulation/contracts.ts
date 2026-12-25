@@ -1,92 +1,77 @@
 import { expect, it } from 'vitest';
-import type { Header, Split } from './encapsulation';
-// solve(message, mtu, headers) cuts a message of `message` bytes into packets
-// and adds the same headers to each. `headers` are listed outermost first;
-// the first belongs to the link and is not counted in the MTU. Return the
-// message bytes per packet, the bytes each header costs over all packets,
-// everything the link carries, and the message's share of it. An empty
-// message still takes one packet. Throw a RangeError for a negative or
-// fractional message, no headers, or an MTU that leaves no room.
-const h = (name: string, bytes: number): Header => ({ name, bytes });
-const ETH = h('Ethernet', 14);
-
-export function contracts(
-  solve: (message: number, mtu: number, headers: readonly Header[]) => Split,
-) {
-  const check = (
-    actual: Split,
-    segments: number[],
-    overhead: number[],
-    linkBytes: number,
-    efficiency: number,
-  ) => {
-    expect(actual.segments).toEqual(segments);
-    expect(actual.overhead).toEqual(overhead);
-    expect(actual.linkBytes).toBe(linkBytes);
-    expect(actual.efficiency).toBeCloseTo(efficiency, 6);
-  };
-  it('unseen case 1: a message that fits one packet', () =>
-    check(
-      solve(200, 1500, [ETH, h('IPv4', 20), h('TCP', 20)]),
-      [200],
-      [14, 20, 20],
-      254,
-      0.787402,
-    ));
-  it('unseen case 2: an exact fit', () =>
-    check(
-      solve(2920, 1500, [ETH, h('IPv4', 20), h('TCP', 20)]),
-      [1460, 1460],
-      [28, 40, 40],
-      3028,
-      0.964333,
-    ));
-  it('unseen case 3: one byte over', () =>
-    check(
-      solve(2921, 1500, [ETH, h('IPv4', 20), h('TCP', 20)]),
-      [1460, 1460, 1],
-      [42, 60, 60],
-      3083,
-      0.947454,
-    ));
-  it('unseen case 4: IPv6 on its smallest link', () =>
-    check(
-      solve(2500, 1280, [ETH, h('IPv6', 40), h('TCP', 32)]),
-      [1208, 1208, 84],
-      [42, 120, 96],
-      2758,
-      0.906454,
-    ));
-  it('unseen case 5: a packet inside a packet', () =>
-    check(
-      solve(3000, 1400, [ETH, h('IPv4', 20), h('IPv4', 20), h('TCP', 20)]),
-      [1340, 1340, 320],
-      [42, 60, 60, 60],
-      3222,
-      0.931099,
-    ));
-  it('unseen case 6: no message, only headers', () =>
-    check(
-      solve(0, 1500, [ETH, h('IPv4', 20), h('TCP', 40)]),
-      [0],
-      [14, 20, 40],
-      74,
-      0,
-    ));
-  it('unseen case 7: room for a single byte', () =>
-    check(
-      solve(2, 41, [ETH, h('IPv4', 20), h('TCP', 20)]),
-      [1, 1],
-      [28, 40, 40],
-      110,
-      0.018182,
-    ));
-  it('unseen case 8: an MTU the headers fill', () =>
-    expect(() => solve(1, 40, [ETH, h('IPv4', 20), h('TCP', 20)])).toThrow(
+// solve(payloadBytes, mtu, headers) cuts a message of payloadBytes into
+// segments for a link whose MTU limits each packet (network header, transport
+// header and payload). Every segment repeats the network and transport
+// headers and has its own link header. It returns the payload of each
+// segment in order (no payload still sends one empty segment), the total
+// header bytes across all segments, and the efficiency: payload bytes over
+// all bytes sent (0 for no payload). A size that is not an integer, a
+// negative size, or an MTU that leaves no room for payload is refused with a
+// RangeError.
+type Headers = { link: number; network: number; transport: number };
+type Solve = (
+  payloadBytes: number,
+  mtu: number,
+  headers: Headers,
+) => { segments: number[]; overhead: number; efficiency: number };
+const close = (
+  got: { segments: number[]; overhead: number; efficiency: number },
+  want: { segments: number[]; overhead: number; efficiency: number },
+) => {
+  expect(got.segments).toEqual(want.segments);
+  expect(got.overhead).toBe(want.overhead);
+  expect(got.efficiency).toBeCloseTo(want.efficiency, 9);
+};
+export function contracts(solve: Solve) {
+  const tcp4 = { link: 14, network: 20, transport: 20 };
+  it('unseen case 1', () =>
+    close(solve(1460, 1500, tcp4), {
+      segments: [1460],
+      overhead: 54,
+      efficiency: 1460 / 1514,
+    }));
+  it('unseen case 2', () =>
+    close(solve(1461, 1500, tcp4), {
+      segments: [1460, 1],
+      overhead: 108,
+      efficiency: 1461 / 1569,
+    }));
+  it('unseen case 3', () =>
+    close(solve(3000, 1500, { link: 14, network: 40, transport: 20 }), {
+      segments: [1440, 1440, 120],
+      overhead: 222,
+      efficiency: 3000 / 3222,
+    }));
+  it('unseen case 4', () =>
+    close(solve(100, 1500, { link: 14, network: 20, transport: 8 }), {
+      segments: [100],
+      overhead: 42,
+      efficiency: 100 / 142,
+    }));
+  it('unseen case 5', () =>
+    close(solve(0, 1500, { link: 14, network: 20, transport: 32 }), {
+      segments: [0],
+      overhead: 66,
+      efficiency: 0,
+    }));
+  it('unseen case 6', () =>
+    close(solve(10000, 9000, tcp4), {
+      segments: [8960, 1040],
+      overhead: 108,
+      efficiency: 10000 / 10108,
+    }));
+  it('unseen case 7', () =>
+    close(solve(50, 100, { link: 0, network: 20, transport: 20 }), {
+      segments: [50],
+      overhead: 40,
+      efficiency: 50 / 90,
+    }));
+  it('unseen case 8', () => {
+    expect(() => solve(10, 40, tcp4)).toThrow(RangeError);
+    expect(() => solve(-1, 1500, tcp4)).toThrow(RangeError);
+    expect(() => solve(10, 1500.5, tcp4)).toThrow(RangeError);
+    expect(() => solve(10, 1500, { ...tcp4, network: -20 })).toThrow(
       RangeError,
-    ));
-  it('unseen case 9: a negative message', () =>
-    expect(() => solve(-1, 1500, [ETH, h('IPv4', 20)])).toThrow(RangeError));
-  it('unseen case 10: no headers', () =>
-    expect(() => solve(1, 1500, [])).toThrow(RangeError));
+    );
+  });
 }

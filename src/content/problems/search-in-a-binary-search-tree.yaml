@@ -1,0 +1,10 @@
+title: Search in a Binary Search Tree
+url: https://leetcode.com/problems/search-in-a-binary-search-tree/
+difficulty: easy
+lessons: [dsa/binary-search-trees]
+topics: [tree, binary-search-tree]
+lists: []
+hints:
+  - At each node there are three outcomes. Which one lets you ignore the whole left subtree?
+  - A loop that moves to the left or right child is enough; no stack or recursion is needed, because the search never comes back up.
+  - The search examines one node per level, so it costs O(h) time and O(1) extra space for a tree of height h.

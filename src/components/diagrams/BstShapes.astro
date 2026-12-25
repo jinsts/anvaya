@@ -1,0 +1,64 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import BinaryTreeSvg from './BinaryTreeSvg.astro';
+import { height } from '../../../labs/dsa/binary-trees/model';
+import {
+  LESSON_KEYS,
+  build,
+  search,
+} from '../../../labs/dsa/binary-search-trees/model';
+// The same seven keys inserted in two orders, from the tested model.
+const increasing = [...LESSON_KEYS].sort((a, b) => a - b);
+const max = increasing.at(-1)!;
+const rows = [
+  {
+    label: `In the lesson's order, ${LESSON_KEYS.join(', ')}`,
+    keys: LESSON_KEYS,
+  },
+  { label: `In increasing order, ${increasing.join(', ')}`, keys: increasing },
+].map((row, i) => {
+  const built = build(row.keys);
+  return {
+    ...row,
+    id: `bst-shape-${i}`,
+    root: built.root,
+    height: height(built.root),
+    compares: built.compares,
+    path: search(built.root, max).path,
+  };
+});
+const [a, b] = rows as [(typeof rows)[0], (typeof rows)[0]];
+---
+
+<DiagramFrame
+  caption={`Model: the same keys, two insertion orders. The lesson's order gives height ${a.height}; increasing order gives height ${b.height}, a chain in which every node has only a right child. A search for ${max} compares ${a.path.length} keys in the first tree and ${b.path.length} in the chain; building them cost ${a.compares} and ${b.compares} compares.`}
+>
+  <div class="shapes">
+    {rows.map((row) => (
+      <section aria-label={row.label}>
+        <p class="label">
+          {row.label}: height {row.height}
+        </p>
+        <BinaryTreeSvg
+          id={row.id}
+          title={row.label}
+          root={row.root}
+          path={row.path}
+        />
+      </section>
+    ))}
+  </div>
+</DiagramFrame>
+<style>
+  .shapes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+    gap: var(--space-4);
+    align-items: start;
+  }
+  .label {
+    margin: 0 0 var(--space-2);
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+</style>

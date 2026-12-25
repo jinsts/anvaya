@@ -94,8 +94,8 @@ overview:
       checks and graceful draining.
     - Troubleshooting certificate, DNS and connectivity failures.
   experiments:
-    - Capture the SYN of one request on both sides of a router between network
-      namespaces with `tcpdump`, and read its headers layer by layer.
+    - Capture the SYN of one request between two network namespaces with
+      `tcpdump`, and read its headers layer by layer.
     - Watch ARP resolve a neighbour across a virtual Ethernet pair, and its
       entry change state in `ip neigh`.
     - Write a small TCP echo server and client with sockets, and watch their

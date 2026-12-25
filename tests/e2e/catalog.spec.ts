@@ -187,7 +187,7 @@ test('study navigation is contextual and invalid path queries use the default', 
       '/learn/dsa/hash-maps/',
     );
     await expect(page.locator('.path-position:not([hidden])')).toContainText(
-      'Lesson 1 of 6',
+      'Lesson 1 of 10',
     );
   }
   await page
@@ -283,7 +283,8 @@ test('a subject with several chapters is grouped on path, subject and lesson pag
     '[data-path-sidebar="engineering-fundamentals"]',
   );
   // Each subject with several chapters gets its label; a chapter appears once
-  // it has a lesson, so Computer Networking shows only its drafted chapters.
+  // it has a lesson, so Operating Systems and Computer Networking show only
+  // their drafted chapters.
   await expect(sidebar.locator('.path-subject')).toHaveText([
     subject,
     'Operating Systems & Runtime Internals',

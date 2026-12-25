@@ -1,6 +1,0 @@
-device cuts the segments:
-02:00:00:00:02:02 > 02:00:00:00:02:01, ethertype IPv4 (0x0800), length 4366: 10.0.2.2.443 > 10.0.1.2.E1: Flags [P.], seq 1:4301, ack 5, length 4300
-kernel cuts the segments:
-02:00:00:00:02:02 > 02:00:00:00:02:01, ethertype IPv4 (0x0800), length 1514: 10.0.2.2.443 > 10.0.1.2.E2: Flags [.], seq 1:1449, ack 5, length 1448
-02:00:00:00:02:02 > 02:00:00:00:02:01, ethertype IPv4 (0x0800), length 1514: 10.0.2.2.443 > 10.0.1.2.E2: Flags [.], seq 1449:2897, ack 5, length 1448
-02:00:00:00:02:02 > 02:00:00:00:02:01, ethertype IPv4 (0x0800), length 1470: 10.0.2.2.443 > 10.0.1.2.E2: Flags [P.], seq 2897:4301, ack 5, length 1404

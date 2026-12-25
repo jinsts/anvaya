@@ -1,0 +1,10 @@
+title: Shortest Path in Binary Matrix
+url: https://leetcode.com/problems/shortest-path-in-binary-matrix/
+difficulty: medium
+lessons: [dsa/breadth-first-search]
+topics: [graph, breadth-first-search, queue, arrays]
+lists: []
+hints:
+  - Treat each open cell as a vertex. Which cells are its neighbours, and how many can there be?
+  - Every move costs the same, so the first time breadth-first search reaches a cell it has found the fewest moves to it. Record the distance when you enqueue the cell, not when you leave it.
+  - Check the start and end cells before you search, and decide whether the answer counts cells or moves.

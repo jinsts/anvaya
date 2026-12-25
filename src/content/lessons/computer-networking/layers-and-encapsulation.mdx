@@ -1,322 +1,365 @@
 ---
 title: 'Layers and encapsulation: Envelopes inside envelopes'
-shortTitle: Layers and encapsulation
-summary: Follow one request as TCP, IP and Ethernet each wrap it in a header, see which header each machine on the way opens, and work out how many packets a message needs when each may be at most 1,500 bytes.
+shortTitle: 'Layers and encapsulation'
+summary: 'Read a real TCP SYN as three headers, each added by one layer and read only by its peer, and work out how a link’s MTU decides how much payload each frame carries and how many frames a message needs.'
 subject: computer-networking
 path: engineering-fundamentals
 difficulty: foundation
 estimatedMinutes: 25
 learningObjectives:
-  - Name the headers around a message in order, say what each is for, and say which machines read it
-  - Predict which header fields a router changes in a packet and which it leaves alone
-  - Work out how many packets a message needs for a given MTU, and what share of the traffic is headers
-prerequisites:
-  - operating-systems-runtime-internals/file-descriptors
-tags: [networking, performance, debugging]
-skills: [debugging, technical-communication]
+  - Name the headers around a payload, from Ethernet to TCP, say which device or program reads each, and find where the next header starts from each header's own fields
+  - Compute how much payload fits in a packet for a given MTU and header stack, and how many frames and header bytes a message costs
+  - Explain why one layer can change, such as IPv4 to IPv6, without the others changing
+prerequisites: [operating-systems-runtime-internals/file-descriptors]
+tags: [networking, protocols, packets]
+skills: []
 status: draft
 drafter: agent
 interviewQuestions:
-  - prompt: What happens to a request’s bytes between the client’s write and the server’s read?
+  - prompt: Why are networks built in layers, and what does encapsulation mean?
     answer: >-
-      TCP puts a header with the ports and the position in the stream in front
-      of them, IP adds one with the two hosts’ addresses, and Ethernet adds one
-      addressed to the next machine on the link. A router removes the Ethernet
-      header, reads the IP header to choose the next link, takes one off the
-      time to live and adds a new Ethernet header. The server removes the
-      headers from the outside in, and its program reads the same bytes the
-      client wrote. This assumes TCP over IPv4 and Ethernet, with no address
-      translation on the way.
+      Each layer adds its own header in front of the data it is handed, and
+      only the same layer at the other end reads that header. A field in each
+      header names the protocol inside: Ethernet's type says IPv4, IPv4's
+      protocol field says TCP, and TCP's port picks the socket. So a layer can
+      change, such as IPv4 to IPv6, by changing its own header and the one
+      field below that names it, while the layers above and below keep
+      working unchanged.
+  - prompt: What is an MTU, and how does it relate to TCP's maximum segment size?
+    answer: >-
+      The MTU is the largest packet a link carries, 1500 bytes on Ethernet,
+      counting the IP header, the transport header and the payload. TCP
+      advertises a maximum segment size in its SYN, the MTU less the minimum
+      IP and TCP headers: 1460 for IPv4 on Ethernet. TCP options on each
+      segment, such as a 12-byte timestamp option, come out of that room, so
+      such segments carry 1448 bytes.
     followUps:
-      - What changes in this picture when there is a NAT on the way?
-      - Where does TLS sit, and which of these headers does it hide?
-  - prompt: Why is networking split into layers at all?
+      - What does the IPv6 header change in that calculation?
+  - prompt: Why is sending many tiny messages expensive on a network?
     answer: >-
-      Each layer treats what it carries as plain bytes, so one can be replaced
-      without the others knowing. The same TCP runs over Ethernet and Wi-Fi,
-      and a router can forward protocols that did not exist when it was built.
-      The price is a header per layer on every packet, and that a layer cannot
-      see information another one has. In practice devices such as firewalls
-      do look into inner headers, which makes changing those harder.
-  - prompt: What is the MTU, and how does it relate to TCP’s maximum segment size?
+      Every segment carries a full set of headers: 66 bytes for Ethernet, IPv4
+      and TCP with timestamps. A 10-byte message therefore sends 76 bytes, and
+      only 13% of them are payload; a hundred of them send 7,600 bytes where
+      one batched stream of the same 1,000 bytes sends 1,066. Batching writes,
+      or letting TCP combine them, trades a little delay for far fewer bytes
+      and packets.
+  - prompt: After a VPN is added, small requests work but large ones hang. What might be happening?
     answer: >-
-      The MTU is the largest IP packet a link carries in one frame, 1,500 bytes
-      on ordinary Ethernet, not counting the Ethernet header. The maximum
-      segment size, MSS, is what is left for TCP’s data after the fixed IP and
-      TCP headers, 1,460 bytes for IPv4. TCP options come out of that too, so
-      with timestamps a full packet carries 1,448 bytes of data.
-    followUps:
-      - Why is the MSS 1,440 over IPv6 on the same link?
-  - prompt: After a VPN is switched on, small requests work but large uploads hang. What do you suspect?
+      The tunnel adds its own headers, so the largest packet the path can carry
+      shrinks. Large packets sent with the don't-fragment bit set no longer fit,
+      and a router drops them, reporting back with a "Datagram Too Big" message
+      that path MTU discovery relies on to lower the sender's packet size. If
+      those messages are filtered, the sender never learns, and only the big
+      packets disappear. Lowering the MTU or MSS on the tunnel avoids it.
+  - prompt: Why can a packet capture on a sending host show TCP segments larger than the MTU?
     answer: >-
-      The tunnel adds its own headers, so its packets hold less than 1,500
-      bytes. If the sender still builds full-size packets with “don’t fragment”
-      set, a router that cannot pass one drops it and reports the limit in an
-      ICMP message. If a firewall drops that message, the sender never learns
-      and resends the same large packet. I would test with packets of different
-      sizes, look for the ICMP messages in a capture, then allow them or lower
-      the MTU or MSS on the tunnel.
-  - prompt: A service sends many 20-byte messages, each in its own packet. What does that cost?
-    answer: >-
-      With 14 bytes of Ethernet, 20 of IPv4 and 32 of TCP with timestamps, each
-      message is 86 bytes on the link, so less than a quarter is data. Every
-      packet also costs processing at each machine it passes. Sending several
-      messages together spreads both costs, but the first one then waits for
-      the others. Whether that matters depends on whether the service is short
-      of bandwidth, of packets per second, or of neither.
+      With segmentation offload, the kernel hands the network device one large
+      chunk and the device, or a later stage of the kernel, cuts it into
+      MTU-sized frames. A capture on the sending host sees the chunk before it
+      is cut, and receive offload can merge frames again before a capture on
+      the receiving host sees them. The frames on the wire still fit the MTU;
+      to see them, limit the offload or capture on a device between the
+      hosts.
 sources:
-  - label: 'Computer Networks: A Systems Approach — encapsulation, demultiplexing and the Internet architecture'
-    url: https://book.systemsapproach.org/foundation/architecture.html
-  - label: 'Computer Networks: A Systems Approach — the MTU and fragmentation'
-    url: https://book.systemsapproach.org/internetworking/basic-ip.html
-  - label: 'Computer Networks: A Systems Approach — the Ethernet frame'
-    url: https://book.systemsapproach.org/direct/ethernet.html
-  - label: 'RFC 791 — the IPv4 header, time to live and header checksum'
-    url: https://www.rfc-editor.org/rfc/rfc791.html
-  - label: 'RFC 894 — IPv4 packets in Ethernet frames, up to 1,500 bytes'
-    url: https://www.rfc-editor.org/rfc/rfc894.html
-  - label: 'RFC 9293 — the TCP header (section 3.1) and segment sizes (section 3.7)'
-    url: https://www.rfc-editor.org/rfc/rfc9293.html
-  - label: 'RFC 1191 — discovering the smallest MTU on a path'
-    url: https://www.rfc-editor.org/rfc/rfc1191.html
-  - label: 'RFC 2003 — carrying an IP packet inside another'
-    url: https://www.rfc-editor.org/rfc/rfc2003.html
-  - label: 'Linux kernel — segmentation offloads'
-    url: https://docs.kernel.org/networking/segmentation-offloads.html
-  - label: 'Linux kernel — checksum offloads'
-    url: https://docs.kernel.org/networking/checksum-offloads.html
+  - label: 'Computer Networks: A Systems Approach, section 1.3 — Architecture: protocols, headers and encapsulation'
+    url: 'https://book.systemsapproach.org/foundation/architecture.html'
+  - label: 'Computer Networks: A Systems Approach, section 2.6 — Multi-Access Networks: the Ethernet frame format'
+    url: 'https://book.systemsapproach.org/direct/ethernet.html'
+  - label: 'RFC 894 — A Standard for the Transmission of IP Datagrams over Ethernet Networks (MTU 1500)'
+    url: 'https://www.rfc-editor.org/rfc/rfc894'
+  - label: 'RFC 791 — Internet Protocol: the IPv4 header'
+    url: 'https://www.rfc-editor.org/rfc/rfc791'
+  - label: 'RFC 9293 — Transmission Control Protocol: header, data offset and the MSS option'
+    url: 'https://www.rfc-editor.org/rfc/rfc9293'
+  - label: 'RFC 2464 — Transmission of IPv6 Packets over Ethernet Networks: type 86DD'
+    url: 'https://www.rfc-editor.org/rfc/rfc2464'
+  - label: 'RFC 8200 — Internet Protocol, Version 6: the 40-byte header'
+    url: 'https://www.rfc-editor.org/rfc/rfc8200'
+  - label: 'RFC 1191 — Path MTU Discovery: the DF bit and Datagram Too Big'
+    url: 'https://www.rfc-editor.org/rfc/rfc1191'
+  - label: 'Linux kernel documentation — Segmentation Offloads, including generic receive offload'
+    url: 'https://docs.kernel.org/networking/segmentation-offloads.html'
 ---
 
-import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
-import FrameFields from '../../../components/diagrams/FrameFields.astro';
-import HopChanges from '../../../components/diagrams/HopChanges.astro';
 import HeaderShare from '../../../components/diagrams/HeaderShare.astro';
-import { scene } from '../../../../labs/computer-networking/layers-and-encapsulation/scene';
-import { scene as splitScene } from '../../../../labs/computer-networking/layers-and-encapsulation/splitScene';
-import model from '../../../../labs/computer-networking/layers-and-encapsulation/encapsulation.ts?raw';
-import recording from '../../../../labs/computer-networking/layers-and-encapsulation/split.txt?raw';
+import PayloadRoom from '../../../components/diagrams/PayloadRoom.astro';
+import SegmentFrames from '../../../components/diagrams/SegmentFrames.astro';
+import SynBytes from '../../../components/diagrams/SynBytes.astro';
+import modelSource from '../../../../labs/computer-networking/layers-and-encapsulation/model.ts?raw';
+import exampleSource from '../../../../labs/computer-networking/layers-and-encapsulation/example.ts?raw';
+import captureScript from '../../../../labs/computer-networking/layers-and-encapsulation/capture.sh?raw';
+import captureText from '../../../../labs/computer-networking/layers-and-encapsulation/capture.txt?raw';
 
-## 74 bytes that say nothing yet
+## Seventy-four bytes before anything happens
 
-A client opens a connection to `https://shop.test`. To the program, that is one
-call that returns a
-[file descriptor](/learn/operating-systems-runtime-internals/file-descriptors/).
-On the network cable, the first thing to appear is 74 bytes, and none of them
-belongs to the program. Who wrote them, and who are they for?
+A program connects to a server and writes a request. Before a single byte of
+that request leaves, the client's kernel sends a 74-byte packet that contains
+no request data at all. This subject follows one such connection, from a
+client network namespace to a server namespace joined by a virtual Ethernet
+cable; this lesson reads its first packets.
 
-Think of a letter in a company's internal mail envelope, put inside a postal
-envelope. The post office reads the outside one. The mail room opens it and
-reads the inside one. Only the addressee reads the letter. The analogy stops at
-the journey: the post never swaps the outer envelope on the way, and never cuts
-a letter into pieces because the van is small. Networks do both.
+A letter for a colleague in another company goes in an internal-mail envelope
+with their name and department, and that goes in a postal envelope with the
+company's street address. The post office reads only the outer envelope; the
+mail room only the inner one; the colleague only the letter. A packet is built
+the same way: each layer wraps what it is given in its own header for its
+peer at the other end. The analogy stops at size. A post office takes a
+parcel of almost any size, but a link refuses packets larger than its MTU, so a
+long message must be cut into many letters, each in its own full set of
+envelopes.
 
-## Each layer adds a header
+The connection starts from a socket, the file descriptor of the
+[file descriptors lesson](/learn/operating-systems-runtime-internals/file-descriptors/);
+everything below happens inside the kernel after the program calls `connect`
+and `write`.
 
-Sending a message takes several jobs, and each is done by its own **layer**:
+## Three headers in one SYN
 
-- **TCP** delivers the bytes complete and in order, to the right program. A
-  **port** number says which.
-- **IP** gets a packet to the right machine, across as many links as it takes.
-  An **IP address** names the machine.
-- **Ethernet** moves a frame across one link. An **Ethernet address** names a
-  device on it.
+The first packet of a TCP connection is its SYN. Here it is as captured, all
+74 bytes, split where each header's own length field says the next one
+begins:
 
-Each layer writes what it needs in a **header** and puts it in front of the
-bytes it was given. That is **encapsulation**. What it was given is its
-**payload**, and it does not look inside.
+<SynBytes />
 
-**Predict:** a router stands between the client and `shop.test`. How many of the
-three headers does it need to read?
+_A Systems Approach_ describes this pattern: a protocol attaches a **header**,
+control information for its peer, to the front of the message it is handed,
+and the rest, the **payload**, is said to be **encapsulated**. The receiving
+side processes the headers in the opposite order, each layer removing its own
+before passing the body up. The three layers here:
 
-<ScenePlayer scene={scene} />
+- The **Ethernet header**, 14 bytes: two 6-byte addresses and a 2-byte type.
+  The adaptor also adds a 64-bit preamble before it and a 32-bit CRC after
+  it, which a capture does not show.
+- The **IPv4 header**, 20 bytes when it carries no options (RFC 791): the
+  addresses every router uses to forward the packet, and a total length.
+- The **TCP header**, 20 bytes plus options (RFC 9293), whose data offset
+  field gives its length in 32-bit words; this SYN's 20 bytes of options make
+  it 40.
 
-Each header also says what comes next, so the receiver knows whom to hand the
-rest to. Ethernet has a type, IP a protocol number, and TCP a port.
+Each header also names what comes next. Ethernet's type 0x0800 says an IPv4
+packet follows, IPv4's protocol 6 says TCP, and TCP's destination port 443
+picks the server's listening socket. _A Systems Approach_ calls such a field a
+**demultiplexing key**. It is why a layer can change without the others: an
+IPv6 packet on Ethernet changes the type to 0x86DD (RFC 2464) and replaces the 20-byte IPv4 header with IPv6's fixed 40 bytes (RFC 8200),
+and TCP above and Ethernet below stay the same.
 
-## Read a real one
+## What the MTU limits
 
-Here are the 74 bytes from the start, taken from a real connection. The client,
-a router and the server each ran in a
-[network namespace](/learn/operating-systems-runtime-internals/namespaces/) of
-their own, on one machine.
+An Ethernet frame carries at most 1500 bytes of data, so the largest IP
+packet over Ethernet is 1500 bytes (RFC 894). That limit, the **maximum
+transmission unit** or MTU, covers the IP header, the TCP header and the
+payload together. The SYN offers the other side a **maximum segment size** of
+1460: 1500 less 20 bytes of IPv4 header and 20 of TCP header. After the
+handshake, the client writes 3,000 bytes in one call.
 
-<FrameFields />
-
-You don't need to know every field. Find the three that matter most: who the
-frame is for, who the packet is for, and which port it asks for. The two
-destinations are different machines.
-
-**Predict:** the router now sends this packet on to the server. Which fields
-will differ on the second link?
+**Predict:** the capture was set up to show each frame that would cross a
+real link. Into how many TCP segments does the 3,000-byte write turn, and how
+many payload bytes does each carry?
 
 <details>
-<summary>Check after predicting: the same packet after the router</summary>
+<summary>Check after predicting</summary>
 
-<HopChanges />
+<SegmentFrames />
 
-Both Ethernet addresses are new, because this is another link. The time to live
-drops by one at every router, so a packet that goes in circles is thrown away in
-the end. The IP checksum covers that field, so it is computed again.
+Three segments, but not 1460 + 1460 + 80. The recorded headers of the first
+data segment show a TCP header of 32 bytes: two one-byte no-operation options
+and a 10-byte timestamp option, which the SYN offered. Those 12 bytes come out
+of the same room: RFC 9293's effective send MSS subtracts the TCP header
+actually sent, options included. So each full segment carries
+1500 − 20 − 32 = 1448 bytes, and the write becomes 1448 + 1448 + 104. The
+capture's frame lengths, 1514, 1514 and 170, are the model's, frame for
+frame.
 
 </details>
 
-This is why layers are worth their bytes. The router did its job without
-understanding TCP. The client could change to Wi-Fi, and the server would never
-know.
+The capture script and its normalized output, which the shared native runner
+reruns and compares on every check:
 
-## When a message does not fit
+<details>
+<summary>Inspect the capture script and its recorded output</summary>
 
-A link limits how large a packet may be. This limit is the **MTU**, the maximum
-transmission unit. On ordinary Ethernet it is 1,500 bytes, and it counts the IP
-header and everything after it, but not the Ethernet header.
-
-TCP therefore cuts a long message into pieces, called **segments**, each small
-enough to fit with its headers.
-
-**Predict:** the server replies with 4,300 bytes. How many packets is that, and
-what would a tunnel such as a VPN change?
-
-<ScenePlayer scene={splitScene} />
-
-The scene's TCP header is 32 bytes: 20 that are always there and 12 for
-timestamps, which Linux added in our recording. Its tunnel is the simplest kind, an IPv4
-packet inside another. Real VPNs usually add more.
-
-## What small messages cost
-
-The headers are the same size however little they carry.
-
-<HeaderShare />
-
-A one-byte message is almost all header. This is why programs collect small
-writes and send them together when they can afford to wait.
-
-## Two surprises in practice
-
-**A capture shows a packet larger than the MTU.** Here is the 4,300-byte reply
-again, recorded twice as it left the server:
+<CodeExample title="capture.sh" code={captureScript} language="bash" />
 
 <CodeExample
-  title="tcpdump on the server's link, MTU 1,500 (split.txt)"
-  code={recording}
+  title="The handshake's SYNs and the write's three segments (capture.txt)"
+  code={captureText}
   language="text"
 />
 
-The first time, Linux passed it on in one piece of 4,366 bytes. It leaves the
-cutting to the network device, which is faster, and `tcpdump` looks before that
-happens. The second time, that was switched off, and the three packets of the
-scene appear. So a capture on the sender can show packets that never exist on a
-cable. For the same reason, the TCP checksum in the 74 bytes above is not
-finished: the device was meant to complete it.
+</details>
 
-**Small requests work, large ones hang.** Somewhere on the way is a link with a
-smaller MTU, often a tunnel. A sender such as
-Linux marks its packets "don't fragment", as you saw above, so
-the router there must drop one that is too large. It reports the size that would
-fit in an ICMP message. If a firewall blocks those messages, the sender never
-finds out, and keeps sending packets that cannot arrive. A common mistake is to
-look for the fault in the server, because the connection opens normally: its
-packets are small.
+## Every header comes out of the payload
+
+The payload room in a packet is the MTU less the network and transport
+headers, so every option, a larger network header or a tunnel's extra headers
+come straight out of it.
+
+**Predict:** a VPN tunnel adds 80 bytes of its own headers to every packet on
+a 1500-byte link. How much TCP payload, over IPv4 without options, fits in one
+packet sent through it?
+
+<details>
+<summary>Check after predicting</summary>
+
+<PayloadRoom />
+
+1,380 bytes. The tunnel's packets must still fit 1500 bytes, so the packets
+inside it can be at most 1420, and 1420 − 20 − 20 leaves 1380. If the sender
+keeps sending 1460-byte segments, each one is 80 bytes too big for the path.
+
+</details>
+
+Packets that are too big for the path, sent with the don't-fragment bit that
+this SYN carries, are dropped by the router that cannot forward them. RFC 1191
+describes how the sender learns: that router returns a "Datagram Too Big"
+message, and the sender lowers its packet size to fit the path's MTU. When a
+firewall drops those messages, small packets get through and large ones
+silently vanish.
+
+## What headers cost
+
+Every segment repeats every header, so the share of each frame that is
+payload depends on the message size:
+
+<HeaderShare />
+
+A 10-byte message costs a 76-byte frame. One byte past a full segment costs a
+whole second frame of 67 bytes. This is why protocols batch small writes and
+why a full-size frame, at 95.6% payload, is as good as it gets here; the
+adaptor's preamble and CRC take a further 12 bytes of each frame on the wire.
+
+### Pitfall: trusting segment sizes in a host's capture
+
+The capture script contains `ip link set veth0 gso_max_segs 1`. Without that
+line, both the client's capture and the server's show the 3,000-byte write as
+a single TCP segment of 3,000 bytes, larger than the MTU allows; the lab
+records this as a measurement (`offload.json`), since what each side sees
+depends on timing. The kernel documentation describes **segmentation
+offload**: the stack hands the device
+one large buffer and a segment size, and the device, or the kernel's generic
+fallback just before it, cuts it into frames. A capture on the sending host
+sees the buffer before it is cut, and **Generic Receive Offload** can merge
+arriving frames again before a capture on the receiving host sees them. The
+frames on a real link still fit the MTU. Do not conclude from a host's capture
+that a path carries packets larger than its MTU; limit the offload, as this
+script does, or capture on a device between the hosts.
 
 <details>
 <summary>Inspect the tested model and expected output</summary>
 
+<CodeExample title="Encapsulation model" code={modelSource} />
+
 <CodeExample
-  title="Cutting a message to fit the MTU"
-  code={model}
+  title="The 3,000-byte write, header stacks and small messages"
+  code={exampleSource}
   verified
   output={
-    'room in each packet: 1448\nsegments: 1448, 1448, 1404\nEthernet: 42 bytes\nIPv4: 60 bytes\nTCP: 96 bytes\non the link: 4498 bytes, 95.6% message'
+    "3,000 bytes, MTU 1500, Ethernet + IPv4 + TCP with timestamps: up to 1448 per segment\nsegments 1448 + 1448 + 104; frames 1514, 1514, 170\nheaders 42 link + 60 network + 96 transport = 198 bytes; efficiency 93.8%\nwithout timestamps: up to 1460 (the SYN's MSS); over IPv6, with timestamps: 1428\na 10-byte message: frame 76, efficiency 13.2%\na full frame on the wire, with preamble and CRC: 1526 bytes"
   }
 />
 
 </details>
 
-The tests check this output exactly, and that the three segments and their
-header bytes equal the packets Linux recorded. They read all 74 bytes of the
-recorded packet, and forward it with a model router whose result must equal, byte
-for byte, what Linux sent on. The model leaves out what the network device adds
-to a frame: a preamble, a checksum at the end, and padding for very short frames.
-
-The recordings come from Linux 6.18 in a cloud container, over virtual links.
-Header sizes are set by the protocols, but the timestamp option and the
-hand-over to the device are settings that other systems may choose differently.
+The tests check this output exactly and every value the figures show. They
+read the recorded capture and check that its data segments have the model's
+payloads and frame lengths, that every frame fits the MTU plus the Ethernet
+header, and that the SYN is 74 bytes. They read the recorded SYN bytes and
+check the Ethernet addresses and type, an IPv4 header of 20 bytes with total
+length 60 and protocol 6, a TCP header of 40 bytes whose five options add up
+to its 20 extra bytes, and an MSS of 1460, the MTU less both minimum headers.
+They read the first data segment's recorded headers and check a 1500-byte
+packet whose 32-byte TCP header holds two no-operation bytes and the 10-byte
+timestamp option, leaving 1448 bytes of payload. On 500 random header stacks, MTUs and message sizes, the segments add up to
+the message, all but the last are full, and every packet fits the MTU. Sizes
+that are not integers, negative sizes and MTUs with no room for payload are
+refused. A separate Python implementation, using `divmod` instead of a loop,
+gives the same results on 1,000 random inputs.
 
 ## Practice
 
 <LabCard
-  title="01 / Cut and wrap"
+  title="01 / Cut a message to fit"
   command="pnpm lab computer-networking/layers-and-encapsulation"
 >
-  Implement `solve(message, mtu, headers)` in `starter.ts`: return the pieces,
-  what each header costs and the message's share, following the lab's README.
-  Before running the tests, work out by hand what 3,000 bytes need over IPv6,
-  with an MTU of 1,500, a 40-byte IPv6 header, a 32-byte TCP header and 14 bytes
-  of Ethernet.
+  Implement `solve(payloadBytes, mtu, headers)` in `starter.ts`, following
+  `labs/computer-networking/layers-and-encapsulation/README.md`: return each
+  segment's payload, the total header bytes and the share of bytes sent that is
+  payload. Refuse sizes that are not integers, negative sizes and an MTU with no
+  room for payload with a `RangeError`. The hidden cases include an exact fit,
+  one byte over, IPv6, UDP, no payload and a jumbo MTU. Before running the
+  tests, predict the result for 4,000 bytes, MTU 1500 and headers
+  `{ link: 14, network: 40, transport: 20 }`.
 </LabCard>
 
 <details>
 <summary>Check after attempting</summary>
 
-Each packet has room for 1,500 − 40 − 32 = 1,428 bytes. So the pieces are 1,428,
-1,428 and 144. Three packets carry 3 × 86 = 258 bytes of headers, 3,258 bytes in
-all, and 92.1% of that is the message.
+IPv6 and TCP leave 1500 − 40 − 20 = 1440 bytes per segment, so the segments
+are 1440, 1440 and 1120. Each costs 14 + 40 + 20 = 74 bytes of headers, 222 in
+all, and the efficiency is 4000 / 4222, about 94.7%.
 
 </details>
 
-<LabCard title="02 / Who can read it?">
-  Your company's office has a switch, which works with Ethernet addresses, and a
-  router. A laptop there talks to `shop.test` through two more routers on the
-  internet. For each of these, say which headers it needs: the switch, a router
-  on the internet, `shop.test`. Then say how many different Ethernet headers the
-  packet has between the laptop and the server, if every link is Ethernet.
+<LabCard
+  title="02 / Batch the small writes"
+  command="pnpm exec vitest run labs/computer-networking/layers-and-encapsulation/"
+>
+  Add `separately(sizes, mtu, headers)` and `batched(sizes, mtu, headers)` to
+  `model.ts`: the total frame bytes when each message goes in its own segments,
+  and when all of them are joined into one stream first. Predict both for 100
+  messages of 10 bytes with the lesson's headers, then assert them in
+  `model.test.ts`, with one test that `batched` never sends more than
+  `separately`.
 </LabCard>
 
 <details>
-<summary>Check after attempting</summary>
+<summary>Check after testing</summary>
 
-The switch needs only the Ethernet header. A router needs Ethernet, to see that
-the frame is for it, and IP, to choose the next link. The server needs all
-three. There are three routers in all, so the packet crosses four links and gets
-four Ethernet headers. The switch adds none, because it passes the frame on
-within one link. The IP addresses stay the same throughout, unless a router
-translates them.
+Separately, each message costs a 76-byte frame, so 100 of them send 7,600
+bytes. Batched, the 1,000 bytes fit one 1448-byte segment, a single frame of
+1,066 bytes: about a seventh. Batching can never send more, because joining
+messages only removes headers or fills segments that would otherwise be
+short.
 
 </details>
 
 ## Check your reasoning
 
 <ConceptCheck
-  id="layers-router-destination"
-  question="A client sends a packet to a server two routers away. Which destination Ethernet address does the frame have when it leaves the client?"
+  id="layers-and-encapsulation-mtu"
+  question="A service sends 1,460-byte TCP segments over IPv4 on a 1500-byte link with no options. Traffic is moved into a tunnel that adds 50 bytes of headers to each packet. What must change?"
   options={[
     {
-      label: 'The first router’s.',
+      label:
+        'The segments must shrink to 1,410 bytes, because the tunnel’s headers come out of the same 1500 bytes.',
       correct: true,
       explanation:
-        'An Ethernet header is for one link. The first router removes it, and writes a new one for the next link.',
+        'The outer packet still has to fit the 1500-byte MTU, so the inner packet can be at most 1450 bytes, leaving 1450 − 20 − 20 = 1410 for payload.',
     },
     {
-      label: 'The server’s.',
+      label:
+        'Nothing: the tunnel adds headers outside the IP packet, so the 1500-byte MTU is unaffected.',
       explanation:
-        'The server’s address is in the IP header. Its Ethernet address means nothing on the client’s link.',
+        'The tunnel’s headers travel inside the same 1500-byte frames. Every byte it adds leaves one byte less for the packet it carries.',
     },
     {
-      label: 'None, because the IP address is enough.',
+      label: 'The TCP header must shrink to make room for the tunnel.',
       explanation:
-        'The link moves frames by Ethernet address. Without one, no device on it would know the frame is for it.',
+        'TCP’s 20-byte header is its minimum; the room has to come from the payload.',
     },
   ]}
 />
 
 ## Two-minute recap
 
-- Each layer puts a header in front of the bytes it is given, and does not look
-  inside them.
-- Ethernet is for the next machine on the link, IP for the destination machine,
-  and TCP for the program.
-- A router replaces the Ethernet header, takes one off the time to live, and
-  leaves TCP alone.
-- The MTU limits an IP packet, headers included. On Ethernet, 1,500 bytes leave
-  1,448 for data when TCP adds timestamps.
-- If small requests work and large ones hang, suspect a smaller MTU on the way.
+- Each layer adds a **header** for its peer: Ethernet for the link, IP for
+  the routers, TCP for the other host's TCP; the payload is **encapsulated**
+  inside.
+- A field in each header names the next protocol, so one layer can change
+  without the others.
+- The **MTU** limits the IP packet, 1500 bytes on Ethernet; payload room is
+  the MTU less every header and option, 1448 bytes with TCP timestamps.
+- A message needs one frame per segment, each with all its headers, so tiny
+  messages are mostly headers and batching saves bytes.
+- Captures on the sender can show segments larger than the MTU because of
+  **segmentation offload**; capture where frames arrive.

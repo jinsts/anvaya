@@ -1,0 +1,16 @@
+# client received 1000 and 1000 bytes
+# capture
+IP 10.0.0.1.E1 > 10.0.0.2.8080: Flags [S], seq 0, options [mss 1460], length 0
+IP 10.0.0.2.8080 > 10.0.0.1.E1: Flags [S.], seq 0, ack 1, options [mss 1460], length 0
+IP 10.0.0.1.E1 > 10.0.0.2.8080: Flags [.], ack 1, length 0
+IP 10.0.0.1.E1 > 10.0.0.2.8080: Flags [P.], seq 1:64, ack 1, length 63: HTTP: GET / HTTP/1.1
+IP 10.0.0.2.8080 > 10.0.0.1.E1: Flags [.], ack 64, length 0
+IP 10.0.0.2.8080 > 10.0.0.1.E1: Flags [P.], seq 1:1126, ack 64, length 1125: HTTP: HTTP/1.1 200 OK
+IP 10.0.0.1.E1 > 10.0.0.2.8080: Flags [.], ack 1126, length 0
+IP 10.0.0.1.E1 > 10.0.0.2.8080: Flags [P.], seq 64:127, ack 1126, length 63: HTTP: GET / HTTP/1.1
+IP 10.0.0.2.8080 > 10.0.0.1.E1: Flags [P.], seq 1126:2251, ack 127, length 1125: HTTP: HTTP/1.1 200 OK
+IP 10.0.0.1.E1 > 10.0.0.2.8080: Flags [F.], seq 127, ack 2251, length 0
+IP 10.0.0.2.8080 > 10.0.0.1.E1: Flags [F.], seq 2251, ack 128, length 0
+IP 10.0.0.1.E1 > 10.0.0.2.8080: Flags [.], ack 2252, length 0
+# new connection, before any data
+cwnd:10

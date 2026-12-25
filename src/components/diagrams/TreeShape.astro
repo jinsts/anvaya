@@ -1,0 +1,162 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  LESSON_TREE,
+  fromLevelOrder,
+  height,
+  levels,
+  size,
+  traverse,
+  type TreeNode,
+} from '../../../labs/dsa/binary-trees/model';
+// The lesson tree from the tested model. Each node's row is its depth; its
+// column is its place in an inorder walk, which keeps every left subtree to
+// the left of its node and every right subtree to the right. With `nulls`,
+// the missing children are drawn as small empty slots.
+interface Props {
+  nulls?: boolean;
+}
+const { nulls = false } = Astro.props;
+const root = fromLevelOrder(LESSON_TREE);
+const h = height(root);
+const column = new Map(
+  traverse(root, 'inorder').order.map((value, i) => [value, i]),
+);
+const COL = 52;
+const ROW = 66;
+const LEFT = 90;
+const TOP = 34;
+const R = 18;
+const x = (u: TreeNode) => LEFT + COL * column.get(u.value)!;
+const y = (depth: number) => TOP + ROW * depth;
+interface Placed {
+  value: number;
+  x: number;
+  y: number;
+  leaf: boolean;
+}
+const placed: Placed[] = [];
+const links: { x1: number; y1: number; x2: number; y2: number }[] = [];
+const slots: { x: number; y: number; label: string }[] = [];
+const walk = (u: TreeNode, depth: number): void => {
+  placed.push({
+    value: u.value,
+    x: x(u),
+    y: y(depth),
+    leaf: !u.left && !u.right,
+  });
+  for (const [child, dir] of [
+    [u.left, -1],
+    [u.right, 1],
+  ] as const) {
+    if (child) {
+      links.push({ x1: x(u), y1: y(depth), x2: x(child), y2: y(depth + 1) });
+      walk(child, depth + 1);
+    } else if (nulls) {
+      const sx = x(u) + dir * COL * 0.42;
+      const sy = y(depth) + ROW * 0.62;
+      links.push({ x1: x(u), y1: y(depth), x2: sx, y2: sy - 8 });
+      slots.push({
+        x: sx,
+        y: sy,
+        label: `${dir < 0 ? 'left' : 'right'} of ${u.value}`,
+      });
+    }
+  }
+};
+if (root) walk(root, 0);
+const W = LEFT + COL * (size(root) - 1) + 40;
+
+const H = y(h) + (nulls ? ROW * 0.62 + 22 : 34);
+const rows = levels(root);
+const leaves = placed.filter((p) => p.leaf).map((p) => p.value);
+const n = size(root);
+const caption = nulls
+  ? `Model: the same tree with its missing children drawn as empty slots. ${n} nodes have ${2 * n} child places: ${links.length - slots.length} hold a node and ${slots.length} are empty, one more than the number of nodes, as Open Data Structures shows for every binary tree.`
+  : `Model: ${n} nodes, root ${root?.value}, height ${h}. The rows are depths 0 to ${h}; the leaves are ${leaves.join(', ')}. The longest path down from the root has ${h} edges.`;
+const description = rows
+  .map((values, depth) => `depth ${depth}: ${values.join(', ')}`)
+  .join('; ');
+const id = nulls ? 'tree-shape-nulls' : 'tree-shape';
+---
+
+<DiagramFrame caption={caption}>
+  <svg
+    viewBox={`0 0 ${W} ${H}`}
+    role="img"
+    aria-labelledby={`${id}-t ${id}-d`}
+    class="tree"
+  >
+    <title id={`${id}-t`}>Binary tree</title>
+    <desc id={`${id}-d`}>
+      {description}.{' '}
+      {nulls
+        ? `Empty child slots: ${slots.map((s) => s.label).join(', ')}.`
+        : `Leaves: ${leaves.join(', ')}.`}
+    </desc>
+    {rows.map((_, depth) => (
+      <text class="depth" x="6" y={y(depth)} dy="0.35em">
+        depth {depth}
+      </text>
+    ))}
+    {links.map((l) => (
+      <line class="link" x1={l.x1} y1={l.y1} x2={l.x2} y2={l.y2} />
+    ))}
+    {slots.map((s) => (
+      <rect
+        class="slot"
+        x={s.x - 9}
+        y={s.y - 8}
+        width="18"
+        height="16"
+        rx="3"
+      />
+    ))}
+    {placed.map((p) => (
+      <g class:list={['node', { leaf: p.leaf }]}>
+        <circle cx={p.x} cy={p.y} r={R} />
+        <text x={p.x} y={p.y} text-anchor="middle" dy="0.35em">
+          {p.value}
+        </text>
+      </g>
+    ))}
+  </svg>
+</DiagramFrame>
+<style>
+  svg.tree {
+    display: block;
+    width: 100%;
+    max-width: 34rem;
+    height: auto;
+    font-family: var(--font-body);
+  }
+  .depth {
+    fill: var(--muted);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+  }
+  .link {
+    stroke: var(--border-strong);
+    stroke-width: 2;
+  }
+  .slot {
+    fill: none;
+    stroke: var(--muted);
+    stroke-width: 1.5;
+    stroke-dasharray: 3 2;
+  }
+  .node circle {
+    fill: var(--tone-blue-soft);
+    stroke: var(--tone-blue);
+    stroke-width: 2;
+  }
+  .node.leaf circle {
+    fill: var(--surface);
+  }
+  .node text {
+    fill: var(--text);
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+</style>
