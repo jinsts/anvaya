@@ -7658,3 +7658,17 @@ zero type errors, warnings or hints (834 files); formatting and lint passed;
 1,575 tests in 190 files passed; 97 pages built and validated; 394 browser
 tests passed. `pnpm format:check` and `pnpm lint` were run again after this
 entry.
+
+## Networking Chapter 2 audit — 2026-12-25
+
+Ran the audit-subject chapter review on `computer-networking#net-ip` at 6b42496
+and wrote `docs/reviews/computer-networking-chapter-2-audit-2026-12-25.md`: P0
+0, P1 0, P2 0, P3 5. They are a recorded home for TCP keepalive and idle
+timeouts, two example networks in one chapter, an overview that omits parts of
+the chapter, two postal analogies in the subject, and three claims without a
+recording. No lesson is changed by this audit. `pnpm subject:report
+computer-networking#net-ip` gives three lessons, 80 minutes, 24 hidden cases
+and no flags. Full `pnpm verify` with every tool variable set: zero type
+errors, warnings or hints (834 files); formatting and lint passed; 1,575 tests
+in 190 files passed; 97 pages built and validated; 394 browser tests passed.
+`pnpm format:check` and `pnpm lint` were run again after this entry.
