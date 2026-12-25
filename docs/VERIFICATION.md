@@ -8079,3 +8079,12 @@ times come from one virtual machine. That Linux acknowledges the first request o
 connection without delay is what the recording shows, not a cited rule. The answer
 about 40 ms in the interview questions rests on this recording and RFC 9293, which
 only sets a maximum of 500 ms.
+
+## Socket framing: lesson audit — 2026-12-25
+
+**Scope.** `docs/reviews/computer-networking-audit-2026-12-25-socket-framing.md` scores the lesson against every ID: P0 0, P1 0, P2 0, P3 3. No lesson or lab changed.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (906 files); formatting and lint passed; 1,685
+tests in 201 files passed; 102 pages built and validated; 416 browser tests
+passed.
