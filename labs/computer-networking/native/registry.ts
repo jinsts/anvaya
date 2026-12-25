@@ -98,6 +98,16 @@ export const ARTIFACTS: Artifact[] = [
     uses: ['tcpdump', 'nft', 'curl'],
     file: 'connection-tracking/nat.txt',
   },
+  // tcp-connections: both ends' states and the packets as a connection opens
+  // and closes, a lost SYN-ACK, a refusal, an abort, and a client with two
+  // ports.
+  {
+    kind: 'netns',
+    script: 'tcp-connections/lifecycle.sh',
+    files: ['tcp-connections/client.mjs', 'tcp-connections/server.mjs'],
+    uses: ['tcpdump', 'nft'],
+    file: 'tcp-connections/lifecycle.txt',
+  },
 ];
 
 export const MEASUREMENTS: Measurement[] = [

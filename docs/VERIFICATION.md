@@ -7705,3 +7705,58 @@ tests in 190 files passed; 97 pages built and validated; 394 browser tests
 passed. `pnpm subject:report computer-networking` gives no flags, so no planned
 title is duplicated. `pnpm format:check` and `pnpm lint` were run again after
 this entry.
+
+## TCP connection lifecycle: lesson — 2026-12-25
+
+**Scope.** `tcp-connections`, planned on main, the first lesson of Chapter 3,
+with its lab, two figure components, one widget and one recording. The path
+moves the topic from planned to lessons. The latency and connection tracking
+lessons now link to it.
+
+**Evidence.** `lifecycle.sh` runs one client and one server in network
+namespaces. It records the seven packets of a connection that opens and closes,
+both ends' states from `ss` at each step, a handshake whose SYN-ACK is dropped,
+a refused and an aborted connection with the programs' errors, and three
+connections in a row from a client with one local port, closed first by the
+client and then by the server. The recording compared as `same` in five further
+runs.
+
+**Models and tests.** The model sends the recorded packets with the same
+sequence and acknowledgement numbers and passes through the recorded states. A
+search over every action in every situation of one connection finds exactly the
+changes of RFC 9293's Figure 5, read by hand into the test, and three more that
+its text and Figure 7 describe. Losing each segment in turn still ends in
+TIME-WAIT and CLOSED. A Python implementation written from the lab's README
+agreed on 4,000 of 4,000 random event orders. `pnpm lab
+computer-networking/tcp-connections` failed 8 of 8 against the starter. Card
+02's change was run in a scratch copy: only the comparison with Figure 5 failed,
+as the answer says.
+
+**Sources.** RFC 9293, RFC 4987, the kernel's IP sysctl page and ss(8) were
+opened. No problem fits.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (849 files); formatting and lint passed; 1,598
+tests in 193 files passed; 98 pages built and validated; 400 browser tests
+passed. `pnpm subject:report computer-networking/tcp-connections`: 30 minutes,
+3 objectives, 6 interview questions, 4 sources, 2 predictions both gated, 3
+figures from labs, 1 verified output asserted, 8 lab cases, no problem, no
+flags.
+
+**First-run failures.** The runner refused the script's `rm`, because this
+machine puts its own first on the path; the script no longer needs it. The first
+recording kept a random acknowledgement number of the refusal, so that part now
+records only the flags. The search over states replayed every history and took
+over 10 seconds; it now copies states and takes about one.
+
+**Visual review.** Every figure at 1280 and 390 px in both themes with the
+answers open, and the widget after four events. Review turned the segment labels
+along their wires, which had run through them, separated two labels that fell on
+one spot in the simultaneous close, and extended two arrows to their box.
+
+**Limits and owner review.** The analogy is two radio operators instead of the
+proposal's telephone call, which the connection tracking lesson uses. The
+recorded connection carries no data, unlike the proposed echo. The state diagram
+is static and the widget is an explorer. That a cleanly closed server could see
+an error without TIME-WAIT is computed, not recorded. The kernel's timestamps
+rule for reusing ports is cited, not tested.

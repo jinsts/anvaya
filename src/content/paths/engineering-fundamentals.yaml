@@ -234,8 +234,9 @@ sections:
     subject: computer-networking
     # tcp-connections, tcp-reliability, tcp-flow-control,
     # tcp-congestion-control
+    lessons:
+      - computer-networking/tcp-connections
     planned:
-      - 'TCP connection lifecycle: Handshake, teardown and states'
       - 'TCP reliability: Sequence numbers and retransmission'
       - 'Flow control: The receive window'
       - 'Congestion control: Slow start, CUBIC and BBR'

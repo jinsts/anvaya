@@ -246,7 +246,8 @@ In the model and in Linux's table, a flow is told apart by its remote end too,
 so two flows can share a port if they go to different servers. The limit is on
 flows to **one** remote address and port. Many hosts that open many short
 connections to one popular service can reach it, because finished connections
-hold their entry for a while: 120 seconds in TCP's TIME_WAIT state by Linux's
+hold their entry for a while: 120 seconds in TCP's
+[TIME_WAIT state](/learn/computer-networking/tcp-connections/) by Linux's
 default. New connections then fail while the old ones work.
 
 Not every NAT shares ports this way. For UDP, RFC 4787 requires one outside
