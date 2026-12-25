@@ -1,0 +1,165 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import recorded from '../../../labs/computer-networking/socket-timeouts/calls.txt?raw';
+import { solve } from '../../../labs/computer-networking/socket-timeouts/model';
+import { calls } from '../../../labs/computer-networking/socket-timeouts/recording';
+// The calls of one recorded script, what they returned, and what each sent.
+interface Props {
+  script: string;
+  caption: string;
+}
+const { script, caption } = Astro.props;
+const { steps, results } = calls(recorded, script);
+const rows = steps.map((step, i) => {
+  const [end, ...call] = step.split(' ');
+  const before = solve(steps.slice(0, i)).packets.length;
+  return {
+    end: end!,
+    call: call.join(' '),
+    result: String(results[i]),
+    failed: /^E/.test(String(results[i])),
+    packets: solve(steps.slice(0, i + 1))
+      .packets.slice(before)
+      .map((packet) => {
+        const [from, ...what] = packet.split(' ');
+        return { from: from!, what: what.join(' ') };
+      }),
+  };
+});
+---
+
+<DiagramFrame caption={caption}>
+  <div class="ladder">
+    <div class="row heads" aria-hidden="true">
+      <span class="client">client</span>
+      <span></span>
+      <span class="server">server</span>
+    </div>
+    <ol>
+      {rows.map((row) => (
+        <li class="row">
+          <span class:list={['call', row.end, { failed: row.failed }]}>
+            <span class="hidden">{row.end}: </span>
+            <span>{row.call}</span>
+            <small>
+              returns <strong>{row.result}</strong>
+            </small>
+          </span>
+          <span class="wire">
+            {row.packets.map((packet) => (
+              <span
+                class:list={[
+                  'packet',
+                  `from-${packet.from}`,
+                  { rst: packet.what === 'RST' },
+                ]}
+              >
+                <span class="hidden">{packet.from} sends </span>
+                {packet.what}
+              </span>
+            ))}
+          </span>
+        </li>
+      ))}
+    </ol>
+  </div>
+</DiagramFrame>
+<style>
+  .ladder {
+    max-width: 34rem;
+    margin-inline: auto;
+    font-size: var(--text-sm);
+  }
+  .row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 8rem minmax(0, 1fr);
+  }
+  .heads {
+    font-weight: 700;
+    text-align: center;
+  }
+  .heads span {
+    padding-block-end: var(--space-1);
+  }
+  ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  ol li,
+  ol li + li {
+    margin: 0;
+    padding: 0;
+  }
+  .call {
+    grid-row: 1;
+    align-self: center;
+    margin-block: var(--space-1);
+    padding: var(--space-1);
+    border: 1px solid var(--border-strong);
+    background: var(--accent-soft);
+    text-align: center;
+  }
+  .call.client {
+    grid-column: 1;
+  }
+  .call.server {
+    grid-column: 3;
+  }
+  .call.failed {
+    border: 2px dashed var(--text);
+    background: var(--subtle);
+  }
+  small {
+    display: block;
+    color: var(--muted);
+    font-size: var(--text-xs);
+  }
+  .wire {
+    display: flex;
+    flex-direction: column;
+    grid-row: 1;
+    grid-column: 2;
+    justify-content: center;
+    gap: var(--space-1);
+    min-height: 3rem;
+    padding-block: var(--space-1);
+    border-inline: 2px solid var(--border-strong);
+  }
+  .packet {
+    position: relative;
+    border-block-end: 2px solid var(--text);
+    text-align: center;
+  }
+  .packet.rst {
+    border-block-end-style: dashed;
+    font-weight: 700;
+  }
+  .packet::after {
+    position: absolute;
+    inset-block-end: calc(-0.3rem - 1px);
+    border-block: 0.3rem solid transparent;
+    content: '';
+  }
+  .from-client::after {
+    inset-inline-end: 0;
+    border-inline-start: 0.5rem solid var(--text);
+  }
+  .from-server::after {
+    inset-inline-start: 0;
+    border-inline-end: 0.5rem solid var(--text);
+  }
+  @media (max-width: 40rem) {
+    .row {
+      grid-template-columns: minmax(0, 1fr) 4.75rem minmax(0, 1fr);
+    }
+  }
+  .hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+</style>

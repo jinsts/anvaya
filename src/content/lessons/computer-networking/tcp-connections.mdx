@@ -289,8 +289,7 @@ outside:
 - **Refused.** The client connects to port 9, where nobody listens. The answer
   to the SYN is a RST, and the program gets `ECONNREFUSED` after one round trip.
 - **Aborted.** The client resets an open connection. The server's program gets
-  `ECONNRESET`. A kernel also sends a RST if a program closes a socket with
-  received data that it never read, or if a segment arrives for a connection it
+  `ECONNRESET`. A kernel also sends a RST if a program [closes a socket with received data that it never read](/learn/computer-networking/socket-timeouts/), or if a segment arrives for a connection it
   no longer knows, for example after a restart.
 - **No answer.** The client's side drops the SYN-ACK, as a firewall might. The
   client is in SYN-SENT and the server in SYN-RECEIVED, and both keep repeating

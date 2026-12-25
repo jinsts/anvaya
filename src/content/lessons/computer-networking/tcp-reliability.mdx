@@ -239,7 +239,7 @@ outage. Linux gives up after 15 repeats by default, at the earliest after about
 
 </details>
 
-A program that cannot wait that long sets its own deadline. When a new round trip
+A program that cannot wait that long [sets its own deadline](/learn/computer-networking/socket-timeouts/). When a new round trip
 is measured, the timeout goes back to its normal value.
 
 ### Pitfall: an ACK is not an answer

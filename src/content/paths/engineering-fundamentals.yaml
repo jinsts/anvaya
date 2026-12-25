@@ -246,8 +246,7 @@ sections:
     lessons:
       - computer-networking/socket-framing
       - computer-networking/socket-backlog
-    planned:
-      - 'Closing and timing out: Half-close, resets and deadlines'
+      - computer-networking/socket-timeouts
   - id: net-secure
     title: Secure connections
     subject: computer-networking

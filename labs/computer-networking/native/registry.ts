@@ -165,6 +165,29 @@ export const ARTIFACTS: Artifact[] = [
     flags: ['-std=gnu17', '-O1', '-Wall', '-Wextra', '-Werror'],
     file: 'socket-backlog/bind.txt',
   },
+  // socket-timeouts: what each call returns while a connection is closed, and
+  // an answer sent before the request was read.
+  {
+    kind: 'output',
+    source: 'socket-timeouts/calls.c',
+    flags: ['-std=gnu17', '-O1', '-Wall', '-Wextra', '-Werror'],
+    file: 'socket-timeouts/calls.txt',
+  },
+  // socket-timeouts: the packets of three ways to close, and clients that wait
+  // for a silent and for a slow server.
+  {
+    kind: 'netns',
+    script: 'socket-timeouts/closing.sh',
+    files: [
+      'socket-timeouts/packets.mjs',
+      'socket-timeouts/wait.mjs',
+      'socket-timeouts/drip.mjs',
+      'socket-framing/model.ts',
+      'socket-framing/relay.ts',
+    ],
+    uses: ['tcpdump'],
+    file: 'socket-timeouts/closing.txt',
+  },
 ];
 
 export const MEASUREMENTS: Measurement[] = [

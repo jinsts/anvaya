@@ -8144,3 +8144,56 @@ cited, not recorded.
 type errors, warnings or hints (918 files); formatting and lint passed; 1,704
 tests in 203 files passed; 103 pages built and validated; 420 browser tests
 passed.
+
+## Closing and timing out: lesson — 2026-12-25
+
+**Scope.** New draft `computer-networking/socket-timeouts`, the last page of the Sockets
+chapter: `shutdown` and `close`, what a write to a closed connection returns, resets
+after unread data and how to close in stages, and who ends a wait. It says why a FIN
+does not prove that a message is complete, which the framing lesson's audit had asked
+for (its F3). The connection and reliability lessons link here where they mention resets and
+deadlines.
+
+**Evidence.** Two recordings, compared on every native check. `calls.txt` is the output
+of a C program that plays three scripts of calls on loopback sockets and prints what
+each returned, and then uploads 1,000 and 8,000,000 bytes to a server that answers
+early: only the large upload to a server that closes at once fails, with `ECONNRESET`,
+and its answer can still be read on Linux. `closing.txt` holds the captured packets of
+the same scripts, the socket of a client whose server hangs and then loses its cable
+(open, nothing to send, no timer), and a slow answer under an idle timeout and a
+deadline of 1,000 ms. Beside four busy loops, both were identical in 40 of 40 repeats.
+
+**Models and tests.** 25 lab tests compare the model with every recorded call and packet
+and check both practice answers. The model was also compared with the kernel: the
+results of 15,000 random scripts of up to ten calls, and the captured packets of 1,500
+more, all agreed. The hidden cases' results came from the kernel too.
+`pnpm lab computer-networking/socket-timeouts` failed 8 of 8 against the starter.
+
+**Sources.** shutdown(2), close(2), send(2), socket(7), the kernel's IP sysctl page, RFC 9293
+sections 3.6 and 3.6.1 and RFC 9112 section 9.6 were opened. No problem fits.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (932 files); formatting and lint passed; 1,729
+tests in 205 files passed; 104 pages built and validated; 424 browser tests
+passed. `pnpm subject:report computer-networking/socket-timeouts`: 27 minutes,
+3 objectives, 5 interview questions, 6 sources, 2 predictions both gated, 2
+figure components from labs, used four times, 1 verified output asserted, 8 lab
+cases, no problem, no flags.
+
+**First-run failures.** In the first comparison 25 of 5,000 scripts differed, because
+the test program let Nagle's algorithm hold back small writes and did not wait for
+their arrival. With `TCP_NODELAY` and a short wait after each call all agreed. The first
+capture was empty, because tcpdump was stopped before it had written its buffer. A
+paused Node.js socket had read ahead, so nothing was unread when it closed; the
+recorded script does not read any more.
+
+**Visual review.** Every figure at 1280 and 390 px in both themes with the answers
+open. Review narrowed the middle column of the ladders, so that calls no longer wrap at
+390 px, and enlarged the chart of the two limits.
+
+**Limits and owner review.** The analogy is two pen friends instead of the proposal's
+telephone call, because three other lessons use telephones. The model describes Linux and
+delivers at once. That many client libraries stop at a failed write, and that many
+"timeouts" mean silence only, is general experience and not cited. The 131 seconds of a
+connection attempt come from the kernel's documentation and were not timed. Passing on the
+time that is left is taught in prose only.
