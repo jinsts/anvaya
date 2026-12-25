@@ -7417,3 +7417,26 @@ with the same command and environment: zero type errors, warnings or hints
 (793 files); formatting and lint passed; 1,492 tests in 184 files passed,
 none skipped; 94 pages built and validated; 382 browser tests passed.
 `pnpm format:check` and `pnpm lint` were run again after this entry.
+
+## Computer Networking Chapter 1: chapter audit — 2026-12-25
+
+Ran the audit-subject chapter review on
+`computer-networking#net-local-delivery` at 750777d and wrote
+`docs/reviews/computer-networking-chapter-1-audit-2026-12-25.md`: P0 0,
+P1 0, P2 1, P3 4. No lesson is changed. The P2 (C5) is a teaching-home
+question: page 4 explains slow start's initial window and doubling, which
+the proposal gives page 12, so the owner needs to decide the split before
+page 12 is drafted. The P3s are three office-set analogies in a row, links
+that run only backward, two mechanisms missing from the subject overview,
+and four claims that are model-only for lack of tools. While writing the
+audit, I checked the runner and found that it refuses only undeclared
+`tcpdump` and `dig`, so other tools on the machine's PATH are reachable
+from a script. That is recorded under F5. `pnpm subject:report
+computer-networking#net-local-delivery` and its JSON form reported four
+lessons and no flags. The full gate ran on the audit with the same command
+and environment: zero type errors, warnings or hints (793 files); formatting
+and lint passed; 1,492 tests in 184 files passed, none skipped; 94 pages
+built and validated; 382 browser tests passed. After the gate, three
+sentences of the review were corrected (a pitfall's name, "figure" for
+"layout", and the runner's refusal scope). `pnpm format:check` and
+`pnpm lint` were run again after those corrections and this entry.
