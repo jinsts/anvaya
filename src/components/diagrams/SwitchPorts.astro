@@ -1,0 +1,125 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  LESSON_AGEING,
+  LESSON_FRAMES,
+  LESSON_PORTS,
+  nameOf,
+  trace,
+} from '../../../labs/computer-networking/ethernet-switching/model';
+// The worked example's network. Which port each host is on comes from the
+// switch's final table in the tested model; the positions are a drawing
+// choice.
+const table = trace(LESSON_PORTS, LESSON_FRAMES, LESSON_AGEING).at(-1)!.table;
+const portX = (p: number) => 80 + (p - 1) * 90;
+const direct = table.filter((e) => e.port < LESSON_PORTS);
+const behind = table.filter((e) => e.port === LESSON_PORTS);
+const s2 = { x: portX(LESSON_PORTS), y: 204 };
+const behindX = (i: number) => s2.x - 40 + i * 80;
+const description = `Switch 1 has ${LESSON_PORTS} ports. ${direct
+  .map((e) => `${nameOf(e.address)} is on port ${e.port}`)
+  .join(', ')}. Port ${LESSON_PORTS} leads to switch 2, where ${behind
+  .map((e) => nameOf(e.address))
+  .join(' and ')} are.`;
+---
+
+<DiagramFrame
+  caption={`Model: the worked example's network, as the switch's table ends up. Hosts ${behind.map((e) => nameOf(e.address)).join(' and ')} share port ${LESSON_PORTS} through a second switch.`}
+>
+  <svg
+    viewBox="0 0 470 316"
+    role="img"
+    aria-labelledby="switch-ports-t switch-ports-d"
+    class="ports"
+  >
+    <title id="switch-ports-t">The worked example's network</title>
+    <desc id="switch-ports-d">{description}</desc>
+    <rect class="switch" x="30" y="20" width="400" height="44" rx="6" />
+    <text class="name" x="230" y="47" text-anchor="middle">
+      Switch 1
+    </text>
+    {Array.from({ length: LESSON_PORTS }, (_, i) => i + 1).map((p) => (
+      <g>
+        <line
+          class="cable"
+          x1={portX(p)}
+          y1="64"
+          x2={portX(p)}
+          y2={p < LESSON_PORTS ? 150 : s2.y}
+        />
+        <text class="port" x={portX(p) + 6} y="84">
+          port {p}
+        </text>
+      </g>
+    ))}
+    {direct.map((e) => (
+      <g class="host">
+        <rect x={portX(e.port) - 28} y="150" width="56" height="34" rx="4" />
+        <text x={portX(e.port)} y="172" text-anchor="middle">
+          {nameOf(e.address)}
+        </text>
+      </g>
+    ))}
+    <rect
+      class="switch"
+      x={s2.x - 62}
+      y={s2.y}
+      width="124"
+      height="30"
+      rx="6"
+    />
+    <text class="name small" x={s2.x} y={s2.y + 20} text-anchor="middle">
+      Switch 2
+    </text>
+    {behind.map((e, i) => (
+      <g class="host">
+        <line
+          class="cable"
+          x1={behindX(i)}
+          y1={s2.y + 30}
+          x2={behindX(i)}
+          y2="272"
+        />
+        <rect x={behindX(i) - 26} y="272" width="52" height="34" rx="4" />
+        <text x={behindX(i)} y="294" text-anchor="middle">
+          {nameOf(e.address)}
+        </text>
+      </g>
+    ))}
+  </svg>
+</DiagramFrame>
+<style>
+  svg.ports {
+    display: block;
+    width: 100%;
+    max-width: 30rem;
+    height: auto;
+    font-family: var(--font-body);
+  }
+  .switch {
+    fill: var(--tone-teal-soft);
+    stroke: var(--tone-teal);
+    stroke-width: 2;
+  }
+  .cable {
+    stroke: var(--border-strong);
+    stroke-width: 2;
+  }
+  .host rect {
+    fill: var(--tone-blue-soft);
+    stroke: var(--tone-blue);
+    stroke-width: 2;
+  }
+  text {
+    fill: var(--text);
+    font-size: var(--text-sm);
+  }
+  .name,
+  .host text {
+    font-weight: 600;
+  }
+  .port {
+    fill: var(--muted);
+    font-size: var(--text-xs);
+  }
+</style>

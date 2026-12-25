@@ -7084,3 +7084,89 @@ and environment: zero type errors, warnings or hints (755 files); formatting
 and lint passed; 1,431 tests in 178 files passed, none skipped; 91 pages
 built and validated; 370 browser tests passed. `pnpm format:check` and
 `pnpm lint` were run again after this entry.
+
+## Ethernet and switches: draft lesson — 2026-12-24
+
+**Scope.** Drafted `computer-networking/ethernet-switching` ("Ethernet and
+switches: Frames that find their port") with the draft-lesson skill, from the
+planned topic in `net-local-delivery`, as Networking Chapter 1's second
+lesson on the stacked branch. It teaches how a learning switch fills its
+table from source addresses, forwards, filters and floods, treats group
+addresses, ages and updates entries, what a moved host sees, broadcast
+domains, and why a loop of switches without a spanning tree circulates and
+multiplies a broadcast. The pitfall is the Linux bridge's `ageing_time` unit.
+
+**Native evidence.** `learning.sh` (with `bridge.sh`, `echo.mjs` and
+`send.mjs`) joins hosts a, b and c, each in its own network namespace,
+through a Linux bridge, sets `ageing_time 200`, and records with tcpdump
+(`-Q out`, immediate mode) what the bridge sends out of each port while a
+sends datagrams of 1 to 5 bytes to b, b echoes each, and c only listens. The
+artifact `learning.txt` is drift-checked by the subject's registry: three
+recordings in the scratchpad and two registry reruns were identical. The
+bridge sent c only datagrams 1 and 5. ip-link(8) calls `ageing_time` seconds,
+but 200 forgot both entries within about four seconds and kept them after
+one, so the value behaved as hundredths of a second.
+
+**Models and tests.** `model.ts` holds the learning switch (`trace`, `solve`),
+group-address detection, the worked example and the storm counter
+`stormCopies`. Its 12 tests check that the bridge sent each port exactly the
+frames the model forwards for the same timing and a 2-second ageing time,
+and that 200 seconds would have filtered datagram 5; the worked example; a
+moved host; expiry at the boundary; multicast; card 01's answer; agreement
+with a look-back reference on 300 seeded random runs; loops (a chain dies
+out, a triangle holds 2 copies for 100 hops, 4 fully linked switches double,
+parallel links bounce); and refusals. `switchingExample()` is asserted with
+`toBe`. The attempt lab has 8 hidden cases (unknown destination, broadcast,
+filtering on a 2-port switch, a moved host, one entry ageing out, expiry
+exactly at the boundary, an IPv6 multicast destination, refusals);
+`pnpm lab computer-networking/ethernet-switching` fails all 8 against the
+starter. An independent Python implementation that keeps a log of frames
+instead of a table agreed on 1,000 of 1,000 seeded random inputs (276
+refused, 559 with a filtered frame).
+
+**Figures.** `SwitchPorts` (the network, placed from the model's final
+table), `SwitchTrace` (the worked example, and with `moved` the three frames
+after A moves), `BridgeCapture` (each datagram's ports from `learning.txt`
+beside the model's decision) and `StormGrowth` (copies per hop from
+`stormCopies`).
+
+**Sources.** Opened on 2026-12-24: A Systems Approach 3.2 (learning from
+source addresses, flooding unknown destinations, the timeout and its reset,
+the port updated to the latest frame, the table as an optimization, a full
+table not adding addresses, loops and the spanning tree, broadcast, VLAN
+headers) and 2.6 (broadcast as all 1s, multicast with the first bit set,
+repeaters and hubs); RFC 7042 (the Group bit 01 and Local bit 02 of the
+first octet); ip-link(8) (`ageing_time` described in seconds, `stp_state`);
+bridge(8) (per-port learning and flooding, on by default). No problems are
+linked; the proposal lists none.
+
+**Command and results.** Same command and environment as the layers and
+encapsulation entry: zero type errors, warnings or hints (768 files);
+formatting and lint passed; 1,451 tests in 180 files passed, none skipped,
+including the networking native test with no drift; 92 pages built and
+validated; 374 browser tests passed. The first run failed one Operating
+Systems native test because this container's Docker daemon had stopped
+(Docker reported absent); I restarted it and reran the whole gate.
+`pnpm subject:report
+computer-networking/ethernet-switching`: 20 minutes, 3 objectives, 5
+interview questions, 5 sources, 2 predictions both gated, 4 figures from labs,
+1 verified output asserted, 8 lab cases, no problems, no flags.
+
+**Visual review.** `pnpm shots computer-networking/ethernet-switching` and a
+Playwright capture with every disclosure open, at 1280 and 390 px in light
+and dark themes, and the page without JavaScript; every image opened, no
+overflow. Review moved the second switch below the host row, where C's box
+had touched it, and cut the trace table from four columns to three after its
+last column ran off a 390 px screen.
+
+**Self-review.** The first recording missed datagram 5 because tcpdump hands
+packets over in blocks; the script now captures in immediate mode. A first
+version of contract case 5 expected one entry to survive when both had aged
+out; it was recomputed before the model ran it.
+
+**Limits and owner review.** The receptionist analogy is new in the catalog.
+The `ageing_time` unit is inferred from one kernel's behaviour, against the
+man page's wording. Card 02's answer follows from the book's full-table rule
+and the flooding rule; the learner writes `capacity` and its test. The
+interview answers on routers ending broadcast domains rely on the lesson's
+own definition, not a separate source.

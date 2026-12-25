@@ -218,8 +218,8 @@ sections:
     # latency-and-bandwidth
     lessons:
       - computer-networking/layers-and-encapsulation
+      - computer-networking/ethernet-switching
     planned:
-      - 'Ethernet and switches: Frames that find their port'
       - 'Address resolution: ARP and IPv6 neighbour discovery'
       - 'Latency and bandwidth: Round trips and the bandwidth-delay product'
   - id: net-ip

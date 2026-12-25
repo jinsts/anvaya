@@ -1,0 +1,72 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import recorded from '../../../labs/computer-networking/ethernet-switching/learning.txt?raw';
+import {
+  HOSTS,
+  trace,
+  type Frame,
+} from '../../../labs/computer-networking/ethernet-switching/model';
+// Which of a's five datagrams the recorded Linux bridge sent out of the
+// ports to b and to c, beside what the tested model predicts for the same
+// timing (datagrams 1 to 3 at once, 4 one second later, 5 four seconds after
+// that, ageing time 2 seconds).
+const sent: Record<string, number[]> = {};
+let port = '';
+for (const line of recorded.split('\n')) {
+  const head = line.match(/^# out of port p([abc])/);
+  if (head) sent[(port = head[1]!)] = [];
+  const m = line.match(/^(\S+) > \S+, .*: UDP, length (\d+)$/);
+  if (m && m[1] === HOSTS.A) sent[port]!.push(Number(m[2]));
+}
+const times = [0, 0, 0, 1, 5];
+const frames: Frame[] = times.flatMap((at) => [
+  { at, port: 1, source: HOSTS.A, destination: HOSTS.B },
+  { at, port: 2, source: HOSTS.B, destination: HOSTS.A },
+]);
+const model = trace(3, frames, 2).filter((_, i) => i % 2 === 0);
+const when = ['at once', 'at once', 'at once', '1 s later', '4 s after that'];
+const ageing = recorded.match(/ageing_time (\d+)\n(?![\s\S]*ageing_time)/)![1];
+---
+
+<DiagramFrame
+  caption={`Recorded with tcpdump on the bridge's ports, between three network namespaces: a sends datagram n (n bytes) to b, and b answers each. The bridge's ageing_time was ${ageing}. The model column is the tested switch with an ageing time of 2 seconds.`}
+>
+  <div
+    class="table-scroll"
+    tabindex="0"
+    role="region"
+    aria-label="Datagrams the bridge sent to b and c"
+  >
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Datagram</th>
+          <th scope="col">Sent</th>
+          <th scope="col">Out to b</th>
+          <th scope="col">Out to c</th>
+          <th scope="col">Model</th>
+        </tr>
+      </thead>
+      <tbody>
+        {model.map((s, i) => (
+          <tr>
+            <th scope="row">{i + 1}</th>
+            <td>{when[i]}</td>
+            <td>{sent.b!.includes(i + 1) ? 'yes' : 'no'}</td>
+            <td>{sent.c!.includes(i + 1) ? 'yes' : 'no'}</td>
+            <td>{s.decision}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+</DiagramFrame>
+<style>
+  .table-scroll {
+    margin: 0;
+  }
+  th,
+  td {
+    padding-inline: var(--space-2);
+  }
+</style>

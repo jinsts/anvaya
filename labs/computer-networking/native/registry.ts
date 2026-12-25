@@ -41,6 +41,19 @@ export const ARTIFACTS: Artifact[] = [
     uses: ['tcpdump'],
     file: 'layers-and-encapsulation/capture.txt',
   },
+  // ethernet-switching: what a Linux bridge sends out of each port while it
+  // learns, filters and forgets, with its ageing time.
+  {
+    kind: 'netns',
+    script: 'ethernet-switching/learning.sh',
+    files: [
+      'ethernet-switching/bridge.sh',
+      'ethernet-switching/echo.mjs',
+      'ethernet-switching/send.mjs',
+    ],
+    uses: ['tcpdump'],
+    file: 'ethernet-switching/learning.txt',
+  },
 ];
 
 export const MEASUREMENTS: Measurement[] = [

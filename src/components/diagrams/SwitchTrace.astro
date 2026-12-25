@@ -1,0 +1,76 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  LESSON_AGEING,
+  LESSON_FRAMES,
+  LESSON_PORTS,
+  MOVED_FRAMES,
+  nameOf,
+  trace,
+} from '../../../labs/computer-networking/ethernet-switching/model';
+// The worked example frame by frame from the tested model; with `moved`,
+// the three frames after A moves behind port 4.
+interface Props {
+  moved?: boolean;
+}
+const { moved = false } = Astro.props;
+const all = trace(
+  LESSON_PORTS,
+  moved ? MOVED_FRAMES : LESSON_FRAMES,
+  LESSON_AGEING,
+);
+const steps = moved ? all.slice(LESSON_FRAMES.length) : all;
+const caption = moved
+  ? `Model: A has moved behind port ${LESSON_PORTS}. The table still says port 1, so B's first frame goes where A no longer is. A's own frame moves the entry, and B's next frame arrives.`
+  : `Model: the switch starts with an empty table and an ageing time of ${LESSON_AGEING} seconds. It learns each frame's source, as address:port, before deciding where the frame goes.`;
+---
+
+<DiagramFrame caption={caption}>
+  <div
+    class="table-scroll"
+    tabindex="0"
+    role="region"
+    aria-label={
+      moved ? 'Frames after A moves' : 'The worked example frame by frame'
+    }
+  >
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Frame, port</th>
+          <th scope="col">Decision, ports</th>
+          <th scope="col">Learns</th>
+        </tr>
+      </thead>
+      <tbody>
+        {steps.map((s) => (
+          <tr>
+            <th scope="row">
+              {nameOf(s.frame.source)} → {nameOf(s.frame.destination)},{' '}
+              {s.frame.port}
+            </th>
+            <td>
+              {s.decision}: {s.out.length ? s.out.join(', ') : 'none'}
+            </td>
+            <td class="table">
+              {nameOf(s.frame.source)}:{s.frame.port}, {s.learned}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+</DiagramFrame>
+<style>
+  .table-scroll {
+    margin: 0;
+  }
+  th,
+  td {
+    padding-inline: var(--space-2);
+  }
+  .table {
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+  }
+</style>
