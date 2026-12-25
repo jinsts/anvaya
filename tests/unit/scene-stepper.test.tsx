@@ -5,6 +5,7 @@ import SceneStepper, { STEP_MS } from '../../src/components/scene/SceneStepper';
 import {
   describeFrame,
   fill,
+  place,
   sceneProblems,
   type Scene,
 } from '../../src/lib/scene';
@@ -55,6 +56,48 @@ const scene: Scene = {
 const text = () => screen.getAllByRole('status')[0]!;
 const button = (name: string) => screen.getByRole('button', { name });
 afterEach(() => vi.useRealTimers());
+
+const graph: Scene = {
+  title: 'Two vertices',
+  note: 'A fixture.',
+  chapters: ['One edge'],
+  frames: [
+    {
+      chapter: 0,
+      text: 'One leads to two.',
+      decks: [{ id: 'g', x: 0, y: 0, cols: 4, rows: 4, open: true }],
+      blocks: [
+        { id: 'a', deck: 'g', ...place(0, 1), label: '1' },
+        { id: 'b', deck: 'g', ...place(1, 2), label: '2' },
+      ],
+      edges: [{ id: 'e', from: 'a', to: 'b', directed: true }],
+    },
+  ],
+};
+
+describe('scene edges', () => {
+  it('places blocks in screen directions', () => {
+    // Straight below keeps col − row; one to the right changes only that.
+    expect(place(0, 1)).toEqual({ col: 0.5, row: 0.5 });
+    expect(place(0, 2)).toEqual({ col: 1.5, row: 1.5 });
+    expect(place(1, 2)).toEqual({ col: 2, row: 1 });
+  });
+  it('draws an edge, names it in words and rejects a loose end', () => {
+    expect(sceneProblems(graph)).toEqual([]);
+    expect(describeFrame(graph.frames[0]!)).toContain('Edges: 1 to 2.');
+    const { container } = render(<SceneStepper scene={graph} />);
+    expect(
+      container.querySelector('.edge')!.getAttribute('marker-end'),
+    ).toContain('url(#');
+    const loose: Scene = {
+      ...graph,
+      frames: [
+        { ...graph.frames[0]!, edges: [{ id: 'e', from: 'a', to: 'gone' }] },
+      ],
+    };
+    expect(sceneProblems(loose).join()).toContain('edge "e" has no block');
+  });
+});
 
 describe('scene data', () => {
   it('accepts a sound scene and names each fault', () => {

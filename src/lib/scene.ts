@@ -50,6 +50,16 @@ export interface Link {
   label?: string;
 }
 
+/** A line on the floor between two blocks, as in a tree or a graph. */
+export interface Edge {
+  id: string;
+  from: string;
+  to: string;
+  /** Draw an arrowhead at `to`. */
+  directed?: boolean;
+  state?: 'active' | 'muted';
+}
+
 /** A question shown on a frame whose answer the next frame reveals. */
 export interface Ask {
   question: string;
@@ -70,6 +80,7 @@ export interface Frame {
   blocks: readonly Block[];
   tags?: readonly Tag[];
   links?: readonly Link[];
+  edges?: readonly Edge[];
   /** Counters shown above the scene. */
   stats?: Readonly<Record<string, string | number>>;
   ask?: Ask;
@@ -125,6 +136,14 @@ export function fill(
   );
 }
 
+/**
+ * A place on an open deck in screen directions, for trees and graphs: `x`
+ * cells right of the deck's top corner and `y` cells below it.
+ */
+export function place(x: number, y: number): { col: number; row: number } {
+  return { col: y + x / 2 - 0.5, row: y - x / 2 - 0.5 };
+}
+
 /** Everything wrong with a scene; each lab's test expects an empty list. */
 export function sceneProblems(scene: Scene): string[] {
   const problems: string[] = [];
@@ -156,6 +175,7 @@ export function sceneProblems(scene: Scene): string[] {
       ...frame.blocks,
       ...(frame.tags ?? []),
       ...(frame.links ?? []),
+      ...(frame.edges ?? []),
     ].map((x) => x.id);
     ids.forEach((id, k) => {
       if (ids.indexOf(id) !== k) bad(`id "${id}" is used twice`);
@@ -184,6 +204,10 @@ export function sceneProblems(scene: Scene): string[] {
     for (const l of frame.links ?? [])
       for (const end of [l.from, l.to])
         if (!ids.includes(end)) bad(`link "${l.id}" has no end "${end}"`);
+    for (const e of frame.edges ?? [])
+      for (const end of [e.from, e.to])
+        if (!frame.blocks.some((b) => b.id === end))
+          bad(`edge "${e.id}" has no block "${end}"`);
     if (frame.ask) {
       if (!frame.ask.options.includes(frame.ask.answer))
         bad('the answer is not an option');
@@ -217,5 +241,10 @@ export function describeFrame(frame: Frame): string {
       .map((t) => `${t.label} at ${deck.names?.[t.col] ?? t.col}`);
     return `${deck.label ?? deck.id}: ${[on.join(', ') || 'empty', ...tags].join('; ')}`;
   });
+  const label = (id: string) => frame.blocks.find((b) => b.id === id)!.label;
+  if (frame.edges?.length)
+    parts.push(
+      `Edges: ${frame.edges.map((e) => `${label(e.from)} to ${label(e.to)}`).join(', ')}`,
+    );
   return `${parts.join('. ')}.`;
 }

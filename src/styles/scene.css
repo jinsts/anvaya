@@ -156,6 +156,18 @@
   stroke: var(--piece);
   stroke-width: 1.5;
 }
+.scene-canvas .edge {
+  fill: none;
+  stroke: var(--diagram-edge);
+  stroke-width: 2;
+}
+.scene-canvas .edge.is-active {
+  stroke: var(--accent);
+  stroke-width: 4;
+}
+.scene-canvas .edge.is-muted {
+  stroke-dasharray: 4 4;
+}
 .scene-canvas .link path {
   fill: none;
   stroke: var(--accent);

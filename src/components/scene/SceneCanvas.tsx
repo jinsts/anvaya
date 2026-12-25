@@ -217,8 +217,9 @@ export default function SceneCanvas({
           viewBox="0 0 8 8"
           refX="6.5"
           refY="4"
-          markerWidth="7"
-          markerHeight="7"
+          markerUnits="userSpaceOnUse"
+          markerWidth="14"
+          markerHeight="14"
           orient="auto-start-reverse"
         >
           <path d="M0 0.5L7.5 4L0 7.5Z" />
@@ -234,6 +235,29 @@ export default function SceneCanvas({
             .map((tag) => ({ tag, spot: at.get(tag.id)! }))}
         />
       ))}
+      {frame.edges?.map((edge) => {
+        const [a, b] = [at.get(edge.from)!, at.get(edge.to)!];
+        const [x1, y1] = iso(a.x, a.y);
+        const [xb, yb] = iso(b.x, b.y);
+        const [dx, dy] = [xb - x1, yb - y1];
+        // An arrowhead stops at the outline of the cube it points at, which
+        // stands higher above its floor point than it reaches below it.
+        const side = CUBE * SKEW + 2;
+        const end = dy > 0 ? CUBE_HEIGHT + CUBE / 2 : CUBE / 2 + 2;
+        const cut = edge.directed
+          ? Math.min(0.6, side / Math.abs(dx), end / Math.abs(dy))
+          : 0;
+        const [x2, y2] = [xb - dx * cut, yb - dy * cut];
+        return (
+          <path
+            key={edge.id}
+            className={`edge${edge.state ? ` is-${edge.state}` : ''}`}
+            d={`M${x1.toFixed(1)} ${y1.toFixed(1)}L${x2.toFixed(1)} ${y2.toFixed(1)}`}
+            opacity={Math.min(a.opacity, b.opacity)}
+            markerEnd={edge.directed ? `url(#${arrow})` : undefined}
+          />
+        );
+      })}
       {blocks.map(({ block, spot }) => (
         <BlockShape key={block.id} block={block} spot={spot} />
       ))}

@@ -7905,3 +7905,19 @@ Computed from the lesson’s tested model, with a lab test that checks the scene
 
 Two scenes: the scan, also on unsorted values, and the pairs each move rules out. They replace the trace and the pair grid.
 Computed from the lesson’s tested model, with a lab test that checks the scenes against it. Every step was captured at 1,280 px in light, two per scene at 390 px in dark, and reviewed. The checks are in the “Animated scenes: Data Structures & Algorithms” entry above.
+
+## Animated scenes: trees and graphs in the player — 2026-12-25
+
+Scenes can now draw lines on a platform’s floor (`edges`, optionally with arrowheads) and place blocks in screen directions (`place`). Link arrowheads keep their size.
+
+The checks below ran on this change and the eight lessons after it together, before they were committed one by one:
+
+- `pnpm check`: 0 errors, 0 warnings, 1 hint (in `latency-and-bandwidth/server.mjs`). `pnpm lint` and `pnpm format:check`: pass.
+- `pnpm vitest run`: 263 files, 1,663 passed, 4 skipped. A type annotation and an unused import were then fixed; the DSA labs and the player’s tests were run again (300 passed), and the built site was byte-identical.
+- `pnpm build`: 94 static pages validated.
+- `pnpm exec playwright test`: 514 passed in 3.6 minutes, desktop and mobile.
+- `pnpm subject:report` for both subjects: no warnings.
+
+The merge of `main` before them (`b9bcc0b`) passed the same checks: 1,613 unit and lab tests with 4 skipped, 498 browser tests, 94 pages.
+
+Not checked: a screen reader, and each commit on its own. `pnpm shots` was not run; every scene was captured with a separate script.

@@ -37,6 +37,9 @@ replaces the prose or figure that described the same steps; delete those.
   drops in; a missing id fades out. Use a pawn for an actor.
 - Labels of up to three characters sit on a cube's face; longer ones float
   above it. Mark what this step changed `active` and what is over `muted`.
+- For a tree or a graph, use an `open` deck, `place(x, y)` for screen positions
+  and `edges` for the lines, which run under the cubes. Keep `links` for
+  arrows between platforms.
 - Aim for 6 to 14 frames in two to five chapters. Each frame shows one change.
 - Put an `ask` on the frame before a surprising change; playback stops there.
 - State what the model leaves out in `note`.
