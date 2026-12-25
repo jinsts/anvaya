@@ -52,8 +52,12 @@ ubuntu_extract() {
   # Absolute, because apt-get runs from the debs folder.
   folder=$(cd "$1" && pwd)
   shift
-  # A subshell keeps the caller's working directory.
-  (cd "$folder/debs" && ubuntu_apt "$folder" download "$@")
+  # A subshell keeps the caller's working directory. A private package list
+  # may name a version the archive has since replaced: refresh it once.
+  (cd "$folder/debs" && ubuntu_apt "$folder" download "$@") || {
+    [ -n "${ANVAYA_UBUNTU_SUITE:-}" ] && rm -f "$folder/apt/suite" &&
+      (cd "$folder/debs" && ubuntu_apt "$folder" download "$@")
+  }
   for package in "$folder"/debs/*.deb; do
     dpkg-deb -x "$package" "$folder/root"
   done

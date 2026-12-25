@@ -1,0 +1,70 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  formatCidr,
+  networkOf,
+  parseCidr,
+} from '../../../labs/computer-networking/ip-addressing/model';
+import {
+  MACHINES,
+  SERVER_ADDRESS,
+  follow,
+} from '../../../labs/computer-networking/longest-prefix-routing/model';
+// One packet from the client to the server, from the tested model.
+const { hops } = follow(MACHINES, 'client', SERVER_ADDRESS, 64);
+const rows = hops.map((h) => ({
+  ...h,
+  route: h.route && formatCidr(networkOf(parseCidr(h.route))),
+}));
+---
+
+<DiagramFrame
+  caption={`Model: a packet from 10.0.0.1 to ${SERVER_ADDRESS}. Each machine looks up the same destination in its own table. The TTL is the value the packet has when it arrives; the client sends it with ${hops[0]!.ttl}.`}
+>
+  <ol class="hops">
+    {rows.map((h) => (
+      <li>
+        <p>
+          <strong>{h.machine}</strong>
+          <span>TTL {h.ttl}</span>
+        </p>
+        {h.route ? (
+          <p class="step">
+            route {h.route}
+            <span>→ {h.next}</span>
+          </p>
+        ) : (
+          <p class="step">has the address: delivered</p>
+        )}
+      </li>
+    ))}
+  </ol>
+</DiagramFrame>
+<style>
+  .hops {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-variant-numeric: tabular-nums;
+  }
+  li {
+    margin: 0;
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--border-strong);
+    border-left: 4px solid var(--accent);
+    border-radius: var(--radius-sm);
+    font-size: var(--text-sm);
+  }
+  p {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 var(--space-3);
+    margin: 0;
+  }
+  .step {
+    justify-content: flex-start;
+  }
+</style>
