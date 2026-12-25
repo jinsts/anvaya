@@ -7009,3 +7009,8 @@ Computed from the lesson’s tested model, with a lab test that checks the scene
 
 Two scenes: inserting and removing by relinking, and unlinking a held node from a singly linked list and a ring. They replace the node and ring figures; the cost comparison stays.
 Computed from the lesson’s tested model, with a lab test that checks the scenes against it. Every step was captured at 1,280 px in light, two per scene at 390 px in dark, and reviewed. The checks are in the “Animated scenes: Data Structures & Algorithms” entry above.
+
+## Queues: Serve in arrival order: animated scenes — 2026-12-25
+
+Two scenes: once around the ring, and growing a wrapped ring the wrong way and the right way. They replace the ring figures; the shifting table stays.
+Computed from the lesson’s tested model, with a lab test that checks the scenes against it. Every step was captured at 1,280 px in light, two per scene at 390 px in dark, and reviewed. The checks are in the “Animated scenes: Data Structures & Algorithms” entry above.

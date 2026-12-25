@@ -68,8 +68,9 @@ sources:
     url: 'https://tc39.es/ecma262/multipage/indexed-collections.html#sec-array.prototype.shift'
 ---
 
-import RingBuffer from '../../../components/diagrams/RingBuffer.astro';
-import RingGrowth from '../../../components/diagrams/RingGrowth.astro';
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/dsa/queues/scene';
+import { scene as growScene } from '../../../../labs/dsa/queues/growScene';
 import ShiftDrain from '../../../components/diagrams/ShiftDrain.astro';
 import modelSource from '../../../../labs/dsa/queues/model.ts?raw';
 import exampleSource from '../../../../labs/dsa/queues/example.ts?raw';
@@ -122,24 +123,12 @@ Enqueue writes at cell (head + size) mod capacity and adds one to the size.
 Dequeue reads the head cell, clears it, moves head forward one cell the same way
 and subtracts one from the size.
 
-<RingBuffer stage="fill" />
+**Predict:** enqueue 12, 24 and 36, dequeue twice, then enqueue 48 and 60. Which
+cell does 60 go into, and in what order will the queue give back what it holds?
 
-Now dequeue twice: 12 and then 24 leave, and head moves to cell 2, the cell
-of 36. Enqueue 48 next: (2 + 1) mod 4 = 3, the last cell.
+<ScenePlayer scene={scene} />
 
-**Predict:** enqueue 60. Which cell does it go into, and in what order will the
-queue give back its three values?
-
-<details>
-<summary>Check after predicting</summary>
-
-<RingBuffer stage="wrap" />
-
-(2 + 2) mod 4 = 0, so 60 wraps to cell 0, the cell 12 left empty. The queue
-still gives back 36, 48 and then 60: the order comes from head and the count,
-not from the cell numbers.
-
-</details>
+The order comes from the head and the count, not from the cell numbers.
 
 Keeping the size, not just a second index for the back, matters. The next free
 cell is (head + size) mod capacity. When the ring is empty, that is head. When
@@ -150,9 +139,8 @@ the back is one cell behind the front.
 
 ## Grow a full ring
 
-One more enqueue, 72, fills the ring:
-
-<RingBuffer stage="full" />
+The scene ended with a full ring: 60 and 72 in cells 0 and 1, 36 and 48 in cells
+2 and 3.
 
 Enqueueing 84 must grow the ring first. Doubling it, as the arrays lesson's
 dynamic array does, keeps enqueue amortized O(1).
@@ -161,17 +149,9 @@ dynamic array does, keeps enqueue amortized O(1).
 eight-cell array and kept head at 2. After 36 and 48, what would the queue give
 back next?
 
-<details>
-<summary>Check after predicting</summary>
+<ScenePlayer scene={growScene} />
 
-<RingGrowth />
-
-Cells 4 and 5, which are empty. 60 and 72 had wrapped to cells 0 and 1; in the
-larger ring they sit before the head, outside the four cells the queue reads.
-Growth must copy the values front first, 36, 48, 60 and 72, into cells 0 to 3,
-and set head to 0. Then 84 goes to cell 4.
-
-</details>
+Growth must copy the values front first into cells 0 to 3 and set the head to 0.
 
 The copy costs one move per value, O(n) for that enqueue, the same price the
 arrays lesson pays for doubling. _Algorithms, 4th Edition_'s ResizingArrayQueue
@@ -256,7 +236,7 @@ use a ring buffer, or keep an index of the front and advance it.
 
 </details>
 
-The tests check this output exactly, every cell the figures show, that draining
+The tests check this output exactly, every cell the scenes show, that draining
 n values by shifting moves n(n − 1)/2 of them for n up to 64 while the ring
 moves none, the wrap from the last cell to cell 0, the growth in queue order and
 the cell-by-cell mistake, that the next free cell equals head both when the ring
