@@ -308,6 +308,7 @@ test('a subject with several chapters is grouped on path, subject and lesson pag
     'The JVM',
     'Go and choosing a runtime',
     'Network architecture and local delivery',
+    'IP networking',
   ]);
 });
 

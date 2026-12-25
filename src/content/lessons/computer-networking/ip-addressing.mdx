@@ -1,0 +1,357 @@
+---
+title: 'IP addressing and subnets: Reading a CIDR block'
+shortTitle: 'IP addressing and subnets'
+summary: 'Read an address such as 10.20.40.7/18 as bits: find its subnet, its broadcast address and its host range, decide whether a destination is on the same subnet, and split a block into smaller ones, for IPv4 and IPv6.'
+subject: computer-networking
+path: engineering-fundamentals
+difficulty: foundation
+estimatedMinutes: 25
+learningObjectives:
+  - Compute a CIDR block's network address, broadcast address and host range from its bits, including /31, /32 and IPv6
+  - Decide whether a host delivers a packet itself or hands it to a router, and explain what goes wrong when two hosts use different prefix lengths
+  - Split a block into equal subnets and choose the smallest one that fits a number of hosts
+prerequisites:
+  [
+    computer-networking/address-resolution,
+    computer-architecture-execution/binary-and-data-representation,
+  ]
+tags: [networking, ip, subnets, ipv6]
+skills: []
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: Are 10.20.63.10 and 10.20.64.10 on the same subnet?
+    answer: >-
+      It depends on the prefix length; two addresses alone cannot answer it.
+      With /16 both start with the same 16 bits, 10.20, so they are. With /18
+      the third number contributes two bits to the prefix: 63 is 00111111 and
+      64 is 01000000, so the first is in 10.20.0.0/18 and the second in
+      10.20.64.0/18. The way to decide is to keep the prefix's bits of both and
+      compare them.
+  - prompt: How many hosts fit in a /26, and why is it not 64?
+    answer: >-
+      A /26 leaves six host bits, so the block has 64 addresses. In an ordinary
+      IPv4 subnet the first one names the network and the last is its directed
+      broadcast address, so 62 are left for hosts, and the subnet's router
+      usually takes one of those. The rule has exceptions: a /31 point-to-point
+      link uses both of its addresses, and IPv6 has no broadcast. A platform
+      may reserve more, so check before sizing a subnet tightly.
+  - prompt: A host can send to a server on another subnet, but never gets an answer. How could a wrong prefix length cause that?
+    answer: >-
+      Each host decides with its own prefix length whether a destination is on
+      its subnet. If the server's is too short, it takes the client for a
+      neighbour and looks for it with ARP on its own link, where the client
+      does not answer, instead of sending the reply to its router. The request
+      arrives and the reply never leaves. I would compare the prefix lengths
+      configured on both hosts and look for unanswered ARP requests on the
+      server's link.
+    followUps:
+      - What would you see if the client's prefix length were wrong instead?
+  - prompt: What are the private IPv4 ranges, and what does using them cost?
+    answer: >-
+      RFC 1918 sets aside 10.0.0.0/8, 172.16.0.0/12 and 192.168.0.0/16, which
+      anyone may use without asking a registry. The addresses are unique only
+      inside one organization, so a host with one cannot be reached from the
+      internet directly; it needs a gateway or address translation to talk to
+      public hosts. The other cost shows up later: two networks that both chose
+      the same block cannot simply be joined, so it pays to pick less obvious
+      parts of the ranges.
+  - prompt: You are given 10.20.0.0/16 and need separate networks for four environments. How do you divide it?
+    answer: >-
+      Four equal parts need two more prefix bits, so I would split it into
+      10.20.0.0/18, 10.20.64.0/18, 10.20.128.0/18 and 10.20.192.0/18, each with
+      16,382 host addresses. That uses the whole block, so if more environments
+      are likely I would use /19s or /20s now and keep some unassigned, because
+      growing a subnet later usually means renumbering hosts. Splitting on a
+      common prefix also lets a router outside keep one route, 10.20.0.0/16,
+      for all of them.
+sources:
+  - label: 'Computer Networks: A Systems Approach, section 3.3.5 — Subnetting and Classless Addressing'
+    url: 'https://book.systemsapproach.org/internetworking/basic-ip.html'
+  - label: 'RFC 4632 — Classless Inter-domain Routing (CIDR), section 3.1: prefix notation and block sizes'
+    url: 'https://www.rfc-editor.org/rfc/rfc4632'
+  - label: 'RFC 1918 — Address Allocation for Private Internets'
+    url: 'https://www.rfc-editor.org/rfc/rfc1918'
+  - label: 'RFC 3021 — Using 31-Bit Prefixes on IPv4 Point-to-Point Links'
+    url: 'https://www.rfc-editor.org/rfc/rfc3021'
+  - label: 'RFC 4291 — IP Version 6 Addressing Architecture, sections 2.2 to 2.5'
+    url: 'https://www.rfc-editor.org/rfc/rfc4291'
+  - label: 'RFC 5952 — A Recommendation for IPv6 Address Text Representation'
+    url: 'https://www.rfc-editor.org/rfc/rfc5952'
+  - label: 'RFC 6890 — Special-Purpose IP Address Registries: the documentation prefix'
+    url: 'https://www.rfc-editor.org/rfc/rfc6890'
+---
+
+import BlockSizes from '../../../components/diagrams/BlockSizes.astro';
+import Ipv6Blocks from '../../../components/diagrams/Ipv6Blocks.astro';
+import LinkOrRouter from '../../../components/diagrams/LinkOrRouter.astro';
+import PrefixBits from '../../../components/diagrams/PrefixBits.astro';
+import SubnetSplit from '../../../components/diagrams/SubnetSplit.astro';
+import modelSource from '../../../../labs/computer-networking/ip-addressing/model.ts?raw';
+import exampleSource from '../../../../labs/computer-networking/ip-addressing/example.ts?raw';
+
+## One number apart, and shut out
+
+A firewall rule lets `10.20.0.0/18` reach a database. The service at
+`10.20.63.10` connects. A copy of it at `10.20.64.10`, one higher in the third
+number, is refused. Both addresses start with `10.20`, both are far from the
+rule's `10.20.0.0`, and nothing in the rule mentions 63 or 64. The boundary is
+in the `/18`, and it is only visible in binary.
+
+Read a postal address from its last line up: country, city, street, house.
+Every sorting office reads only as far as it needs, and everything in one city
+shares the lines above it. An IP address works the same way from the left: its
+leading bits name a network, and the rest a host in it. The analogy stops at
+where the lines are cut. A postal address is cut between words, but a network
+prefix can end at any bit, including in the middle of a number, so two
+numbers that look like neighbours can lie in different networks.
+
+The [address resolution lesson](/learn/computer-networking/address-resolution/)
+showed how a host finds a neighbour on its own link. This lesson is about the
+step before: how it knows that a destination is a neighbour. It uses the
+binary place values and the bitwise AND of the
+[binary representation lesson](/learn/computer-architecture-execution/binary-and-data-representation/).
+
+## A prefix is a count of bits
+
+An IPv4 address is a 32-bit number, written as four 8-bit numbers from 0 to
+255 with dots between them. **CIDR notation** adds a slash and a **prefix
+length**: how many of the leading bits name the network. RFC 4632 calls them
+the significant bits. A **CIDR block**, such as `10.20.0.0/18`, is every
+address that starts with those bits.
+
+The same notation describes a host's setting: `10.20.40.7/18` is the address
+`10.20.40.7` in a network named by its first 18 bits. The **mask** is the
+prefix length written as an address, 18 ones and then 14 zeros, and ANDing the
+address with it clears the host bits and leaves the **network address**:
+
+<PrefixBits />
+
+Eighteen bits are the first two numbers and two bits of the third. In the
+third number, those two bits stand for 128 and 64, so the prefix
+distinguishes 0–63, 64–127, 128–191 and 192–255. That is the hook's boundary:
+63 is `00111111` and 64 is `01000000`.
+
+In an IPv4 subnet two addresses are not given to hosts: the network address,
+whose host bits are all 0, and the **directed broadcast address**, whose host
+bits are all 1 and which means every host on the subnet. Each extra prefix bit
+halves the block:
+
+<BlockSizes />
+
+A /31 has only those two addresses, and RFC 3021 lets a point-to-point link
+use both for its two ends. A /32 is a single address, which RFC 4632's table
+labels a host route. The counts are the notation's; the subnet's router also
+needs an address from them, and a cloud platform may reserve more.
+
+## Neighbour or not: every host's first decision
+
+_A Systems Approach_ describes what a host does with each packet it sends. It
+ANDs the destination with its own mask. If the result is its own network, the
+destination is on the same subnet, and the host delivers the packet itself,
+finding the MAC address with ARP. Otherwise it sends the packet to a
+**router**, a machine connected to more than one network that forwards
+packets between them.
+
+**Predict:** the host `10.20.40.7/18` sends packets to `10.20.63.10`,
+`10.20.64.10`, `10.20.0.1` and `10.21.40.7`. Which does it deliver itself?
+
+<details>
+<summary>Check after predicting</summary>
+
+<LinkOrRouter />
+
+The two whose first 18 bits match its own. `10.20.0.1` is 40 away in the third
+number and still a neighbour; `10.20.64.10` is not. `10.21.40.7` differs in the
+second number, inside the prefix.
+
+</details>
+
+### Pitfall: two hosts, two prefix lengths
+
+The prefix length is not in the packet. Each host uses the one it was
+configured with, and nothing checks that two hosts agree. Suppose
+`10.20.40.7` was set up with `/16` by mistake, and `10.20.64.10` correctly with
+`/18`. For the model, the first sees a neighbour and the second sees a remote
+host:
+
+- `10.20.40.7` sends an ARP request for `10.20.64.10` on its own link. The
+  other host is on a different one, so unless a router answers for it, nobody
+  does, and the packet is never sent.
+- `10.20.64.10` sends its packets to the router, which delivers them.
+
+So traffic works in one direction only: requests from `10.20.64.10` arrive,
+and the replies never leave. Compare the prefix lengths on both hosts before
+suspecting a firewall.
+
+A related mistake is reading `.0` and `.255` as special everywhere. In
+`10.20.0.0/18`, `10.20.1.255` is an ordinary host address; only the block's
+last address, `10.20.63.255`, is its broadcast.
+
+## Splitting a block
+
+Lengthening a prefix by one bit splits a block into two halves: one where the
+new bit is 0 and one where it is 1. Two bits give four quarters. This is how
+one block becomes many **subnets**:
+
+<SubnetSplit />
+
+The quarters do not overlap and together are exactly the original, so a router
+outside can still treat `10.20.0.0/16` as one destination. The next lesson
+builds on that.
+
+To size a subnet, go the other way: count the hosts, find how many host bits
+they need, and give the rest to the prefix.
+
+**Predict:** a service needs addresses for 50 hosts, and you may use
+`10.20.64.0/24`. What is the longest prefix that fits, how many such subnets
+does the block hold, and what is the host range of the third?
+
+<details>
+<summary>Check after predicting</summary>
+
+Five host bits give 32 addresses, too few; six give 64, of which 62 are for
+hosts. So the subnet is a /26, and the /24 holds four of them, starting at 0,
+64, 128 and 192. The third is `10.20.64.128/26`, whose hosts run from
+`10.20.64.129` to `10.20.64.190`, with `10.20.64.191` as its broadcast.
+
+</details>
+
+## Private addresses
+
+`10.20.0.0/16` was free to use because RFC 1918 reserves three blocks for
+private networks: `10.0.0.0/8`, `172.16.0.0/12` and `192.168.0.0/16`. Anyone
+may use them without coordination, so they are unique only inside one
+organization, and a host with one has no direct connectivity with hosts
+outside it. Watch the middle block: a /12 ends inside the second number, so it
+runs from `172.16.0.0` to `172.31.255.255`, and `172.32.0.1` is public. The
+last lesson of this chapter shows how hosts with private addresses reach the
+internet anyway.
+
+## IPv6: the same rule on 128 bits
+
+An IPv6 address has 128 bits, written as eight groups of four hexadecimal
+digits. Leading zeros in a group may be dropped, and one run of zero groups
+may become `::`. RFC 5952 fixes one short form so that the same address is
+always printed the same way: lowercase, no leading zeros, and `::` for the
+longest run of at least two zero groups, the first if two are equally long.
+
+Prefixes work exactly as before, and each hexadecimal digit is four bits:
+
+<Ipv6Blocks />
+
+Two things differ. IPv6 has no broadcast addresses, so no last address is set
+aside. And sizing by host count disappears: for almost all unicast addresses
+RFC 4291 requires the part that identifies the interface to be 64 bits, so an
+ordinary subnet is a /64, and what you plan is how many /64s a block holds. A
+/56 holds 256.
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample title="CIDR model" code={modelSource} />
+
+<CodeExample
+  title="The lesson’s host, split and sizes"
+  code={exampleSource}
+  verified
+  output={
+    '10.20.40.7/18: network 10.20.0.0/18, broadcast 10.20.63.255, hosts 10.20.0.1 to 10.20.63.254 (16382)\nto 10.20.63.10: link\nto 10.20.64.10: router\nto 10.20.0.1: link\nto 10.21.40.7: router\n10.20.0.0/16 in /18s: 10.20.0.0/18, 10.20.64.0/18, 10.20.128.0/18, 10.20.192.0/18\n50 hosts need a /26\n2001:DB8:0:0040:0:0:0:0007/64: network 2001:db8:0:40::/64'
+  }
+/>
+
+</details>
+
+The tests check this output exactly, the pitfall's two decisions, both
+predictions and card 01's answer. They reproduce the book's example hosts
+`128.96.34.15` and `128.96.34.139`, its aggregate `192.4.16.0/20`, RFC 4291's
+60-bit prefix and RFC 5952's own examples of shortening. They check that a
+split's blocks cover the original without overlap, that /31 and /32 leave out
+no address, and the edges of the three private blocks. On 500 seeded random
+pairs, membership agrees with comparing the first bits as text. Malformed
+addresses, prefix lengths that are too long, leading zeros in IPv4 numbers and
+mixed versions are refused. Python's `ipaddress` module gives the same results
+on 1,200 random IPv4 and IPv6 inputs, 106 of them refusals.
+
+## Practice
+
+<LabCard
+  title="01 / Read a CIDR block"
+  command="pnpm lab computer-networking/ip-addressing"
+>
+  Implement `solve(cidr, address)` in `starter.ts`, following
+  `labs/computer-networking/ip-addressing/README.md`: return the block's
+  network, broadcast address and host count, and whether it holds the address.
+  The hidden cases include /31 and /32, a prefix that ends inside a number, IPv6
+  and malformed input. Before running the tests, work out by hand what
+  `solve('172.16.37.200/20', '172.16.48.1')` returns.
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+A /20 takes four bits of the third number, 128, 64, 32 and 16, so blocks start
+at multiples of 16: 37 falls in the one that starts at 32. The network is
+`172.16.32.0/20`, its broadcast `172.16.47.255`, and 12 host bits give 4,094
+host addresses. The next block starts at 48, so `172.16.48.1` is outside.
+
+</details>
+
+<LabCard
+  title="02 / Join two blocks"
+  command="pnpm exec vitest run labs/computer-networking/ip-addressing/"
+>
+  Add `join(a, b)` to `model.ts`: given two CIDR blocks, return the one block
+  that covers exactly both, or `null` if there is none. Test it with
+  `10.20.64.0/19` and `10.20.96.0/19`, with `10.20.32.0/19` and `10.20.64.0/19`,
+  and with two copies of the same block. Before writing it, predict which of the
+  first two pairs join, although both are adjacent.
+</LabCard>
+
+<details>
+<summary>Check after testing</summary>
+
+The first pair joins into `10.20.64.0/18`. The second is just as adjacent but
+does not join: 32 and 64 differ in two prefix bits, so no single prefix covers
+both without covering more. Two blocks join when they have the same length
+and differ only in their last prefix bit. A block and itself are not two
+halves, so the result is `null`.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="ip-addressing-same-subnet"
+  question="A host is configured as 192.168.5.100/26. Which destination does it deliver itself, without a router?"
+  options={[
+    {
+      label: '192.168.5.70',
+      correct: true,
+      explanation:
+        'A /26 takes two bits of the last number, so its blocks start at 0, 64, 128 and 192. Both 100 and 70 are in 64–127.',
+    },
+    {
+      label: '192.168.5.130, because the first three numbers match',
+      explanation:
+        'That would be a /24. The /26 also compares two bits of the last number: 100 is in 64–127 and 130 in 128–191.',
+    },
+    {
+      label: 'Both, because they are fewer than 64 addresses away',
+      explanation:
+        'Distance does not matter, only the prefix bits. 130 is 30 away and in the next block.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- A CIDR block is every address that shares its first _n_ bits. The network
+  address is the address AND the mask; the boundary can fall inside a number.
+- An IPv4 subnet leaves its first and last address out, except /31 and /32.
+- A host compares a destination with its own prefix: a match means it delivers
+  the packet itself, anything else goes to a router. Two hosts with different
+  prefix lengths can disagree.
+- Each extra prefix bit halves a block. Size a subnet by counting host bits.
+- IPv6 uses the same arithmetic on 128 bits, has no broadcast, and ordinary
+  subnets are /64s.

@@ -225,8 +225,9 @@ sections:
     title: IP networking
     subject: computer-networking
     # ip-addressing, longest-prefix-routing, connection-tracking
+    lessons:
+      - computer-networking/ip-addressing
     planned:
-      - 'IP addressing and subnets: Reading a CIDR block'
       - 'Routing tables: Longest-prefix match'
       - 'NAT and stateful firewalls: Connection tracking'
   - id: net-transport

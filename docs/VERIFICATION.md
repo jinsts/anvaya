@@ -7480,6 +7480,49 @@ This machine's kernel has no netem, so `netem` was tested only as absent and
 delayed-link recordings still need another machine. CI has none of these
 tools and skips the real-tool tests.
 
+## IP addressing and subnets: lesson — 2026-12-25
+
+**Scope.** The first lesson of Computer Networking's IP networking chapter,
+planned on main: `ip-addressing`, with its lab, five figures and one linked
+problem, Validate IP Address. The path moves the topic from planned to
+lessons. The chapter list in `tests/e2e/catalog.spec.ts` gains "IP
+networking", and the counts in `tests/e2e/practice.spec.ts` one problem.
+
+**Evidence.** The model parses and writes IPv4 and IPv6 blocks, finds a
+subnet's parts, splits a block and decides between the link and a router. Its
+tests reproduce examples from _A Systems Approach_, RFC 4291 and RFC 5952.
+Python's `ipaddress` module gave the same result on 1,200 of 1,200 random
+inputs, 545 of them IPv6 and 106 refused by both. The page has no native
+evidence, as the proposal plans. `pnpm lab computer-networking/ip-addressing`
+failed 8 of 8 against the starter, and 24 tests pass on the reference. Card
+02's answer was run in a scratch test and is not in the repository. LeetCode
+gave the problem as Medium and not paid-only on 2026-12-25; it is in none of
+the registered lists.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (805 files); formatting and lint passed; 1,525
+tests in 186 files passed; 95 pages built and validated; 386 browser tests
+passed. `pnpm subject:report computer-networking/ip-addressing`: 25 minutes, 3
+objectives, 5 interview questions, 7 sources, 2 predictions both gated, 5
+figures from labs, 1 verified output asserted, 8 lab cases, 1 problem, no
+flags. `pnpm format:check` and `pnpm lint` were run again after this entry.
+
+**First-run failures, fixed.** The first gate run failed one browser test on
+desktop and mobile, the chapter list named above. While checking it, the mock
+interview test failed about one run in 32 for a reason already on main: when
+it drew "Course Schedule", its label also matched "Course Schedule II". It now
+matches the label exactly and passed 50 of 50 repeats.
+
+**Visual review.** `pnpm shots` and a capture with every disclosure open, at
+1280 and 390 px in light and dark themes, and the page without JavaScript.
+Review replaced "the host itself", which read like loopback, with "directly";
+removed a broadcast column that a phone cut off; and replaced an IPv6 example
+from a range the page does not explain.
+
+**Limits and owner review.** The postal address analogy. The pitfall about two
+prefix lengths is shown by the model, not recorded. That a cloud platform may
+reserve more addresses is stated without a source.
+
 ## Earlier entries corrected — 2026-12-25
 
 The latency lesson's entry, its audit's and the Chapter 1 audit's said the

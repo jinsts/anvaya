@@ -1,0 +1,10 @@
+title: Validate IP Address
+url: https://leetcode.com/problems/validate-ip-address/
+difficulty: medium
+lessons: [computer-networking/ip-addressing]
+topics: [parsing, ip-addresses, strings]
+lists: []
+hints:
+  - Decide the version from the separator first, then check the number of parts before looking inside any of them. Splitting in a way that keeps empty parts catches doubled and trailing separators.
+  - For each IPv4 part, allow only digits, a value up to 255 and no leading zero unless the part is a single zero. For each IPv6 part, allow one to four hexadecimal digits. Read the problem's rules for IPv6 closely, because they are stricter than the full standard about shortened addresses.
+  - Every character is read a constant number of times, so the check takes O(n) time for n characters. Let the shape decide before converting to a number, because conversion alone accepts signs, spaces and empty text in many languages.
