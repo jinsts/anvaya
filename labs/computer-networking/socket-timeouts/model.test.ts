@@ -60,6 +60,20 @@ describe('an answer before the request was read', () => {
     expect(drained!.outcome).toMatch(/^write succeeds/);
   });
 
+  it('gives EPIPE if the rest arrives only after the close', () => {
+    const early = ['client write 1', 'server read', 'server write 9'];
+    const more = ['client write 1', 'client write 1'];
+    const before = solve([...early, more[0]!, 'server close', more[1]!]);
+    const after = solve([...early, 'server close', ...more]);
+    expect(before.results.at(-1)).toBe('ECONNRESET');
+    expect(after.results.at(-1)).toBe('EPIPE');
+    expect(after.packets.slice(-3)).toEqual([
+      'server FIN',
+      'client 1 bytes',
+      'server RST',
+    ]);
+  });
+
   it('leaves the answer readable on Linux after the failed write', () =>
     expect(large!.outcome).toMatch(/then read returns the 9 bytes/));
 });

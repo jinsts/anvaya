@@ -184,6 +184,10 @@ request was already read when the server closed. A large one was not:
 | 8,000,000 bytes | closes                                | fails, with `ECONNRESET` |
 | 8,000,000 bytes | shuts down, reads the rest and closes | succeeds                 |
 
+In the second case, some of the request had arrived unread when the server closed. If
+the rest arrives only **after** the `close`, a FIN goes out first and then the RST, and the
+client gets `EPIPE` instead. Which of the two it sees is a matter of timing.
+
 In our recording, a client that still called `read` after the failed write got the
 answer. But many programs stop at the first error, and RFC 9112 warns that a reset
 may erase what the client has not read yet. So the server should close **in

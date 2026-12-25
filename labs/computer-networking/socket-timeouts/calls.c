@@ -55,14 +55,19 @@ static void play(const char *title, const char **steps) {
   }
 }
 
+enum mode { ALL_READ, UNREAD, DRAIN };
+
 // Answers after the first read. Then it closes, or it first ends only its own
 // direction and reads what the client still sends.
-static void *answer(void *drain) {
+static void *answer(void *argument) {
+  enum mode mode = *(enum mode *)argument;
   static char request[65536];
   int fd = accept(listener, NULL, NULL);
   if (recv(fd, request, sizeof request, 0) <= 0) abort();
   if (send(fd, "too large", 9, MSG_NOSIGNAL) != 9) abort();
-  if (drain) {
+  // Waits until more has arrived, so that it surely closes with unread data.
+  if (mode == UNREAD && recv(fd, request, 1, MSG_PEEK) != 1) abort();
+  if (mode == DRAIN) {
     shutdown(fd, SHUT_WR);
     while (recv(fd, request, sizeof request, 0) > 0) {}
   }
@@ -70,15 +75,15 @@ static void *answer(void *drain) {
   return NULL;
 }
 
-static void upload(size_t size, int drain) {
+static void upload(size_t size, enum mode mode) {
   pthread_t thread;
-  pthread_create(&thread, NULL, answer, drain ? &drain : NULL);
+  pthread_create(&thread, NULL, answer, &mode);
   int fd = dial();
   size_t sent = 0;
   ssize_t n = 0;
   while (sent < size && (n = send(fd, data, size - sent, MSG_NOSIGNAL)) > 0)
     sent += (size_t)n;
-  printf("%zu bytes, server %s: ", size, drain ? "drains" : "closes");
+  printf("%zu bytes, server %s: ", size, mode == DRAIN ? "drains" : "closes");
   if (sent < size) printf("write fails with %s", name(errno));
   else printf("write succeeds");
   n = recv(fd, data, 9, MSG_WAITALL);
@@ -109,7 +114,7 @@ int main(void) {
       "client write 100", "server write 9", "server close",
       "client write 100", "client read", "client read", NULL});
   printf("# early answer\n");
-  upload(1000, 0);
-  upload(sizeof data, 0);
-  upload(sizeof data, 1);
+  upload(1000, ALL_READ);
+  upload(sizeof data, UNREAD);
+  upload(sizeof data, DRAIN);
 }

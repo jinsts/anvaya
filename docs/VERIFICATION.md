@@ -8197,3 +8197,33 @@ delivers at once. That many client libraries stop at a failed write, and that ma
 "timeouts" mean silence only, is general experience and not cited. The 131 seconds of a
 connection attempt come from the kernel's documentation and were not timed. Passing on the
 time that is left is taught in prose only.
+
+## Closing and timing out: correction — 2026-12-25
+
+**Scope.** Corrects the entry above. It said that both recordings were identical in 40 of 40
+repeats under load. That was measured, but it was too weak a test: the next full gate
+failed, because `calls.txt` said `EPIPE` instead of `ECONNRESET` for the large upload to a
+server that closes.
+
+**Cause.** If everything that has arrived is read when the server closes, a FIN goes out
+first and the RST only when more data arrives. The client then gets `EPIPE`, as the lab's model
+says. With eight copies beside eight busy loops this happened in 85 of 1,200 runs. The
+lesson had named only `ECONNRESET`, which was incomplete.
+
+**Change.** The program waits until more of the request has arrived before it closes, so
+that it always closes with unread data. The lesson names both outcomes, and a new test
+derives both from the model. The recorded output did not change.
+
+**Evidence.** The corrected program gave the same output in 1,200 of 1,200 runs under the
+same load. `closing.txt` and `backlog.txt` were each identical in 32 of 32 repeats with twice
+the earlier load, and `bind.txt` in 400 of 400.
+
+**Unexplained.** After the machine had restarted, the first run of the networking registry
+reported one of its 14 recordings as changed, and the command did not keep its name. Seven later
+runs, six of them with an empty disk cache and three of those beside four busy loops,
+reported all 14 as the same. Which recording it was is not known.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (932 files); formatting and lint passed; 1,730
+tests in 205 files passed; 104 pages built and validated; 424 browser tests
+passed.
