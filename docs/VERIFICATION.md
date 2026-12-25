@@ -7372,7 +7372,7 @@ round trips for a full TLS handshake, TLS 1.3 at 1-RTT and 0-RTT resumed);
 ss(8) (`cwnd`). No problems are linked; the proposal lists none.
 
 **Command and results.** Same command and environment as the layers and
-encapsulation entry: zero type errors, warnings or hints (793 files);
+encapsulation entry: zero type errors or warnings, one hint (793 files);
 formatting and lint passed; 1,491 tests in 184 files passed, none skipped,
 including the networking native test with no drift; 94 pages built and
 validated; 382 browser tests passed. `pnpm subject:report
@@ -7413,7 +7413,7 @@ count for the page and the same three rounds for HPBN's file. One P3 is also
 fixed: the 0-RTT step no longer says more than HPBN does. The others,
 measuring times with a delayed link and the change of evidence from the
 proposal, are left for the owner. After the fix, the full gate was rerun
-with the same command and environment: zero type errors, warnings or hints
+with the same command and environment: zero type errors or warnings, one hint
 (793 files); formatting and lint passed; 1,492 tests in 184 files passed,
 none skipped; 94 pages built and validated; 382 browser tests passed.
 `pnpm format:check` and `pnpm lint` were run again after this entry.
@@ -7434,12 +7434,260 @@ audit, I checked the runner and found that it refuses only undeclared
 from a script. That is recorded under F5. `pnpm subject:report
 computer-networking#net-local-delivery` and its JSON form reported four
 lessons and no flags. The full gate ran on the audit with the same command
-and environment: zero type errors, warnings or hints (793 files); formatting
+and environment: zero type errors or warnings, one hint (793 files); formatting
 and lint passed; 1,492 tests in 184 files passed, none skipped; 94 pages
 built and validated; 382 browser tests passed. After the gate, three
 sentences of the review were corrected (a pitfall's name, "figure" for
 "layout", and the runner's refusal scope). `pnpm format:check` and
 `pnpm lint` were run again after those corrections and this entry.
+
+## Native runner: NAT, HTTP and link tools — 2026-12-25
+
+**Scope.** The tooling for Networking Chapter 2, approved by the owner before
+the chapter: `nft`, `curl`, `arping`, `tc` and a `netem` capability for
+networking scripts, a PATH that holds only what a script declares, and the
+end of every process a script leaves running. ADR 0010 has an amendment;
+the native README, the verification playbook and both Ubuntu setup scripts
+follow it. No lesson and no recording changes.
+
+**Evidence.** `scripts/setup-network-tools-ubuntu.sh` was run from scratch and
+installed all the tools. `tests/unit/native-runner.test.ts` has 43 tests, all
+passing: with stand-in tools, the identity and absence of each tool, the
+refusal by name of every known tool a script has not declared, an unknown
+command not found, a kernel without netem or nf_tables, a leftover process
+ended, and connection-tracking lines normalized; with the real tools, a page
+fetched by `curl` through a masquerading router, and an `arping` announcement
+on a link shaped by `tc`. The four Chapter 1 recordings still compare as
+`same`. The networking registry took about 17 seconds; before, the latency
+lesson's forgotten server held it until the runner's 120-second limit.
+
+**Command and results.** Same command as the layers and encapsulation entry,
+with `ANVAYA_NFT`, `ANVAYA_CURL` and `ANVAYA_ARPING` also set: zero type errors
+or warnings and one hint, an unused parameter in the latency lesson's
+`server.mjs` that is already on main (793 files); formatting and lint passed; 1,502 tests in 184 files
+passed; 94 pages built and validated; 382 browser tests passed.
+`pnpm format:check` and `pnpm lint` were run again after this entry.
+
+**First-run failures, fixed.** The setup script asked for a superseded curl
+package and got 404, so a failed download now refreshes the package list
+once. Ubuntu 26.04's libedit needs a newer glibc than this machine has, so
+nft uses the machine's own. The leftover-process test first took a process
+that had ended but was not yet reaped for a running one.
+
+**Limits and owner review.** The PATH limit prevents an accidental
+dependency; it is not a sandbox, because a script can name an absolute path.
+This machine's kernel has no netem, so `netem` was tested only as absent and
+delayed-link recordings still need another machine. CI has none of these
+tools and skips the real-tool tests.
+
+## IP addressing and subnets: lesson — 2026-12-25
+
+**Scope.** The first lesson of Computer Networking's IP networking chapter,
+planned on main: `ip-addressing`, with its lab, five figures and one linked
+problem, Validate IP Address. The path moves the topic from planned to
+lessons. The chapter list in `tests/e2e/catalog.spec.ts` gains "IP
+networking", and the counts in `tests/e2e/practice.spec.ts` one problem.
+
+**Evidence.** The model parses and writes IPv4 and IPv6 blocks, finds a
+subnet's parts, splits a block and decides between the link and a router. Its
+tests reproduce examples from _A Systems Approach_, RFC 4291 and RFC 5952.
+Python's `ipaddress` module gave the same result on 1,200 of 1,200 random
+inputs, 545 of them IPv6 and 106 refused by both. The page has no native
+evidence, as the proposal plans. `pnpm lab computer-networking/ip-addressing`
+failed 8 of 8 against the starter, and 23 tests pass on the reference. Card
+02's answer was run in a scratch test and is not in the repository. LeetCode
+gave the problem as Medium and not paid-only on 2026-12-25; it is in none of
+the registered lists.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (805 files); formatting and lint passed; 1,525
+tests in 186 files passed; 95 pages built and validated; 386 browser tests
+passed. `pnpm subject:report computer-networking/ip-addressing`: 25 minutes, 3
+objectives, 5 interview questions, 7 sources, 2 predictions both gated, 5
+figures from labs, 1 verified output asserted, 8 lab cases, 1 problem, no
+flags. `pnpm format:check` and `pnpm lint` were run again after this entry.
+
+**First-run failures, fixed.** The first gate run failed one browser test on
+desktop and mobile, the chapter list named above. While checking it, the mock
+interview test failed about one run in 32 for a reason already on main: when
+it drew "Course Schedule", its label also matched "Course Schedule II". It now
+matches the label exactly and passed 50 of 50 repeats.
+
+**Visual review.** `pnpm shots` and a capture with every disclosure open, at
+1280 and 390 px in light and dark themes, and the page without JavaScript.
+Review replaced "the host itself", which read like loopback, with "directly";
+removed a broadcast column that a phone cut off; and replaced an IPv6 example
+from a range the page does not explain.
+
+**Limits and owner review.** The postal address analogy. The pitfall about two
+prefix lengths is shown by the model, not recorded. That a cloud platform may
+reserve more addresses is stated without a source.
+
+## Earlier entries corrected — 2026-12-25
+
+The latency lesson's entry, its audit's and the Chapter 1 audit's said the
+type check gave zero hints. It gave one, an unused parameter in
+`labs/computer-networking/latency-and-bandwidth/server.mjs`. The three entries
+now say so, and the parameter is renamed, so the check reports none. The
+lesson's recording is unchanged.
+
+## IP addressing and subnets: lesson audit — 2026-12-25
+
+Ran the audit-subject single-lesson review on
+`computer-networking/ip-addressing` at 2fe9bf0 and wrote
+`docs/reviews/computer-networking-audit-2026-12-25-ip-addressing.md`: P0 0, P1
+0, P2 0, P3 4. One P3 is fixed here: two facts in the text, the concept check's
+answer and the number of /64s in a /56, had no test and now have one. The
+others are a pitfall that could be recorded, a remark on cloud platforms
+without a source, and two mentions of later pages that become links when those
+pages exist. The lesson's entry also counted 24 lab tests where there were 23;
+it is corrected. After the fix, the full gate was rerun with the same command
+and environment: zero type errors, warnings or hints (805 files); formatting
+and lint passed; 1,526 tests in 186 files passed; 95 pages built and validated;
+386 browser tests passed. `pnpm format:check` and `pnpm lint` were run again
+after this entry.
+
+## Routing tables: lesson — 2026-12-25
+
+**Scope.** `longest-prefix-routing`, planned on main, with its lab, five
+figures and one recording. The path moves the topic from planned to lessons,
+and the addressing lesson now links to it.
+
+**Evidence.** `routes.sh` builds a client, two routers and a server in network
+namespaces and records the client's table, the kernel's next hop for five
+destinations, a tie between two metrics, a missing route, and the ICMP report
+each of four probes caused. The model is held against all of it. The trie and
+the scan agree on 1,000 seeded lookups. A separate Python implementation on
+`ipaddress` agreed on 1,500 of 1,500 random tables, 44 of them ties refused by
+both. `pnpm lab computer-networking/longest-prefix-routing` failed 8 of 8
+against the starter, and 27 tests pass on the reference. Card 02's answer was
+run in a scratch test and is not in the repository. The recording compared as
+`same` in two further runs.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (820 files); formatting and lint passed; 1,553
+tests in 188 files passed; 96 pages built and validated; 390 browser tests
+passed. `pnpm subject:report computer-networking/longest-prefix-routing`: 25
+minutes, 3 objectives, 5 interview questions, 5 sources, 2 predictions both
+gated, 5 figures from labs, 1 verified output asserted, 8 lab cases, no
+problem, no flags. `pnpm format:check` and `pnpm lint` were run again after
+this entry.
+
+**Visual review.** The same captures as for the addressing lesson. Review
+merged columns that a phone cut off in two tables, replaced a Markdown table
+that broke addresses in the middle with a figure read from the recording, and
+corrected the language label of the script and the recording. Rereading
+changed the first prediction, whose second question the hook had answered.
+
+**Limits and owner review.** The road-sign analogy. The loop between two
+default routes is recorded for one packet with a TTL of 64. The model leaves
+out policy rules, load splitting and failing links. That a site can move with
+one more specific route follows from the rule and RFC 4632's text on
+multi-homing; no recording shows it.
+
+## Routing tables: lesson audit — 2026-12-25
+
+Ran the audit-subject single-lesson review on
+`computer-networking/longest-prefix-routing` at 429c823 and wrote
+`docs/reviews/computer-networking-audit-2026-12-25-longest-prefix-routing.md`:
+P0 0, P1 0, P2 0, P3 3. The three are nested boxes where the proposal planned a
+trie, no IPv6 route in the text, and no account of a next hop that does not
+answer. The lesson is unchanged. The full gate was rerun with the same command
+and environment: zero type errors, warnings or hints (820 files); formatting
+and lint passed; 1,553 tests in 188 files passed; 96 pages built and validated;
+390 browser tests passed. `pnpm format:check` and `pnpm lint` were run again
+after this entry.
+
+## NAT and stateful firewalls: lesson — 2026-12-25
+
+**Scope.** `connection-tracking`, planned on main, with its lab, four figures
+and one recording, the chapter's last lesson. The path moves the topic from
+planned to lessons, and the addressing lesson now links to it.
+
+**Evidence.** `nat.sh` runs two clients behind an nftables router and a server
+outside it, in network namespaces. It records the same connection setups on
+both sides of the router, the kernel's tracked connections, a refused
+connection from outside with the counter of the rule that dropped it, Linux's
+default idle times, and a connection whose entry expires: the server's update
+leaves twice, the client never receives it and reports no error. For that
+part the script cuts the established timeout from five days to two seconds.
+The rules give the masquerade a port range so that the runner can label the
+port Linux picks. The model is held against all of it and reproduces RFC
+3022's example. A Python implementation that keeps no table and searches the
+packet history agreed on 10,000 of 10,000 packets in 400 random runs. `pnpm
+lab computer-networking/connection-tracking` failed 8 of 8 against the
+starter, and 22 tests pass on the reference. Card 02's answer was run in a
+scratch copy of the model and is not in the repository. The recording compared
+as `same` in two further runs.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (834 files); formatting and lint passed; 1,575
+tests in 190 files passed; 97 pages built and validated; 394 browser tests
+passed. `pnpm subject:report computer-networking/connection-tracking`: 30
+minutes, 3 objectives, 5 interview questions, 5 sources, 2 predictions both
+gated, 4 figures from labs, 1 verified output asserted, 8 lab cases, no
+problem, no flags. `pnpm format:check` and `pnpm lint` were run again after
+this entry.
+
+**Visual review.** The same captures as for the addressing lesson. Review
+replaced sequence ranges by the messages they carry in the idle connection's
+table and corrected the language label of the rules, the script and the
+recording. Rereading moved the six packets before the question about them,
+explained why an unmatched packet meets the `input` chain, said that Linux's
+time for an answered UDP flow equals the RFC's minimum, and defined the
+port labels before the kernel's entry uses them.
+
+**Limits and owner review.** The hotel switchboard analogy. The hook differs
+from the proposal's in who speaks first: Linux by default picks up a flow again
+when the client sends, so the recorded failure is a server's update. The
+flow story is a static list instead of the proposed stepper. The model does not
+follow TCP's states. That Linux may recover when the client speaks first rests
+on the kernel's documentation of `nf_conntrack_tcp_loose`, not on a recording.
+
+## NAT and stateful firewalls: lesson audit — 2026-12-25
+
+Ran the audit-subject single-lesson review on
+`computer-networking/connection-tracking` at 51206e4 and wrote
+`docs/reviews/computer-networking-audit-2026-12-25-connection-tracking.md`: P0
+0, P1 0, P2 0, P3 3. One P3 is fixed here: the page now says that it leaves out
+the fixed mappings that make a service behind NAT reachable, after RFC 3022.
+The others are a list where the proposal planned a stepper, and the recovery of
+an expired connection when the client speaks first, which is not recorded.
+After the fix, the full gate was rerun with the same command and environment:
+zero type errors, warnings or hints (834 files); formatting and lint passed;
+1,575 tests in 190 files passed; 97 pages built and validated; 394 browser
+tests passed. `pnpm format:check` and `pnpm lint` were run again after this
+entry.
+
+## Networking Chapter 2 audit — 2026-12-25
+
+Ran the audit-subject chapter review on `computer-networking#net-ip` at 6b42496
+and wrote `docs/reviews/computer-networking-chapter-2-audit-2026-12-25.md`: P0
+0, P1 0, P2 0, P3 5. They are a recorded home for TCP keepalive and idle
+timeouts, two example networks in one chapter, an overview that omits parts of
+the chapter, two postal analogies in the subject, and three claims without a
+recording. No lesson is changed by this audit. `pnpm subject:report
+computer-networking#net-ip` gives three lessons, 80 minutes, 24 hidden cases
+and no flags. Full `pnpm verify` with every tool variable set: zero type
+errors, warnings or hints (834 files); formatting and lint passed; 1,575 tests
+in 190 files passed; 97 pages built and validated; 394 browser tests passed.
+`pnpm format:check` and `pnpm lint` were run again after this entry.
+
+## Native runner: a test that looked too early — 2026-12-25
+
+CI failed on the Chapter 2 audit commit in "ends whatever a script left
+running, and keeps its exit status", a test added with the runner change. It
+read the state of a process once, right after the runner had signalled it, and
+found it still running. A signalled process is runnable for a moment before it
+dies: in a measurement of 300, 37 still were at the first look and all were
+dead within 0.3 ms. The runner is unchanged. The test now allows up to five
+seconds, for a process that would otherwise sleep for 60. It passed 40 of 40
+repeats beside four busy loops, and with the cleanup removed it fails, both
+when the process holds the script's output open and when it does not. Full
+`pnpm verify` with every tool variable set: zero type errors, warnings or hints
+(834 files); formatting and lint passed; 1,575 tests in 190 files passed; 97
+pages built and validated; 394 browser tests passed. `pnpm format:check` and
+`pnpm lint` were run again after this entry.
 
 ## Prototype a step player on the condition variables lesson — 2026-12-24
 
@@ -7961,3 +8209,11 @@ Computed from the lesson’s tested model, with a lab test that checks the scene
 
 Two scenes: the full search with its stack and finish order, then reversed, and the edge that closes a cycle. They replace `DfsTrace`; the other figures stay.
 Computed from the lesson’s tested model, with a lab test that checks the scenes against it. Every step was captured at 1,280 px in light, two per scene at 390 px in light, and reviewed. The checks are in the “Animated scenes: trees and graphs in the player” entry above.
+
+## Merge of Networking Chapter 2 into the animated scenes branch — 2026-12-25
+
+`docs/VERIFICATION.md` was the only conflict; both sides' entries are kept.
+On the merged tree: `pnpm check` 0 errors, warnings or hints; `pnpm lint` and
+`pnpm format:check` pass; `pnpm vitest run` 269 files, 1,746 passed and 4
+skipped; `pnpm build` 97 pages validated; `pnpm exec playwright test` 526
+passed, desktop and mobile. Chapter 2's lessons have no scenes yet.

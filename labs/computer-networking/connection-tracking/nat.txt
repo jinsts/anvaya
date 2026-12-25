@@ -1,0 +1,38 @@
+# what the server saw
+seen as 203.0.113.1:E1
+seen as 203.0.113.1:E2
+# inside
+IP 10.0.0.1.E1 > 203.0.113.80.80: Flags [S], seq 0, options [mss 1460], length 0
+IP 203.0.113.80.80 > 10.0.0.1.E1: Flags [S.], seq 0, ack 1, options [mss 1460], length 0
+IP 10.0.0.2.E1 > 203.0.113.80.80: Flags [S], seq 0, options [mss 1460], length 0
+IP 203.0.113.80.80 > 10.0.0.2.E1: Flags [S.], seq 0, ack 1, options [mss 1460], length 0
+# outside
+IP 203.0.113.1.E1 > 203.0.113.80.80: Flags [S], seq 0, options [mss 1460], length 0
+IP 203.0.113.80.80 > 203.0.113.1.E1: Flags [S.], seq 0, ack 1, options [mss 1460], length 0
+IP 203.0.113.1.E2 > 203.0.113.80.80: Flags [S], seq 0, options [mss 1460], length 0
+IP 203.0.113.80.80 > 203.0.113.1.E2: Flags [S.], seq 0, ack 1, options [mss 1460], length 0
+# tracked connections
+ipv4 2 tcp 6 T TIME_WAIT src=10.0.0.1 dst=203.0.113.80 sport=E1 dport=80 src=203.0.113.80 dst=203.0.113.1 sport=80 dport=E1 [ASSURED] mark=0 zone=0
+ipv4 2 tcp 6 T TIME_WAIT src=10.0.0.2 dst=203.0.113.80 sport=E1 dport=80 src=203.0.113.80 dst=203.0.113.1 sport=80 dport=E2 [ASSURED] mark=0 zone=0
+# a connection from outside
+curl exit 28: timed out
+dropped at the router: packets 1
+# default timeouts
+tcp_timeout_established 432000
+udp_timeout 30
+udp_timeout_stream 120
+# idle connection
+client received: subscribed
+entries after 1 s: 1
+entries after 2.7 s: 0
+client after 4500 ms: no error, still connected
+# idle connection outside
+IP 203.0.113.1.E3 > 203.0.113.80.5432: Flags [S], seq 0, options [mss 1460], length 0
+IP 203.0.113.80.5432 > 203.0.113.1.E3: Flags [S.], seq 0, ack 1, options [mss 1460], length 0
+IP 203.0.113.1.E3 > 203.0.113.80.5432: Flags [.], ack 1, length 0
+IP 203.0.113.1.E3 > 203.0.113.80.5432: Flags [P.], seq 1:10, ack 1, length 9
+IP 203.0.113.80.5432 > 203.0.113.1.E3: Flags [.], ack 10, length 0
+IP 203.0.113.80.5432 > 203.0.113.1.E3: Flags [P.], seq 1:11, ack 10, length 10
+IP 203.0.113.1.E3 > 203.0.113.80.5432: Flags [.], ack 11, length 0
+IP 203.0.113.80.5432 > 203.0.113.1.E3: Flags [P.], seq 11:17, ack 10, length 6
+IP 203.0.113.80.5432 > 203.0.113.1.E3: Flags [P.], seq 11:17, ack 10, length 6

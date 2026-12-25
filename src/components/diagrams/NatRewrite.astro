@@ -1,0 +1,96 @@
+---
+import { readFileSync } from 'node:fs';
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import { packets } from '../../../labs/computer-networking/connection-tracking/recording';
+// Each packet of two connection setups, captured on the router's LAN side
+// and on its outside, with the end that changed marked.
+const text = readFileSync(
+  'labs/computer-networking/connection-tracking/nat.txt',
+  'utf8',
+);
+const outside = packets(text, 'outside');
+const NAMES = [
+  'Client 1 asks (SYN)',
+  'The server answers (SYN-ACK)',
+  'Client 2 asks (SYN)',
+  'The server answers (SYN-ACK)',
+];
+const rows = packets(text, 'inside').map((lan, i) => {
+  const wan = outside[i]!;
+  const sides = [
+    { side: 'LAN', ...lan },
+    { side: 'Outside', ...wan },
+  ];
+  return {
+    name: NAMES[i]!,
+    // In the order the packet passes them.
+    sides: lan.flags === 'S' ? sides : sides.reverse(),
+    source: lan.from !== wan.from,
+  };
+});
+---
+
+<DiagramFrame caption="Recorded: the same four packets captured on both sides of the router, each in the order it passed them. Bold marks the end the router rewrote. Both clients used source port 40000, labelled E1; E2 is the port the router chose.">
+  <ol class="packets">
+    {rows.map((r) => (
+      <li>
+        <p class="name">{r.name}</p>
+        <dl>
+          {r.sides.map((s) => (
+            <div>
+              <dt>{s.side}</dt>
+              <dd>
+                {r.source ? <strong>{s.from}</strong> : <span>{s.from}</span>}
+                <span>
+                  → {r.source ? <span>{s.to}</span> : <strong>{s.to}</strong>}
+                </span>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </li>
+    ))}
+  </ol>
+</DiagramFrame>
+<style>
+  .packets {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+  }
+  li {
+    margin: 0;
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+  }
+  .name {
+    margin: 0 0 var(--space-1);
+    font-weight: 600;
+  }
+  dl {
+    display: grid;
+    gap: var(--space-1);
+    margin: 0;
+  }
+  dl div {
+    display: grid;
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+  }
+  dt {
+    color: var(--muted);
+  }
+  dd {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-2);
+    margin: 0;
+  }
+  dd strong {
+    border-bottom: 3px solid var(--accent);
+  }
+</style>

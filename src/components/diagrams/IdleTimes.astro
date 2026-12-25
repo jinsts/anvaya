@@ -1,0 +1,67 @@
+---
+import { readFileSync } from 'node:fs';
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import { defaultTimeouts } from '../../../labs/computer-networking/connection-tracking/recording';
+// Linux's defaults as the kernel reported them, beside the least that the
+// RFCs on NAT behaviour allow.
+const linux = defaultTimeouts(
+  readFileSync('labs/computer-networking/connection-tracking/nat.txt', 'utf8'),
+);
+const text = (seconds: number) =>
+  seconds >= 86400 ? `${seconds / 86400} days` : `${seconds} s`;
+const rows = [
+  {
+    flow: 'UDP, no reply yet',
+    linux: linux.udp_timeout!,
+    rfc: '2 minutes (RFC 4787)',
+  },
+  {
+    flow: 'UDP, both ways',
+    linux: linux.udp_timeout_stream!,
+    rfc: '2 minutes (RFC 4787)',
+  },
+  {
+    flow: 'TCP, established',
+    linux: linux.tcp_timeout_established!,
+    rfc: '2 h 4 min (RFC 5382)',
+  },
+];
+---
+
+<DiagramFrame caption="Recorded: Linux's default idle times, read from the kernel. The last column is the least the RFCs generally allow a NAT; for UDP they recommend five minutes or more.">
+  <div
+    class="table-scroll"
+    tabindex="0"
+    role="region"
+    aria-label="Idle time before a tracked flow is forgotten"
+  >
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Flow</th>
+          <th scope="col">Linux default</th>
+          <th scope="col">RFC minimum</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr>
+            <th scope="row">{r.flow}</th>
+            <td>{text(r.linux)}</td>
+            <td>{r.rfc}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+</DiagramFrame>
+<style>
+  .table-scroll {
+    margin: 0;
+  }
+  th,
+  td {
+    padding-inline: var(--space-2);
+    font-variant-numeric: tabular-nums;
+  }
+</style>

@@ -1,0 +1,85 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  formatAddress,
+  formatCidr,
+  networkOf,
+  parseCidr,
+} from '../../../labs/computer-networking/ip-addressing/model';
+// Three IPv6 addresses with their prefix lengths: written in full with the
+// prefix marked, shortened, and their blocks. From the tested model;
+// the last is RFC 4291's own example.
+const examples = [
+  '2001:db8:0:40::7/64',
+  '2001:db8:1:0:0:2:0:0/64',
+  '2001:db8:0:cd30:123:4567:89ab:cdef/60',
+];
+const rows = examples.map((text) => {
+  const cidr = parseCidr(text);
+  const full = Array.from({ length: 8 }, (_, i) =>
+    ((cidr.value >> BigInt(112 - 16 * i)) & 0xffffn)
+      .toString(16)
+      .padStart(4, '0'),
+  ).join(':');
+  // Four bits a digit: every prefix here ends between two digits.
+  const digits = cidr.prefix / 4;
+  const cut = digits + Math.floor((digits - 1) / 4);
+  return {
+    short: `${formatAddress(cidr)}/${cidr.prefix}`,
+    prefix: full.slice(0, cut),
+    rest: full.slice(cut),
+    block: formatCidr(networkOf(cidr)),
+  };
+});
+---
+
+<DiagramFrame caption="Model: each IPv6 address in full, with its prefix underlined, and the block it is in. The second has two equal runs of zero groups, so only the first is shortened. 2001:db8::/32 is set aside for documentation; the last example is RFC 4291's.">
+  <dl class="rows">
+    {rows.map((r) => (
+      <div>
+        <dt>{r.short}</dt>
+        <dd>
+          <code>
+            <span class="prefix">{r.prefix}</span>
+            <span>{r.rest}</span>
+          </code>
+          <span>
+            block <strong>{r.block}</strong>
+          </span>
+        </dd>
+      </div>
+    ))}
+  </dl>
+</DiagramFrame>
+<style>
+  .rows {
+    display: grid;
+    gap: var(--space-4);
+    margin: 0;
+  }
+  dt {
+    font-weight: 600;
+    font-size: var(--text-sm);
+    overflow-wrap: anywhere;
+  }
+  dd {
+    display: grid;
+    gap: var(--space-1);
+    margin: 0;
+    font-size: var(--text-sm);
+  }
+  code {
+    display: inline-flex;
+    padding: 0;
+    border: 0;
+    background: none;
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    white-space: nowrap;
+  }
+  .prefix {
+    font-weight: 700;
+    border-bottom: 3px solid var(--accent);
+    background: var(--accent-soft);
+  }
+</style>

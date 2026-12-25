@@ -1,0 +1,66 @@
+---
+import { readFileSync } from 'node:fs';
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import { recordedRoutes } from '../../../labs/computer-networking/longest-prefix-routing/recording';
+// The client's routing table as the kernel printed it, each route with its
+// part in the lesson's story.
+const STORY: Record<string, string> = {
+  '10.0.0.0/24': 'setting the address',
+  '0.0.0.0/0': 'the office network',
+  '10.20.64.0/18': 'the office network',
+  '10.20.64.10/32': 'an exception, by hand',
+  '10.20.0.0/16': 'the VPN',
+};
+const routes = recordedRoutes(
+  readFileSync(
+    'labs/computer-networking/longest-prefix-routing/routes.txt',
+    'utf8',
+  ),
+);
+const rows = Object.entries(STORY).map(([prefix, by]) => {
+  const route = routes.find((r) => r.prefix === prefix);
+  if (!route) throw new Error(`The recording has no route ${prefix}`);
+  return { prefix, by, via: route.via };
+});
+if (rows.length !== routes.length)
+  throw new Error('The recording has a route without a story');
+---
+
+<DiagramFrame caption="Recorded: the routes of the client 10.0.0.1/24 (ip route show), in this page's order. The last column is this lesson's story.">
+  <div
+    class="table-scroll"
+    tabindex="0"
+    role="region"
+    aria-label="The client's routing table"
+  >
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Prefix</th>
+          <th scope="col">Next hop</th>
+          <th scope="col">Added by</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr>
+            <th scope="row">{r.prefix}</th>
+            <td>{r.via ?? 'none: a link'}</td>
+            <td>{r.by}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+</DiagramFrame>
+<style>
+  .table-scroll {
+    margin: 0;
+  }
+  th,
+  td {
+    padding-inline: var(--space-2);
+    font-variant-numeric: tabular-nums;
+    vertical-align: top;
+  }
+</style>

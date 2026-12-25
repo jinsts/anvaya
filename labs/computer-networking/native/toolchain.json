@@ -10,5 +10,13 @@
   "tcpdump": {
     "version": "tcpdump version 4.99.6",
     "libpcap": "libpcap version 1.10.6 (64-bit time_t, with TPACKET_V3)"
+  },
+  "nft": {
+    "version": "nftables v1.1.6 (Commodore Bullmoose #7)"
+  },
+  "curl": {
+    "version": "curl 8.18.0",
+    "tls": "OpenSSL/3.5.5",
+    "http2": "nghttp2/1.68.0"
   }
 }

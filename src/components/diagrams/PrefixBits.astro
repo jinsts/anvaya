@@ -1,0 +1,102 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  HOST,
+  formatAddress,
+  mask,
+  parseCidr,
+  subnet,
+  type Address,
+} from '../../../labs/computer-networking/ip-addressing/model';
+// One host's address, its mask, and the first and last address of its
+// subnet, bit by bit, from the tested model.
+const host = parseCidr(HOST);
+const { network, broadcast } = subnet(host);
+const octets = ({ value }: Address) =>
+  [24n, 16n, 8n, 0n].map((s) =>
+    ((value >> s) & 255n).toString(2).padStart(8, '0'),
+  );
+// Dots between the octets, and the bits before and after the prefix's end.
+const parts = (a: Address) => {
+  const text = octets(a).join('.');
+  const cut = host.prefix + Math.floor((host.prefix - 1) / 8);
+  return [text.slice(0, cut), text.slice(cut)] as const;
+};
+const rows: { name: string; address: Address }[] = [
+  { name: 'Address', address: host },
+  {
+    name: 'Mask',
+    address: { version: 4, value: mask(4, host.prefix) },
+  },
+  { name: 'Network (AND)', address: network },
+  { name: 'Broadcast', address: broadcast! },
+];
+---
+
+<DiagramFrame
+  caption={`Model: ${HOST}. The first ${host.prefix} bits, underlined, are the prefix; the other ${32 - host.prefix} number a host. The boundary falls inside the third number.`}
+>
+  <dl class="rows">
+    {rows.map(({ name, address }) => {
+      const [prefix, rest] = parts(address);
+      return (
+        <div class="row">
+          <dt>
+            {name} <span>{formatAddress(address)}</span>
+          </dt>
+          <dd>
+            <code>
+              <span class="prefix">{prefix}</span>
+              <span class="host">{rest}</span>
+            </code>
+          </dd>
+        </div>
+      );
+    })}
+  </dl>
+</DiagramFrame>
+<style>
+  .rows {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0;
+  }
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-4);
+    align-items: baseline;
+  }
+  dt {
+    flex: 0 0 15rem;
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-3);
+    font-weight: 600;
+    font-size: var(--text-sm);
+  }
+  dt span {
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+  }
+  dd {
+    margin: 0;
+  }
+  code {
+    display: inline-flex;
+    padding: 0;
+    border: 0;
+    background: none;
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    white-space: nowrap;
+  }
+  .prefix {
+    font-weight: 700;
+    border-bottom: 3px solid var(--accent);
+    background: var(--accent-soft);
+  }
+  .host {
+    border-bottom: 3px solid transparent;
+  }
+</style>

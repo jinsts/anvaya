@@ -13,9 +13,17 @@ made with. Nothing here opens the host's interfaces or reaches the internet.
 
 | Tool                             | Setup                                                      | Variable                                   |
 | -------------------------------- | ---------------------------------------------------------- | ------------------------------------------ |
-| Network namespaces (util-linux)  | The machine's own `unshare`, with `nsenter` beside it      | `ANVAYA_UNSHARE=/usr/bin/unshare`          |
+| Network namespaces (util-linux)  | The machine's own `unshare`, `nsenter` and `setsid`        | `ANVAYA_UNSHARE=/usr/bin/unshare`          |
 | tcpdump 4.99.6                   | `sh scripts/setup-network-tools-ubuntu.sh /tmp/anvaya-net` | `ANVAYA_TCPDUMP=/tmp/anvaya-net/tcpdump`   |
 | `ip` and `ss` from iproute2 6.19 | The same script                                            | `ANVAYA_IPROUTE2=/tmp/anvaya-net/iproute2` |
+
+The runner also knows dig, nft, `tc`, curl and arping, which the same setup
+script extracts; a lesson that declares one adds its variable here and to
+`native.test.ts`. A script's PATH holds only `ip`, `ss`, Node.js, the text
+utilities listed in `scripts/native.ts` and the tools its registry entry
+declares in `uses`: a known tool it did not declare refuses to run, and any
+other command is not found. When a script ends, the runner ends everything it
+left running.
 
 The namespaces are user namespaces (`unshare --map-root-user --net`), so the
 scripts are root only inside them. A container or kernel setting that forbids
