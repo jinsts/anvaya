@@ -6982,3 +6982,20 @@ Computed from the lesson’s tested model, with a lab test that checks the scene
 - Operating Systems & Runtime Internals: 38 lessons, all with a scene (42 in all). No warnings.
 
 `pnpm shots` was not run; every scene was captured and reviewed with a separate script instead.
+
+## Animated scenes: Data Structures & Algorithms — 2026-12-25
+
+The checks for the six lessons below, run on all of them together before they were committed one by one:
+
+- `pnpm check`: 0 errors, 0 warnings. `pnpm lint` and `pnpm format:check`: pass.
+- `pnpm vitest run`: 238 files, 1,424 passed, 8 skipped.
+- `pnpm build`: 85 static pages validated.
+- `pnpm exec playwright test`: 466 passed in 3.1 minutes, desktop and mobile. A first run failed three tests on the arrays page, in both sizes: two expected a single island there, and the no-JavaScript test looked for the replaced step list. They now find the explorer’s own island and the scene’s step list.
+- `pnpm subject:report dsa`: no warnings.
+
+Not checked: a screen reader, and each commit on its own. `pnpm shots` was not run; every scene was captured with a separate script.
+
+## Arrays: Think in indices: animated scenes — 2026-12-25
+
+Two scenes: the insertion with growth and the removal, and doubling beside growing by one cell. The first replaces the written step list; the explorer and both figures stay.
+Computed from the lesson’s tested model, with a lab test that checks the scenes against it. Every step was captured at 1,280 px in light, two per scene at 390 px in dark, and reviewed. The checks are in the “Animated scenes: Data Structures & Algorithms” entry above.
