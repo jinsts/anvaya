@@ -70,6 +70,9 @@ sources:
 import BandwidthGain from '../../../components/diagrams/BandwidthGain.astro';
 import LatencyBudget from '../../../components/diagrams/LatencyBudget.astro';
 import RoundTrips from '../../../components/diagrams/RoundTrips.astro';
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/computer-networking/latency-and-bandwidth/scene';
+import { scene as windowScene } from '../../../../labs/computer-networking/latency-and-bandwidth/windowScene';
 import modelSource from '../../../../labs/computer-networking/latency-and-bandwidth/model.ts?raw';
 import exampleSource from '../../../../labs/computer-networking/latency-and-bandwidth/example.ts?raw';
 import roundsScript from '../../../../labs/computer-networking/latency-and-bandwidth/rounds.sh?raw';
@@ -172,9 +175,13 @@ link's rate. HPBN explains **slow start**: a new connection may have only its
 **congestion window** of segments unacknowledged, ten segments on current
 systems (RFC 6928), and the window grows by a segment for every
 acknowledgment, so it doubles every round trip. The recorded connection shows
-ss(8)'s `cwnd:10` on a new connection before any data. The 50 KiB page is 36
-segments of 1,460 bytes, sent in rounds of 10, 20 and 6: two extra round trips
-after the first byte. The model uses HPBN's 1,460 bytes, the MSS the recorded
+ss(8)'s `cwnd:10` on a new connection before any data.
+
+Here is the whole request at the 150 ms round trip.
+
+<ScenePlayer scene={scene} />
+
+The model uses HPBN's 1,460 bytes, the MSS the recorded
 SYN announces; the [layers lesson](/learn/computer-networking/layers-and-encapsulation/)
 measured 1,448 in each data segment once TCP timestamps take their 12 bytes.
 That changes no count here: the page is still 36 segments, and HPBN's 64 KB
@@ -215,10 +222,11 @@ HPBN defines the **bandwidth-delay product** (BDP) as a link's capacity times
 its round-trip time: the most data that can be in flight, sent but not yet
 acknowledged. A sender can have at most one window unacknowledged per round
 trip, so a window smaller than the BDP leaves gaps, and the throughput is at
-most the window divided by the round trip. The book's examples, which the
-model reproduces: a 16 KB window over a 100 ms round trip allows 1.31 Mbps
-however fast the link, and filling 10 Mbps over 100 ms needs a window of at
-least 122.1 KB. TCP's window field holds at most 65,535 bytes, so larger
+most the window divided by the round trip.
+
+<ScenePlayer scene={windowScene} />
+
+TCP's window field holds at most 65,535 bytes, so larger
 windows need the window scaling option, which both sides announce in the
 handshake.
 

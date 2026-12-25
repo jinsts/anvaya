@@ -51,7 +51,8 @@ sources:
     url: 'https://tc39.es/ecma262/multipage/executable-code-and-execution-contexts.html#sec-jobs'
 ---
 
-import QueueSnapshot from '../../../components/diagrams/QueueSnapshot.astro';
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { queuesScene } from '../../../../labs/operating-systems-runtime-internals/microtasks/scene';
 import QueueOrder from '../../../components/diagrams/QueueOrder.astro';
 
 import exampleSource from '../../../../labs/operating-systems-runtime-internals/microtasks/example.cjs?raw';
@@ -97,24 +98,16 @@ modules are processed already as part of the microtask queue, there
 queueMicrotask() callbacks are always executed before process.nextTick()
 ones" (Node.js API: process).
 
-The example's main body logs two lines and queues one callback of each kind:
-
-<details>
-<summary>Inspect the example program</summary>
-
-<CodeExample title="example.cjs" code={exampleSource} language="js" />
-
-</details>
-
-<QueueSnapshot />
-
 ## Which prints first?
 
-Predict before opening: in what order does the example print as `example.cjs`,
-and as the same code in an `.mjs` file?
+The example's main body logs two lines and queues one callback of each kind.
+Predict before stepping: in what order does it print as `example.cjs`, and as
+the same code in an `.mjs` file?
+
+<ScenePlayer scene={queuesScene(exampleSource)} />
 
 <details>
-<summary>Check after predicting: both module types</summary>
+<summary>Check after stepping: both module types</summary>
 
 <QueueOrder />
 

@@ -52,6 +52,8 @@ sources:
     url: https://pkg.go.dev/runtime
 ---
 
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/operating-systems-runtime-internals/go-gc/scene';
 import HeapTargets from '../../../components/diagrams/HeapTargets.astro';
 import GcTraceRecorded from '../../../components/diagrams/GcTraceRecorded.astro';
 
@@ -115,10 +117,17 @@ The roots are goroutine stacks and global pointers. A memory limit set with
 `GOMEMLIMIT` caps the memory the whole runtime uses, so the heap may grow
 only to the limit minus the runtime's other memory; the lower of the two
 targets applies. With a constant live heap, the program allocates the
-headroom, target minus live, between cycles. The guide's example heap, 8 MB
-live and 2 MB of roots, under four settings:
+headroom, target minus live, between cycles. Step through the guide's example
+heap, 8 MB live and 2 MB of roots, and predict how often Go collects:
+
+<ScenePlayer scene={scene} />
+
+<details>
+<summary>Check after stepping: the targets for four settings side by side</summary>
 
 <HeapTargets />
+
+</details>
 
 "The key takeaway is that doubling GOGC will double heap memory overheads
 and roughly halve GC CPU cost, and vice versa" (Go GC guide). A limit below

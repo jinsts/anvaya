@@ -7688,3 +7688,553 @@ when the process holds the script's output open and when it does not. Full
 (834 files); formatting and lint passed; 1,575 tests in 190 files passed; 97
 pages built and validated; 394 browser tests passed. `pnpm format:check` and
 `pnpm lint` were run again after this entry.
+
+## Prototype a step player on the condition variables lesson — 2026-12-24
+
+The owner asked for a prototype of a shared step-through player on one
+existing lesson. The queue stepper in
+`operating-systems-runtime-internals/condition-variables` now plays 22 steps
+instead of six events. An original isometric scene moves threads between the
+lock, the two condition variables and outside, beside the line of `buffer.c`
+the thread is on and one sentence. `StepPlayer.tsx` holds the reusable part:
+back, play, next, a scrubber and event buttons. Playback starts only on
+request, pauses before the event the learner predicts, and stops on any manual
+move. The other steppers are unchanged.
+
+`trace.ts` is the new model. It assumes a signalled thread takes the lock
+next, which the widget and the lesson say real condition variables do not
+promise. Its tests compare it with the existing `run` model after every event
+of the lesson's example and of 300 generated event orders (queue, blocked
+threads and completions), and check that at most one thread holds the lock.
+Component tests check that the picture, code line and text move together, that
+every step has a line in `buffer.c`, the prediction, and playback. The browser
+test drives the buttons and scrubber by keyboard. `pnpm lab` still fails all
+nine cases before an attempt. The list for readers without JavaScript now
+gives the same steps.
+
+The steps of `pnpm verify` were run separately, on Node 24.23.0 with the GCC,
+binutils, aarch64 GCC, strace and Go variables set: zero type errors, warnings
+or hints (669 files); formatting and lint passed; 1,219 tests in 162 files
+passed and 4 were skipped; 82 pages built and validated; 338 browser tests
+passed. No JDK 21 (the setup script could not install one here) or Docker
+daemon was available, so their checks were skipped. `pnpm subject:report` has
+no flags for the lesson. After this entry was written, `pnpm format:check` and
+`pnpm lint` were run again.
+
+The first type check failed on importing `buffer.c?raw` in the component; the
+lesson now passes the source in. The widget was captured at 1280 and 390 px in
+both themes at several steps. Review moved the lock and `not_empty` labels out
+from behind pieces, put the code beside the scene and removed list spacing
+from the code. With reduced motion, pieces change place without a transition.
+
+For owner review: whether this look should spread to other steppers, the
+2.6-second playback step, and the widget's height on phones (about 1,280 px).
+No screen reader was used.
+
+## Merge of main into the step-player branch — 2026-12-24
+
+`docs/VERIFICATION.md` was the only conflict; both sides' entries are kept.
+On the merged tree: type check passed (0 errors), lint and format passed,
+1,305 unit and lab tests passed with 8 skipped for tools missing here, the
+build validated 85 pages, and all browser tests passed.
+
+## Animated scenes: the shared framework — 2026-12-24
+
+Lessons can now show a mechanism as an animated scene. A scene is plain data
+that a lab computes from its tested model at build time; one island draws and
+plays it, and the static page lists every step for readers without
+JavaScript. ADR 0011 records the decision (Proposed) and
+`docs/playbooks/add-scene.md` the way to add one. There is no new dependency.
+
+`sceneProblems` checks each scene in its lab's test: unique ids, cells that
+exist, links to things on screen, short text that changes with every step, and
+questions with one listed answer. Component tests cover the controls,
+playback, predictions and the reduced-motion path. A new browser test drives
+every scene of every lesson by keyboard, on desktop and mobile. The existing
+widget tests waited for "the" island on a page; they now wait for the island
+that holds the widget under test, because a page can hold several.
+
+The steps of `pnpm verify` were run separately on the tree that also held the
+22 Computer Architecture & Execution lessons and the five of the first
+Operating Systems chapter recorded below, with the GCC, binutils, aarch64 GCC,
+strace and Go variables set: zero type errors, warnings or hints; lint and
+formatting passed; 1,369 unit and lab tests in 202 files passed and 8 were
+skipped for tools missing here (JDK 21, Docker); 85 pages built and
+validated; 398 browser tests passed. The lessons were then committed one by
+one; the single commits were not verified on their own.
+
+The first browser run had 38 failures. Most were the island waits above; two
+scenes repeated a step's text, which a screen reader would not announce, and
+`sceneProblems` now rejects that.
+
+For owner review: ADR 0011, the 2.8-second playback step, and the look. No
+screen reader was used.
+
+## Program execution: Follow the changing state: animated scene — 2026-12-24
+
+Three instructions pass the datapath stage by stage. It replaces the datapath stepper.
+The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Architecture and performance: Explain where the time goes: animated scene — 2026-12-24
+
+The serial part of a job stays while the parallel part shrinks with more cores.
+The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Binary representation: Give bits a meaning: animated scene — 2026-12-24
+
+One addition is worked out column by column and read as unsigned and signed.
+The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Floating point: Trade exactness for range: animated scene — 2026-12-24
+
+The same five values are added in two orders. It replaces the summation figure.
+The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Text encodings and layout: Put multi-byte data in bytes: animated scene — 2026-12-24
+
+Four bytes are stored and read in both byte orders. It replaces the byte-order figure.
+The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## CPU instructions: Connect bits, operands, and registers: animated scene — 2026-12-24
+
+Shifts and masks pack fields into a word and take them out.
+The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Reading assembly: Follow branches, loops and calls: animated scene — 2026-12-24
+
+The committed `-O2` loop runs beside its listing. The assembly explorer stays.
+The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Call frames: Follow the stack pointer through a call: animated scene — 2026-12-24
+
+Frames are pushed and popped at the committed stack offsets. It replaces the depth figure.
+The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Compilation: Connect source code to a running program: animated scene — 2026-12-24
+
+The linker fills in one call address from the committed listings. It replaces the relocation figure.
+The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Stack and heap: Separate calls from lifetimes: animated scene — 2026-12-24
+
+A buffer outlives the call that made it, and a stack address does not. It replaces the call-stack stepper.
+The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Memory hierarchy: Follow the missing cache line: animated scenes — 2026-12-24
+
+Two scenes: reads through a small cache, and one matrix walked by row and by column. They replace two figures.
+The scenes are computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Cache organization: Decide where each line can live: animated scenes — 2026-12-24
+
+Two scenes: the same reads in three organizations, and where a store goes under write-through and write-back.
+The scenes are computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Access time: Price a load through caches and translation: animated scene — 2026-12-24
+
+Page numbers enter and leave a small TLB. It replaces the passes figure; `accessTime.ts` gained `traceTlbSlots`, which its tests compare with the existing count.
+The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## DRAM, SSDs and disks: Price an access at every level: animated scenes — 2026-12-24
+
+Two scenes: one bank and its open row, and a flash block that must be copied before it is erased. They replace two figures. One sentence was added on the path from controller to bank.
+The scenes are computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Pipelining: Overlap instructions until a hazard stops you: animated scene — 2026-12-24
+
+Instructions share the five stages, with a bubble and a flush. The pipeline stepper stays.
+The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Branch prediction and speculation: Guess, run ahead, roll back: animated scenes — 2026-12-24
+
+Three scenes: a two-bit counter learns a loop, work continues past a cache miss, and a discarded read leaves a line in the cache. The last is conceptual and says so; it replaces the Spectre figure.
+The scenes are computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## SIMD: Do the same operation on many values at once: animated scenes — 2026-12-24
+
+Two scenes: four additions in one instruction, and a sum that changes when its order does. They replace two figures.
+The scenes are computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Multicore: Coherence, memory ordering and atomics: animated scenes — 2026-12-24
+
+Three scenes: a lost increment, a line that moves between two cores, and a flag seen before its data. They replace the lost-update figure; the MESI stepper stays.
+The scenes are computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Hardware and software: Cross the boundary deliberately: animated scene — 2026-12-24
+
+A system call, a fault and an interrupt enter the kernel and return.
+The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## I/O mechanisms: Follow a request to completion: animated scene — 2026-12-24
+
+Ownership of a buffer passes between CPU and device. The DMA stepper stays.
+The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Polling, interrupts and DMA: Separate moving the bytes from noticing them: animated scenes — 2026-12-24
+
+Two scenes: who carries the bytes under each scheme, and one interrupt for many completions. They replace the timeline.
+The scenes are computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Measuring performance: Benchmarks and hardware counters: animated scene — 2026-12-24
+
+Recorded timings are sorted into median and tail.
+The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## System calls: The kernel's front door: animated scene — 2026-12-24
+
+`getpid` goes through the kernel’s table and `clock_gettime` does not. The call numbers come from the committed header listing. It replaces the path figure.
+The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Processes: fork, exec and wait: animated scene — 2026-12-24
+
+The launcher forks, execs, waits and leaves an orphan. It replaces the fork stepper.
+The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Threads: What they share and what they don't: animated scene — 2026-12-24
+
+A thread shares memory and open files; a forked child gets copies. The values are those `share.c` recorded.
+The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Scheduling: Sharing a CPU fairly: animated scene — 2026-12-24
+
+Virtual runtime is shown as a race in which the last task runs next. The scheduler stepper stays.
+The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Context switches: What switching costs: animated scene — 2026-12-24
+
+Two tasks on one CPU pass a byte back and forth, with two switches. It replaces the round-trip figure.
+The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Animated scenes: memory and concurrency chapters — 2026-12-24
+
+The checks for the nine lessons below, run once on all of them together before they were committed one by one:
+
+- `pnpm check`: 0 errors, 0 warnings. `pnpm lint` and `pnpm format:check`: pass.
+- `pnpm vitest run`: 208 files, 1,378 passed, 8 skipped.
+- `pnpm build`: 85 static pages validated.
+- `pnpm exec playwright test`: 410 passed in 3.0 minutes, desktop and mobile. The keyboard test steps through every scene.
+
+Not checked: a screen reader, and each commit on its own.
+
+## Page tables: Translating an address: animated scene — 2026-12-24
+
+An address is walked through four tables. It replaces the page-walk stepper.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: memory and concurrency chapters” entry above.
+
+## Page faults, copy-on-write and overcommit: animated scene — 2026-12-24
+
+First use, fork, copy-on-write and a mapped file, fault by fault. It replaces the copy-on-write figure.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: memory and concurrency chapters” entry above.
+
+## Resident memory and the page cache: animated scene — 2026-12-24
+
+Shared and private pages under RSS and PSS. It replaces the shared-pages figure.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: memory and concurrency chapters” entry above.
+
+## Allocators: Why freed memory stays: animated scene — 2026-12-24
+
+A heap is split, freed and merged. It replaces the allocator stepper. The text said ten calls where the model makes eleven; corrected.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: memory and concurrency chapters” entry above.
+
+## Race conditions and critical sections: animated scene — 2026-12-24
+
+One bad schedule of the booking program, and the same with a lock. The interleaving explorer stays.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: memory and concurrency chapters” entry above.
+
+## Mutexes, futexes and contention: animated scene — 2026-12-24
+
+Three threads take, wait for and hand over a lock.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: memory and concurrency chapters” entry above.
+
+## Condition variables and bounded queues: animated scenes — 2026-12-24
+
+Two scenes: a bounded queue beside its code, and a wakeup that finds the queue empty. They replace the queue player, the queue stepper and the wakeup figure.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: memory and concurrency chapters” entry above.
+
+## Semaphores and reader–writer locks: animated scenes — 2026-12-24
+
+Two scenes: a pool of permits, and readers beside a writer. They replace the pool figure.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: memory and concurrency chapters” entry above.
+
+## Deadlock and lock ordering: animated scene — 2026-12-24
+
+Two transfers block each other, then take their locks in one order. The figure of the wait-for graph now shows only the four workers.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: memory and concurrency chapters” entry above.
+
+## Animated scenes: I/O, event loop, container and diagnosis chapters — 2026-12-24
+
+The checks for the fourteen lessons below, run once on all of them together before they were committed one by one:
+
+- `pnpm check`: 0 errors, 0 warnings. `pnpm lint` and `pnpm format:check`: pass.
+- `pnpm vitest run`: 222 files, 1,394 passed, 8 skipped.
+- `pnpm build`: 85 static pages validated.
+- `pnpm exec playwright test`: 438 passed in 2.9 minutes, desktop and mobile. The keyboard test steps through every scene.
+
+Not checked: a screen reader, and each commit on its own.
+
+## File descriptors and the open-file table: animated scene — 2026-12-24
+
+Two processes, their descriptor tables and one shared open file. It replaces the table figure.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: I/O, event loop, container and diagnosis chapters” entry above.
+
+## Blocking, non-blocking and readiness with epoll: animated scene — 2026-12-24
+
+A ready list under level and edge triggering. The tick figure now always shows both.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: I/O, event loop, container and diagnosis chapters” entry above.
+
+## Completion-based I/O with io_uring: animated scene — 2026-12-24
+
+Requests and results travel through two rings.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: I/O, event loop, container and diagnosis chapters” entry above.
+
+## Durability: What fsync promises: animated scene — 2026-12-24
+
+A save that survives a crash, step by step, with what a crash leaves behind.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: I/O, event loop, container and diagnosis chapters” entry above.
+
+## The libuv event loop and its thread pool: animated scene — 2026-12-24
+
+Callbacks move through the phases of the loop.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: I/O, event loop, container and diagnosis chapters” entry above.
+
+## Microtasks, promises and nextTick: animated scene — 2026-12-24
+
+The two queues drain beside the example program. It replaces the queue snapshots.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: I/O, event loop, container and diagnosis chapters” entry above.
+
+## Blocking the loop and V8's garbage collector: animated scene — 2026-12-24
+
+A delay monitor on an idle loop, a blocked loop, and beside a worker. The text said a timer was due at 110 ms; it is 100. Corrected.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: I/O, event loop, container and diagnosis chapters” entry above.
+
+## Signals, pipes and graceful shutdown: animated scene — 2026-12-24
+
+A signal is sent, blocked, delivered and handled.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: I/O, event loop, container and diagnosis chapters” entry above.
+
+## Namespaces: What a container sees: animated scene — 2026-12-24
+
+One process seen from two PID namespaces. The figure now always shows the numbers.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: I/O, event loop, container and diagnosis chapters” entry above.
+
+## cgroups: CPU quotas and throttling: animated scene — 2026-12-24
+
+A quota is spent and refilled, for one thread and for four. Text corrected: the group averages one CPU over the first period, not over the run.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: I/O, event loop, container and diagnosis chapters” entry above.
+
+## Memory limits and OOM kills: animated scene — 2026-12-24
+
+Page cache is dropped, the group is slowed, then killed. The figure shows the whole run.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: I/O, event loop, container and diagnosis chapters” entry above.
+
+## The USE method on one host: animated scene — 2026-12-24
+
+Averages are opened into intervals, then errors. Bars have one cube for each full 20%.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: I/O, event loop, container and diagnosis chapters” entry above.
+
+## Diagnosing a stuck process: animated scene — 2026-12-24
+
+Five silent threads are sorted by what they wait for.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: I/O, event loop, container and diagnosis chapters” entry above.
+
+## CPU profiles and flame graphs: animated scene — 2026-12-24
+
+Ten invented samples are merged into a graph by the tested model.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: I/O, event loop, container and diagnosis chapters” entry above.
+
+## Animated scenes: runtimes, JVM and Go chapters — 2026-12-24
+
+The checks for the ten lessons below, run once on all of them together before they were committed one by one:
+
+- `pnpm check`: 0 errors, 0 warnings. `pnpm lint` and `pnpm format:check`: pass.
+- `pnpm vitest run`: 232 files, 1,411 passed, 8 skipped.
+- `pnpm build`: 85 static pages validated.
+- `pnpm exec playwright test`: 454 passed in 2.9 minutes, desktop and mobile. The keyboard test steps through every scene.
+
+Not checked: a screen reader, and each commit on its own.
+
+## Concurrency models: Event loop, threads, M:N: animated scene — 2026-12-24
+
+Three requests on an event loop, a blocked loop, two threads and goroutines. The lesson’s own eight requests stay as the prediction afterwards.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: runtimes, JVM and Go chapters” entry above.
+
+## Garbage collection designs: animated scene — 2026-12-24
+
+Objects move from white to grey to black while the program moves a pointer, with and without the write barrier. It replaces the marking stepper.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: runtimes, JVM and Go chapters” entry above.
+
+## Bytecode, interpretation and JIT tiers: animated scenes — 2026-12-24
+
+Two scenes. One runs a turn of the loop in the recorded `javap` listing on an operand stack; its small interpreter is tested against `Hot.java`’s arithmetic. The other warms a method up through the tiers, with invented thresholds.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: runtimes, JVM and Go chapters” entry above.
+
+## Heap generations and the G1 collector: animated scene — 2026-12-24
+
+The example log replayed on a heap of regions. The log gives the totals and pauses; the split into eden, survivor and old regions is invented, and the scene says so.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: runtimes, JVM and Go chapters” entry above.
+
+## Low-latency collection with ZGC: animated scene — 2026-12-24
+
+Two collections of the example log on a time line, with their pauses.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: runtimes, JVM and Go chapters” entry above.
+
+## Platform threads, virtual threads and thread dumps: animated scene — 2026-12-24
+
+Four virtual threads on two carriers, unmounting and pinned. The scene replays the steps itself; its test compares finish and pinned times with the tested model.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: runtimes, JVM and Go chapters” entry above.
+
+## Goroutines and the G-M-P scheduler: animated scenes — 2026-12-24
+
+Two scenes: work stealing, which replaces the G-M-P stepper, and a P handed on during a system call. The second is a drawing of the rule, not a model or a measurement.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: runtimes, JVM and Go chapters” entry above.
+
+## Go's garbage collector, GOGC and GOMEMLIMIT: animated scene — 2026-12-24
+
+The heap grows to its target and is swept, for two GOGC values and a memory limit.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: runtimes, JVM and Go chapters” entry above.
+
+## Channels, the memory model and data races: animated scene — 2026-12-24
+
+Happens-before arrows for the memory model’s example and its swapped version.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: runtimes, JVM and Go chapters” entry above.
+
+## Choosing a runtime and sizing pools: animated scene — 2026-12-24
+
+One load, and the threads or processes each runtime needs, with a fast and a slow database.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: runtimes, JVM and Go chapters” entry above.
+
+## Subject report: scenes — 2026-12-24
+
+`pnpm subject:report` now treats an animated scene after a prediction as its gate, and no longer lists the shared player as a figure without a tested model when the lesson passes it one. Its unit tests cover the first; the checks are in the entry “Animated scenes: runtimes, JVM and Go chapters”.
+
+- Computer Architecture & Execution: 22 lessons, all with a scene (31 in all). Three prediction warnings remain; read by hand, none gives an answer away.
+- Operating Systems & Runtime Internals: 38 lessons, all with a scene (42 in all). No warnings.
+
+`pnpm shots` was not run; every scene was captured and reviewed with a separate script instead.
+
+## Animated scenes: Data Structures & Algorithms — 2026-12-25
+
+The checks for the six lessons below, run on all of them together before they were committed one by one:
+
+- `pnpm check`: 0 errors, 0 warnings. `pnpm lint` and `pnpm format:check`: pass.
+- `pnpm vitest run`: 238 files, 1,424 passed, 8 skipped.
+- `pnpm build`: 85 static pages validated.
+- `pnpm exec playwright test`: 466 passed in 3.1 minutes, desktop and mobile. A first run failed three tests on the arrays page, in both sizes: two expected a single island there, and the no-JavaScript test looked for the replaced step list. They now find the explorer’s own island and the scene’s step list.
+- `pnpm subject:report dsa`: no warnings.
+
+Not checked: a screen reader, and each commit on its own. `pnpm shots` was not run; every scene was captured with a separate script.
+
+## Arrays: Think in indices: animated scenes — 2026-12-25
+
+Two scenes: the insertion with growth and the removal, and doubling beside growing by one cell. The first replaces the written step list; the explorer and both figures stay.
+Computed from the lesson’s tested model, with a lab test that checks the scenes against it. Every step was captured at 1,280 px in light, two per scene at 390 px in dark, and reviewed. The checks are in the “Animated scenes: Data Structures & Algorithms” entry above.
+
+## Hash Maps: Find by meaning: animated scenes — 2026-12-25
+
+Two scenes: adding four words and looking two up, and doubling the table. They replace the bucket figures. Later the buckets were drawn apart, because long words on neighbours overlapped; both scenes were captured again.
+Computed from the lesson’s tested model, with a lab test that checks the scenes against it. Every step was captured at 1,280 px in light, two per scene at 390 px in dark, and reviewed. The checks are in the “Animated scenes: Data Structures & Algorithms” entry above.
+
+## Linked lists: Relink instead of shift: animated scenes — 2026-12-25
+
+Two scenes: inserting and removing by relinking, and unlinking a held node from a singly linked list and a ring. They replace the node and ring figures; the cost comparison stays.
+Computed from the lesson’s tested model, with a lab test that checks the scenes against it. Every step was captured at 1,280 px in light, two per scene at 390 px in dark, and reviewed. The checks are in the “Animated scenes: Data Structures & Algorithms” entry above.
+
+## Queues: Serve in arrival order: animated scenes — 2026-12-25
+
+Two scenes: once around the ring, and growing a wrapped ring the wrong way and the right way. They replace the ring figures; the shifting table stays.
+Computed from the lesson’s tested model, with a lab test that checks the scenes against it. Every step was captured at 1,280 px in light, two per scene at 390 px in dark, and reviewed. The checks are in the “Animated scenes: Data Structures & Algorithms” entry above.
+
+## Stacks: Work from the top: animated scenes — 2026-12-25
+
+Three scenes: pushes, a pop and growth; two shrink rules side by side; and the bracket checker on both strings. They replace the buffer and bracket figures; the table of copies stays.
+Computed from the lesson’s tested model, with a lab test that checks the scenes against it. Every step was captured at 1,280 px in light, two per scene at 390 px in dark, and reviewed. The checks are in the “Animated scenes: Data Structures & Algorithms” entry above.
+
+## Two pointers: Walk in from both ends: animated scenes — 2026-12-25
+
+Two scenes: the scan, also on unsorted values, and the pairs each move rules out. They replace the trace and the pair grid.
+Computed from the lesson’s tested model, with a lab test that checks the scenes against it. Every step was captured at 1,280 px in light, two per scene at 390 px in dark, and reviewed. The checks are in the “Animated scenes: Data Structures & Algorithms” entry above.
+
+## Animated scenes: trees and graphs in the player — 2026-12-25
+
+Scenes can now draw lines on a platform’s floor (`edges`, optionally with arrowheads) and place blocks in screen directions (`place`). Link arrowheads keep their size.
+
+The checks below ran on this change and the eight lessons after it together, before they were committed one by one:
+
+- `pnpm check`: 0 errors, 0 warnings, 1 hint (in `latency-and-bandwidth/server.mjs`). `pnpm lint` and `pnpm format:check`: pass.
+- `pnpm vitest run`: 263 files, 1,663 passed, 4 skipped. A type annotation and an unused import were then fixed; the DSA labs and the player’s tests were run again (300 passed), and the built site was byte-identical.
+- `pnpm build`: 94 static pages validated.
+- `pnpm exec playwright test`: 514 passed in 3.6 minutes, desktop and mobile.
+- `pnpm subject:report` for both subjects: no warnings.
+
+The merge of `main` before them (`b9bcc0b`) passed the same checks: 1,613 unit and lab tests with 4 skipped, 498 browser tests, 94 pages.
+
+Not checked: a screen reader, and each commit on its own. `pnpm shots` was not run; every scene was captured with a separate script.
+
+## Layers and encapsulation: animated scenes — 2026-12-25
+
+Two scenes: a request wrapped, carried across a router and unwrapped, and path MTU discovery through a tunnel. The second replaces the prose that described it; all figures stay. New recording `router.json` (`router.sh`, network namespaces in the cloud container): the same SYN on both sides of a router, 74 bytes each, differing only in the Ethernet addresses, TTL (64, then 63) and IP checksum. The 100-byte request and the 80-byte tunnel are stated assumptions.
+Computed from the lesson’s tested model and recordings, with a lab test that checks the scenes against it. Every step was captured at 1,280 px in light, two per scene at 390 px in dark, and reviewed. The checks are in the “Animated scenes: trees and graphs in the player” entry above.
+
+## Ethernet and switches: animated scenes — 2026-12-25
+
+Three scenes: a switch learning, a host that moves, and a broadcast storm. They replace both `SwitchTrace` tables; the other figures stay.
+Computed from the lesson’s tested model, with a lab test that checks the scenes against it. Every step was captured at 1,280 px in light, two per scene at 390 px in light, and reviewed. The checks are in the “Animated scenes: trees and graphs in the player” entry above.
+
+## Address resolution: animated scenes — 2026-12-25
+
+Two scenes: ARP with its cache, and broadcast beside a solicited-node group. The first replaces `CacheTrace`; the other figures stay. The four IPv6 hosts are made up, and the group scene assumes network cards that filter exactly.
+Computed from the lesson’s tested model, with a lab test that checks the scenes against it. Every step was captured at 1,280 px in light, two per scene at 390 px in dark, and reviewed. The checks are in the “Animated scenes: trees and graphs in the player” entry above.
+
+## Latency and bandwidth: animated scenes — 2026-12-25
+
+Two scenes: where a request’s 921.2 ms go, and a window filling a path. They replace the prose that listed the same steps; all figures stay.
+Computed from the lesson’s tested model, with a lab test that checks the scenes against it. Every step was captured at 1,280 px in light, two per scene at 390 px in light, and reviewed. The checks are in the “Animated scenes: trees and graphs in the player” entry above.
+
+## Binary trees: animated scenes — 2026-12-25
+
+Two scenes: one walk that records all three depth-first orders, and level order with a queue. They replace `TraversalOrders` and `LevelQueue`; the other figures stay.
+Computed from the lesson’s tested model, with a lab test that checks the scenes against it. Every step was captured at 1,280 px in light, two per scene at 390 px in dark, and reviewed. The checks are in the “Animated scenes: trees and graphs in the player” entry above.
+
+## Binary search trees: animated scenes — 2026-12-25
+
+Two scenes: a hit, a miss and an insertion on one path, and the same keys in two orders. They replace `BstSearch` and `BstShapes`; the other figures stay.
+Computed from the lesson’s tested model, with a lab test that checks the scenes against it. Every step was captured at 1,280 px in light, two per scene at 390 px in light, and reviewed. The checks are in the “Animated scenes: trees and graphs in the player” entry above.
+
+## Breadth-first search: animated scenes — 2026-12-25
+
+Three scenes: the search and the path back, two starting points, and marking too late. They replace `BfsTrace`; the other figures stay.
+Computed from the lesson’s tested model, with a lab test that checks the scenes against it. Every step was captured at 1,280 px in light, two per scene at 390 px in dark, and reviewed. The checks are in the “Animated scenes: trees and graphs in the player” entry above.
+
+## Depth-first search: animated scenes — 2026-12-25
+
+Two scenes: the full search with its stack and finish order, then reversed, and the edge that closes a cycle. They replace `DfsTrace`; the other figures stay.
+Computed from the lesson’s tested model, with a lab test that checks the scenes against it. Every step was captured at 1,280 px in light, two per scene at 390 px in light, and reviewed. The checks are in the “Animated scenes: trees and graphs in the player” entry above.
+
+## Merge of Networking Chapter 2 into the animated scenes branch — 2026-12-25
+
+`docs/VERIFICATION.md` was the only conflict; both sides' entries are kept.
+On the merged tree: `pnpm check` 0 errors, warnings or hints; `pnpm lint` and
+`pnpm format:check` pass; `pnpm vitest run` 269 files, 1,746 passed and 4
+skipped; `pnpm build` 97 pages validated; `pnpm exec playwright test` 526
+passed, desktop and mobile. Chapter 2's lessons have no scenes yet.
+
+## IP addressing: animated scenes — 2026-12-25
+
+Three scenes: the mask applied bit by bit, two hosts with different prefix lengths, and a /24 halved until 50 hosts no longer fit. They replace `LinkOrRouter`, two answers and part of the pitfall’s prose. The component file stays, unused, until the owner decides.
+Computed from the lesson’s tested model, with a lab test that checks the scenes. Every step was captured at 1,280 px and two per scene at 390 px, and reviewed.
+
+On the tree with all three Chapter 2 lessons: `pnpm check` 0 errors, warnings or hints; `pnpm lint` and `pnpm format:check` pass; `pnpm build` 97 pages validated; `pnpm exec playwright test` 532 passed, desktop and mobile; `pnpm vitest run` 272 files, 1,767 passed and 4 skipped; `pnpm subject:report computer-networking` no flags. Not run: `pnpm shots`, a screen reader.
+
+## Longest-prefix routing: animated scenes — 2026-12-25
+
+Four scenes: the longest match before and after the VPN, metric against prefix length, one packet hop by hop, and short TTLs with a loop. The tests hold the choices and the reports against the recording. They replace `RouteChoices`, `HopByHop` and `ProbeReports`, whose files stay, unused, until the owner decides.
+Computed from the lesson’s tested model, with a lab test that checks the scenes. Every step was captured at 1,280 px and two per scene at 390 px, and reviewed.
+
+The checks are in the “IP addressing: animated scenes” entry above.
+
+## Connection tracking: animated scenes — 2026-12-25
+
+Three scenes: six packets at the router, the recorded idle connection, and keepalives against the router’s timer. The tests check the idle scene against the recording. They replace `FlowStory` and `IdleUpdate`, whose files stay, unused, until the owner decides.
+Computed from the lesson’s tested model, with a lab test that checks the scenes. Every step was captured at 1,280 px and two per scene at 390 px, and reviewed.
+
+The checks are in the “IP addressing: animated scenes” entry above.

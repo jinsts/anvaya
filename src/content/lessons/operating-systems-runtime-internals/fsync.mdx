@@ -65,6 +65,8 @@ sources:
     url: https://docs.kernel.org/admin-guide/mm/concepts.html
 ---
 
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/operating-systems-runtime-internals/fsync/scene';
 import CrashPoints from '../../../components/diagrams/CrashPoints.astro';
 import FsyncCost from '../../../components/diagrams/FsyncCost.astro';
 
@@ -105,23 +107,25 @@ directory is also needed" (fsync(2)). **rename** replaces an existing target
 file.
 
 Together they make the safe replacement OSTEP describes: write a temporary
-file, fsync it, rename it over the old name, and fsync the directory. Crash
-after any step and the name holds either the old contents or the new:
-
-<CrashPoints which="safe" />
+file, fsync it, rename it over the old name, and fsync the directory.
 
 ## Skip one fsync
 
 A common shortcut leaves out the fsync of the temporary file: write it, rename
-it, fsync the directory. Predict before opening: after which step can a crash
-leave config.txt empty?
+it, fsync the directory. Step through the safe save first, then the shortcut,
+and predict after which step a crash can leave config.txt empty:
+
+<ScenePlayer scene={scene} />
 
 <details>
-<summary>Check after predicting: the shortcut, step by step</summary>
+<summary>Check after stepping: every crash point of both</summary>
+
+<CrashPoints which="safe" />
 
 <CrashPoints which="unsafe" />
 
-Once the directory fsync makes the rename durable, the name points at the new
+In the safe order, a crash after any step leaves the old contents or the new.
+In the shortcut, once the directory fsync makes the rename durable, the name points at the new
 file, but its contents were never made durable, so a crash leaves it empty: the
 night's empty config file. Before that step a crash still finds the old file.
 The model shows the state the program can count on; the kernel may happen to

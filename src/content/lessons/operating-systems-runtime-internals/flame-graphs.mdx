@@ -58,6 +58,8 @@ sources:
     url: https://v8.dev/blog/maglev
 ---
 
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/operating-systems-runtime-internals/flame-graphs/scene';
 import FlameGraph from '../../../components/diagrams/FlameGraph.astro';
 
 import workSource from '../../../../labs/operating-systems-runtime-internals/flame-graphs/work.mjs?raw';
@@ -94,9 +96,15 @@ ancestry" (Gregg, Flame Graphs). Sorting alphabetically "maximizes
 frame merging"; a chart with time on the x-axis is a flame chart, a different
 picture.
 
-<FlameGraph which="example" />
+Ten samples are enough to see how one is made:
 
-## Read the example
+<ScenePlayer scene={scene} />
+
+## Read a larger one
+
+The same handler, sampled a hundred times:
+
+<FlameGraph which="example" />
 
 `handle` spans 80% of the samples, but where was the CPU itself? Predict
 before opening: which three frames have the widest top edges, the part no

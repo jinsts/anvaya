@@ -78,7 +78,9 @@ sources:
 ---
 
 import ArpExchange from '../../../components/diagrams/ArpExchange.astro';
-import CacheTrace from '../../../components/diagrams/CacheTrace.astro';
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/computer-networking/address-resolution/scene';
+import { scene as groupScene } from '../../../../labs/computer-networking/address-resolution/groupScene';
 import SolicitedNode from '../../../components/diagrams/SolicitedNode.astro';
 import modelSource from '../../../../labs/computer-networking/address-resolution/model.ts?raw';
 import exampleSource from '../../../../labs/computer-networking/address-resolution/example.ts?raw';
@@ -160,31 +162,15 @@ reply forever; RFC 4861 resends a solicitation about every second
 (`MAX_MULTICAST_SOLICIT`), gives up, discards the waiting packets and reports
 the address unreachable to their senders.
 
-**Predict:** the client starts with an empty cache, forgetting each entry 60
-seconds after it was last updated. At 0 s it has two packets for `10.0.0.2`
-before the reply arrives. At 1 s it has another. At 2 s it hears `10.0.0.3`
-ask for `10.0.0.4`. At 3 s `10.0.0.2` sends a request for its own address
-from a new MAC address ending `22`. At 70 s the client has another packet for
-`10.0.0.2`. What does the client send each time, and what does its cache
-hold?
+**Predict:** three hosts share a link, and all their caches are empty. The
+client sends to the server while a third host only listens. Which caches hold an
+entry afterwards?
 
-<details>
-<summary>Check after predicting</summary>
-
-<CacheTrace />
-
-One request covers both waiting packets, and the reply releases both. The
-packet at 1 s is a cache hit. The overheard request at 2 s teaches the client
-nothing: it is not for the client, and `10.0.0.3` is not cached. The request
-at 3 s is not for the client either, but its sender is cached, so the entry
-now points at the new MAC address. At 70 s the entry is 67 seconds old and
-gone, so the client asks again.
-
-</details>
+<ScenePlayer scene={scene} />
 
 A request whose sender and target are the same IP address is what RFC 5227
 calls an **ARP announcement**: "This is the address I am now using." It
-updates every host that caches the address, the 3 s row's fix for an address
+updates every host that caches the address, the fix at 3 s for an address
 that moved to another machine, and adds it nowhere else. The Linux kernel's
 documentation of `arp_accept` says the same of the kernel: by default such
 frames create no new entries, while an existing entry "will be updated
@@ -193,7 +179,7 @@ regardless".
 ### Pitfall: expecting an announcement to reach every host
 
 An announcement updates only hosts that already cache the address; the
-3 s row shows the update, and the tests check that a host without the entry
+scene shows the update, and the tests check that a host without the entry
 adds nothing. That is enough for a failover, because hosts without an
 entry will ask. But an announcement cannot pre-load caches, and any host on
 the link can send one: ARP has no authentication, so a machine that announces
@@ -222,6 +208,8 @@ target address's last 24 bits to `ff02::1:ff00:0/104`, and requires every
 host to join the group for each of its addresses. RFC 2464 maps an IPv6
 multicast address to an Ethernet multicast address: `33:33` followed by its
 last 32 bits.
+
+<ScenePlayer scene={groupScene} />
 
 **Predict:** which group does a solicitation for `fe80::aa12:3456` go to, and
 which other address in the table below shares it?

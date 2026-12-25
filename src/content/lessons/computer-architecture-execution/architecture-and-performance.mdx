@@ -64,6 +64,8 @@ sources:
     url: https://diveintosystems.org/book/C14-SharedMemory/performance_basics.html
 ---
 
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/computer-architecture-execution/architecture-and-performance/scene';
 import localitySource from '../../../../labs/computer-architecture-execution/architecture-and-performance/locality.c?raw';
 import measurement from '../../../../labs/computer-architecture-execution/architecture-and-performance/measurement.json?raw';
 
@@ -153,7 +155,7 @@ universally superior.
 
 ## Bound an optimization with Amdahl's law
 
-<AmdahlBars />
+<ScenePlayer scene={scene} />
 
 Let `f` be the fraction of **baseline elapsed time** that remains unchanged, and
 let `s` be the speedup applied to the remaining fraction. For the same workload
@@ -163,7 +165,11 @@ and no new overhead:
 
 With `f = 0.25` and `s = 4`, normalized time is 0.4375 and speedup is about 2.286.
 Even an arbitrarily fast improved portion cannot remove the remaining quarter;
-the limiting speedup is four. The fraction describes baseline time, not a
+the limiting speedup is four:
+
+<AmdahlBars />
+
+The fraction describes baseline time, not a
 percentage of source lines or functions.
 
 When `s` represents ideal parallelization on four cores, the model assumes that

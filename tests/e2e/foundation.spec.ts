@@ -13,7 +13,7 @@ async function openExplorer(page: Page) {
   ).toBeEnabled();
   // Astro visible hydration has completed when the React event handler responds.
   await expect(
-    page.locator('astro-island[component-export="default"]'),
+    page.locator('astro-island', { has: explorer }),
   ).not.toHaveAttribute('ssr', '');
   return explorer;
 }
@@ -352,12 +352,15 @@ test('lessons remain readable without JavaScript', async ({ browser }) => {
   await expect(
     page.getByRole('heading', { name: 'Arrays: Think in indices' }),
   ).toBeVisible();
-  // The step-by-step insertion is the explorer's static equivalent; a native
-  // disclosure opens without JavaScript.
-  await page
-    .getByText('Check after predicting: the insertion step by step')
-    .click();
-  await expect(page.getByText(/Allocate capacity 8 and copy/)).toBeVisible();
+  // Each scene lists its steps as text; a native disclosure opens without
+  // JavaScript.
+  const steps = page.locator('.scene-text').first();
+  const allocation = steps.getByText(
+    'The array allocates a new buffer with twice the cells.',
+  );
+  await expect(allocation).toBeHidden();
+  await steps.locator('summary').click();
+  await expect(allocation).toBeVisible();
   await expect(page.locator('.growth table')).toBeAttached();
   await expect(
     page.getByRole('heading', { name: 'Two-minute recap' }),

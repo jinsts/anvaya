@@ -141,3 +141,21 @@ export function accessTimeExample(): string {
     `5 pages twice, 4-entry TLB: ${traceTlb(twoPasses(5), 4).join(' ')}`,
   ].join('\n');
 }
+
+/** The same TLB with its slots after each access, and what a miss evicted. */
+export function traceTlbSlots(pages: readonly number[], entries: number) {
+  const results = traceTlb(pages, entries);
+  const slots: (number | null)[] = Array(entries).fill(null);
+  const lastUse: number[] = Array(entries).fill(-1);
+  return pages.map((page, time) => {
+    let slot = slots.indexOf(page);
+    let evicted: number | null = null;
+    if (slot < 0) {
+      slot = lastUse.indexOf(Math.min(...lastUse));
+      evicted = slots[slot]!;
+      slots[slot] = page;
+    }
+    lastUse[slot] = time;
+    return { page, slot, evicted, result: results[time]!, slots: [...slots] };
+  });
+}

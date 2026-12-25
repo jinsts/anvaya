@@ -72,6 +72,8 @@ sources:
     url: https://man7.org/linux/man-pages/man5/proc_pid_task.5.html
 ---
 
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/operating-systems-runtime-internals/threads/scene';
 import AddressSpaces from '../../../components/diagrams/AddressSpaces.astro';
 import SharingTable from '../../../components/diagrams/SharingTable.astro';
 
@@ -132,7 +134,9 @@ model describe Linux with glibc's threads, not every system.
 descriptor. Then, while T is still running, the main thread forks a child,
 which sets `counter` to 7 and opens another descriptor. Predict what the main
 thread reads for `counter` at the end, whether it can use the child's new
-descriptor, and how many threads the child has.
+descriptor, and how many threads the child has. Then step through it:
+
+<ScenePlayer scene={scene} />
 
 <details>
 <summary>Check after predicting</summary>

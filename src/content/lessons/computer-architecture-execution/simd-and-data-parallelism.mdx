@@ -64,8 +64,9 @@ sources:
     url: https://gcc.gnu.org/onlinedocs/gcc-15.2.0/gcc/Developer-Options.html#index-fopt-info
 ---
 
-import LaneSum from '../../../components/diagrams/LaneSum.astro';
-import LanesDiagram from '../../../components/diagrams/LanesDiagram.astro';
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/computer-architecture-execution/simd/scene';
+import { sumScene } from '../../../../labs/computer-architecture-execution/simd/sumScene';
 import SimdLoopStepper from '../../../components/interactive/SimdLoopStepper';
 
 import source from '../../../../labs/computer-architecture-execution/simd/simd.c?raw';
@@ -91,7 +92,7 @@ helps only when every lane does exactly the same operation on neighboring data.
 
 ## A vector loop and its remainder
 
-<LanesDiagram />
+<ScenePlayer scene={scene} />
 
 A compiler that **vectorizes** a loop processes one vector's worth of elements
 per iteration and finishes whatever is left over in a scalar **remainder loop**.
@@ -153,7 +154,7 @@ lane and combines them at the end, which reorders the additions, and the
 [floating-point lesson](/learn/computer-architecture-execution/floating-point-representation/)
 showed that floating-point addition is not associative:
 
-<LaneSum />
+<ScenePlayer scene={sumScene} />
 
 Only with `-fassociative-math`, plus flags that set aside signed zeros and
 traps, does GCC use the packed `addps` and combine the lanes:

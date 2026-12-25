@@ -54,6 +54,8 @@ sources:
     url: https://man7.org/linux/man-pages/man1/bash.1.html
 ---
 
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/operating-systems-runtime-internals/memory-limits/scene';
 import ChargeSteps from '../../../components/diagrams/ChargeSteps.astro';
 import OomRecorded from '../../../components/diagrams/OomRecorded.astro';
 
@@ -98,17 +100,16 @@ The OOM killer sends **SIGKILL**, signal 9, which "cannot be caught, blocked,
 or ignored" (signal(7)), so the process cannot log or clean up. A shell
 reports a command killed by signal n as "128+n" (bash(1)): 137.
 
-A group with `high` 80 MiB and `max` 100 MiB reads files, then allocates:
+## Fill a group past its limits
 
-<ChargeSteps upto={4} />
+A group with `high` 80 MiB and `max` 100 MiB reads 50 MiB of files, then
+allocates again and again. Predict at each question what the kernel does, and
+with what exit status the process ends:
 
-## Past the cache
-
-Two more steps follow, 20 MiB of anonymous memory each. Predict before
-opening: what happens at each, and with what exit status does the process end?
+<ScenePlayer scene={scene} />
 
 <details>
-<summary>Check after predicting: all six steps</summary>
+<summary>Check after stepping: all six steps</summary>
 
 <ChargeSteps />
 

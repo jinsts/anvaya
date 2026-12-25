@@ -76,6 +76,9 @@ sources:
     url: https://computationstructures.org/lectures/caches/caches.html
 ---
 
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/computer-architecture-execution/cache-organization/scene';
+import { writesScene } from '../../../../labs/computer-architecture-execution/cache-organization/writesScene';
 import CachePlacement from '../../../components/diagrams/CachePlacement.astro';
 import CacheExplorer from '../../../components/interactive/CacheExplorer';
 
@@ -89,6 +92,8 @@ read addresses 0, 64, 0, 64, 128, 0. The direct-mapped cache misses all six
 times. The 2-way cache misses four times. The fully associative cache misses
 three times, once for each block it has never seen. Capacity is the same in
 every case; what differs is **where each block is allowed to live**.
+
+<ScenePlayer scene={scene} />
 
 Think of parking. A direct-mapped cache gives every car one assigned bay, a
 set-associative cache assigns a row with a few bays, and a fully associative
@@ -239,6 +244,8 @@ A store that hits has two options. A **write-through** cache updates the line
 and also sends the store to the next level, so that level stays current. A
 **write-back** cache updates only the line and sets its **dirty bit**; the line
 is written to the next level when it is evicted.
+
+<ScenePlayer scene={writesScene} />
 
 The tested example stores to one counter eight times, then evicts its line.
 Write-through sends eight writes; write-back sends one. Write-back always sends

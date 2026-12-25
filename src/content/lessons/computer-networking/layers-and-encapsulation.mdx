@@ -85,6 +85,9 @@ import HeaderShare from '../../../components/diagrams/HeaderShare.astro';
 import PayloadRoom from '../../../components/diagrams/PayloadRoom.astro';
 import SegmentFrames from '../../../components/diagrams/SegmentFrames.astro';
 import SynBytes from '../../../components/diagrams/SynBytes.astro';
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/computer-networking/layers-and-encapsulation/scene';
+import { scene as tunnelScene } from '../../../../labs/computer-networking/layers-and-encapsulation/tunnelScene';
 import modelSource from '../../../../labs/computer-networking/layers-and-encapsulation/model.ts?raw';
 import exampleSource from '../../../../labs/computer-networking/layers-and-encapsulation/example.ts?raw';
 import captureScript from '../../../../labs/computer-networking/layers-and-encapsulation/capture.sh?raw';
@@ -142,6 +145,17 @@ picks the server's listening socket. _A Systems Approach_ calls such a field a
 **demultiplexing key**. It is why a layer can change without the others: an
 IPv6 packet on Ethernet changes the type to 0x86DD (RFC 2464) and replaces the 20-byte IPv4 header with IPv6's fixed 40 bytes (RFC 8200),
 and TCP above and Ethernet below stay the same.
+
+Now follow a request, once the connection is open. This time a router stands
+between the two machines.
+
+**Predict:** how many of the three headers does the router read?
+
+<ScenePlayer scene={scene} />
+
+The lab recorded a SYN on both sides of such a router. Only the Ethernet
+addresses, the time to live and the IPv4 header's checksum differ. The TCP
+header is the same, byte for byte.
 
 ## What the MTU limits
 
@@ -209,12 +223,13 @@ keeps sending 1460-byte segments, each one is 80 bytes too big for the path.
 
 </details>
 
-Packets that are too big for the path, sent with the don't-fragment bit that
-this SYN carries, are dropped by the router that cannot forward them. RFC 1191
-describes how the sender learns: that router returns a "Datagram Too Big"
-message, and the sender lowers its packet size to fit the path's MTU. When a
-firewall drops those messages, small packets get through and large ones
-silently vanish.
+So how does the sender find out? The answer is **path MTU discovery** (RFC
+1191). The SYN shows that this client marks its packets "don't fragment".
+
+**Predict:** the sender's packets fit its own link but not the tunnel. What
+does it see if nobody tells it?
+
+<ScenePlayer scene={tunnelScene} />
 
 ## What headers cost
 

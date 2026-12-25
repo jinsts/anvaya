@@ -76,9 +76,11 @@ sources:
     url: 'https://man7.org/linux/man-pages/man7/tcp.7.html'
 ---
 
-import FlowStory from '../../../components/diagrams/FlowStory.astro';
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene as idleScene } from '../../../../labs/computer-networking/connection-tracking/idleScene';
+import { scene as keepaliveScene } from '../../../../labs/computer-networking/connection-tracking/keepaliveScene';
+import { scene as packetScene } from '../../../../labs/computer-networking/connection-tracking/scene';
 import IdleTimes from '../../../components/diagrams/IdleTimes.astro';
-import IdleUpdate from '../../../components/diagrams/IdleUpdate.astro';
 import NatRewrite from '../../../components/diagrams/NatRewrite.astro';
 import modelSource from '../../../../labs/computer-networking/connection-tracking/model.ts?raw';
 import exampleSource from '../../../../labs/computer-networking/connection-tracking/example.ts?raw';
@@ -170,29 +172,14 @@ and drops it. In the recording, the server tried to open a connection of its
 own to the outside port that client 1 was using. That was the one packet
 counted, and the server's attempt timed out.
 
-Six UDP packets now reach the router, in this order:
+Six UDP packets now reach the router: two clients send to one server, the
+server answers each, and a stranger tries client 1's port. The router keeps an
+entry that has had no reply for 30 idle seconds, and one that has for 120.
 
-1. 0 s: `10.0.0.1:40000` sends to the server, `203.0.113.80:80`.
-2. 1 s: the server replies.
-3. 2 s: `10.0.0.2:40000` sends to the same server.
-4. 3 s: `198.51.100.7:80` sends to the router's port 40000.
-5. 32 s: the server answers `10.0.0.2`, for the first time.
-6. 100 s: the server sends `10.0.0.1` more.
+**Predict:** before each step, decide whether the router lets the packet
+through.
 
-**Predict:** the router keeps an entry that has had no reply for 30 idle
-seconds, and one that has for 120. Which of the six packets does it drop?
-
-<details>
-<summary>Check after predicting</summary>
-
-<FlowStory />
-
-The fourth and the fifth. The stranger used the right port but is not the
-remote end of the entry. The late answer came exactly when its entry ended.
-The sixth packet arrives 99 seconds after the last one of its flow, but that
-flow has been answered, so it gets the longer time.
-
-</details>
+<ScenePlayer scene={packetScene} />
 
 Devices differ in how much of the remote end they compare. RFC 4787 names
 three kinds of filtering: by the remote address and port, as here, by the
@@ -214,14 +201,15 @@ values, and a connection crosses all of them, so the shortest one counts.
 
 Now the story from the beginning, recorded with a short timer. The client
 subscribes on port 5432, the server confirms, and three seconds later it sends
-an update:
+an update.
 
-<IdleUpdate />
+**Predict:** what do the client and the server see when the router's entry
+ends?
 
-The server's update has no entry to match, so the router drops it as it would a
-stranger's packet. The server gets no acknowledgement and retransmits. On
-Linux it gives up after 13 to 30 minutes, according to tcp(7). The client
-sends nothing, so it has no way to find out.
+<ScenePlayer scene={idleScene} />
+
+The server gives up retransmitting after 13 to 30 minutes on Linux, according
+to tcp(7). The client sends nothing, so it has no way to find out.
 
 ### Pitfall: keepalive slower than the router
 
@@ -231,8 +219,11 @@ way, and it reveals a dead peer. But it is off unless a program sets
 `SO_KEEPALIVE`, and Linux then waits 7,200 seconds, two hours, before the first
 one. tcp(7) itself warns that connection tracking on the way may time out much
 sooner. An interval has to be shorter than the shortest idle time on the path.
-In the model, a packet every 100 seconds keeps a 120-second entry alive for as
-long as you like, and one every 1,000 seconds never helps.
+
+**Predict:** the router keeps an entry for 120 idle seconds. Is a keepalive
+every 100 seconds enough? Every 1,000?
+
+<ScenePlayer scene={keepaliveScene} />
 
 If the client speaks first after the entry is gone, Linux by default accepts
 the packet of an unknown but established connection and starts a new entry,

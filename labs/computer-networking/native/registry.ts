@@ -19,6 +19,7 @@ import {
 } from '../../../scripts/native.ts';
 import {
   parseOffload,
+  parseRouter,
   parseSegment,
 } from '../layers-and-encapsulation/syn-bytes.ts';
 
@@ -129,6 +130,19 @@ export const MEASUREMENTS: Measurement[] = [
     uses: ['tcpdump'],
     file: 'layers-and-encapsulation/offload.json',
     parse: (stdout: string) => parseOffload(stdout),
+  },
+  // layers-and-encapsulation: a SYN on both sides of a router, to show which
+  // header fields the router changes.
+  {
+    kind: 'netns',
+    script: 'layers-and-encapsulation/router.sh',
+    files: [
+      'layers-and-encapsulation/server.mjs',
+      'layers-and-encapsulation/client.mjs',
+    ],
+    uses: ['tcpdump'],
+    file: 'layers-and-encapsulation/router.json',
+    parse: (stdout: string) => parseRouter(stdout),
   },
 ];
 

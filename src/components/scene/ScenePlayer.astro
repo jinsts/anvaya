@@ -1,0 +1,67 @@
+---
+// A lesson's animated scene. The scene is computed from the lab at build time
+// and passed to one shared island, so no lab code reaches the browser.
+import type { Scene } from '../../lib/scene';
+import SceneStepper from './SceneStepper';
+
+interface Props {
+  scene: Scene;
+}
+const { scene } = Astro.props;
+const steps = scene.chapters.map((name, chapter) => ({
+  name,
+  frames: scene.frames.filter((frame) => frame.chapter === chapter),
+}));
+---
+
+<figure class="diagram-frame scene-figure">
+  <SceneStepper client:visible scene={scene} />
+  <details class="scene-text">
+    <summary>Check after stepping: every step as text</summary>
+    {steps.map(({ name, frames }) => (
+      <>
+        <p class="chapter">{name}</p>
+        <ol>
+          {frames.map((frame) => (
+            <li>
+              {frame.text}
+              {frame.stats && (
+                <span>
+                  {Object.entries(frame.stats)
+                    .map(([key, value]) => `${key} ${value}`)
+                    .join(' · ')}
+                </span>
+              )}
+            </li>
+          ))}
+        </ol>
+      </>
+    ))}
+  </details>
+</figure>
+<style>
+  .scene-text {
+    margin-top: var(--space-3);
+    font-size: var(--text-sm);
+  }
+  .scene-text summary {
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .scene-text .chapter {
+    margin: var(--space-3) 0 var(--space-1);
+    font-weight: 600;
+  }
+  .scene-text ol {
+    margin: 0;
+    padding-left: var(--space-5);
+  }
+  .scene-text li + li {
+    margin-top: var(--space-1);
+  }
+  .scene-text li span {
+    display: block;
+    color: var(--muted);
+    font-size: var(--text-xs);
+  }
+</style>

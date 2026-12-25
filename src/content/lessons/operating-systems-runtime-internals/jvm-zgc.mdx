@@ -48,6 +48,8 @@ sources:
     url: https://docs.oracle.com/en/java/javase/21/gctuning/garbage-first-g1-garbage-collector1.html
 ---
 
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/operating-systems-runtime-internals/jvm-zgc/scene';
 import ZgcPhases from '../../../components/diagrams/ZgcPhases.astro';
 import CollectorCompare from '../../../components/diagrams/CollectorCompare.astro';
 
@@ -84,7 +86,14 @@ generation (`y:`) and major collections of both (`Y:` and `O:`), each with
 three short pauses, Mark Start, Mark End and Relocate Start, and concurrent
 phases, marking and relocating, between them:
 
+<ScenePlayer scene={scene} />
+
+<details>
+<summary>Check after stepping: the same log as a list</summary>
+
 <ZgcPhases />
+
+</details>
 
 ## The work service under both collectors
 

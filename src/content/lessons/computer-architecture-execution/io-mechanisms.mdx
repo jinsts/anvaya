@@ -51,6 +51,8 @@ sources:
     url: https://docs.kernel.org/core-api/dma-api-howto.html
 ---
 
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/computer-architecture-execution/io-mechanisms/scene';
 import DmaStepper from '../../../components/interactive/DmaStepper';
 
 import example from '../../../../labs/computer-architecture-execution/io-mechanisms/example.ts?raw';
@@ -85,7 +87,9 @@ reclamation of one request.
 
 ## Trace a DMA receive request
 
-Choose the events yourself. Before each one, predict who owns the buffer
+<ScenePlayer scene={scene} />
+
+Now choose the events yourself. Before each one, predict who owns the buffer
 afterwards, or whether the protocol refuses the event.
 
 <DiagramFrame caption="One receive buffer stepped through the tested ownership model: choose each event and see who owns the buffer afterwards, or which event the protocol refuses.">

@@ -54,7 +54,8 @@ sources:
     url: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Memory_management
 ---
 
-import CallStackStepper from '../../../components/interactive/CallStackStepper';
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/computer-architecture-execution/stack-and-heap/scene';
 
 import source from '../../../../labs/computer-architecture-execution/stack-and-heap/example.ts?raw';
 
@@ -89,33 +90,12 @@ area.
 Before stepping, predict what happens to an allocation when the frame that
 created it returns, and what a variable holds after the allocation is freed.
 
-<DiagramFrame caption="The call stack and the heap side by side, stepped through the tested lifetime model: main calls makeBuffer, which allocates a buffer and returns its handle. Handles are model numbers, not addresses.">
-  <CallStackStepper client:visible />
-</DiagramFrame>
-
-<details>
-<summary>Check after stepping: the same trace without JavaScript</summary>
-
-<div className="table-scroll" tabIndex={0} role="region" aria-label="The call stack story, event by event">
-
-| Event                  | Stack, newest first         | Heap                  |
-| ---------------------- | --------------------------- | --------------------- |
-| main starts            | main: data empty            | empty                 |
-| main calls makeBuffer  | makeBuffer: buf empty; main | empty                 |
-| makeBuffer allocates   | makeBuffer: buf → 1; main   | object 1, 128 B       |
-| makeBuffer returns buf | main: data → 1              | object 1, 128 B       |
-| main frees data        | main: data → 1, dangling    | object 1 freed        |
-| main clears data       | main: data empty            | object 1 freed        |
-| main returns           | empty                       | empty of live objects |
-
-</div>
+<ScenePlayer scene={scene} />
 
 The temporary reference in the callee and the buffer it names have separate
 lifetimes. Returning or copying a reference does not copy the whole target.
 The API must say who may use the target, who releases it and when that release
 is allowed.
-
-</details>
 
 In C, returning a pointer to an automatic local object whose lifetime ends on
 return produces an invalid access if the caller later dereferences it. Returning
@@ -204,7 +184,7 @@ The tests check this output exactly, that frames return in reverse call order
 without releasing what the call allocated, that a frame exactly at the stack
 limit fits while an overflowing call changes nothing, that allocations can be
 freed in any order but not twice, and that invalid sizes and totals beyond the
-safe integer range are refused. Further tests check the story the stepper
+safe integer range are refused. Further tests check the story the scene
 replays and a handle dropped on return.
 
 <details>

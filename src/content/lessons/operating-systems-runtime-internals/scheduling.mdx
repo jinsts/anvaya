@@ -74,6 +74,8 @@ sources:
     url: https://man7.org/linux/man-pages/man2/PR_SET_TIMERSLACK.2const.html
 ---
 
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/operating-systems-runtime-internals/scheduling/scene';
 import FairRecording from '../../../components/diagrams/FairRecording.astro';
 import SchedDecisions from '../../../components/diagrams/SchedDecisions.astro';
 import SchedTimeline from '../../../components/diagrams/SchedTimeline.astro';
@@ -136,6 +138,11 @@ difference in nice: nice 5 against nice 10 gives almost the same split,
 335 to 110.
 
 </details>
+
+Virtual runtime turns the choice into a race in which the last one always moves
+next. Watch how far each slice carries a task:
+
+<ScenePlayer scene={scene} />
 
 ## Step through the decisions
 

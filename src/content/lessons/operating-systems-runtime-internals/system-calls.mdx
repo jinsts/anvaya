@@ -94,10 +94,12 @@ sources:
     url: https://man7.org/linux/man-pages/man2/ptrace.2.html
 ---
 
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { pathScene } from '../../../../labs/operating-systems-runtime-internals/system-calls/scene';
 import CallCost from '../../../components/diagrams/CallCost.astro';
-import SyscallPath from '../../../components/diagrams/SyscallPath.astro';
 import TraceCounts from '../../../components/diagrams/TraceCounts.astro';
 
+import numbers from '../../../../labs/operating-systems-runtime-internals/system-calls/numbers.txt?raw';
 import serveSource from '../../../../labs/operating-systems-runtime-internals/native/serve.c?raw';
 import serveTrace from '../../../../labs/operating-systems-runtime-internals/system-calls/serve-trace.txt?raw';
 import missingTrace from '../../../../labs/operating-systems-runtime-internals/system-calls/serve-missing-trace.txt?raw';
@@ -129,7 +131,7 @@ once it is in, and the shortcut that skips the trip.
 
 ## From a library call to the kernel and back
 
-<SyscallPath />
+<ScenePlayer scene={pathScene(numbers)} />
 
 A **system call** is a request to the kernel, made by number. On x86-64 Linux,
 the C library's wrapper for `getpid` puts the number 39 in the eax register and
@@ -157,9 +159,9 @@ you. vdso(7) lists four such functions on x86-64: `clock_gettime`,
 glibc 2.25 the C library no longer caches the process ID, so every `getpid`
 is a system call (getpid(2)).
 
-The figure is a model of the order of steps on x86-64 Linux with glibc, not of
+The scene is a model of the order of steps on x86-64 Linux with glibc, not of
 the kernel's code: the real entry path does more on the way in and out than
-these three kernel boxes, and other architectures use other instructions and
+these few steps, and other architectures use other instructions and
 registers.
 
 ## What serve asks the kernel for
