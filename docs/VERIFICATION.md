@@ -8236,3 +8236,12 @@ passed.
 type errors, warnings or hints (932 files); formatting and lint passed; 1,730
 tests in 205 files passed; 104 pages built and validated; 424 browser tests
 passed.
+
+## Computer Networking: Chapter 4 audit — 2026-12-25
+
+**Scope.** `docs/reviews/computer-networking-chapter-4-audit-2026-12-25.md` scores the Sockets chapter against every ID: P0 0, P1 0, P2 0, P3 4. No lesson or lab changed. The findings: the overview does not name sockets among its mechanisms, no task asks for code on real sockets, three ideas are described and not drawn, and four statements are cited or general experience.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (932 files); formatting and lint passed; 1,730
+tests in 205 files passed; 104 pages built and validated; 424 browser tests
+passed.
