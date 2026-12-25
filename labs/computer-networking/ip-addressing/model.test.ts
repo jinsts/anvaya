@@ -225,6 +225,13 @@ describe('refusals and references', () => {
     });
   });
 
+  it('backs the concept check and the count of /64s in a /56', () => {
+    const host = parseCidr('192.168.5.100/26');
+    expect(nextStep(host, parseAddress('192.168.5.70'))).toBe('link');
+    expect(nextStep(host, parseAddress('192.168.5.130'))).toBe('router');
+    expect(split(parseCidr('2001:db8::/56'), 64)).toHaveLength(256);
+  });
+
   it('prints the lesson’s output', () => {
     expect(addressingExample()).toBe(
       [

@@ -7494,7 +7494,7 @@ tests reproduce examples from _A Systems Approach_, RFC 4291 and RFC 5952.
 Python's `ipaddress` module gave the same result on 1,200 of 1,200 random
 inputs, 545 of them IPv6 and 106 refused by both. The page has no native
 evidence, as the proposal plans. `pnpm lab computer-networking/ip-addressing`
-failed 8 of 8 against the starter, and 24 tests pass on the reference. Card
+failed 8 of 8 against the starter, and 23 tests pass on the reference. Card
 02's answer was run in a scratch test and is not in the repository. LeetCode
 gave the problem as Medium and not paid-only on 2026-12-25; it is in none of
 the registered lists.
@@ -7530,3 +7530,19 @@ type check gave zero hints. It gave one, an unused parameter in
 `labs/computer-networking/latency-and-bandwidth/server.mjs`. The three entries
 now say so, and the parameter is renamed, so the check reports none. The
 lesson's recording is unchanged.
+
+## IP addressing and subnets: lesson audit — 2026-12-25
+
+Ran the audit-subject single-lesson review on
+`computer-networking/ip-addressing` at 2fe9bf0 and wrote
+`docs/reviews/computer-networking-audit-2026-12-25-ip-addressing.md`: P0 0, P1
+0, P2 0, P3 4. One P3 is fixed here: two facts in the text, the concept check's
+answer and the number of /64s in a /56, had no test and now have one. The
+others are a pitfall that could be recorded, a remark on cloud platforms
+without a source, and two mentions of later pages that become links when those
+pages exist. The lesson's entry also counted 24 lab tests where there were 23;
+it is corrected. After the fix, the full gate was rerun with the same command
+and environment: zero type errors, warnings or hints (805 files); formatting
+and lint passed; 1,526 tests in 186 files passed; 95 pages built and validated;
+386 browser tests passed. `pnpm format:check` and `pnpm lint` were run again
+after this entry.
