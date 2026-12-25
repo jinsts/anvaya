@@ -7936,3 +7936,8 @@ Computed from the lesson’s tested model, with a lab test that checks the scene
 
 Two scenes: ARP with its cache, and broadcast beside a solicited-node group. The first replaces `CacheTrace`; the other figures stay. The four IPv6 hosts are made up, and the group scene assumes network cards that filter exactly.
 Computed from the lesson’s tested model, with a lab test that checks the scenes against it. Every step was captured at 1,280 px in light, two per scene at 390 px in dark, and reviewed. The checks are in the “Animated scenes: trees and graphs in the player” entry above.
+
+## Latency and bandwidth: animated scenes — 2026-12-25
+
+Two scenes: where a request’s 921.2 ms go, and a window filling a path. They replace the prose that listed the same steps; all figures stay.
+Computed from the lesson’s tested model, with a lab test that checks the scenes against it. Every step was captured at 1,280 px in light, two per scene at 390 px in light, and reviewed. The checks are in the “Animated scenes: trees and graphs in the player” entry above.
