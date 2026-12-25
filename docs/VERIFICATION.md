@@ -7988,3 +7988,12 @@ recording; that its reason is the growing round trip is taken from what RFC 9438
 recommends, not from the kernel's source. The recovery on a long path is
 computed. The hook's 2 MB over 100 ms are illustrative, and the rounds come from
 the model.
+
+## Congestion control: lesson audit — 2026-12-25
+
+**Scope.** `docs/reviews/computer-networking-audit-2026-12-25-tcp-congestion-control.md` scores the lesson against every ID: P0 0, P1 0, P2 0, P3 3. How BBR finds its rate is not drawn, its fairness is cited and not measured, and random loss is only computed. No lesson changed.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (889 files); formatting and lint passed; 1,659
+tests in 199 files passed; 101 pages built and validated; 412 browser tests
+passed.
