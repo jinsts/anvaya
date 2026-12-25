@@ -8231,3 +8231,10 @@ Four scenes: the longest match before and after the VPN, metric against prefix l
 Computed from the lesson’s tested model, with a lab test that checks the scenes. Every step was captured at 1,280 px and two per scene at 390 px, and reviewed.
 
 The checks are in the “IP addressing: animated scenes” entry above.
+
+## Connection tracking: animated scenes — 2026-12-25
+
+Three scenes: six packets at the router, the recorded idle connection, and keepalives against the router’s timer. The tests check the idle scene against the recording. They replace `FlowStory` and `IdleUpdate`, whose files stay, unused, until the owner decides.
+Computed from the lesson’s tested model, with a lab test that checks the scenes. Every step was captured at 1,280 px and two per scene at 390 px, and reviewed.
+
+The checks are in the “IP addressing: animated scenes” entry above.
