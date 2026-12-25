@@ -28,7 +28,8 @@ ordinary quality gate checks the reference against the same hidden contracts
 data segments carry 1,448 bytes when the SYN advertised an MSS of 1,460, and
 what happens to the payload per segment when a tunnel adds its own headers.
 
-The recorded capture (`capture.txt`) and SYN bytes (`syn-bytes.json`) come
-from `capture.sh` and `syn-bytes.sh`, run in network namespaces by
+The recorded capture (`capture.txt`), SYN bytes (`syn-bytes.json`) and the same
+SYN on both sides of a router (`router.json`) come from `capture.sh`,
+`syn-bytes.sh` and `router.sh`, run in network namespaces by
 `labs/computer-networking/native/registry.ts`; see its README for the tools.
 Use Node 24.23.0 and pnpm 9.15.9 after `pnpm install --frozen-lockfile`.

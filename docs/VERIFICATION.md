@@ -7921,3 +7921,8 @@ The checks below ran on this change and the eight lessons after it together, bef
 The merge of `main` before them (`b9bcc0b`) passed the same checks: 1,613 unit and lab tests with 4 skipped, 498 browser tests, 94 pages.
 
 Not checked: a screen reader, and each commit on its own. `pnpm shots` was not run; every scene was captured with a separate script.
+
+## Layers and encapsulation: animated scenes — 2026-12-25
+
+Two scenes: a request wrapped, carried across a router and unwrapped, and path MTU discovery through a tunnel. The second replaces the prose that described it; all figures stay. New recording `router.json` (`router.sh`, network namespaces in the cloud container): the same SYN on both sides of a router, 74 bytes each, differing only in the Ethernet addresses, TTL (64, then 63) and IP checksum. The 100-byte request and the 80-byte tunnel are stated assumptions.
+Computed from the lesson’s tested model and recordings, with a lab test that checks the scenes against it. Every step was captured at 1,280 px in light, two per scene at 390 px in dark, and reviewed. The checks are in the “Animated scenes: trees and graphs in the player” entry above.
