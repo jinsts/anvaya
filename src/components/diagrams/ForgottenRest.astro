@@ -1,0 +1,140 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  FrameReader,
+  HEADER,
+  frame,
+} from '../../../labs/computer-networking/socket-framing/model';
+// Two frames, the first cut short by a write whose result was ignored: what the
+// sender meant by the bytes that arrive, and what the reader makes of them.
+interface Props {
+  first: string;
+  /** Bytes of the first frame that the kernel took. */
+  taken: number;
+  second: string;
+  caption: string;
+}
+const { first, taken, second, caption } = Astro.props;
+const n = (value: number) => value.toLocaleString('en');
+const encode = (text: string) => new TextEncoder().encode(text);
+const sent = [
+  { bytes: frame(encode(first)).slice(0, taken), size: first.length },
+  { bytes: frame(encode(second)), size: second.length },
+];
+const arrived = new Uint8Array(sent.flatMap((s) => [...s.bytes]));
+// The sender's view decides how a byte is shown: a number or a letter.
+const shows = sent.flatMap((s) =>
+  [...s.bytes].map((byte, i) =>
+    i < HEADER ? String(byte) : byte === 32 ? '␣' : String.fromCharCode(byte),
+  ),
+);
+const reader = new FrameReader(0xffffffff);
+const got = reader.push(arrived);
+const claimed = new DataView(reader.held.slice().buffer).getUint32(0);
+const groups = (sizes: [string, number, boolean][]) => {
+  let from = 0;
+  return sizes.map(([label, size, length]) => {
+    const cells = shows.slice(from, from + size);
+    from += size;
+    return { label, cells, length };
+  });
+};
+const rows = [
+  {
+    name: 'what the sender meant',
+    groups: groups(
+      sent.flatMap(({ bytes, size }): [string, number, boolean][] => {
+        const here = bytes.length - HEADER;
+        return [
+          [`length ${size}`, HEADER, true],
+          [here < size ? `${here} of ${size}` : 'message', here, false],
+        ];
+      }),
+    ),
+  },
+  {
+    name: 'what the reader finds',
+    groups: groups([
+      ...got.flatMap((message): [string, number, boolean][] => [
+        [`length ${message.length}`, HEADER, true],
+        ['message', message.length, false],
+      ]),
+      [`length ${n(claimed)}`, HEADER, true],
+      ['first bytes', reader.held.length - HEADER, false],
+    ]),
+  },
+];
+---
+
+<DiagramFrame caption={caption}>
+  <ol aria-label="Two readings of the same bytes">
+    {rows.map((row) => (
+      <li>
+        <p>{row.name}</p>
+        <span class="groups">
+          {row.groups.map((group) => (
+            <span class="group">
+              <span class="cells" aria-hidden="true">
+                {group.cells.map((cell) => (
+                  <span class:list={['cell', group.length && 'length']}>
+                    {cell}
+                  </span>
+                ))}
+              </span>
+              <span class="label">{group.label}</span>
+            </span>
+          ))}
+        </span>
+      </li>
+    ))}
+  </ol>
+</DiagramFrame>
+<style>
+  ol,
+  p {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--text-sm);
+  }
+  ol {
+    display: grid;
+    gap: var(--space-5);
+  }
+  li {
+    margin: 0;
+  }
+  p {
+    font-weight: 700;
+  }
+  .groups {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-3);
+    margin-top: var(--space-2);
+  }
+  .group {
+    display: grid;
+    justify-items: center;
+    align-content: start;
+  }
+  .cells {
+    display: flex;
+    gap: 2px;
+  }
+  .cell {
+    display: grid;
+    place-items: center;
+    width: 1.5rem;
+    height: 1.75rem;
+    border: 1px solid var(--border-strong);
+    font-family: var(--font-mono);
+  }
+  .cell.length {
+    background: var(--accent-soft);
+  }
+  .label {
+    color: var(--muted);
+    font-size: var(--text-xs);
+  }
+</style>

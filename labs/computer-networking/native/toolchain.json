@@ -18,5 +18,8 @@
     "version": "curl 8.18.0",
     "tls": "OpenSSL/3.5.5",
     "http2": "nghttp2/1.68.0"
+  },
+  "tc": {
+    "version": "tc utility, iproute2-6.19.0, libbpf 1.6.3"
   }
 }

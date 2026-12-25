@@ -8021,3 +8021,61 @@ No planned title changed, so the path is untouched, and no lesson changed.
 type errors, warnings or hints (889 files); formatting and lint passed; 1,659
 tests in 199 files passed; 101 pages built and validated; 412 browser tests
 passed.
+
+## Socket framing: lesson — 2026-12-25
+
+**Scope.** New draft `computer-networking/socket-framing`, the first page of the
+Sockets chapter: a stream has no message boundaries, framing with a delimiter or
+a length, a limit on the length, writes that are only partly taken, and a message
+written in two parts. It introduces `relay.ts`, the small service that the next
+pages use.
+
+**Evidence.** `cuts.txt` is recorded in two network namespaces and compared on
+every native check: four messages of 25, 38, 22 and 46 bytes leave as segments
+of 25 and 106 bytes and are read as 64, 64 and 3; the same messages arrive whole
+as datagrams; and a socket with buffers of 64 KiB takes 85,312 of 1,000,000 bytes.
+Repeated 60 times beside four busy loops, its output was identical 60 times.
+`exchange.json` is a measurement with provenance: requests to `relay` with the
+length and the message in two writes (median 44.0 ms), in two writes with
+`TCP_NODELAY` (0.1 ms) and in one write (0.1 ms), 3 connections of 21 requests
+each, in turns. It was repeated once because other tests ran beside the first
+recording, which was discarded. Tests also run `relay` on loopback sockets with
+the stream cut in three ways.
+
+**Models and tests.** 26 lab tests. The reader is tried on every way to cut the
+lesson's stream into three, and a second reader in Python agreed on 3,000 of 3,000
+random streams, 356 of them refused. `pnpm lab computer-networking/socket-framing`
+failed 8 of 8 against the starter. Card 02's change was made in a copy of the lab:
+five tests failed, as its answer describes.
+
+**Sources.** tcp(7), socket(2), recv(2), send(2), write(2), udp(7), RFC 9293 sections
+3.7.4 and 3.8.6.3 and the Node.js `net` page were opened. No problem fits: the one
+that encodes a list of strings is for paying members only.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (906 files); formatting and lint passed; 1,685
+tests in 201 files passed; 102 pages built and validated; 416 browser tests
+passed. `pnpm subject:report computer-networking/socket-framing`: 26 minutes, 3
+objectives, 5 interview questions, 6 sources, 2 predictions both gated, 4
+figures from labs, 1 verified output asserted, 8 lab cases, no problem, no
+flags.
+
+**First-run failures.** The build refused the Node.js link, which now has the
+registered form, and the catalog test needed the new section. A comment in the
+lesson said that a test cuts every length; it did not, so the test was changed.
+One test of `relay` failed once when other tests ran beside it: it expected an answer
+before a refused length arrived, but both came in one read. The first full gate was
+stopped for this. The client now waits for the answer, and the lab's tests passed
+eight times in a row beside six busy loops.
+
+**Visual review.** Every figure at 1280 and 390 px in both themes with the answers
+open. Review fixed a clipped label in the two-write figure, lined up the three
+rows of the first figure, and added the figure of the misread length, because its
+section had none.
+
+**Limits and owner review.** The analogy is a strip of paper instead of the
+proposal's cups of water, because the flow control lesson already uses water. The
+times come from one virtual machine. That Linux acknowledges the first request of a
+connection without delay is what the recording shows, not a cited rule. The answer
+about 40 ms in the interview questions rests on this recording and RFC 9293, which
+only sets a maximum of 500 ms.

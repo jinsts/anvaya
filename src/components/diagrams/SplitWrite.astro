@@ -1,0 +1,148 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import recorded from '../../../labs/computer-networking/socket-framing/exchange.json';
+import type { Exchange } from '../../../labs/computer-networking/socket-framing/recording';
+// One recorded request whose length and message were written separately. Time
+// runs downwards, to scale. The capture was taken at the client.
+const { packets } = recorded as unknown as Exchange;
+const SCALE = 4;
+const TOP = 38;
+const X = { client: 76, server: 226 };
+const last = packets.at(-1)!;
+const ms = (us: number) => Math.round(us / 1000);
+// The packets after the wait are less than a millisecond apart, so they are
+// drawn one below the other.
+const shown = packets.map((p, i) => ({
+  ...p,
+  y: TOP + ms(p.us) * SCALE + (i > 1 ? (i - 1) * 24 : 0),
+}));
+const height = shown.at(-1)!.y + 16;
+const says = (p: (typeof packets)[number]) =>
+  p.bytes === 0
+    ? 'ACK'
+    : p.from === 'server'
+      ? `answer, ${p.bytes} bytes`
+      : p.us === 0
+        ? `length, ${p.bytes} bytes`
+        : `message, ${p.bytes} bytes`;
+const wait = shown[1]!;
+---
+
+<DiagramFrame
+  caption={`Recorded on Linux at the client, for one request. The gap is to scale; the packets after it are drawn further apart than they were. The answer came after ${ms(last.us)} ms.`}
+>
+  <svg
+    viewBox={`0 0 292 ${height}`}
+    role="img"
+    aria-labelledby="split-write-title split-write-desc"
+  >
+    <title id="split-write-title">A request that is written in two parts</title>
+    <desc id="split-write-desc">
+      {shown.map((p) => `${ms(p.us)} ms: ${p.from}, ${says(p)}.`).join(' ')}
+    </desc>
+    <defs>
+      <marker
+        id="split-write-head"
+        viewBox="0 0 8 8"
+        refX="7"
+        refY="4"
+        markerWidth="8"
+        markerHeight="8"
+        markerUnits="userSpaceOnUse"
+        orient="auto"
+      >
+        <path d="M0 0 8 4 0 8z" class="head"></path>
+      </marker>
+    </defs>
+    {(['client', 'server'] as const).map((side) => (
+      <>
+        <text x={X[side]} y="14" class="who">
+          {side}
+        </text>
+        <line x1={X[side]} x2={X[side]} y1="22" y2={height} class="life" />
+      </>
+    ))}
+    <rect
+      x={X.client - 3}
+      y={shown[0]!.y + 8}
+      width="6"
+      height={wait.y - shown[0]!.y - 12}
+      class="wait"
+    />
+    <text x={X.client - 12} y={(shown[0]!.y + wait.y) / 2 - 4} class="end">
+      second
+    </text>
+    <text x={X.client - 12} y={(shown[0]!.y + wait.y) / 2 + 12} class="end">
+      write waits
+    </text>
+    <text x={X.server + 12} y={(shown[0]!.y + wait.y) / 2 - 4}>
+      ACK
+    </text>
+    <text x={X.server + 12} y={(shown[0]!.y + wait.y) / 2 + 12}>
+      delayed
+    </text>
+    {shown.map((p) => {
+      const to = p.from === 'client' ? 'server' : 'client';
+      return (
+        <>
+          <line
+            x1={X[p.from]}
+            x2={X[to] + (to === 'server' ? -4 : 4)}
+            y1={p.y}
+            y2={p.y}
+            class:list={['wire', p.bytes === 0 && 'ack']}
+            marker-end="url(#split-write-head)"
+          />
+          <text x={(X.client + X.server) / 2} y={p.y - 5} class="what">
+            {says(p)}
+          </text>
+          {p === shown[0] || p === wait ? (
+            <text x={X.client - 12} y={p.y + 4} class="end strong">
+              {ms(p.us)} ms
+            </text>
+          ) : null}
+        </>
+      );
+    })}
+  </svg>
+</DiagramFrame>
+<style>
+  svg {
+    display: block;
+    width: 100%;
+    max-width: 24rem;
+    margin-inline: auto;
+  }
+  text {
+    fill: var(--text);
+    font-size: var(--text-xs);
+  }
+  .who,
+  .strong {
+    font-weight: 700;
+  }
+  .who,
+  .what {
+    text-anchor: middle;
+  }
+  .end {
+    text-anchor: end;
+  }
+  .life {
+    stroke: var(--border-strong);
+    stroke-width: 2;
+  }
+  .wait {
+    fill: var(--tone-amber);
+  }
+  .wire {
+    stroke: var(--text);
+    stroke-width: 1.5;
+  }
+  .wire.ack {
+    stroke: var(--diagram-edge);
+  }
+  .head {
+    fill: var(--text);
+  }
+</style>

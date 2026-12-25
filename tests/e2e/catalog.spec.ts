@@ -310,6 +310,7 @@ test('a subject with several chapters is grouped on path, subject and lesson pag
     'Network architecture and local delivery',
     'IP networking',
     'Transport',
+    'Sockets',
   ]);
 });
 

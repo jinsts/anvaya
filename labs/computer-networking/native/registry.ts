@@ -21,6 +21,7 @@ import {
   parseOffload,
   parseSegment,
 } from '../layers-and-encapsulation/syn-bytes.ts';
+import { parseExchange } from '../socket-framing/recording.ts';
 import { parseBottleneck } from '../tcp-congestion-control/recording.ts';
 
 const directory = dirname(fileURLToPath(import.meta.url));
@@ -131,6 +132,19 @@ export const ARTIFACTS: Artifact[] = [
     uses: ['tcpdump', 'nft'],
     file: 'tcp-flow-control/window.txt',
   },
+  // socket-framing: where writes, segments and reads cut the same bytes,
+  // datagrams for comparison, and a write that is only partly taken.
+  {
+    kind: 'netns',
+    script: 'socket-framing/cuts.sh',
+    files: [
+      'socket-framing/cuts-client.mjs',
+      'socket-framing/cuts-server.mjs',
+      'socket-framing/short.mjs',
+    ],
+    uses: ['tcpdump'],
+    file: 'socket-framing/cuts.txt',
+  },
 ];
 
 export const MEASUREMENTS: Measurement[] = [
@@ -176,6 +190,21 @@ export const MEASUREMENTS: Measurement[] = [
     file: 'tcp-congestion-control/bottleneck.json',
     args: { quick: ['0.3', '1'], full: ['6', '2'] },
     parse: (stdout: string) => parseBottleneck(stdout),
+  },
+  // socket-framing: requests to the relay whose length and message are written
+  // separately or together, and the packets of one of them.
+  {
+    kind: 'netns',
+    script: 'socket-framing/exchange.sh',
+    files: [
+      'socket-framing/exchange.mjs',
+      'socket-framing/model.ts',
+      'socket-framing/relay.ts',
+    ],
+    uses: ['tcpdump'],
+    file: 'socket-framing/exchange.json',
+    args: { quick: ['1', '3'], full: ['3', '21'] },
+    parse: (stdout: string) => parseExchange(stdout),
   },
 ];
 

@@ -1,0 +1,439 @@
+---
+title: 'Sockets: Byte streams and message framing'
+shortTitle: 'Message framing'
+summary: 'See four messages that were written separately arrive cut in the wrong places, build a reader that finds every message again however the stream is cut, and learn why writing a message in two parts can cost 40 ms.'
+subject: computer-networking
+path: engineering-fundamentals
+difficulty: intermediate
+estimatedMinutes: 26
+learningObjectives:
+  - Explain why the pieces a program reads from a TCP socket need not match the pieces the other side wrote
+  - Build a reader that returns the same messages for every way to cut the stream, and refuses a length that is too large
+  - Predict what goes wrong when a write is only partly taken, or when one message is written in two parts
+prerequisites:
+  - computer-networking/tcp-connections
+  - computer-networking/tcp-flow-control
+  - operating-systems-runtime-internals/epoll
+tags: [networking, tcp]
+skills: []
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: TCP delivers a stream of bytes. What does that mean for code that reads messages from a socket?
+    answer: >-
+      TCP keeps the bytes and their order, but not the boundaries between writes.
+      One read can return half a message, or several messages and the start of
+      another. So the reader keeps a buffer for each connection, adds what arrives,
+      and takes out complete messages in a loop. What is left stays for the
+      next read. The messages have to say where they end, for example with a
+      length in front of them.
+    followUps:
+      - Why do tests on one machine often pass without this?
+  - prompt: Would you end each message with a delimiter or put its length in front? What decides it?
+    answer: >-
+      A delimiter such as a newline is easy to read and to type by hand, but the
+      message must not contain it, so it needs escaping, and the reader has to
+      search every byte. A length works for any bytes and tells the reader how much to
+      expect, but the sender must know the size first. For JSON logs I would use one
+      line per message, and for binary data a length. Either way the reader needs
+      a limit on the size.
+    followUps:
+      - How would you send a message whose size is not known when it starts?
+  - prompt: A service on a fast local network answers in 0.1 ms, but one client always measures about 40 ms. What do you suspect?
+    answer: >-
+      A constant delay near 40 ms suggests Nagle's algorithm meeting delayed
+      ACKs. The client writes a request in two small parts. The second
+      part waits for the ACK of the first, and the server's kernel delays that ACK
+      because its program has nothing to answer yet. I would check a capture for
+      that pattern. The best fix is to write the request in one call, and the usual
+      alternative is to set `TCP_NODELAY`.
+    followUps:
+      - What does `TCP_NODELAY` cost if a program writes many small pieces?
+  - prompt: You call `send` with 1 MB on a non-blocking socket, and it returns 85,312. What now?
+    answer: >-
+      The kernel took that many bytes, usually because its send buffer is now full.
+      The rest is still mine to send. I keep the remaining bytes, wait until the
+      socket is writable, and go on from byte 85,312. If I started the next
+      message instead, the receiver would take its bytes for the rest of this one,
+      and no later message would be read correctly.
+  - prompt: Your server reads a 4-byte length and then that many bytes. How can a client abuse it?
+    answer: >-
+      It can announce a message of up to 4 GB. A server that allocates that much, or
+      collects bytes until they are complete, runs out of memory. So I would refuse any length
+      over a limit as soon as it arrives, and close the connection, because
+      nothing says where the next message would start. A client can also announce a
+      small message and never finish it, so a connection needs a deadline too.
+sources:
+  - label: 'tcp(7) — TCP does not preserve record boundaries; TCP_NODELAY'
+    url: 'https://man7.org/linux/man-pages/man7/tcp.7.html'
+  - label: 'recv(2) — what a receive call returns'
+    url: 'https://man7.org/linux/man-pages/man2/recv.2.html'
+  - label: 'write(2) — partial writes'
+    url: 'https://man7.org/linux/man-pages/man2/write.2.html'
+  - label: 'udp(7) — every receive returns one packet'
+    url: 'https://man7.org/linux/man-pages/man7/udp.7.html'
+  - label: 'RFC 9293 — Transmission Control Protocol, sections 3.7.4 (Nagle) and 3.8.6.3 (delayed ACKs)'
+    url: 'https://www.rfc-editor.org/rfc/rfc9293'
+  - label: 'Node.js — net: socket.setNoDelay'
+    url: 'https://nodejs.org/api/net.html'
+---
+
+import ForgottenRest from '../../../components/diagrams/ForgottenRest.astro';
+import FrameSteps from '../../../components/diagrams/FrameSteps.astro';
+import SplitWrite from '../../../components/diagrams/SplitWrite.astro';
+import StreamCuts from '../../../components/diagrams/StreamCuts.astro';
+import {
+  MODES,
+  median,
+  settled,
+} from '../../../../labs/computer-networking/socket-framing/recording';
+import exchange from '../../../../labs/computer-networking/socket-framing/exchange.json';
+import modelSource from '../../../../labs/computer-networking/socket-framing/model.ts?raw';
+import exampleSource from '../../../../labs/computer-networking/socket-framing/example.ts?raw';
+import relaySource from '../../../../labs/computer-networking/socket-framing/relay.ts?raw';
+import cutsSource from '../../../../labs/computer-networking/socket-framing/cuts.sh?raw';
+import cutsClientSource from '../../../../labs/computer-networking/socket-framing/cuts-client.mjs?raw';
+import cutsServerSource from '../../../../labs/computer-networking/socket-framing/cuts-server.mjs?raw';
+import shortSource from '../../../../labs/computer-networking/socket-framing/short.mjs?raw';
+import cutsRecorded from '../../../../labs/computer-networking/socket-framing/cuts.txt?raw';
+import exchangeSource from '../../../../labs/computer-networking/socket-framing/exchange.sh?raw';
+import exchangeClientSource from '../../../../labs/computer-networking/socket-framing/exchange.mjs?raw';
+
+## A parser that fails only when it is busy
+
+A client sends orders to a server as JSON, with one `write` for each. The server
+calls `JSON.parse` on whatever a read returns. All tests pass. In production, on
+busy days, the log fills with `SyntaxError`, although every order was
+valid when it was sent.
+
+Think of writing notes one after another on an endless strip of paper that
+runs through a slot to the next room. Your colleague there tears off
+whatever has come through and reads it. If you write slowly, every piece
+holds one note. If you write fast, a piece ends in the middle of a word. The analogy
+stops at reading: your colleague can tell from the words where a note ends,
+but a program sees only bytes, unless the notes themselves mark their ends.
+
+The [chapter on transport](/learn/computer-networking/tcp-connections/) showed how
+TCP gets every byte to the other side, in order. Here we look at what it does
+**not** promise.
+
+## A stream has no messages
+
+A TCP socket carries a **stream** of bytes. A `write` adds bytes at one end, and a
+`read` takes some at the other: whatever has arrived, up to the size of the
+program's buffer. It does not wait for more, and it does not know how the
+bytes were written.
+
+We recorded the server from the first paragraph. The client first sends a single
+message of 20 bytes, and the server's read returns exactly that, so parsing
+works. Then the client sends four messages of 25, 38, 22 and 46 bytes, with
+four writes and no pause. The server is busy for a moment, and then reads up to 64 bytes at
+a time until nothing is left.
+
+**Predict:** how many reads does it take, and which of them hold exactly one
+message? In how many segments do the four writes travel?
+
+<details>
+<summary>Check after predicting</summary>
+
+<StreamCuts />
+
+Three reads, and none of them is a message. `JSON.parse` fails three times. The first read
+holds two messages and one byte of the third. The segments are cut differently
+again: message 1 went out alone, and the other three shared a segment. A later
+section explains why.
+
+</details>
+
+The three rows are independent of each other. The writes depend on the sending program, the
+segments on the kernel and the path, and the reads on when the receiving program comes back
+and how large its buffer is. In a test on one machine, a read usually follows
+each write at once, so they seem to match. Load, a larger message or a slower
+network ends that.
+
+**Datagrams** are different. In the same recording, the four messages sent over UDP
+arrived as 25, 38, 22 and 46 bytes, because each receive returns exactly one packet.
+In exchange, UDP does not promise that a packet arrives at all, or in
+order.
+
+## Messages that say where they end
+
+The bytes themselves have to mark the boundaries. This is called **framing**, and
+there are two common ways:
+
+- **A delimiter** after each message, for example a newline. It is easy to read, but
+  the message must not contain the delimiter, and the reader has to look at every
+  byte. `JSON.stringify` without indentation never puts a raw newline into its
+  output, so one JSON text per line works.
+- **A length** before each message. Any bytes are allowed, and the reader knows
+  how many to expect. The sender has to know the size before it starts.
+
+Our service, `relay`, uses a length of 4 bytes with the most significant byte
+first, and then the message. Its reader keeps the bytes that do not
+form a whole message yet, and adds each new chunk to them:
+
+<FrameSteps
+  messages={['tea', 'no milk', 'thanks']}
+  reads={[6, 10, 4]}
+  caption="Computed with the tested reader. Numbers are bytes of a length; the reads are illustrative."
+/>
+
+Follow the second read. It completes “tea”, and the loop goes on with what is
+left: a length of 7, but only 5 bytes of that message. So the reader keeps all 9
+bytes and waits. Two details make it correct for every cut:
+
+1. **It loops.** One read can complete several messages. A reader that takes out only
+   one leaves the others lying there until more bytes happen to arrive.
+2. **It treats the length like any other data.** The 4 bytes of a length can be cut
+   too, as in the third read.
+
+### Pitfall: a length is a claim
+
+The other side can send any length, by mistake or on purpose. Four bytes can
+announce a message of 4 GB, and a reader that trusts them collects data until the
+memory is gone. So `relay` has a **limit** and refuses a larger length at
+once, before the message arrives. Then it closes the connection. It cannot skip the bad
+message, because the length was the only thing that said where the next one
+starts.
+
+Decoding belongs after framing as well. The word “café” has 5 bytes in UTF-8, two of
+them for the “é”. If a cut falls between those two and each piece is
+decoded by itself, the letter turns into two replacement characters. Decode
+whole messages, not chunks.
+
+## Writes can be cut too
+
+The kernel copies written bytes into the socket's send buffer. If it is full, a
+non-blocking write takes only what fits and **returns how many bytes** that was. We offered
+1,000,000 bytes to a socket with a small buffer whose other end does not read.
+The kernel took 85,312, and the next attempt failed with `EAGAIN`.
+
+A blocking write normally waits until everything is taken, but a signal can
+interrupt it halfway. So a program that uses these calls directly has to look at the result
+and go on from the first byte that was not taken. Node's `socket.write` does this for
+you and keeps the rest in memory, as many libraries do.
+
+What if a program ignores the result? Say the kernel takes 5 of the 7 bytes that
+frame “tea”, and the program goes on with “no milk”:
+
+<ForgottenRest
+  first="tea"
+  taken={5}
+  second="no milk"
+  caption="The same bytes, read twice with the tested model. Shaded cells are bytes of a length. How many bytes were taken is illustrative."
+/>
+
+The reader expects two more bytes of the first message and takes them from the
+next length. After that it reads a length out of the middle of a message. No error
+appeared at the sender, and from here on nothing the reader finds makes sense.
+
+## One message, two writes
+
+The obvious way to send a frame is `write(length)` and then `write(message)`. We sent
+requests to `relay` like this, each after the answer to the last one, and then
+again with length and message joined into one write.
+
+**Predict:** both machines are on the same fast link, where an answer takes about
+0.1 ms. How much longer does a request take with two writes?
+
+<details>
+<summary>Check after predicting</summary>
+
+<div
+  className="table-scroll"
+  tabIndex={0}
+  role="region"
+  aria-label="Time until the answer"
+>
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">The client writes</th>
+        <th scope="col">Median time until the answer</th>
+        <th scope="col">Slowest</th>
+      </tr>
+    </thead>
+    <tbody>
+      {MODES.map((mode) => {
+        const times = settled(exchange, mode);
+        const names = {
+          two: 'length, then message',
+          nodelay: 'the same, with TCP_NODELAY',
+          one: 'both in one write',
+        };
+        return (
+          <tr>
+            <th scope="row">{names[mode]}</th>
+            <td>{median(times).toFixed(1)} ms</td>
+            <td>{times.at(-1).toFixed(1)} ms</td>
+          </tr>
+        );
+      })}
+    </tbody>
+  </table>
+</div>
+
+About 44 ms, hundreds of times longer, although no packet was lost and nothing was
+busy. Two rules that are each sensible wait for each other:
+
+<SplitWrite />
+
+- **Nagle's algorithm**, at the sender: while something small is not yet acknowledged,
+  hold back further small pieces and send them together. It saves packets for
+  programs that write a few bytes at a time.
+- **Delayed ACKs**, at the receiver: wait a little before acknowledging, because
+  the program may soon answer, and then the ACK travels with the answer.
+
+The server cannot answer, because it has only the length. So the ACK waits for an answer, the
+answer waits for the message, and the message waits for the ACK, until the
+receiver's timer ends it.
+
+</details>
+
+Joining the parts into one write is the best repair: it also saves a segment
+and a system call. The option `TCP_NODELAY` turns Nagle's algorithm off, which helps when
+the parts cannot be joined. It does not restore message boundaries. Even
+with it, the reader has to handle every cut.
+
+The first figure's segments have the same cause. Message 1 went out at once,
+and messages 2 to 4 were written while it was not yet acknowledged.
+
+<details>
+<summary>Inspect the recordings and the scripts that made them</summary>
+
+Client and server are two network namespaces on one Linux machine, joined by a
+virtual link. The times come from this one machine, whose virtual processors other
+machines may share: 3 connections of 21 requests for each kind, in turns. The first request of
+each connection is not counted, because in our runs the kernel acknowledged it
+without delay. Linux does not promise 40 ms, and RFC 9293 allows any delay below
+500 ms. `peer`, `in_peer` and the capture functions come from the
+shared runner.
+
+<CodeExample title="cuts.sh" language="bash" code={cutsSource} />
+
+<CodeExample title="cuts-client.mjs" language="js" code={cutsClientSource} />
+
+<CodeExample title="cuts-server.mjs" language="js" code={cutsServerSource} />
+
+<CodeExample title="short.mjs" language="js" code={shortSource} />
+
+<CodeExample title="Recorded output" language="text" code={cutsRecorded} />
+
+<CodeExample title="exchange.sh" language="bash" code={exchangeSource} />
+
+<CodeExample title="exchange.mjs" language="js" code={exchangeClientSource} />
+
+</details>
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample title="Frames and their reader" code={modelSource} />
+
+<CodeExample title="relay.ts, the service that uses it" code={relaySource} />
+
+<CodeExample
+  title="The reads of the second figure"
+  code={exampleSource}
+  verified
+  output={
+    'read 6: [], held 6\nread 10: ["tea"], held 9\nread 4: ["no milk"], held 2\nread 8: ["thanks"], held 0'
+  }
+/>
+
+</details>
+
+The tests check this output exactly, and that the reader returns the same
+messages for every way to cut this stream into three. They run `relay` on real
+sockets with the stream cut in three ways, one of them inside every length and inside
+a letter. In the recordings, they check that writes,
+segments and reads carry the same number of bytes, that datagrams keep
+their sizes, and that only requests written in two parts waited. The reader
+copies its bytes on every chunk, which is simple but slow for a large message
+in many small chunks. If a refused length follows good messages in the same
+chunk, it reports only the refusal.
+
+## Practice
+
+<LabCard
+  title="01 / Find the messages"
+  command="pnpm lab computer-networking/socket-framing"
+>
+  Implement `solve(chunks, limit)` in `starter.ts`, following
+  `labs/computer-networking/socket-framing/README.md`: return the complete
+  messages and the bytes left over. The hidden cases include cuts inside a
+  length, several messages in one chunk, empty messages, and lengths over the
+  limit. Before running the tests, predict what this reader does after each
+  chunk: first `0 0 0`, then `2 79 75 0`, then `0 0 1 33 0 0`. (79, 75 and 33
+  are “O”, “K” and “!”.)
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+After the first chunk it holds 3 bytes, not even a length. The second completes “OK”
+and leaves 1 byte, the start of the next length. The third completes “!” and leaves
+2 bytes.
+
+</details>
+
+<LabCard
+  title="02 / Take out only one"
+  command="pnpm exec vitest run labs/computer-networking/socket-framing/"
+>
+  In `FrameReader.push`, replace `while` with `if`, and end the block without
+  `break`: when the message is not complete, return early after storing the
+  bytes. Before running the tests, predict what a client sees that sends three
+  small messages in one write, waits for three answers and only then sends more.
+</LabCard>
+
+<details>
+<summary>Check after testing</summary>
+
+It gets one answer and then waits forever. The other two messages lie in
+the reader's buffer, and nothing calls `push` again until new bytes arrive.
+Several tests fail, among them the one that tries every cut. With one message
+per read, everything still works, so a quick manual test would not show the
+bug.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="socket-framing-which-fix"
+  question="A server parses each read as one JSON message and sometimes fails. Which change repairs it?"
+  options={[
+    {
+      label:
+        'Set TCP_NODELAY on the client, so that every write is sent at once',
+      explanation:
+        'Then each write probably leaves in a segment of its own. But if the server is late, a single read still returns several of them, and a large message still needs several segments.',
+    },
+    {
+      label: 'Give the server a read buffer larger than any message',
+      explanation:
+        'A larger buffer lets a read return more, including parts of the next message. And a read still returns early if only half a message has arrived.',
+    },
+    {
+      label:
+        'Write one JSON text per line, and let the server collect bytes and parse only complete lines',
+      correct: true,
+      explanation:
+        'Now the stream itself says where a message ends, so it no longer matters how the bytes were written, sent or read. The server also needs a limit for the length of a line.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- TCP keeps bytes and their order, not the boundaries between writes. Writes,
+  segments and reads cut the same stream in different places.
+- Frame messages with a delimiter or a length. Collect bytes, take out complete
+  messages in a loop, and keep the rest.
+- Check a length against a limit before you believe it, and decode text only
+  after framing.
+- A write can take fewer bytes than offered. Go on from the first one it did not
+  take.
+- Write a message in one call. Two small writes can wait about 40 ms for a delayed
+  ACK.
