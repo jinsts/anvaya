@@ -1,0 +1,384 @@
+---
+title: 'TCP reliability: Sequence numbers and retransmission'
+shortTitle: 'TCP reliability'
+summary: 'See how numbered bytes, cumulative acknowledgements and a timer turn a lossy network into a complete stream, and why losing the last packet of a request costs far more time than losing one in the middle.'
+subject: computer-networking
+path: engineering-fundamentals
+difficulty: intermediate
+estimatedMinutes: 28
+learningObjectives:
+  - Trace what the sender and the receiver do after one lost segment, when later segments follow it and when none do
+  - Compute the retransmission timeout from measured round trips, and its doubling while nothing is acknowledged
+  - Explain delays of about 200 ms and one second in a service's response times from its timers
+prerequisites: [computer-networking/tcp-connections]
+tags: [networking, tcp]
+skills: []
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: How does a TCP sender find out that a segment was lost?
+    answer: >-
+      Nobody tells it, so it infers the loss from acknowledgements. If later
+      segments arrive, the receiver keeps acknowledging the byte before the gap,
+      and after three such duplicates the sender repeats the missing segment.
+      Selective acknowledgements also show what did arrive. If nothing
+      follows the lost segment, there are no duplicates, and only a timer is
+      left. The first way costs about a round trip, and the second a timeout.
+    followUps:
+      - What happens if segments are only reordered, and not lost?
+  - prompt: How does TCP choose its retransmission timeout?
+    answer: >-
+      It measures round trips and keeps two averages: the round-trip time and
+      how much it varies. The timeout is the average plus four times the
+      variation, so a steady path gets a tight timer and a jittery one a
+      generous one. RFC 6298 sets a minimum of one second, and Linux uses 200
+      milliseconds. If the timer runs out it doubles, and round trips of
+      repeated segments are not measured, because the ACK could belong to either
+      copy.
+  - prompt: Why is losing the last segment of a response worse than losing one in the middle?
+    answer: >-
+      A loss in the middle is followed by segments that arrive, and their
+      duplicate ACKs trigger a repeat after about one round trip. After the last
+      segment nothing follows, so the receiver has no reason to send anything.
+      The sender has to wait for its timer, which on a fast network is many times longer than a round trip. Small requests and responses are all
+      tail, so they suffer most. A tail loss probe shortens the wait to about
+      two round trips.
+  - prompt: >-
+      A few requests between two services in one data center take 200 ms longer
+      than the rest, and very few take one second longer. What is your first
+      guess?
+    answer: >-
+      Packet loss, because these are TCP's timers. Linux's smallest
+      retransmission timeout is 200 ms, which is what the loss of a lone or last
+      segment costs on a fast network. One second is the first timeout of a SYN,
+      so a connection was being opened. I would compare the retransmission
+      counters on both hosts and capture packets to confirm it, and then look
+      for a full queue or a bad link. Reusing connections removes the
+      one-second cases.
+  - prompt: If my program's data was acknowledged by TCP, has the other program processed it?
+    answer: >-
+      No. The ACK says that the other machine's kernel has the bytes in its
+      buffer. The program may not have read them yet, and it can still crash
+      before or after it does. If I need to know that a request was carried out,
+      the application has to answer, and if that answer is lost I have to be
+      able to send the request again safely. TCP repeats segments within one
+      connection, and it cannot do so across connections.
+sources:
+  - label: 'RFC 6298 — Computing TCP’s Retransmission Timer'
+    url: 'https://www.rfc-editor.org/rfc/rfc6298'
+  - label: 'RFC 5681 — TCP Congestion Control, section 3.2: fast retransmit'
+    url: 'https://www.rfc-editor.org/rfc/rfc5681'
+  - label: 'RFC 9293 — Transmission Control Protocol, sections 3.4, 3.8 and 3.10'
+    url: 'https://www.rfc-editor.org/rfc/rfc9293'
+  - label: 'RFC 2018 — TCP Selective Acknowledgment Options'
+    url: 'https://www.rfc-editor.org/rfc/rfc2018'
+  - label: 'RFC 8985 — The RACK-TLP Loss Detection Algorithm, sections 1 to 3'
+    url: 'https://www.rfc-editor.org/rfc/rfc8985'
+  - label: 'Linux kernel — IP sysctl: minimum timeout, SYN retries, loss detection'
+    url: 'https://docs.kernel.org/networking/ip-sysctl.html'
+---
+
+import BackoffBars from '../../../components/diagrams/BackoffBars.astro';
+import LossLadder from '../../../components/diagrams/LossLadder.astro';
+import TimeoutChart from '../../../components/diagrams/TimeoutChart.astro';
+import modelSource from '../../../../labs/computer-networking/tcp-reliability/model.ts?raw';
+import exampleSource from '../../../../labs/computer-networking/tcp-reliability/example.ts?raw';
+import scriptSource from '../../../../labs/computer-networking/tcp-reliability/loss.sh?raw';
+import clientSource from '../../../../labs/computer-networking/tcp-reliability/client.mjs?raw';
+import recordedSource from '../../../../labs/computer-networking/tcp-reliability/loss.txt?raw';
+
+## Slow in two sizes
+
+Suppose two services in one data center exchange small messages, and nearly
+every request takes 2 ms. Some take about 202 ms, and a very few take 1,002 ms.
+There is hardly anything in between. No query takes 200 ms, and no code sleeps
+for a second. Each slow request lost one packet, and the extra time is how long
+TCP waited before it sent that packet again.
+
+Imagine faxing a report of numbered pages to an office. The person there can
+only say one thing: "the next page I need is number 3". They say it after every
+page that comes in. If pages 4, 5 and 6 have arrived and they still ask for
+page 3, you know that it got lost. The analogy stops at silence, when nothing comes in at all. You could telephone and ask, but TCP has no second channel. It hears nothing and must decide how long that is normal.
+
+In the [previous lesson](/learn/computer-networking/tcp-connections/), SYN and
+FIN each took a sequence number, and one timer repeated a lost FIN. The same
+numbers and timer protect the data in between.
+
+## Numbered bytes, and one number back
+
+TCP numbers every **byte** of the stream, not the segments. A segment carries
+the number of its first byte. An acknowledgement carries the number of the next
+byte the receiver needs, and so confirms everything before it: it is
+**cumulative**. If one ACK is lost, the next one covers for it.
+
+Six segments of 1,000 bytes set out here, and the third is lost. Look at what
+the server can say about segments 4, 5 and 6:
+
+<LossLadder
+  lose={[3]}
+  title="A loss in the middle"
+  caption="Time runs downwards, to scale. An illustrative path with a round trip of 100 ms and a segment every 20 ms, computed with the tested model."
+/>
+
+The server keeps segments 4 to 6 but has a gap before them, so each time it
+repeats "I need byte 2001". RFC 5681 asks receivers to send such a **duplicate
+ACK** at once. The sender could be wrong to repeat after the first one, because
+a segment may only have been overtaken on the way. After **three** duplicates it
+stops waiting and sends the segment again: a **fast retransmit**. One ACK then
+jumps over everything that was waiting, to 6001.
+
+We dropped the third of ten segments in a real transfer. Linux's server sent
+`ack 2001` once for new data and then seven more times, once for each later
+segment, and after the repeat a single `ack 10001`.
+
+Today's TCP knows more than this. With **selective acknowledgements**, or SACK, a
+duplicate also lists the blocks that did arrive: the last one in our recording
+said `sack 1 {3001:10001}`. That helps a sender that has lost several segments.
+Linux also no longer counts to three. It compares when segments were sent and
+what has arrived since, which RFC 8985 calls RACK. The idea is the same: later
+segments that arrive reveal an earlier one that did not.
+
+## When nothing follows
+
+**Predict:** the same six segments, but this time the **sixth** is lost. Which
+ACKs does the server send, and how does the sender find out?
+
+<details>
+<summary>Check after predicting</summary>
+
+<LossLadder
+  lose={[6]}
+  title="A loss at the end"
+  caption="The same path and scale, with a timeout of 300 ms. Computed with the tested model."
+/>
+
+Every ACK is new, and none is a duplicate. The server does not know that a sixth
+segment exists, so it has nothing to complain about. The sender only notices that
+the ACK for its last segment does not come. It waits for a timer: the
+**retransmission timeout**, or RTO.
+
+</details>
+
+In our recording, the segment lost in the middle was repeated after 0.0 seconds,
+rounded to a tenth, and the last segment after 0.2. Requests and responses that
+fit in one or two segments are all end and no middle, so a loss nearly always
+costs them a timeout.
+
+A **tail loss probe** softens this: if ACKs are missing, the sender sends its
+last segment again after about two round trips, before the timer, to provoke an
+answer. Linux has this on by default. But for a single unacknowledged segment it
+allows extra time for a receiver that delays its ACK, which is probably why our lone segment still waited 0.2 seconds.
+
+## How long is too long?
+
+If the timer is too short, TCP repeats segments that are only late. If it is too
+long, every loss at the end hurts more than it must. The right value depends on
+the path, so the sender measures. RFC 6298 keeps two running numbers, both
+updated with every measured round trip:
+
+- the **average** round trip, which moves one eighth of the way to each new
+  measurement
+- the **variation**, which moves one quarter of the way to the distance between
+  the measurement and the old average
+
+<p>
+  The timeout is <strong>average + 4 × variation</strong>. After the first round
+  trip, the average is that round trip and the variation half of it.
+</p>
+
+<TimeoutChart />
+
+On a steady path the variation shrinks and the timeout approaches the average,
+until it meets a minimum. One slow round trip widens the margin at once. A
+lasting change raises both.
+
+Worked through with round trips of 80, 80 and 160 ms:
+
+1. 80: average 80, variation 40, timeout 80 + 4 × 40 = 240 ms.
+2. 80: the distance is 0, so the variation falls to 30. The timeout is 200 ms.
+3. 160: the distance is 80, so the variation is 30 + (80 − 30) / 4 = 42.5. The
+   average is 80 + 80 / 8 = 90. The timeout is 90 + 170 = 260 ms.
+
+One measurement is not used. If a segment was sent twice, an ACK does not say
+which copy it answers, so the round trip could be far too long or too short.
+**Karn's rule** ignores it, unless the TCP timestamp option shows which copy it
+was.
+
+### The minimum decides inside a data center
+
+A round trip between two machines in one building can take a tenth of a
+millisecond, and the formula would give a timeout not much longer. RFC 6298 says to
+round it up to at least one **second**. Linux uses 200 **milliseconds**
+(`tcp_rto_min_us`). Either is far longer than the round trip. That explains the
+requests with 200 extra milliseconds: the loss cost them the minimum and not
+anything measured.
+
+And the full second? Before the first round trip there is nothing to compute
+from, so RFC 6298 starts with one second. The first segment a client ever sends
+is its SYN. When we dropped it, the connection took 1.0 seconds instead of 0.0.
+
+## Backing off
+
+If the repeated segment is not acknowledged either, the path may be down or
+overloaded, and sending more often would make it worse. So the timeout
+**doubles** each time it runs out:
+
+<BackoffBars />
+
+**Predict:** the receiver's machine comes back 4 seconds after the first try. Is
+the connection's data on its way again at once?
+
+<details>
+<summary>Check after predicting</summary>
+
+No. After 3.0 seconds the timeout doubles to 3.2 seconds, so the next repeat
+leaves after about 6.2 seconds. TCP sends nothing just because the path works
+again. This is why a connection can seem stuck for a while after a short
+outage. Linux gives up after 15 repeats by default, at the earliest after about
+924.6 seconds, more than 15 minutes.
+
+</details>
+
+A program that cannot wait that long sets its own deadline. When a new round trip
+is measured, the timeout goes back to its normal value.
+
+### Pitfall: an ACK is not an answer
+
+An acknowledgement says that the other **kernel** has taken responsibility for
+the bytes. The program there may not have read them, and may crash before it
+does. So a write that succeeded, or that was acknowledged, does not mean that an
+order was booked. Only an answer from the program means that. If the connection
+breaks before the answer, the client cannot know. It has to ask, or send the
+request again in a way that is safe to receive twice.
+
+<details>
+<summary>Inspect the recording and the script that made it</summary>
+
+The client is one network namespace and the server another, on one Linux
+machine, so a round trip takes well under a millisecond. The server's firewall
+drops the chosen packets, after the capture has seen them leave the client.
+Timestamps are off so that headers have a fixed size. `peer`, `in_peer` and the
+capture functions come from the shared runner.
+
+<CodeExample title="loss.sh" language="bash" code={scriptSource} />
+
+<CodeExample title="client.mjs" language="js" code={clientSource} />
+
+<CodeExample title="Recorded output" language="text" code={recordedSource} />
+
+</details>
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample title="Retransmission timer and transfer" code={modelSource} />
+
+<CodeExample
+  title="The timeout after each event"
+  code={exampleSource}
+  verified
+  output={
+    'round trip 80 ms: average 80, variation 40, timeout 240\nround trip 80 ms: average 80, variation 30, timeout 200\nround trip 160 ms: average 90, variation 42.5, timeout 260\ntimer runs out: average 90, variation 42.5, timeout 520\nACK of a repeat: average 90, variation 42.5, timeout 520\nround trip 80 ms: average 88.75, variation 34.375, timeout 226.25'
+  }
+/>
+
+</details>
+
+The tests check this output exactly and compare the model with the recording: the
+same segments and ACK numbers in the same order for a loss in the middle and at
+the end, the four timeouts the kernel reported, and the second a lost SYN costs.
+They check the transfer for every combination of lost first copies among six
+segments, and that two later segments are too few for a fast retransmit. The
+model acknowledges every segment at once, has no windows, SACK, RACK or tail
+loss probe, and loses only the first copy of a segment. If several are lost, it
+waits for each in turn, where a real sender repeats more as ACKs return.
+
+## Practice
+
+<LabCard
+  title="01 / Compute the timeout"
+  command="pnpm lab computer-networking/tcp-reliability"
+>
+  Implement `solve(events, minimum)` in `starter.ts`, following
+  `labs/computer-networking/tcp-reliability/README.md`: return the average, the
+  variation and the timeout after each round trip, repeat or timeout. The hidden
+  cases include the first measurement, Karn's rule, backing off, a perfectly
+  steady path and both limits. Before running the tests, predict with a minimum
+  of 200 ms: two round trips of 120 ms each are measured, and then the path goes
+  silent just after a segment is sent. How long after that segment do its first
+  three repeats leave?
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+After the first round trip the timeout is 120 + 4 × 60 = 360 ms. After the
+second the variation is 45 and the timeout 300 ms. The repeats leave after 300,
+900 and 2,100 ms, because the waits are 300, 600 and 1,200.
+
+</details>
+
+<LabCard
+  title="02 / Probe the tail"
+  command="pnpm exec vitest run labs/computer-networking/tcp-reliability/"
+>
+  Add a tail loss probe to `transfer`: if no new ACK arrives for two round
+  trips, send the **last** segment again, once, before the timer. Use this
+  page's path with a timeout of 600 ms. Before you write it, predict two cases:
+  only the sixth segment is lost, and the fifth and sixth are lost. When is each
+  transfer done, and what does the probe's ACK tell the sender in the second
+  case? Write a test for both.
+</LabCard>
+
+<details>
+<summary>Check after testing</summary>
+
+The ACK for the fifth segment arrives at 180 ms, the probe leaves at 380, and
+the transfer is done at 480 instead of 880. With two lost, the probe leaves at
+360 and delivers the sixth segment. Its ACK, at 460, still asks for byte 4001. To
+a sender that counts, that is one duplicate, so it waits for its timer and is
+done at 860. A sender with SACK learns at 460 that the last segment arrived and
+the fifth did not, and can repeat it at once. RFC 8985 combines the probe with
+RACK for this reason.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="tcp-reliability-second-of-three"
+  question="A response fits in three segments, and the second is lost. The model on this page repeats after three duplicate ACKs. What happens?"
+  options={[
+    {
+      label:
+        'The third segment causes one duplicate ACK, so the sender waits for its timer',
+      correct: true,
+      explanation:
+        'One duplicate is not three. Short transfers often cannot produce enough of them, which is one reason why newer methods look at times instead of counting.',
+    },
+    {
+      label:
+        'The receiver asks for the second segment, and it is repeated at once',
+      explanation:
+        'A duplicate ACK does say which byte is missing. But after a single one the segment could still just be late, so the sender does not act yet.',
+    },
+    {
+      label: 'The third segment is thrown away and both are sent again',
+      explanation:
+        'The receiver keeps what arrives after a gap. When the second segment comes, one ACK confirms both.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- TCP numbers bytes. An ACK names the next byte needed and confirms everything
+  before it.
+- Segments that arrive after a gap cause duplicate ACKs, and the sender repeats
+  the missing one after about a round trip.
+- When nothing follows the lost segment, only the timer helps. Small requests are
+  all tail.
+- The timeout is the average round trip plus four times its variation, at least
+  200 ms on Linux, one second for a SYN, and doubled each time it runs out.
+- An ACK comes from the kernel. Only an answer proves that the other program did
+  the work.

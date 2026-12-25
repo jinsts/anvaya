@@ -236,8 +236,8 @@ sections:
     # tcp-congestion-control
     lessons:
       - computer-networking/tcp-connections
+      - computer-networking/tcp-reliability
     planned:
-      - 'TCP reliability: Sequence numbers and retransmission'
       - 'Flow control: The receive window'
       - 'Congestion control: Slow start, CUBIC and BBR'
   - id: net-sockets

@@ -1,0 +1,65 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import recorded from '../../../labs/computer-networking/tcp-reliability/loss.txt?raw';
+import { timeouts } from '../../../labs/computer-networking/tcp-reliability/recording';
+// Each timeout the kernel reported, and when it ran out if none was cut short.
+let end = 0;
+const rows = timeouts(recorded).map(({ rto, ranOut }) => {
+  const start = end;
+  end += rto;
+  return { rto, ranOut, start, end };
+});
+---
+
+<DiagramFrame caption="Recorded with ss on Linux while a firewall dropped every data segment: the timeout after each time it ran out. The bars add them up, to scale. The real first wait can differ a little, because Linux may send a probe first.">
+  <ol aria-label="Timeouts in a row">
+    {rows.map((r) => (
+      <li>
+        <span class="label">
+          {r.ranOut === 0 ? 'first try' : `repeat ${r.ranOut}`}
+        </span>
+        <span class="track" aria-hidden="true">
+          <span
+            class="bar"
+            style={`margin-left:${(r.start / end) * 100}%;width:${(r.rto / end) * 100}%`}
+          />
+        </span>
+        <span class="value">
+          waits {r.rto} ms, until {(r.end / 1000).toFixed(1)} s
+        </span>
+      </li>
+    ))}
+  </ol>
+</DiagramFrame>
+<style>
+  ol {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--text-sm);
+  }
+  li {
+    display: grid;
+    grid-template-columns: 5rem 1fr;
+    align-items: center;
+    column-gap: var(--space-3);
+    margin: 0;
+  }
+  .track {
+    grid-column: 2;
+    border-radius: var(--radius-sm);
+    background: var(--subtle);
+  }
+  .bar {
+    display: block;
+    height: 1rem;
+    border-radius: var(--radius-sm);
+    background: var(--accent);
+  }
+  .value {
+    grid-column: 2;
+    color: var(--muted);
+  }
+</style>

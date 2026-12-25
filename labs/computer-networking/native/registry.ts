@@ -108,6 +108,15 @@ export const ARTIFACTS: Artifact[] = [
     uses: ['tcpdump', 'nft'],
     file: 'tcp-connections/lifecycle.txt',
   },
+  // tcp-reliability: a lost segment repaired by duplicate ACKs and by the
+  // timer, a lost SYN, and the timer backing off.
+  {
+    kind: 'netns',
+    script: 'tcp-reliability/loss.sh',
+    files: ['tcp-reliability/client.mjs', 'tcp-reliability/server.mjs'],
+    uses: ['tcpdump', 'nft'],
+    file: 'tcp-reliability/loss.txt',
+  },
 ];
 
 export const MEASUREMENTS: Measurement[] = [

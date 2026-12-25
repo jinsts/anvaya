@@ -219,8 +219,8 @@ an update:
 <IdleUpdate />
 
 The server's update has no entry to match, so the router drops it as it would a
-stranger's packet. The server gets no acknowledgement and retransmits. On
-Linux it gives up after 13 to 30 minutes, according to tcp(7). The client
+stranger's packet. The server gets no acknowledgement and
+[retransmits](/learn/computer-networking/tcp-reliability/). On Linux it gives up after 13 to 30 minutes, according to tcp(7). The client
 sends nothing, so it has no way to find out.
 
 ### Pitfall: keepalive slower than the router

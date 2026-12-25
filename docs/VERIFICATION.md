@@ -7773,3 +7773,55 @@ type errors, warnings or hints (849 files); formatting and lint passed; 1,598
 tests in 193 files passed; 98 pages built and validated; 400 browser tests
 passed. `pnpm subject:report computer-networking/tcp-connections` gives no
 flags. The new figure was reviewed at 1280 and 390 px in both themes.
+
+## TCP reliability: lesson — 2026-12-25
+
+**Scope.** `tcp-reliability`, planned on main, the second lesson of Chapter 3,
+with its lab, three figure components and one recording. The path moves the
+topic from planned to lessons, and the connection tracking lesson links to it.
+
+**Evidence.** `loss.sh` runs one client and one server in network namespaces and
+drops chosen packets with nftables at the server, after the capture has seen
+them leave. It records the segments and ACK numbers of a transfer that loses
+its third of ten segments and of one that loses its last, a connection whose
+first SYN is lost, and the timeouts `ss` reported while nothing arrived. Times
+are rounded to a tenth of a second. The recording compared as `same` in
+five further runs.
+
+**Models and tests.** The transfer model sends the same segments and ACK numbers
+in the same order as the recording for both losses, and the timer gives the
+kernel's four timeouts and its one second for a SYN. The transfer is checked for
+every combination of lost first copies among six segments. A Python
+implementation, written from RFC 6298 and the model's description, agreed on
+2,000 of 2,000 random timer histories. For 1,500 random transfers it agreed on
+1,498; in the other two, two segments reached the receiver in the same instant,
+which the two programs order differently. `pnpm lab
+computer-networking/tcp-reliability` failed 8 of 8 against the starter. Card 02's
+change was run in a scratch copy, which gave the times in its answer.
+
+**Sources.** RFC 6298, RFC 5681, RFC 9293, RFC 2018, RFC 8985 and the kernel's IP
+sysctl page were opened. No problem fits.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (862 files); formatting and lint passed; 1,619
+tests in 195 files passed; 99 pages built and validated; 404 browser tests
+passed. `pnpm subject:report computer-networking/tcp-reliability`: 28 minutes,
+3 objectives, 5 interview questions, 6 sources, 2 predictions both gated, 3
+figures from labs, 1 verified output asserted, 8 lab cases, no problem, no
+flags.
+
+**First-run failures.** The script stopped at its first empty search under
+`set -e`, and its search for ACK numbers also matched the selective
+acknowledgement option; both were fixed before recording.
+
+**Visual review.** Every figure at 1280 and 390 px in both themes with the
+answers open. Review moved the "lost" label along its line, where it had covered
+other segments, fixed the size of the arrowheads, and brought the chart's text
+to the size of the other figures.
+
+**Limits and owner review.** The model has no windows, SACK, RACK or tail loss
+probe, and repeats several losses one at a time. That a delayed-ACK allowance
+explains why Linux waited 0.2 seconds for the lone last segment is an inference
+from RFC 8985, worded as probable. The hook's 2, 202 and 1,002 ms are
+illustrative; the recording shows the 0.2 and 1.0 seconds. The 924.6 seconds are
+cited from the kernel's documentation, not waited for.
