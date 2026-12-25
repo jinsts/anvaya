@@ -7019,3 +7019,8 @@ Computed from the lesson’s tested model, with a lab test that checks the scene
 
 Three scenes: pushes, a pop and growth; two shrink rules side by side; and the bracket checker on both strings. They replace the buffer and bracket figures; the table of copies stays.
 Computed from the lesson’s tested model, with a lab test that checks the scenes against it. Every step was captured at 1,280 px in light, two per scene at 390 px in dark, and reviewed. The checks are in the “Animated scenes: Data Structures & Algorithms” entry above.
+
+## Two pointers: Walk in from both ends: animated scenes — 2026-12-25
+
+Two scenes: the scan, also on unsorted values, and the pairs each move rules out. They replace the trace and the pair grid.
+Computed from the lesson’s tested model, with a lab test that checks the scenes against it. Every step was captured at 1,280 px in light, two per scene at 390 px in dark, and reviewed. The checks are in the “Animated scenes: Data Structures & Algorithms” entry above.
