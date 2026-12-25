@@ -7760,3 +7760,16 @@ recorded connection carries no data, unlike the proposed echo. The state diagram
 is static and the widget is an explorer. That a cleanly closed server could see
 an error without TIME-WAIT is computed, not recorded. The kernel's timestamps
 rule for reusing ports is cited, not tested.
+
+## TCP connection lifecycle: lesson audit — 2026-12-25
+
+**Scope.** `docs/reviews/computer-networking-audit-2026-12-25-tcp-connections.md`
+scores the lesson against every ID: P0 0, P1 0, P2 1, P3 2. The P2 is fixed in
+the same commit: the section on resets now draws an aborted connection, computed
+from the lesson's model. The two P3s are left for the owner.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (849 files); formatting and lint passed; 1,598
+tests in 193 files passed; 98 pages built and validated; 400 browser tests
+passed. `pnpm subject:report computer-networking/tcp-connections` gives no
+flags. The new figure was reviewed at 1280 and 390 px in both themes.

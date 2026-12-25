@@ -87,6 +87,7 @@ import ConnectionExplorer from '../../../components/interactive/ConnectionExplor
 import TcpLadder from '../../../components/diagrams/TcpLadder.astro';
 import TcpStates from '../../../components/diagrams/TcpStates.astro';
 import {
+  ABORT,
   BOTH_CLOSE,
   LIFE,
   LOST_ACK,
@@ -295,6 +296,13 @@ outside:
   client is in SYN-SENT and the server in SYN-RECEIVED, and both keep repeating
   until they give up. The program sees nothing until then, and finally a
   timeout.
+
+<TcpLadder
+  events={ABORT}
+  skip={5}
+  title="Aborting a connection"
+  caption="The client aborts an open connection. One segment ends it on both sides, and neither end waits. Computed with the tested model, which matches the recorded abort."
+/>
 
 <details>
 <summary>Inspect the recording and the scripts that made it</summary>
