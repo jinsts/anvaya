@@ -7921,3 +7921,12 @@ in the same way: `window.txt` was identical in 34 of 34 runs, and
 type errors, warnings or hints (876 files); formatting and lint passed; 1,638
 tests in 197 files passed; 100 pages built and validated; 408 browser tests
 passed.
+
+## Flow control: lesson audit — 2026-12-25
+
+**Scope.** `docs/reviews/computer-networking-audit-2026-12-25-tcp-flow-control.md` scores the lesson against every ID: P0 0, P1 0, P2 0, P3 3. Window scaling has a table and no figure, the reason for the shift of 7 is inferred, and the blocked `write` is cited and not recorded. No lesson changed.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (876 files); formatting and lint passed; 1,638
+tests in 197 files passed; 100 pages built and validated; 408 browser tests
+passed.
