@@ -1,0 +1,73 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  HEADERS,
+  MTU,
+  split,
+} from '../../../labs/computer-networking/layers-and-encapsulation/encapsulation';
+// Message sizes from one byte up, each cut and wrapped by the tested model.
+const rows = [1, 100, 1448, 100_000].map((message) => {
+  const run = split(message, MTU, HEADERS);
+  return {
+    message: message.toLocaleString('en-US'),
+    packets: `${run.segments.length} ${run.segments.length === 1 ? 'packet' : 'packets'}`,
+    link: run.linkBytes.toLocaleString('en-US'),
+    share: `${(run.efficiency * 100).toFixed(1)}%`,
+    width: `width: ${run.efficiency * 100}%`,
+  };
+});
+const each = HEADERS.reduce((sum, h) => sum + h.bytes, 0);
+---
+
+<DiagramFrame
+  caption={`Model: messages of four sizes, each packet with ${each} bytes of Ethernet, IPv4 and TCP headers, on a link with an MTU of ${MTU.toLocaleString('en-US')}. The filled part is message; the rest is headers. Acknowledgements and the connection’s setup are not counted.`}
+>
+  <ul>
+    {rows.map((r) => (
+      <li>
+        <span>
+          <strong>{r.message}-byte message</strong>, {r.packets}, {r.link} bytes
+          on the link
+        </span>
+        <span class="share">{r.share} message</span>
+        <span class="track">
+          <span class="bar" style={r.width} />
+        </span>
+      </li>
+    ))}
+  </ul>
+</DiagramFrame>
+<style>
+  ul {
+    display: grid;
+    gap: var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--space-1) var(--space-3);
+    margin: 0;
+    font-size: var(--text-sm);
+  }
+  .share {
+    font-variant-numeric: tabular-nums;
+  }
+  .track {
+    display: block;
+    flex-basis: 100%;
+    height: 0.75rem;
+    overflow: hidden;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--tone-rose-soft);
+  }
+  .bar {
+    display: block;
+    height: 100%;
+    background: var(--tone-green);
+  }
+</style>

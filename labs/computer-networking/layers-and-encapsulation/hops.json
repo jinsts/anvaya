@@ -1,0 +1,35 @@
+{
+  "date": "2026-12-25T02:35:43.691Z",
+  "runtime": "Linux 6.18",
+  "platform": "linux",
+  "arch": "x64",
+  "cpu": "Intel(R) Xeon(R) Processor",
+  "caches": "NAME ONE-SIZE ALL-SIZE WAYS TYPE        LEVEL   SETS PHY-LINE COHERENCY-SIZE\nL1d       48K     192K   12 Data            1     64        1             64\nL1i       64K     256K   16 Instruction     1     64        1             64\nL2         2M       8M   16 Unified         2   2048        1             64\nL3       480M     480M   16 Unified         3 491520        1             64\n",
+  "flags": [],
+  "kernel": "6.18.44-fc-v5705",
+  "os": "Ubuntu 24.04.5 LTS",
+  "hypervisor": "KVM",
+  "wsl": false,
+  "cpus": 4,
+  "root": true,
+  "environment": "Claude Code cloud container: a Firecracker microVM under KVM, 4 vCPUs, not the owner's WSL2 machine",
+  "command": "unshare --map-root-user --net sh hops.sh",
+  "tools": {
+    "netns": {
+      "kernel": "6.18",
+      "runtime": "unshare from util-linux 2.39.3"
+    },
+    "iproute2": {
+      "ip": "ip utility, iproute2-6.19.0, libbpf 1.6.3",
+      "ss": "ss utility, iproute2-6.19.0"
+    },
+    "tcpdump": {
+      "version": "tcpdump version 4.99.6",
+      "libpcap": "libpcap version 1.10.6 (64-bit time_t, with TPACKET_V3)"
+    }
+  },
+  "frames": {
+    "client0": "02000000010102000000010208004500003cbe0a4000400665ae0a0001020a000202e68801bb746702ad00000000a002faf017320000020405b40402080afbca7dbf000000000103030a",
+    "server0": "02000000020202000000020108004500003cbe0a40003f0666ae0a0001020a000202e68801bb746702ad00000000a002faf017320000020405b40402080afbca7dbf000000000103030a"
+  }
+}

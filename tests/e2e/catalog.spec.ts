@@ -283,10 +283,11 @@ test('a subject with several chapters is grouped on path, subject and lesson pag
     '[data-path-sidebar="engineering-fundamentals"]',
   );
   // Each subject with several chapters gets its label; a chapter appears once
-  // it has a lesson, so Operating Systems shows only its drafted chapters.
+  // it has a lesson, so Computer Networking shows only its drafted chapters.
   await expect(sidebar.locator('.path-subject')).toHaveText([
     subject,
     'Operating Systems & Runtime Internals',
+    'Computer Networking',
   ]);
   await expect(sidebar.locator('.path-section summary')).toHaveText([
     'Machine state and data representation',
@@ -305,6 +306,7 @@ test('a subject with several chapters is grouped on path, subject and lesson pag
     'Node.js and V8',
     'The JVM',
     'Go and choosing a runtime',
+    'Network architecture and local delivery',
   ]);
 });
 

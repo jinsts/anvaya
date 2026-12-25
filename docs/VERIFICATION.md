@@ -7024,3 +7024,28 @@ Computed from the lesson’s tested model, with a lab test that checks the scene
 
 Two scenes: the scan, also on unsorted values, and the pairs each move rules out. They replace the trace and the pair grid.
 Computed from the lesson’s tested model, with a lab test that checks the scenes against it. Every step was captured at 1,280 px in light, two per scene at 390 px in dark, and reviewed. The checks are in the “Animated scenes: Data Structures & Algorithms” entry above.
+
+## Layers and encapsulation — 2026-12-25
+
+The first Computer Networking lesson, drafted from the approved proposal, with its lab, two scenes, three figures and the subject’s native lab.
+
+**Evidence.** `shop-net.sh` builds a client, a router and a server in network namespaces. The proposal had client and server joined directly; the router was added so that the recording shows which header each machine replaces, and later lessons need it. `hops.sh` records one SYN on both sides of the router (`hops.json`, a measurement). `split.sh` records a 4,300-byte reply before and after Linux cuts it (`split.txt`, an artifact; the same in every rerun). Recorded in the Claude Code cloud container, Linux 6.18, over virtual links.
+
+**Cross-checks.** The model router turns the first recorded frame into the second byte for byte. The model’s segments and header bytes equal the recorded packets. A separate Python implementation, written from the contract, agreed with the seven lab cases that return a result; the three refusals were checked by reading. The same script confirmed both IPv4 checksums, and that the TCP checksum is only the pseudo-header sum, not yet a valid checksum.
+
+**Sources.** All ten pages were opened and the passages used were read. No interview problem fits, so none is linked.
+
+**Checks.**
+
+- `pnpm check`, `pnpm lint`, `pnpm format:check`: pass, after `tsc` first refused how a test imported the recording.
+- `pnpm vitest run`: 242 files, 1,459 passed, 4 skipped, with GCC, strace, Go and the network tools set. Java and Docker were not set, so what needs them was skipped.
+- `pnpm build`: 87 static pages validated.
+- `pnpm exec playwright test`: 470 passed and 2 failed, one test on desktop and mobile. It lists the subjects and chapters in the path’s sidebar by hand, and lacked this one. With the list updated, all 18 tests of that file pass; the other files were not run again.
+- `pnpm lab computer-networking/layers-and-encapsulation`: fails all ten cases before an attempt.
+- `pnpm subject:report`: no flags.
+
+**Visual review.** `pnpm shots` at both widths and themes, every scene step at 1,280 px, and the opened answer. This led to three fixes: packets in the second scene were too close to read, the before-and-after table hid its last column on a phone, and field boxes were uneven.
+
+**Not checked.** A screen reader, the owner’s WSL2 machine, and a real network card.
+
+**For the owner.** The router added to the shared network; the invented 100-byte request; the explanation of hanging large transfers, which comes from RFC 1191 and RFC 9293 and was not reproduced here.
