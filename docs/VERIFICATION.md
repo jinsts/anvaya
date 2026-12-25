@@ -7188,3 +7188,97 @@ type errors, warnings or hints (768 files); formatting and lint passed;
 1,451 tests in 180 files passed, none skipped; 92 pages built and validated;
 374 browser tests passed. `pnpm format:check` and `pnpm lint` were run again
 after this entry.
+
+## Address resolution: draft lesson — 2026-12-25
+
+**Scope.** Drafted `computer-networking/address-resolution` ("Address
+resolution: ARP and IPv6 neighbour discovery") with the draft-lesson skill,
+from the planned topic in `net-local-delivery`, as Networking Chapter 1's
+third lesson on the stacked branch. It teaches how a host resolves a
+neighbour's MAC address, holding the packets that wait for it; which hosts
+add, update or ignore a mapping under RFC 826's reception algorithm; ARP
+announcements and what they can and cannot do; Linux's neighbour states as
+the model's boundary; and IPv6 solicited-node groups and their Ethernet
+addresses. The pitfall is expecting an announcement to reach every host.
+
+**Native evidence.** `neigh.sh` (with `udp.mjs`) joins a client and a server,
+each in its own network namespace, with a veth pair, prints the client's
+empty neighbour table, records the client's link with tcpdump (`-e`, ARP or
+UDP port 4000) while the client sends two datagrams to the server, and
+prints both tables afterwards. The artifact `neigh.txt` is drift-checked by
+the subject's registry: three recordings in the scratchpad and two registry
+reruns after recording were identical. It shows a broadcast request, a unicast reply, two
+datagrams, the client's entry `REACHABLE` and the server's `DELAY`. IPv6 is
+not recorded: this kernel has no IPv6 (no `/proc/sys/net/ipv6`).
+
+**Models and tests.** `model.ts` holds the host's ARP module (`trace`,
+`solve`) with a waiting queue and expiry, the worked example, and the IPv6
+functions `ipv6Groups`, `solicitedNode` and `multicastMac`. Its 9 tests check
+that the four recorded frames are the frames the model sends for the client
+and the server, in order, and that both recorded tables match the model's
+caches; the worked example; adding only when the packet is for this host,
+including an unsolicited reply; expiry at the boundary; card 01's answer;
+agreement with a reference that tracks accepted senders on 300 seeded random
+runs; RFC 4291's own solicited-node example and the 33:33 mapping; the
+lesson's example output with `toBe`; and refusals. The attempt lab has 8
+hidden cases (a hit, a miss with two waiting packets, expiry at the
+boundary, an announcement updating an entry, an announcement adding nothing,
+a request for this host, an overheard request refreshing an entry,
+refusals); `pnpm lab computer-networking/address-resolution` fails all 8
+against the starter. An independent Python implementation written from RFC
+826's text agreed on 1,000 of 1,000 seeded random inputs (134 refused, 581
+with a reply, 153 releasing several waiting packets).
+
+**Figures.** `ArpExchange` (the recorded frames, hosts named from the
+model's addresses, and both tables from `neigh.txt`), `CacheTrace` (the
+worked example from `trace`) and `SolicitedNode` (four addresses through
+`solicitedNode` and `multicastMac`).
+
+**Sources.** Opened on 2026-12-24 and 2026-12-25: A Systems Approach 3.3.6
+(the cache, timeouts because cards change, the broadcast query, the target
+adding the sender, others only refreshing, and why); RFC 826 (the packet
+reception algorithm and merge flag); RFC 5227 (the ARP Announcement
+definition and the quoted statement); RFC 4861 (solicitations to the
+solicited-node address, the per-neighbour queue, replacing the oldest,
+2<sup>24</sup> groups reducing interrupts, cache states); RFC 4291 (forming
+the solicited-node address, its example, shared groups, joining them);
+RFC 2464 section 7 (33:33 plus the last four octets); ip-neighbour(8) (the
+states and the quoted `reachable` text); the kernel's ip-sysctl page
+(`arp_accept`, and the quoted "will be updated regardless"). No problems are
+linked; the proposal lists none.
+
+**Command and results.** Same command and environment as the layers and
+encapsulation entry: zero type errors, warnings or hints (779 files);
+formatting and lint passed; 1,468 tests in 182 files passed, none skipped,
+including the networking native test with no drift; 93 pages built and
+validated; 378 browser tests passed. The first run failed one Operating
+Systems native test: `threads/share-output.txt` differed from its committed
+copy while I was running network namespace prototypes at the same time. This
+change does not touch it; three standalone runs of that registry passed, and
+the whole gate passed when rerun with nothing else running.
+`pnpm subject:report
+computer-networking/address-resolution`: 20 minutes, 3 objectives, 5
+interview questions, 8 sources, 2 predictions both gated, 3 figures from labs,
+1 verified output asserted, 8 lab cases, no problems, no flags.
+
+**Visual review.** `pnpm shots computer-networking/address-resolution` and a
+Playwright capture with every disclosure open, at 1280 and 390 px in light
+and dark themes, and the page without JavaScript; every image opened, no
+overflow. Review turned the IPv6 table into a list, because at 390 px its
+addresses wrapped in the middle of hex groups, and shortened the cache
+trace's labels ("2 × data to :02") after "data to …02" split across lines.
+
+**Self-review.** The first draft of card 01's test expected an empty cache;
+the entry updated at 20 s is only 20 seconds old at 40 s, and the test was
+corrected before it ran. The first cross-check refused 589 of 1,000 inputs,
+too many to test the valid paths, so invalid values were made rarer and it
+was rerun.
+
+**Limits and owner review.** The office analogy is new in the catalog. IPv6
+is model-only, checked against RFC 4291's example but not recorded. The
+announcement behaviour rests on RFC 826, RFC 5227 and the kernel's
+`arp_accept` text, and is not recorded, because the container has no tool to
+send one. The `DELAY` state is described only as the man page describes it.
+Card 02's answer follows from RFC 4861's queue rule; the learner writes
+`queueLimit` and its test. The interview answer on permanent entries as a
+defence rests on ip-neighbour(8)'s description of `permanent`.

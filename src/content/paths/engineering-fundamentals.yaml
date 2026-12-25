@@ -219,8 +219,8 @@ sections:
     lessons:
       - computer-networking/layers-and-encapsulation
       - computer-networking/ethernet-switching
+      - computer-networking/address-resolution
     planned:
-      - 'Address resolution: ARP and IPv6 neighbour discovery'
       - 'Latency and bandwidth: Round trips and the bandwidth-delay product'
   - id: net-ip
     title: IP networking

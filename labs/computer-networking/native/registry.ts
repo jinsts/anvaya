@@ -54,6 +54,15 @@ export const ARTIFACTS: Artifact[] = [
     uses: ['tcpdump'],
     file: 'ethernet-switching/learning.txt',
   },
+  // address-resolution: the ARP exchange before a host's first datagram to
+  // a new neighbour, and both hosts' neighbour tables.
+  {
+    kind: 'netns',
+    script: 'address-resolution/neigh.sh',
+    files: ['address-resolution/udp.mjs'],
+    uses: ['tcpdump'],
+    file: 'address-resolution/neigh.txt',
+  },
 ];
 
 export const MEASUREMENTS: Measurement[] = [
