@@ -6999,3 +6999,8 @@ Not checked: a screen reader, and each commit on its own. `pnpm shots` was not r
 
 Two scenes: the insertion with growth and the removal, and doubling beside growing by one cell. The first replaces the written step list; the explorer and both figures stay.
 Computed from the lesson’s tested model, with a lab test that checks the scenes against it. Every step was captured at 1,280 px in light, two per scene at 390 px in dark, and reviewed. The checks are in the “Animated scenes: Data Structures & Algorithms” entry above.
+
+## Hash Maps: Find by meaning: animated scenes — 2026-12-25
+
+Two scenes: adding four words and looking two up, and doubling the table. They replace the bucket figures. Later the buckets were drawn apart, because long words on neighbours overlapped; both scenes were captured again.
+Computed from the lesson’s tested model, with a lab test that checks the scenes against it. Every step was captured at 1,280 px in light, two per scene at 390 px in dark, and reviewed. The checks are in the “Animated scenes: Data Structures & Algorithms” entry above.

@@ -62,7 +62,9 @@ sources:
     url: 'https://tc39.es/ecma262/multipage/keyed-collections.html#sec-map-objects'
 ---
 
-import BucketChains from '../../../components/diagrams/BucketChains.astro';
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/dsa/hash-maps/scene';
+import { scene as resizeScene } from '../../../../labs/dsa/hash-maps/resizeScene';
 import modelSource from '../../../../labs/dsa/hash-maps/model.ts?raw';
 import exampleSource from '../../../../labs/dsa/hash-maps/example.ts?raw';
 
@@ -91,28 +93,19 @@ Our model hashes a string by starting at 0 and, for each character, multiplying
 by 31 and adding the character's code, keeping 32 bits. The word `set` hashes
 to 113762, and 113762 mod 4 = 2, so with four buckets `set` lives in bucket 2.
 
-<BucketChains stage="before" />
+**Predict:** where will `list` go if its hash also leaves remainder 2? And if a
+lookup asks for `tree`, which was never added but leaves 2 as well, what does it
+return?
+
+<ScenePlayer scene={scene} />
 
 `set` and `list` share bucket 2. That is a **collision**: two different keys
 with the same bucket. It is normal, not an error, and it does not mean the keys
 are equal. A collision only means that this bucket's chain has more than one
 key to look through.
 
-**Predict:** how many key comparisons does looking up `list` make in this
-table? `tree` is not in the table, but its hash, 3568542, also leaves remainder
-2 when divided by 4. How many comparisons does looking it up make, and what does
-the lookup return?
-
-<details>
-<summary>Check after predicting</summary>
-
-`list` hashes to bucket 2, and its chain holds `set` and then `list`: the first
-comparison fails and the second matches, so two comparisons. `tree` also lands
-in bucket 2 and is compared with both keys there; neither is equal, so the
-lookup makes two comparisons and reports that `tree` is absent. Reaching the
-bucket proved nothing about either key; only the comparisons did.
-
-</details>
+Reaching the bucket proved nothing about either word that was looked up; only
+the comparisons did.
 
 ## Equality decides, not the hash
 
@@ -137,21 +130,15 @@ factor, not on n. Our model keeps the load factor at most 1: before adding a
 key that would make it larger, it doubles the bucket array and reinserts every
 key, because each key's bucket is its hash mod the **new** m.
 
-**Predict:** the table above holds four keys in four buckets. Adding `key`
-(hash 106079) would make five, so the table doubles to eight buckets first.
-Which keys change bucket, and do `set` and `list` still collide?
+**Predict:** the table above holds four keys in four buckets. Adding `key` would
+make five, so the table doubles to eight buckets first. Which keys change
+bucket?
 
-<details>
-<summary>Check after predicting</summary>
+<ScenePlayer scene={resizeScene} />
 
-<BucketChains stage="after" />
-
-A hash's remainder mod 8 is either its remainder mod 4 or that plus 4. `array`
-and `set` keep buckets 1 and 2; `map` moves from 0 to 4 and `list` from 2 to 6,
-so the collision splits. `key` goes to bucket 7. Only the hashes decide where
-keys land; the insertion order decides only the order within a chain.
-
-</details>
+A hash's remainder mod 8 is either its remainder mod 4 or that plus 4, so every
+key either stays or moves by four. Only the hashes decide where keys land; the
+insertion order decides only the order within a chain.
 
 A resize costs O(n), since every key is rehashed and moved. Doubling makes the
 total cost of resizes over a sequence of insertions O(n), the same argument as
@@ -198,7 +185,7 @@ bounded length, keeping one entry per distinct word.
 
 </details>
 
-The tests check this output exactly, every hash in the figures against values
+The tests check this output exactly, every hash in the scenes against values
 computed independently in Python, both lookups from the prediction including
 the miss, the resize from four to eight buckets, that an equal key is never
 added twice, that a hash which sends every key to one bucket makes a lookup
