@@ -65,9 +65,10 @@ sources:
     url: 'https://opendatastructures.org/ods-java/3_2_DLList_Doubly_Linked_Li.html'
 ---
 
-import ListNodes from '../../../components/diagrams/ListNodes.astro';
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/dsa/linked-lists/scene';
+import { scene as ringScene } from '../../../../labs/dsa/linked-lists/ringScene';
 import ReachShift from '../../../components/diagrams/ReachShift.astro';
-import RingUnlink from '../../../components/diagrams/RingUnlink.astro';
 import modelSource from '../../../../labs/dsa/linked-lists/model.ts?raw';
 import exampleSource from '../../../../labs/dsa/linked-lists/example.ts?raw';
 
@@ -96,38 +97,19 @@ The chain starts at a **sentinel**: a node with no value whose link points at
 the first value. With a sentinel, every value has a node before it, its
 **predecessor**, even the first one.
 
-<ListNodes stage="start" />
-
 Following one link is a **hop**; setting one link is a **write**. To insert at
 position p, the list hops p times from the sentinel to reach the predecessor
 of p, then rewires.
 
-**Predict:** to insert 30 at position 2, how many hops reach the predecessor,
-which links change, and in which order must they be written so that no node is
-lost?
+Removing starts with the same walk to the predecessor.
 
-<details>
-<summary>Check after predicting</summary>
+**Predict:** to insert 30 at position 2 and then remove 36, how many links are
+followed, which are set, and in which order, so that no node is lost?
 
-<ListNodes stage="insert" />
+<ScenePlayer scene={scene} />
 
-Two hops reach 24: sentinel → 12 → 24. The new node takes the next free slot,
-#5. First its link is set to 24's successor, 36 in slot #3; then 24's link is
-set to #5. Two writes, and no value moved. Writing 24's link first would
-overwrite the only link to 36, and the rest of the list would be lost.
-
-</details>
-
-## Remove by linking past
-
-Removing is one write. Reach the predecessor, then point its link at the node
-after the one being removed. Removing 36, now at position 3, takes three hops
-(sentinel → 12 → 24 → 30) and changes only 30's link, from slot #3 to slot #4.
-
-<ListNodes stage="remove" />
-
-The removed node still exists in slot #3, and its own link still points at
-48, but nothing reaches it from the sentinel any more. In a garbage-collected
+Insertion set two links, the new node's first. Removal set one: the predecessor's
+now leads to the node after the removed one. Nothing reaches the removed node from the sentinel any more. In a garbage-collected
 language it becomes collectable once nothing else refers to it; in C the
 program must free it. The values never moved: the list is `[12, 24, 30, 48]`,
 the same as the arrays lesson's result, for 5 hops and 3 writes in total.
@@ -170,28 +152,17 @@ entry keeps a [hash map](/learn/dsa/hash-maps/) from each key to that key's
 node, so it can jump to the node without walking. Take the five readings from
 the insertion above, `[12, 24, 30, 36, 48]`, and suppose the program holds the
 node for 36. To unlink it from a singly linked list it still needs the node's
-predecessor, and the node has no link back to it: finding it is a walk from
-the sentinel, 3 hops, before the 1 write.
+predecessor, and the node has no link back to it.
 
 A **doubly linked list** gives each node a second link, `prev`, to its
 predecessor. A single sentinel can sit at both ends, its `next` at the first
 value and its `prev` at the last, closing the list into a ring, so every value
 node has both neighbours and the first and last need no special case.
 
-**Predict:** in the ring, which links must change to unlink the node for 36,
-and how many links does the program follow first?
+**Predict:** which links must change to unlink the node for 36 from each kind of
+list, and how many must the program follow first?
 
-<details>
-<summary>Check after predicting</summary>
-
-<RingUnlink />
-
-None are followed: the held node's own `prev` and `next` name its neighbours.
-Two links change: 30's `next` skips to 48, and 48's `prev` skips back to 30.
-The unlinked node still names its old neighbours, but no link in the ring
-leads to it.
-
-</details>
+<ScenePlayer scene={ringScene} />
 
 That pairing, a hash map to find the node and a doubly linked list to unlink
 it and splice it in elsewhere, keeps every operation of an LRU cache expected
@@ -237,8 +208,7 @@ prices a million such hops.
 
 </details>
 
-The tests check this output exactly; every slot and link the list figures
-show; the totals of 5 hops and 3 writes; that an insertion at each position of
+The tests check this output exactly; every slot and link the scenes show; the totals of 5 hops and 3 writes; that an insertion at each position of
 8 values follows p links and sets two while the arrays lab shifts 8 − p, with
 the crossover at 4; that the same insertion costs the arrays lab 4 copies and
 2 shifts; the operations against array splicing on 500 random sequences; the

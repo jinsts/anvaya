@@ -7004,3 +7004,8 @@ Computed from the lesson’s tested model, with a lab test that checks the scene
 
 Two scenes: adding four words and looking two up, and doubling the table. They replace the bucket figures. Later the buckets were drawn apart, because long words on neighbours overlapped; both scenes were captured again.
 Computed from the lesson’s tested model, with a lab test that checks the scenes against it. Every step was captured at 1,280 px in light, two per scene at 390 px in dark, and reviewed. The checks are in the “Animated scenes: Data Structures & Algorithms” entry above.
+
+## Linked lists: Relink instead of shift: animated scenes — 2026-12-25
+
+Two scenes: inserting and removing by relinking, and unlinking a held node from a singly linked list and a ring. They replace the node and ring figures; the cost comparison stays.
+Computed from the lesson’s tested model, with a lab test that checks the scenes against it. Every step was captured at 1,280 px in light, two per scene at 390 px in dark, and reviewed. The checks are in the “Animated scenes: Data Structures & Algorithms” entry above.
