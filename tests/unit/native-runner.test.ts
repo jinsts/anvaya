@@ -1,7 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import {
   chmodSync,
-  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -800,7 +799,7 @@ describe('the shared native runner', () => {
     );
   });
 
-  it('ends whatever a script left running, and keeps its exit status', () => {
+  it('ends whatever a script left running, and keeps its exit status', async () => {
     // sleep holds the script's output open until it ends.
     const started = Date.now();
     const registry = networkLab('sleep 60 &', 'echo $! >&2', 'echo done');
@@ -814,12 +813,17 @@ describe('the shared native runner', () => {
       message = (error as Error).message;
     }
     expect(message).toContain('with status 3');
-    // Gone, or dead and not yet reaped by the process that inherited it.
-    const pid = message.match(/pid (\d+)/)![1];
-    const stat = `/proc/${pid}/stat`;
-    expect(
-      existsSync(stat) ? readFileSync(stat, 'utf8').split(' ')[2] : 'Z',
-    ).toBe('Z');
+    // Gone, or dead and not yet reaped by the process that inherited it. A
+    // signalled process still runs for a moment before it dies.
+    const stat = `/proc/${message.match(/pid (\d+)/)![1]}/stat`;
+    const state = () => {
+      try {
+        return readFileSync(stat, 'utf8').split(' ')[2];
+      } catch {
+        return 'Z';
+      }
+    };
+    await expect.poll(state, { timeout: 5_000, interval: 5 }).toBe('Z');
     expect(Date.now() - started).toBeLessThan(20_000);
   });
 

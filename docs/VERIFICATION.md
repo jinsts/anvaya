@@ -7672,3 +7672,19 @@ and no flags. Full `pnpm verify` with every tool variable set: zero type
 errors, warnings or hints (834 files); formatting and lint passed; 1,575 tests
 in 190 files passed; 97 pages built and validated; 394 browser tests passed.
 `pnpm format:check` and `pnpm lint` were run again after this entry.
+
+## Native runner: a test that looked too early — 2026-12-25
+
+CI failed on the Chapter 2 audit commit in "ends whatever a script left
+running, and keeps its exit status", a test added with the runner change. It
+read the state of a process once, right after the runner had signalled it, and
+found it still running. A signalled process is runnable for a moment before it
+dies: in a measurement of 300, 37 still were at the first look and all were
+dead within 0.3 ms. The runner is unchanged. The test now allows up to five
+seconds, for a process that would otherwise sleep for 60. It passed 40 of 40
+repeats beside four busy loops, and with the cleanup removed it fails, both
+when the process holds the script's output open and when it does not. Full
+`pnpm verify` with every tool variable set: zero type errors, warnings or hints
+(834 files); formatting and lint passed; 1,575 tests in 190 files passed; 97
+pages built and validated; 394 browser tests passed. `pnpm format:check` and
+`pnpm lint` were run again after this entry.
