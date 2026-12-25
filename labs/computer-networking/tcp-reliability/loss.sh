@@ -1,5 +1,9 @@
 # A client sends 10 segments of 1000 bytes to a server whose firewall drops
 # chosen packets: the third segment, the last one, a SYN, or everything.
+# One processor for everything, or two could receive neighbouring segments at
+# the same time, and their acknowledgements would merge or change places.
+cpu=$(sed -n 's/^Cpus_allowed_list:[^0-9]*\([0-9]*\).*/\1/p' /proc/self/status)
+taskset -p -c "$cpu" $$ >/dev/null
 peer server
 ip link add veth0 mtu 1040 type veth peer name veth1 mtu 1040 \
   netns "$(peer_pid server)"
@@ -52,8 +56,15 @@ echo '# nothing arrives'
 lose ip length '>' 1000
 node client.mjs >client.txt 2>&1 &
 client=$!
-timer() { ss -tinH 'dport = :8080' | grep -o 'rto:[0-9]*\( backoff:[0-9]*\)*'; }
-until timer | grep 'backoff:3'; do
+# The timeout to a tenth of a second, and how often the timer has run out.
+timer() {
+  ss -tinH 'dport = :8080' | awk 'match($0, / rto:[0-9]+/) {
+    rto = substr($0, RSTART + 5, RLENGTH - 5)
+    ran_out = match($0, / backoff:[0-9]+/) ? substr($0, RSTART + 9, RLENGTH - 9) : 0
+    printf "timeout %.1f s, ran out x%d\n", rto / 1000, ran_out
+  }'
+}
+until timer | grep 'x3$'; do
   timer || true
   sleep 0.05
 done | uniq

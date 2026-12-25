@@ -43,11 +43,11 @@ export const selective = (text: string, loss: Loss) => {
   return match ? [Number(match[1]), Number(match[2])] : null;
 };
 
-/** The kernel's timeout in ms each time its timer had run out. */
+/** The kernel's timeout in ms, to a tenth of a second, as its timer runs out. */
 export const timeouts = (text: string) =>
   section(text, 'nothing arrives').flatMap((line) => {
-    const match = line.match(/^rto:(\d+)(?: backoff:(\d+))?$/);
+    const match = line.match(/^timeout (\d+\.\d) s, ran out x(\d+)$/);
     return match
-      ? [{ rto: Number(match[1]), ranOut: Number(match[2] ?? 0) }]
+      ? [{ rto: Math.round(Number(match[1]) * 1000), ranOut: Number(match[2]) }]
       : [];
   });

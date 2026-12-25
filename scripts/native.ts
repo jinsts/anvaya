@@ -402,6 +402,7 @@ export const UTILITIES = [
   'sleep',
   'sort',
   'tail',
+  'taskset',
   'timeout',
   'tr',
   'true',

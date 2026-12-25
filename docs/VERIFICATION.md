@@ -7891,3 +7891,33 @@ shift of 7 follows from this machine's largest buffer of 4 MiB is inferred from
 the setting and the RFC, not from the kernel's source. The proposal asked for the
 bandwidth-delay product as an objective; it is linked instead, to keep one home.
 There is no interactive window explorer.
+
+## TCP reliability: a recording that does not depend on load — 2026-12-25
+
+**Scope.** `loss.sh` now runs on one processor and gives the kernel's timeouts to
+a tenth of a second. The recorded segments, ACK numbers and waits are the same
+as before, and only the last four lines of `loss.txt` have a new form. The lesson
+says so beside the script. The runner's list of utilities gains `taskset`, from
+the same package as `unshare`.
+
+**Why.** The full gate for the next change failed once, because `loss.txt` came
+out differently. This corrects the lesson's entry above: its five comparisons
+gave `same` on a machine with little else to do, which did not show that the
+recording holds under load. Repeated 40 times beside four busy loops, the old
+script differed 4 times. The captures showed two causes: segments sent within
+microseconds were received by two processors at once, so ACKs merged or changed
+places, and the timeout includes the measured round trip, which grew to 4 ms.
+Reading later, acknowledging at once and switching off the merging of selective
+ACKs did not help and were taken out again.
+
+**Evidence.** The new script gave identical output in 83 of 83 runs beside four
+busy loops and other recordings. With ten copies on one processor, the ACKs never
+changed, but Node saw 41 connections a tenth of a second late, in 34 of 140 runs. That load is artificial, but a machine
+as busy could still make this check differ. The chapter's other two recordings were tested
+in the same way: `window.txt` was identical in 34 of 34 runs, and
+`lifecycle.txt` had the same packets and states in 20 of 20.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (876 files); formatting and lint passed; 1,638
+tests in 197 files passed; 100 pages built and validated; 408 browser tests
+passed.

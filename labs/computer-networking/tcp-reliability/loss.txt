@@ -50,7 +50,7 @@ ack 10002 x1
 connected after 1.0 s
 server has everything
 # nothing arrives
-rto:200
-rto:400 backoff:1
-rto:800 backoff:2
-rto:1600 backoff:3
+timeout 0.2 s, ran out x0
+timeout 0.4 s, ran out x1
+timeout 0.8 s, ran out x2
+timeout 1.6 s, ran out x3

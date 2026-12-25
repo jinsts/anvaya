@@ -257,7 +257,9 @@ request again in a way that is safe to receive twice.
 The client is one network namespace and the server another, on one Linux
 machine, so a round trip takes well under a millisecond. The server's firewall
 drops the chosen packets, after the capture has seen them leave the client.
-Timestamps are off so that headers have a fixed size. `peer`, `in_peer` and the
+Timestamps are off so that headers have a fixed size. Everything runs on one
+processor, because two would sometimes receive neighbouring segments at the same
+time and merge their ACKs, and times are rounded to a tenth of a second. `peer`, `in_peer` and the
 capture functions come from the shared runner.
 
 <CodeExample title="loss.sh" language="bash" code={scriptSource} />
