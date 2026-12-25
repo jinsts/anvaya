@@ -63,6 +63,19 @@ export const ARTIFACTS: Artifact[] = [
     uses: ['tcpdump'],
     file: 'address-resolution/neigh.txt',
   },
+  // latency-and-bandwidth: the round trips before each of two responses on
+  // one connection, and a new connection's congestion window.
+  {
+    kind: 'netns',
+    script: 'latency-and-bandwidth/rounds.sh',
+    files: [
+      'latency-and-bandwidth/server.mjs',
+      'latency-and-bandwidth/client.mjs',
+      'latency-and-bandwidth/hold.mjs',
+    ],
+    uses: ['tcpdump'],
+    file: 'latency-and-bandwidth/rounds.txt',
+  },
 ];
 
 export const MEASUREMENTS: Measurement[] = [

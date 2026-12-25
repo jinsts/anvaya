@@ -7300,3 +7300,101 @@ with the same command and environment: zero type errors, warnings or hints
 (779 files); formatting and lint passed; 1,468 tests in 182 files passed,
 none skipped; 93 pages built and validated; 378 browser tests passed.
 `pnpm format:check` and `pnpm lint` were run again after this entry.
+
+## Latency and bandwidth: draft lesson — 2026-12-25
+
+**Scope.** Drafted `computer-networking/latency-and-bandwidth` ("Latency and
+bandwidth: Round trips and the bandwidth-delay product") with the
+draft-lesson skill, from the planned topic in `net-local-delivery`, as
+Networking Chapter 1's fourth and last lesson on the stacked branch. It
+teaches the four delays, the round trips of DNS, TCP and TLS before the first
+byte, slow-start rounds after it, why more bandwidth rarely speeds up a page
+for a distant user, and the bandwidth-delay product as a window size. The
+pitfall is blaming the link for a window limit.
+
+**Evidence: a change from the proposal.** The proposal planned `curl -w`
+timings on loopback, kept as provenance only. The shared runner does not
+declare or check `curl`, and a script that called the system's copy would use
+an undeclared tool; loopback timings would also show no round-trip cost.
+Instead, `rounds.sh` (with `server.mjs`, `client.mjs` and `hold.mjs`) joins a
+client and a server namespace with a veth pair, records with tcpdump two GET
+requests over one kept-alive connection, and prints the congestion window
+ss reports on a new, idle connection. The packets and their order are
+deterministic, so the artifact `rounds.txt` is drift-checked like the other
+captures: five prototype runs were identical once ports, sequence numbers,
+timestamps and windows were masked, and two registry reruns after recording
+reported `same`. The first response came after two client flights, the
+second after one, and ss reported `cwnd:10`. Adding `tc` to delay the link
+would make the timings meaningful, but it is a new tool for the runner and
+is left for the owner.
+
+**Models and tests.** `model.ts` holds `fetchTiming` (setup round trips, the
+request, the server and slow-start rounds that last a round trip or their
+transmission time, capped by a receive window), `solve`,
+`roundTripsToFirstByte`, `fibreMs`, `transmissionMs`, `bdpBytes`,
+`windowLimitMbps` and the running request; `capture.ts` reads the recording.
+Its 15 tests check:
+
+- the recorded packets and the client flights against the model's round trips, and `cwnd:10` against `INITIAL_WINDOW`;
+- HPBN's 64 KB fetch (152 ms first byte, 264 ms on a new connection in rounds of 10, 20 and 15, 96 ms on a reused one, with transmission negligible) and the 298.8 ms the model gives at the book's 5 Mbps;
+- the book's 1.31 Mbps window limit, 122.1 KB window for 10 Mbps, 10 s and 0.1 s transmission example and Table 1-1's fibre round trips;
+- the running request's times and phases;
+- that more bandwidth or a shorter round trip never slows a request;
+- each setup step's round trips, receive-window caps and bandwidth-bound rounds;
+- the README's and card 01's answers;
+- agreement with a segment-by-segment reference on 300 seeded requests;
+- refusals.
+
+`latencyExample()` is asserted with `toBe`. The attempt lab has 8 hidden
+cases (one segment, 0-RTT resumption, a full TLS 1.2 handshake, one segment
+past the initial window, a warm connection, a bandwidth-bound transfer, a
+window-limited one, refusals); `pnpm lab
+computer-networking/latency-and-bandwidth` fails all 8 against the starter.
+An independent Python implementation written from the README agreed on 1,000
+of 1,000 seeded random inputs (57 refused, 282 with a window, 173
+bandwidth-bound from the first round). One model test first expected the
+window-capped request without its handshake round trip; the expectation was
+wrong, and was corrected.
+
+**Figures.** `RoundTrips` (the recorded packets with client flights
+numbered, and the cwnd from `rounds.txt`), `LatencyBudget` (the running
+request's phases at 20 and 150 ms from `fetchTiming`, on one scale) and
+`BandwidthGain` (completion time at seven bandwidths and both round trips).
+
+**Sources.** Opened on 2026-12-25: HPBN chapter 1 (the four delays, 200,000
+km/s in fibre, Table 1-1, the transmission example, latency near the
+physical limit, reducing round trips), chapter 2 (the handshake's round trip
+and sending the request with the final ACK, slow start from 10 segments per
+RFC 6928, growth per ACK, the 64 KB timelines, the bandwidth-delay product,
+the 16 KB and 122.1 KB examples, the 65,535-byte window field, window scaling
+announced in the handshake, the causes of a low window) and chapter 4 (two
+round trips for a full TLS handshake, TLS 1.3 at 1-RTT and 0-RTT resumed);
+ss(8) (`cwnd`). No problems are linked; the proposal lists none.
+
+**Command and results.** Same command and environment as the layers and
+encapsulation entry: zero type errors, warnings or hints (793 files);
+formatting and lint passed; 1,491 tests in 184 files passed, none skipped,
+including the networking native test with no drift; 94 pages built and
+validated; 382 browser tests passed. `pnpm subject:report
+computer-networking/latency-and-bandwidth`: 25 minutes, 3 objectives, 5
+interview questions, 4 sources, 2 predictions both gated, 3 figures from labs,
+1 verified output asserted, 8 lab cases, no problems, no flags.
+
+**Visual review.** `pnpm shots computer-networking/latency-and-bandwidth`
+and a Playwright capture with every disclosure open, at 1280 and 390 px in
+light and dark themes, and the page without JavaScript; every image opened,
+no overflow. Review stopped "1,000 Mbps" wrapping in the bandwidth table at
+390 px. Rereading the page then changed two statements. The bandwidth
+caption subtracted unrounded times (11.8 ms) that the rounded table shows as
+11.7 apart, so it now gives the two totals. The pitfall said more bandwidth
+changes neither number, but it raises the bandwidth-delay product, so it now
+says only that the window's rate stays the same.
+
+**Limits and owner review.** The conveyor-belt analogy is new in the
+catalog. The round-trip times, bandwidth, server time and page size of the
+running request are illustrative. DNS is charged one round trip of the
+path's length, an assumption the page states. The model has no loss, queues
+or delayed ACKs, so its times are lower bounds. The recording counts round
+trips and the initial window but measures no times. The evidence differs
+from the proposal's plan, as explained above. Card 02's answer follows
+HPBN's text; the learner writes `initialWindow` and its test.

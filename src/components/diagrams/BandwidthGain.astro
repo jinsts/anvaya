@@ -1,0 +1,64 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  PAGE,
+  PAGE_RTTS,
+  fetchTiming,
+} from '../../../labs/computer-networking/latency-and-bandwidth/model';
+// The running request's completion time as bandwidth grows, at both
+// round-trip times, from the tested model.
+const bandwidths = [1, 2, 5, 10, 50, 100, 1000];
+const done = (rtt: number, bw: number) => fetchTiming(rtt, bw, PAGE).done;
+const rows = bandwidths.map((bw) => ({
+  bw,
+  cells: PAGE_RTTS.map((rtt) => done(rtt, bw)),
+}));
+const fastest = PAGE_RTTS.map((rtt) => done(rtt, bandwidths.at(-1)!));
+---
+
+<DiagramFrame
+  caption={`Model: the same request at each bandwidth. At ${PAGE_RTTS[1]} ms it takes ${done(PAGE_RTTS[1], 5).toFixed(1)} ms at 5 Mbps and ${fastest[1]!.toFixed(1)} ms at 1,000 Mbps: the time is round trips. At low bandwidth each round takes longer to send than a round trip, and bandwidth matters.`}
+>
+  <div
+    class="table-scroll"
+    tabindex="0"
+    role="region"
+    aria-label="Completion time by bandwidth"
+  >
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Bandwidth</th>
+          {PAGE_RTTS.map((rtt) => (
+            <th scope="col">Done at RTT {rtt} ms</th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr>
+            <th scope="row">{r.bw.toLocaleString('en-US')} Mbps</th>
+            {r.cells.map((c) => (
+              <td>{c.toFixed(1)} ms</td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+</DiagramFrame>
+<style>
+  .table-scroll {
+    margin: 0;
+  }
+  th,
+  td {
+    padding-inline: var(--space-2);
+  }
+  td,
+  th[scope='row'] {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    white-space: nowrap;
+  }
+</style>

@@ -220,8 +220,7 @@ sections:
       - computer-networking/layers-and-encapsulation
       - computer-networking/ethernet-switching
       - computer-networking/address-resolution
-    planned:
-      - 'Latency and bandwidth: Round trips and the bandwidth-delay product'
+      - computer-networking/latency-and-bandwidth
   - id: net-ip
     title: IP networking
     subject: computer-networking
