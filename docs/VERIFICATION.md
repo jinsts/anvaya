@@ -7946,3 +7946,8 @@ Computed from the lesson’s tested model, with a lab test that checks the scene
 
 Two scenes: one walk that records all three depth-first orders, and level order with a queue. They replace `TraversalOrders` and `LevelQueue`; the other figures stay.
 Computed from the lesson’s tested model, with a lab test that checks the scenes against it. Every step was captured at 1,280 px in light, two per scene at 390 px in dark, and reviewed. The checks are in the “Animated scenes: trees and graphs in the player” entry above.
+
+## Binary search trees: animated scenes — 2026-12-25
+
+Two scenes: a hit, a miss and an insertion on one path, and the same keys in two orders. They replace `BstSearch` and `BstShapes`; the other figures stay.
+Computed from the lesson’s tested model, with a lab test that checks the scenes against it. Every step was captured at 1,280 px in light, two per scene at 390 px in light, and reviewed. The checks are in the “Animated scenes: trees and graphs in the player” entry above.
