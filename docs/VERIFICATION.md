@@ -8135,3 +8135,12 @@ repeats SYNs every second without end and leaves out unfinished handshakes. That
 kernel spreads connections over `SO_REUSEPORT` sockets without regard to how busy they
 are is inferred from socket(7), not measured. SYN cookies and `tcp_migrate_req` are
 cited, not recorded.
+
+## Backlog and port reuse: lesson audit — 2026-12-25
+
+**Scope.** `docs/reviews/computer-networking-audit-2026-12-25-socket-backlog.md` scores the lesson against every ID: P0 0, P1 0, P2 0, P3 3. No lesson or lab changed.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (918 files); formatting and lint passed; 1,704
+tests in 203 files passed; 103 pages built and validated; 420 browser tests
+passed.
