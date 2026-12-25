@@ -8007,3 +8007,17 @@ computer-networking#net-transport`: four lessons, no planned topics, no flags.
 Full `pnpm verify` with every tool variable set: zero type errors, warnings or
 hints (889 files); formatting and lint passed; 1,659 tests in 199 files passed;
 101 pages built and validated; 412 browser tests passed.
+
+## Networking planning change: the three limits and `relay` — 2026-12-25
+
+**Scope.** `docs/proposals/computer-networking.md` records two points the owner
+approved after the Chapter 3 audit (F1 and F2). Page 28 will compare the
+retransmission timer, the receiver's window and the congestion window in one
+table, and the duplication check has a row for it. The `relay` service starts on
+page 13 instead of page 9, and pages 9 and 11 are described as they were drafted.
+No planned title changed, so the path is untouched, and no lesson changed.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (889 files); formatting and lint passed; 1,659
+tests in 199 files passed; 101 pages built and validated; 412 browser tests
+passed.
