@@ -71,9 +71,10 @@ sources:
     url: 'https://opendatastructures.org/ods-java/6_3_Discussion_Exercises.html'
 ---
 
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene as levelScene } from '../../../../labs/dsa/binary-trees/levelScene';
+import { scene as walkScene } from '../../../../labs/dsa/binary-trees/scene';
 import LevelList from '../../../components/diagrams/LevelList.astro';
-import LevelQueue from '../../../components/diagrams/LevelQueue.astro';
-import TraversalOrders from '../../../components/diagrams/TraversalOrders.astro';
 import TraversalSpace from '../../../components/diagrams/TraversalSpace.astro';
 import TreeShape from '../../../components/diagrams/TreeShape.astro';
 import modelSource from '../../../../labs/dsa/binary-trees/model.ts?raw';
@@ -124,20 +125,12 @@ them and **postorder** after both. The code is the same two recursive calls
 each time; only the line that records the node moves.
 
 **Predict:** list the lesson tree's values in preorder and in postorder. Start
-with the root's place in each.
+with the root's place in each, then step through the walk.
 
-<details>
-<summary>Check after predicting</summary>
+<ScenePlayer scene={walkScene} />
 
-<TraversalOrders />
-
-Preorder starts at the root and goes down the left side first: 1, 2, 4, then
-5 and its child 7, and only then the right subtree, 3 and 6. Postorder records
-a node only when both subtrees are finished, like the tournament chart, so the
-root comes last. Inorder needs no work at all on this drawing: read the nodes
-from left to right, because each node sits between its two subtrees.
-
-</details>
+Inorder needs no work at all on this drawing: read the nodes from left to
+right, because each node sits between its two subtrees.
 
 A fourth order goes **level by level** instead: depth 0, then depth 1, and so
 on, left to right within each level. Recursion does not give this order,
@@ -154,16 +147,10 @@ of the next, so first in, first out gives the levels in order.
 **Predict:** run the steps on the lesson tree. What does the queue hold just
 after 3 is dequeued and its child added?
 
-<details>
-<summary>Check after predicting</summary>
+<ScenePlayer scene={levelScene} />
 
-<LevelQueue />
-
-4, 5 and 6, front first. Dequeuing 2 added 4 and 5 behind 3; dequeuing 3 added
-its one child, 6. Each node is enqueued and dequeued once, so level order is
-O(n), like the depth-first orders.
-
-</details>
+Each node is enqueued and dequeued once, so level order is O(n), like the
+depth-first orders.
 
 ## Write a tree as a list
 
