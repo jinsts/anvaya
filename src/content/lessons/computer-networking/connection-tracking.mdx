@@ -1,0 +1,381 @@
+---
+title: 'NAT and stateful firewalls: Connection tracking'
+shortTitle: 'NAT and stateful firewalls'
+summary: 'One table of tracked flows lets many private hosts share a public address and lets a firewall admit only replies. Follow packets through it, and see why a long-idle connection can stop working without an error.'
+subject: computer-networking
+path: engineering-fundamentals
+difficulty: intermediate
+estimatedMinutes: 30
+learningObjectives:
+  - Trace a packet out through source NAT and its reply back, naming what is rewritten and what the router remembers
+  - Explain why a stateful rule admits replies and refuses the same packet from a stranger
+  - Predict what each end of a connection sees after its entry expires, and choose a keepalive interval that prevents it
+prerequisites: [computer-networking/longest-prefix-routing]
+tags: [networking, nat, firewalls, tcp, udp]
+skills: []
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: How can hundreds of hosts with private addresses share one public address?
+    answer: >-
+      The router replaces the source address of each outgoing packet with its
+      own and remembers the flow, so it can send the reply back to the right
+      host. Ports keep the flows apart: if two hosts use the same source port
+      towards the same server, one of them gets a different port on the
+      outside. The reply comes to the router's address and that port, the
+      router looks the flow up and restores the host's address and port. The
+      hosts and the server need no change.
+  - prompt: What is the difference between a stateful and a stateless firewall rule?
+    answer: >-
+      A stateless rule judges each packet alone, by addresses, ports and
+      flags. To let replies in, it has to admit every packet that looks like
+      one, for example anything to a high port. A stateful firewall remembers
+      the flows it has seen, so the rule can say that packets of an
+      established flow may enter and nothing else, which refuses a stranger's
+      packet to the same port. The price is memory for every flow and a
+      decision about when to forget one.
+  - prompt: A connection to a database works, sits idle for hours, and then hangs on the next use. What do you suspect?
+    answer: >-
+      A NAT or firewall on the path that forgot the flow while it was idle.
+      TCP sends nothing on an idle connection, so neither end notices: packets
+      after that are dropped, and the sender retransmits until it gives up,
+      which can take many minutes. I would check whether it happens only after
+      a certain idle time and compare that with the idle limit of the devices
+      on the path. The fix is a keepalive, from TCP or the application, more
+      often than the shortest limit, or a pool that discards old connections.
+    followUps:
+      - Why does TCP's default keepalive of two hours often not help?
+  - prompt: How can a NAT run out of ports, and what does it look like?
+    answer: >-
+      Each flow needs its own port on the outside address, and a port number
+      has 16 bits. A NAT that tracks the remote end as well can reuse a port
+      for different servers, so the limit then applies to flows towards one
+      server address and port, for example a popular API behind one address.
+      New connections fail or hang while existing ones continue, and it gets
+      better as old entries expire. Remedies are more outside addresses,
+      reusing connections and shorter idle times for finished flows.
+  - prompt: Is NAT a security feature?
+    answer: >-
+      Not by itself. RFC 4787 says a NAT's security properties are determined
+      by which packets it lets in, its filtering, and not by how it maps
+      addresses. A NAT often drops unsolicited packets because it has no entry
+      telling it where to send them, which looks like a firewall. I would
+      still write an explicit stateful rule, because it says what is allowed,
+      also applies to traffic that is routed without translation, and works
+      for IPv6, where hosts usually have public addresses.
+sources:
+  - label: 'RFC 3022 — Traditional IP Network Address Translator, section 2.2: NAPT'
+    url: 'https://www.rfc-editor.org/rfc/rfc3022'
+  - label: 'RFC 4787 — NAT Behavioral Requirements for Unicast UDP, sections 4 and 5'
+    url: 'https://www.rfc-editor.org/rfc/rfc4787'
+  - label: 'RFC 5382 — NAT Behavioral Requirements for TCP, requirement 5: idle timeouts'
+    url: 'https://www.rfc-editor.org/rfc/rfc5382'
+  - label: 'Linux kernel — nf_conntrack settings and their defaults'
+    url: 'https://docs.kernel.org/networking/nf_conntrack-sysctl.html'
+  - label: 'tcp(7) — keepalive and retransmission limits on Linux'
+    url: 'https://man7.org/linux/man-pages/man7/tcp.7.html'
+---
+
+import FlowStory from '../../../components/diagrams/FlowStory.astro';
+import IdleTimes from '../../../components/diagrams/IdleTimes.astro';
+import IdleUpdate from '../../../components/diagrams/IdleUpdate.astro';
+import NatRewrite from '../../../components/diagrams/NatRewrite.astro';
+import modelSource from '../../../../labs/computer-networking/connection-tracking/model.ts?raw';
+import exampleSource from '../../../../labs/computer-networking/connection-tracking/example.ts?raw';
+import rulesSource from '../../../../labs/computer-networking/connection-tracking/router.nft?raw';
+import scriptSource from '../../../../labs/computer-networking/connection-tracking/nat.sh?raw';
+import recordedSource from '../../../../labs/computer-networking/connection-tracking/nat.txt?raw';
+
+## The updates that stopped without an error
+
+A service behind a NAT router opens a connection to a database, subscribes to
+changes and waits. All evening the updates arrive. Overnight nothing changes,
+and in the morning the updates no longer come. The service has no error and
+its connection still counts as open. The database sent the update, and sent
+it again. Between them, a router had forgotten that the two were talking.
+
+Picture a hotel with one telephone number. A guest calls out, and the
+switchboard notes which room placed the call. When the other side calls back,
+the operator reads the note and connects the room, and a caller nobody in the
+hotel has phoned gets no further. The analogy stops at when the note is thrown
+away: an operator sees a call end, but a router sees only packets, so it
+discards the note of any conversation that has been quiet for too long,
+whether or not it is over.
+
+The [addressing lesson](/learn/computer-networking/ip-addressing/) left a
+question open: private addresses work only inside one organization, so how
+does a host with one get an answer from the internet? And the
+[routing lesson](/learn/computer-networking/longest-prefix-routing/) let every
+router forward each packet by its destination alone. This router needs more:
+it has to remember.
+
+## Rewriting the source
+
+`10.0.0.1` sends a request to a server at `203.0.113.80`. The default route
+takes it to the router, whose outside address is `203.0.113.1`. If the packet
+went on unchanged, the reply would be addressed to `10.0.0.1`, which means
+nothing outside. So the router replaces the source with its own address:
+**network address translation**, here of the source, or **SNAT**. When the
+reply comes to `203.0.113.1`, it reverses the change.
+
+One address then stands for many hosts, so the router also uses ports. RFC
+3022 describes the mapping from a local address and port to the router's
+address and an assigned port. The next recording has two clients, both of
+which connect from source port 40000 to the same port of the same server.
+
+**Predict:** what source address and port does the server see for each
+client? What would go wrong if both were `203.0.113.1:40000`?
+
+<details>
+<summary>Check after predicting</summary>
+
+<NatRewrite />
+
+Linux kept the first client's port and gave the second a different one. With
+the same port for both, the server's replies would have the same destination
+and source for both connections, and the router could not tell whose they
+are. The server could not either: to it, they would be one connection.
+
+</details>
+
+## One table, two jobs
+
+What the router remembers is a **tracked flow**: the host's address and port,
+the remote address and port, and the outside port that stands for the host.
+Linux calls this **connection tracking**, or conntrack, and tracks UDP the same
+way, although UDP has no connections. This is the kernel's own entry for
+client 2, with the address and port pair of each direction. E1 stands for port
+40000 and E2 for the one Linux chose:
+
+- as sent: `10.0.0.2:E1` to `203.0.113.80:80`
+- expected back: `203.0.113.80:80` to `203.0.113.1:E2`
+
+The second line does two jobs. For **translation**, a packet that matches it
+is a reply, and the first line says where it goes. For **filtering**, a packet
+that matches no entry was not asked for. A **stateful firewall** uses the
+table in its rules:
+
+<CodeExample title="router.nft" language="text" code={rulesSource} />
+
+Read the `forward` chain from the top. Packets of a flow that the table
+already knows pass. New flows pass only from the LAN to the outside. Everything
+else meets the policy, `drop`. Neither filter chain names a port, so nothing
+has to be opened for replies.
+
+A packet from outside that matches no entry has nobody to be sent on to: it is
+addressed to the router itself, so it meets the `input` chain, which counts it
+and drops it. In the recording, the server tried to open a connection of its
+own to the outside port that client 1 was using. That was the one packet
+counted, and the server's attempt timed out.
+
+Six UDP packets now reach the router, in this order:
+
+1. 0 s: `10.0.0.1:40000` sends to the server, `203.0.113.80:80`.
+2. 1 s: the server replies.
+3. 2 s: `10.0.0.2:40000` sends to the same server.
+4. 3 s: `198.51.100.7:80` sends to the router's port 40000.
+5. 32 s: the server answers `10.0.0.2`, for the first time.
+6. 100 s: the server sends `10.0.0.1` more.
+
+**Predict:** the router keeps an entry that has had no reply for 30 idle
+seconds, and one that has for 120. Which of the six packets does it drop?
+
+<details>
+<summary>Check after predicting</summary>
+
+<FlowStory />
+
+The fourth and the fifth. The stranger used the right port but is not the
+remote end of the entry. The late answer came exactly when its entry ended.
+The sixth packet arrives 99 seconds after the last one of its flow, but that
+flow has been answered, so it gets the longer time.
+
+</details>
+
+Devices differ in how much of the remote end they compare. RFC 4787 names
+three kinds of filtering: by the remote address and port, as here, by the
+address alone, or not by the remote end at all. It recommends the last for
+applications that receive from many peers, such as games, and the second where
+stricter filtering matters more.
+
+## Forgetting
+
+The router cannot see that a UDP exchange is over, or that a host was switched
+off, so an entry that is not used must end at some point. Every packet of the
+flow restarts its timer:
+
+<IdleTimes />
+
+Linux forgets a UDP flow without a reply sooner than the RFC asks, one with a
+reply at its minimum, and TCP much later. Other devices choose their own
+values, and a connection crosses all of them, so the shortest one counts.
+
+Now the story from the beginning, recorded with a short timer. The client
+subscribes on port 5432, the server confirms, and three seconds later it sends
+an update:
+
+<IdleUpdate />
+
+The server's update has no entry to match, so the router drops it as it would a
+stranger's packet. The server gets no acknowledgement and retransmits. On
+Linux it gives up after 13 to 30 minutes, according to tcp(7). The client
+sends nothing, so it has no way to find out.
+
+### Pitfall: keepalive slower than the router
+
+TCP has a remedy, the **keepalive**: a small packet on an idle connection that
+the other end must acknowledge. It restarts the timers of every router on the
+way, and it reveals a dead peer. But it is off unless a program sets
+`SO_KEEPALIVE`, and Linux then waits 7,200 seconds, two hours, before the first
+one. tcp(7) itself warns that connection tracking on the way may time out much
+sooner. An interval has to be shorter than the shortest idle time on the path.
+In the model, a packet every 100 seconds keeps a 120-second entry alive for as
+long as you like, and one every 1,000 seconds never helps.
+
+If the client speaks first after the entry is gone, Linux by default accepts
+the packet of an unknown but established connection and starts a new entry,
+so the connection may recover. Its documentation has a setting to turn that
+off, and other devices behave differently, so do not count on it.
+
+## When the ports run out
+
+A port number has 16 bits, so one outside address has at most 65,535 of them.
+In the model and in Linux's table, a flow is told apart by its remote end too,
+so two flows can share a port if they go to different servers. The limit is on
+flows to **one** remote address and port. Many hosts that open many short
+connections to one popular service can reach it, because finished connections
+hold their entry for a while: 120 seconds in TCP's TIME_WAIT state by Linux's
+default. New connections then fail while the old ones work.
+
+Not every NAT shares ports this way. For UDP, RFC 4787 requires one outside
+port for each address and port inside, whatever the remote end, because
+programs that connect directly to each other tell their peers that port. Such a
+NAT needs a port for every open socket behind it, so it runs out sooner.
+
+<details>
+<summary>Inspect the recording and the script that made it</summary>
+
+The router is one network namespace, and the clients and the server have their
+own, on one Linux machine. `anvaya-net.sh`, the shared runner's helper,
+provides `peer`, `in_peer` and the capture functions. Ports from 32768 up are
+renamed E1, E2 …, and the seconds left of an entry T.
+
+<CodeExample title="nat.sh" language="bash" code={scriptSource} />
+
+<CodeExample title="Recorded output" language="text" code={recordedSource} />
+
+</details>
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample title="NAT router model" code={modelSource} />
+
+<CodeExample
+  title="The six packets"
+  code={exampleSource}
+  verified
+  output={
+    '0 s, lan: 10.0.0.1:40000 > 203.0.113.80:80 => 203.0.113.1:40000 > 203.0.113.80:80 (1 tracked)\n1 s, wan: 203.0.113.80:80 > 203.0.113.1:40000 => 203.0.113.80:80 > 10.0.0.1:40000 (1 tracked)\n2 s, lan: 10.0.0.2:40000 > 203.0.113.80:80 => 203.0.113.1:40001 > 203.0.113.80:80 (2 tracked)\n3 s, wan: 198.51.100.7:80 > 203.0.113.1:40000 => dropped, no entry (2 tracked)\n32 s, wan: 203.0.113.80:80 > 203.0.113.1:40001 => dropped, no entry (1 tracked)\n100 s, wan: 203.0.113.80:80 > 203.0.113.1:40000 => 203.0.113.80:80 > 10.0.0.1:40000 (1 tracked)'
+  }
+/>
+
+</details>
+
+The tests check this output exactly and run the recorded packets through the
+model: the rewritten source and destination on both sides, the second
+client's different port, the kernel's two entries, the refused connection from
+outside, the default times and the lost update. They reproduce RFC 3022's
+example, in which `10.0.0.10:3017` leaves as port 1024 of `138.76.28.4`. They
+check that ports run out towards one server and not another, that no two live
+flows to one server share a port in 2,000 seeded random packets, both
+keepalive intervals and card 01's answer. Malformed addresses, an empty port
+range and packets out of time order are refused. The model does not follow
+TCP's states, so it does not shorten the time of a closed connection, and it
+picks the lowest free port where Linux picks in its own way.
+
+## Practice
+
+<LabCard
+  title="01 / Track the flows"
+  command="pnpm lab computer-networking/connection-tracking"
+>
+  Implement `solve(router, packets)` in `starter.ts`, following
+  `labs/computer-networking/connection-tracking/README.md`: return what the
+  router forwards for each packet, or `null`. The hidden cases include replies,
+  strangers, two hosts with one source port, a range that runs out and expiry at
+  the exact second. Before running the tests, predict the result for a router
+  with only ports 40000 and 40001 and 30 idle seconds: `10.0.0.1`, `10.0.0.2`
+  and `10.0.0.3` each send one packet from port 40000 to the same server at 0, 1
+  and 2 seconds, and `10.0.0.3` tries again at 31.
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+The first keeps port 40000, the second gets 40001, and the third is dropped
+because both are taken. At 31 seconds both entries have ended, at 30 and at
+31, so `10.0.0.3` gets its own port, 40000.
+
+</details>
+
+<LabCard
+  title="02 / Compare less of the remote end"
+  command="pnpm exec vitest run labs/computer-networking/connection-tracking/"
+>
+  Give `NatRouter` a second kind of filtering, by the remote **address** alone:
+  a packet from outside may enter if the host has sent to that address, on any
+  port. Before writing it, predict: which of the six packets on this page
+  change, and does a connection from the server's port 51000 to client 1's
+  outside port now get in? Write a test for both.
+</LabCard>
+
+<details>
+<summary>Check after testing</summary>
+
+None of the six changes: the stranger has a different address, and an expired
+entry admits nobody. The server's own connection from port 51000 now gets in
+while client 1's entry lives, because only its address is compared. That
+helps an application whose peer answers from another port, and it lets
+that machine reach a port the client never offered to it.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="connection-tracking-expired"
+  question="A client behind NAT holds an idle TCP connection without keepalive. The router's entry expires, and then the server sends data. What happens?"
+  options={[
+    {
+      label:
+        'The router drops the data, the server retransmits, and the client notices nothing',
+      correct: true,
+      explanation:
+        'No entry matches, so the packet is treated as unsolicited. The client is not told, because it neither sends nor receives anything.',
+    },
+    {
+      label: 'TCP on the client detects the loss and reconnects',
+      explanation:
+        'The client does not know that data was sent. TCP sends nothing on an idle connection without keepalive, and it never reconnects by itself.',
+    },
+    {
+      label: 'The router creates a new entry from the server’s packet',
+      explanation:
+        'The packet is addressed to the router and does not say which host it is for. The rules also let only the LAN start flows.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- Source NAT replaces a host's address, and its port if needed, with the
+  router's own, and remembers the flow to reverse it for replies.
+- The same table makes a firewall stateful: known flows pass, new ones only
+  from the allowed side, and nothing has to be opened for replies.
+- Entries end after an idle time, which differs by protocol and device. The
+  shortest on the path counts.
+- After that, packets are dropped without an error at either end. A keepalive
+  more frequent than the shortest limit prevents it.
+- Each flow to one remote end needs its own outside port, so a NAT can run out
+  of ports towards a busy service.

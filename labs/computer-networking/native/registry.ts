@@ -85,6 +85,19 @@ export const ARTIFACTS: Artifact[] = [
     uses: ['tcpdump'],
     file: 'longest-prefix-routing/routes.txt',
   },
+  // connection-tracking: two clients behind one address, a connection from
+  // outside, and an idle connection whose entry expires.
+  {
+    kind: 'netns',
+    script: 'connection-tracking/nat.sh',
+    files: [
+      'connection-tracking/router.nft',
+      'connection-tracking/server.mjs',
+      'connection-tracking/listen.mjs',
+    ],
+    uses: ['tcpdump', 'nft', 'curl'],
+    file: 'connection-tracking/nat.txt',
+  },
 ];
 
 export const MEASUREMENTS: Measurement[] = [

@@ -7597,3 +7597,49 @@ and environment: zero type errors, warnings or hints (820 files); formatting
 and lint passed; 1,553 tests in 188 files passed; 96 pages built and validated;
 390 browser tests passed. `pnpm format:check` and `pnpm lint` were run again
 after this entry.
+
+## NAT and stateful firewalls: lesson — 2026-12-25
+
+**Scope.** `connection-tracking`, planned on main, with its lab, four figures
+and one recording, the chapter's last lesson. The path moves the topic from
+planned to lessons, and the addressing lesson now links to it.
+
+**Evidence.** `nat.sh` runs two clients behind an nftables router and a server
+outside it, in network namespaces. It records the same connection setups on
+both sides of the router, the kernel's tracked connections, a refused
+connection from outside with the counter of the rule that dropped it, Linux's
+default idle times, and a connection whose entry expires: the server's update
+leaves twice, the client never receives it and reports no error. For that
+part the script cuts the established timeout from five days to two seconds.
+The rules give the masquerade a port range so that the runner can label the
+port Linux picks. The model is held against all of it and reproduces RFC
+3022's example. A Python implementation that keeps no table and searches the
+packet history agreed on 10,000 of 10,000 packets in 400 random runs. `pnpm
+lab computer-networking/connection-tracking` failed 8 of 8 against the
+starter, and 22 tests pass on the reference. Card 02's answer was run in a
+scratch copy of the model and is not in the repository. The recording compared
+as `same` in two further runs.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (834 files); formatting and lint passed; 1,575
+tests in 190 files passed; 97 pages built and validated; 394 browser tests
+passed. `pnpm subject:report computer-networking/connection-tracking`: 30
+minutes, 3 objectives, 5 interview questions, 5 sources, 2 predictions both
+gated, 4 figures from labs, 1 verified output asserted, 8 lab cases, no
+problem, no flags. `pnpm format:check` and `pnpm lint` were run again after
+this entry.
+
+**Visual review.** The same captures as for the addressing lesson. Review
+replaced sequence ranges by the messages they carry in the idle connection's
+table and corrected the language label of the rules, the script and the
+recording. Rereading moved the six packets before the question about them,
+explained why an unmatched packet meets the `input` chain, said that Linux's
+time for an answered UDP flow equals the RFC's minimum, and defined the
+port labels before the kernel's entry uses them.
+
+**Limits and owner review.** The hotel switchboard analogy. The hook differs
+from the proposal's in who speaks first: Linux by default picks up a flow again
+when the client sends, so the recorded failure is a server's update. The
+flow story is a static list instead of the proposed stepper. The model does not
+follow TCP's states. That Linux may recover when the client speaks first rests
+on the kernel's documentation of `nf_conntrack_tcp_loose`, not on a recording.

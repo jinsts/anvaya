@@ -228,8 +228,7 @@ sections:
     lessons:
       - computer-networking/ip-addressing
       - computer-networking/longest-prefix-routing
-    planned:
-      - 'NAT and stateful firewalls: Connection tracking'
+      - computer-networking/connection-tracking
   - id: net-transport
     title: Transport
     subject: computer-networking
