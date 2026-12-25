@@ -117,7 +117,9 @@ The first datagram waited for two frames the program never wrote: an ARP
 **request** broadcast to everyone, asking who has `10.0.0.2` and giving the
 client's own IP and MAC addresses, and an ARP **reply** sent only to the
 client. The second datagram went straight out. Both tables ended up holding
-the other host, although only the client asked.
+the other host, although only the client asked. The recorded output below
+shows that ARP is not carried inside IP: its frames have their own EtherType,
+`0x0806`, where the datagrams' frames carry IPv4's `0x0800`.
 
 <details>
 <summary>Inspect the script and its recorded output</summary>
@@ -152,7 +154,11 @@ The book's reason for the asymmetry is that the asked host will probably
 have to answer the asker, while the others may never talk to it. The model
 also holds the packets waiting for an address, sends one request for them,
 and sends all of them when the address is learned; RFC 4861 asks the same of
-an IPv6 host, with a small queue for each neighbour.
+an IPv6 host, with a small queue for each neighbour. The model waits for a
+reply forever; RFC 4861 resends a solicitation about every second
+(`RETRANS_TIMER`, 1,000 ms) and, after three unanswered
+(`MAX_MULTICAST_SOLICIT`), gives up, discards the waiting packets and reports
+the address unreachable to their senders.
 
 **Predict:** the client starts with an empty cache, forgetting each entry 60
 seconds after it was last updated. At 0 s it has two packets for `10.0.0.2`

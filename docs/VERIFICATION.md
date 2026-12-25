@@ -7282,3 +7282,21 @@ send one. The `DELAY` state is described only as the man page describes it.
 Card 02's answer follows from RFC 4861's queue rule; the learner writes
 `queueLimit` and its test. The interview answer on permanent entries as a
 defence rests on ip-neighbour(8)'s description of `permanent`.
+
+## Address resolution: lesson audit — 2026-12-25
+
+Ran the audit-subject single-lesson review on
+`computer-networking/address-resolution` at 1f8dadc and wrote
+`docs/reviews/computer-networking-audit-2026-12-25-address-resolution.md`:
+P0 0, P1 0, P2 1, P3 3. The P2 (L8) is fixed here: the page did not say that
+the model waits for a reply forever, or what a real host does instead. It now
+states RFC 4861's resend about every second (`RETRANS_TIMER`) and its giving
+up after three solicitations (`MAX_MULTICAST_SOLICIT`), checked against the
+RFC's constants table. One P3 is also fixed: the page now points out ARP's
+EtherType `0x0806` beside IPv4's `0x0800` in the recording, and a test
+asserts both. The others, recording an announcement and recording IPv6, need
+tooling and are left for the owner. After the fix, the full gate was rerun
+with the same command and environment: zero type errors, warnings or hints
+(779 files); formatting and lint passed; 1,468 tests in 182 files passed,
+none skipped; 93 pages built and validated; 378 browser tests passed.
+`pnpm format:check` and `pnpm lint` were run again after this entry.

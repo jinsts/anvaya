@@ -82,6 +82,8 @@ describe('the recorded exchange', () => {
     expect(section('capture')[0]).toContain(
       `Request who-has ${SERVER.ip} tell ${CLIENT.ip}`,
     );
+    expect(section('capture')[0]).toContain('ethertype ARP (0x0806)');
+    expect(section('capture')[2]).toContain('ethertype IPv4 (0x0800)');
     expect(section('capture')[1]).toContain(
       `Reply ${SERVER.ip} is-at ${SERVER.mac}`,
     );
