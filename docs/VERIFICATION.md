@@ -7825,3 +7825,15 @@ explains why Linux waited 0.2 seconds for the lone last segment is an inference
 from RFC 8985, worded as probable. The hook's 2, 202 and 1,002 ms are
 illustrative; the recording shows the 0.2 and 1.0 seconds. The 924.6 seconds are
 cited from the kernel's documentation, not waited for.
+
+## TCP reliability: lesson audit — 2026-12-25
+
+**Scope.** `docs/reviews/computer-networking-audit-2026-12-25-tcp-reliability.md`
+scores the lesson at 84ea0c0 against the subject standard. P0 0, P1 0, P2 0, P3 3:
+selective acknowledgements and reordering are not drawn, and the reason for the
+0.2 seconds of a lone segment is inferred. No lesson changed.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (862 files); formatting and lint passed; 1,619
+tests in 195 files passed; 99 pages built and validated; 404 browser tests
+passed.
