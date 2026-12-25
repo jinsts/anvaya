@@ -45,6 +45,12 @@ are the proposal's own, so they skip 8 and 22.
 The original text below, including "Decisions for the owner", is kept as
 proposed.
 
+On 2026-12-25 the owner approved two teaching homes that the chapter audits had
+left open (Chapter 1's F1 and Chapter 2's F1). Slow start belongs to page 12,
+and page 4 keeps the count of round trips it costs. TCP keepalive belongs to
+page 7. The duplication check and pages 12 and 15 say so; no planned title
+changed.
+
 ## Intake (needs the owner's answers)
 
 Phase 1 of create-subject needs the owner's answers, and the agent did not
@@ -95,7 +101,7 @@ bytes behind a socket descriptor do on the wire.
 | Cryptographic primitives (hashes, MACs, AEAD, key exchange), key management, PKI operations | Security, Performance & Reliability ("Cryptography fundamentals"); networking names them and links            |
 | L4 and L7 load-balancing mechanics, health checks, draining                                 | Networking (pages 23–24)                                                                                      |
 | Load distribution as a scaling decision; service meshes as architecture                     | Distributed Systems ("Scalability and architectural trade-offs")                                              |
-| Round trips, bandwidth-delay product, keep-alive and pool sizing                            | Networking (pages 4, 25)                                                                                      |
+| Round trips, bandwidth-delay product, keep-alive and pool sizing                            | Networking (pages 4 and 25; TCP keepalive, page 7)                                                            |
 | Load testing, capacity planning, tracing across services                                    | Security, Performance & Reliability                                                                           |
 | Retries, timeouts and idempotency as a protocol between services                            | Distributed Systems ("Retries, timeouts, and idempotency"); networking owns where a timeout fires on the wire |
 | Wireless, physical layer, BGP internals, SDN, network hardware design                       | Out of scope (recommended exclusion)                                                                          |
@@ -436,6 +442,9 @@ the web chapter because QUIC builds on it. "Sources" are pages opened on
 - **Unit:** the congestion window: slow start, avoidance, reaction to loss;
   how CUBIC and BBR differ.
 - **Prerequisites:** 10, 11.
+- **Builds on page 4:** which already counts the rounds a new connection needs
+  for a small response. This page explains the rule behind them, and links page
+  4 for the latency cost instead of teaching it again.
 - **Objectives:** trace cwnd through slow start and a loss; explain why a new
   connection is slow; contrast loss-based and model-based control.
 - **Hook and analogy:** a fresh connection downloads slowly, then speeds up.
@@ -495,6 +504,7 @@ the web chapter because QUIC builds on it. "Sources" are pages opened on
 - **Unit:** `shutdown` versus `close`, when a reset is sent, and connect,
   read and idle timeouts.
 - **Prerequisites:** 14.
+- **Leaves out:** TCP keepalive, which page 7 teaches; one sentence and a link.
 - **Objectives:** predict the packets for each way of closing; explain
   `ECONNRESET` and `EPIPE`; place a timeout for each phase of a call.
 - **Hook and analogy:** a client sees "connection reset by peer" only for
@@ -792,17 +802,19 @@ the web chapter because QUIC builds on it. "Sources" are pages opened on
 
 ## Duplication check (C5)
 
-| Concept                         | Single teaching home              | Other mentions                                       |
-| ------------------------------- | --------------------------------- | ---------------------------------------------------- |
-| Readiness, `epoll`, event loops | OS `epoll`, `event-loop`          | Pages 13–15 link; no re-teaching                     |
-| Network namespaces              | OS `namespaces`                   | Used as the lab tool from page 1 on, with a link     |
-| Bandwidth-delay product         | Page 4                            | Pages 11 and 12 remind in one sentence               |
-| Head-of-line blocking           | Page 20 (TCP-level)               | Page 19 (within HTTP/1.1); page 21 contrasts         |
-| Idempotency                     | Page 19 (HTTP method semantics)   | Distributed Systems owns retry protocols             |
-| Signals and graceful shutdown   | OS `signals`                      | Page 24 links                                        |
-| Little's law                    | SPR (planned)                     | Page 25 states it in one line and links when drafted |
-| Consistent hashing              | Distributed Systems               | Page 23 links                                        |
-| Cryptographic primitives        | SPR ("Cryptography fundamentals") | Page 16 names them and links                         |
+| Concept                         | Single teaching home                              | Other mentions                                                                                                                |
+| ------------------------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Readiness, `epoll`, event loops | OS `epoll`, `event-loop`                          | Pages 13–15 link; no re-teaching                                                                                              |
+| Network namespaces              | OS `namespaces`                                   | Used as the lab tool from page 1 on, with a link                                                                              |
+| Bandwidth-delay product         | Page 4                                            | Pages 11 and 12 remind in one sentence                                                                                        |
+| Slow start                      | Page 12 (how the window grows, avoidance, loss)   | Page 4 counts the round trips it costs; page 12 links there for them                                                          |
+| TCP keepalive                   | Page 7, with the idle limits of NAT and firewalls | Page 15 owns a socket's own deadlines and page 25 idle timeouts between pools and proxies; both, and page 22, remind and link |
+| Head-of-line blocking           | Page 20 (TCP-level)                               | Page 19 (within HTTP/1.1); page 21 contrasts                                                                                  |
+| Idempotency                     | Page 19 (HTTP method semantics)                   | Distributed Systems owns retry protocols                                                                                      |
+| Signals and graceful shutdown   | OS `signals`                                      | Page 24 links                                                                                                                 |
+| Little's law                    | SPR (planned)                                     | Page 25 states it in one line and links when drafted                                                                          |
+| Consistent hashing              | Distributed Systems                               | Page 23 links                                                                                                                 |
+| Cryptographic primitives        | SPR ("Cryptography fundamentals")                 | Page 16 names them and links                                                                                                  |
 
 Planned titles are new across all subjects; the planning change runs
 `pnpm subject:report` to confirm no duplicate titles.

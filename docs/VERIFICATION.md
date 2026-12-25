@@ -7688,3 +7688,20 @@ when the process holds the script's output open and when it does not. Full
 (834 files); formatting and lint passed; 1,575 tests in 190 files passed; 97
 pages built and validated; 394 browser tests passed. `pnpm format:check` and
 `pnpm lint` were run again after this entry.
+
+## Networking teaching homes: planning change — 2026-12-25
+
+**Scope.** `docs/proposals/computer-networking.md` records two decisions the
+owner approved on 2026-12-25, which the audits of Chapters 1 and 2 had left
+open. Slow start's home is the congestion control page, and the latency page
+keeps the count of round trips it costs. TCP keepalive's home is the connection
+tracking page. The duplication check has a row for each, and the entries of
+pages 12 and 15 say what they link instead of teaching. No path, planned title,
+subject or lesson changes.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (834 files); formatting and lint passed; 1,575
+tests in 190 files passed; 97 pages built and validated; 394 browser tests
+passed. `pnpm subject:report computer-networking` gives no flags, so no planned
+title is duplicated. `pnpm format:check` and `pnpm lint` were run again after
+this entry.
