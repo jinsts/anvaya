@@ -8217,3 +8217,10 @@ On the merged tree: `pnpm check` 0 errors, warnings or hints; `pnpm lint` and
 `pnpm format:check` pass; `pnpm vitest run` 269 files, 1,746 passed and 4
 skipped; `pnpm build` 97 pages validated; `pnpm exec playwright test` 526
 passed, desktop and mobile. Chapter 2's lessons have no scenes yet.
+
+## IP addressing: animated scenes — 2026-12-25
+
+Three scenes: the mask applied bit by bit, two hosts with different prefix lengths, and a /24 halved until 50 hosts no longer fit. They replace `LinkOrRouter`, two answers and part of the pitfall’s prose. The component file stays, unused, until the owner decides.
+Computed from the lesson’s tested model, with a lab test that checks the scenes. Every step was captured at 1,280 px and two per scene at 390 px, and reviewed.
+
+On the tree with all three Chapter 2 lessons: `pnpm check` 0 errors, warnings or hints; `pnpm lint` and `pnpm format:check` pass; `pnpm build` 97 pages validated; `pnpm exec playwright test` 532 passed, desktop and mobile; `pnpm vitest run` 272 files, 1,767 passed and 4 skipped; `pnpm subject:report computer-networking` no flags. Not run: `pnpm shots`, a screen reader.
