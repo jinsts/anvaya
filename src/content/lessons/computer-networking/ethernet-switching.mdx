@@ -81,9 +81,11 @@ import learningText from '../../../../labs/computer-networking/ethernet-switchin
 
 ## Before any routing
 
-Containers on one host, or virtual machines on one virtual network, often
-reach each other through a Linux bridge without any IP router between them.
-The [previous lesson](/learn/computer-networking/layers-and-encapsulation/)
+Network namespaces on one Linux host, which the
+[namespaces lesson](/learn/operating-systems-runtime-internals/namespaces/)
+shows containers are built from, can reach each other through a Linux
+bridge with no IP router between them, as the three in this lesson's
+recording do. The [previous lesson](/learn/computer-networking/layers-and-encapsulation/)
 built a frame with an Ethernet header naming its destination; this one asks
 how a device in the middle, a **switch** (a bridge, in older and Linux
 terms), decides which of its ports a frame should leave by.
@@ -215,7 +217,7 @@ ends a copy. The book's answer is a distributed **spanning tree** algorithm:
 the switches agree on a subset of their links that reaches every switch with
 no cycle, and leave the other ports unused until a link fails. ip-link(8)
 lists `stp_state`, which turns the protocol on or off for a Linux bridge; the
-bridge in the recording has no loop and runs without it.
+recorded bridge reports `stp_state 0` and has no loop to break.
 
 <details>
 <summary>Inspect the tested model and expected output</summary>
@@ -234,7 +236,8 @@ bridge in the recording has no loop and runs without it.
 </details>
 
 The tests check this output exactly and every value the figures show. They
-read the recorded capture and check that the bridge sent each port exactly
+read the recorded capture and check that spanning tree was off
+(`stp_state 0`), that the bridge sent each port exactly
 the frames the model forwards to it for the same timing and an ageing time of
 2 seconds, that c saw only datagrams 1 and 5, and that with an ageing time of
 200 seconds the model would have sent c only datagram 1. They check a moved

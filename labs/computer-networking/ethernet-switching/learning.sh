@@ -3,6 +3,7 @@
 # listens. The ageing time is set to 200 (2 seconds), so the entries of a
 # and b age out between datagrams 4 and 5.
 . ./bridge.sh
+ip -d link show br0 | grep -o 'stp_state [0-9]*'
 ip -d link show br0 | grep -o 'ageing_time [0-9]*'
 ip link set br0 type bridge ageing_time 200
 ip -d link show br0 | grep -o 'ageing_time [0-9]*'

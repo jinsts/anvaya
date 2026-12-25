@@ -1,3 +1,4 @@
+stp_state 0
 ageing_time 30000
 ageing_time 200
 # out of port pa, to a

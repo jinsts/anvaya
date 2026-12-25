@@ -42,8 +42,9 @@ function framesOut(text: string) {
 describe('the recorded Linux bridge', () => {
   const ageing = recorded.match(/ageing_time (\d+)\n/g)!;
 
-  it('was set from its default to an ageing time of 200', () => {
+  it('was set from its default to an ageing time of 200, with no spanning tree', () => {
     expect(ageing).toEqual(['ageing_time 30000\n', 'ageing_time 200\n']);
+    expect(recorded.split('\n')[0]).toBe('stp_state 0');
   });
 
   it('sent each port exactly the frames the model forwards to it', () => {

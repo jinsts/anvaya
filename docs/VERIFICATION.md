@@ -7170,3 +7170,21 @@ man page's wording. Card 02's answer follows from the book's full-table rule
 and the flooding rule; the learner writes `capacity` and its test. The
 interview answers on routers ending broadcast domains rely on the lesson's
 own definition, not a separate source.
+
+## Ethernet and switches: lesson audit — 2026-12-24
+
+Ran the audit-subject single-lesson review on
+`computer-networking/ethernet-switching` at 4a28019 and wrote
+`docs/reviews/computer-networking-audit-2026-12-24-ethernet-switching.md`:
+P0 0, P1 0, P2 1, P3 2. The P2 (E3, E9) is fixed here: the page said the
+recorded bridge runs without spanning tree, which the recording did not
+show, so `learning.sh` now prints `stp_state` first, `learning.txt` was
+re-recorded (`same` on rerun), a test asserts `stp_state 0`, and the page
+cites it. One P3 is also fixed: the hook's unsourced claim about containers
+now rests on the recording and links the namespaces lesson. The other,
+teaching the spanning tree algorithm itself, is left for the owner. After
+the fix, the full gate was rerun with the same command and environment: zero
+type errors, warnings or hints (768 files); formatting and lint passed;
+1,451 tests in 180 files passed, none skipped; 92 pages built and validated;
+374 browser tests passed. `pnpm format:check` and `pnpm lint` were run again
+after this entry.
