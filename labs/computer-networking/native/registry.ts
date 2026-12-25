@@ -21,6 +21,7 @@ import {
   parseOffload,
   parseSegment,
 } from '../layers-and-encapsulation/syn-bytes.ts';
+import { parseBottleneck } from '../tcp-congestion-control/recording.ts';
 
 const directory = dirname(fileURLToPath(import.meta.url));
 
@@ -161,6 +162,20 @@ export const MEASUREMENTS: Measurement[] = [
     uses: ['tcpdump'],
     file: 'layers-and-encapsulation/offload.json',
     parse: (stdout: string) => parseOffload(stdout),
+  },
+  // tcp-congestion-control: the window and the round trip of long transfers
+  // with three algorithms through a slow link with a short or a long queue.
+  {
+    kind: 'netns',
+    script: 'tcp-congestion-control/bottleneck.sh',
+    files: [
+      'tcp-congestion-control/client.mjs',
+      'tcp-congestion-control/server.mjs',
+    ],
+    uses: ['tc'],
+    file: 'tcp-congestion-control/bottleneck.json',
+    args: { quick: ['0.3', '1'], full: ['6', '2'] },
+    parse: (stdout: string) => parseBottleneck(stdout),
   },
 ];
 

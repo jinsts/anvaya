@@ -7930,3 +7930,61 @@ passed.
 type errors, warnings or hints (876 files); formatting and lint passed; 1,638
 tests in 197 files passed; 100 pages built and validated; 408 browser tests
 passed.
+
+## Congestion control: lesson — 2026-12-25
+
+**Scope.** New draft `computer-networking/tcp-congestion-control`: slow start,
+congestion avoidance, a loss and a timeout, why a new or idle connection is
+slower, CUBIC on long paths, the queue as the price of loss-based control, and
+BBR. It is now the home of slow start: the latency lesson keeps its count of
+rounds and links here, and so does the flow control lesson.
+
+**Evidence.** `bottleneck.json` is a measurement with provenance (date, kernel,
+CPU, tools, command). A client sends through a router whose second link takes 10
+Mbit/s behind a queue of 60 or 600 kB (`tc` token bucket filter). Reno, CUBIC and
+BBR take turns, twice, for six seconds each, and `ss` reads the window, the round
+trip and the repeated segments every 50 ms. Nothing else ran on the machine
+during the recording. Tests assert the window before and after each loss, the
+time between losses within 15 percent of the model, equal throughput within 2
+percent, BBR's median round trip below a third of Reno's, more than 250 ms in the
+long queue without a loss, and the different starts of Reno and CUBIC.
+
+**Models and tests.** Reno follows RFC 5681 in whole segments per round trip, and
+CUBIC RFC 9438. A Python implementation that counts ACK by ACK agreed with Reno
+on 3,000 of 3,000 random histories. CUBIC's window after 5 seconds was
+computed separately from the RFC's formula. `pnpm lab
+computer-networking/tcp-congestion-control` failed 8 of 8 against the starter.
+Card 02's experiment is a test, compared with the RFC's formula.
+
+**Sources.** RFC 5681, RFC 9438, RFC 9406, A Systems Approach 6.3 and 6.4, High
+Performance Browser Networking chapter 1 and the kernel's IP sysctl page were
+opened. No problem fits.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (889 files); formatting and lint passed; 1,659
+tests in 199 files passed; 101 pages built and validated; 412 browser tests
+passed. `pnpm subject:report computer-networking/tcp-congestion-control`: 30
+minutes, 3 objectives, 5 interview questions, 7 sources, 2 predictions both
+gated, 3 figures from labs, 1 verified output asserted, 8 lab cases, no
+problem, no flags.
+
+**First-run failures.** The kernel does not let a network namespace choose the
+algorithm by the global setting, so it is set on the client's route. In the first
+recordings, a transfer went on after its program had ended and shared the link
+with the next one for up to a second. Two tests failed on it, and
+the samples showed acknowledged bytes going backwards. The client now resets its connection, the script
+waits until no connection is left, and the parser refuses such samples. Those
+recordings were discarded.
+
+**Visual review.** Every figure at 1280 and 390 px in both themes with the
+answers open. Review shortened a panel's name that wrapped at 390 px. The new
+recording also corrected the text: CUBIC leaves slow start before a loss.
+
+**Limits and owner review.** One machine, one transfer at a time, and almost no
+distance, so nearly the whole round trip is queueing. The recording does not test
+fairness, random losses or a long path; fairness and retransmissions of BBR are
+cited from A Systems Approach. Linux's CUBIC left slow start early in the
+recording; that its reason is the growing round trip is taken from what RFC 9438
+recommends, not from the kernel's source. The recovery on a long path is
+computed. The hook's 2 MB over 100 ms are illustrative, and the rounds come from
+the model.

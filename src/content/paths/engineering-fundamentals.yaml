@@ -238,8 +238,7 @@ sections:
       - computer-networking/tcp-connections
       - computer-networking/tcp-reliability
       - computer-networking/tcp-flow-control
-    planned:
-      - 'Congestion control: Slow start, CUBIC and BBR'
+      - computer-networking/tcp-congestion-control
   - id: net-sockets
     title: Sockets
     subject: computer-networking

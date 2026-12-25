@@ -1,0 +1,409 @@
+---
+title: 'Congestion control: Slow start, CUBIC and BBR'
+shortTitle: 'Congestion control'
+summary: 'Follow a sender that has to guess how much the network can carry: how its window doubles, falls after a loss and climbs again, and why the way it guesses decides how long everyone’s packets wait in a queue.'
+subject: computer-networking
+path: engineering-fundamentals
+difficulty: advanced
+estimatedMinutes: 30
+learningObjectives:
+  - Trace the congestion window and the slow start threshold through growth, a loss and a timeout
+  - Explain why a new or idle connection is slower than one that has been sending, and what reuse changes
+  - Contrast Reno, CUBIC and BBR by the signal each reacts to, and predict what each does to a long queue
+prerequisites:
+  - computer-networking/tcp-reliability
+  - computer-networking/tcp-flow-control
+tags: [networking, tcp]
+skills: []
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: What is slow start, and why does a connection need it?
+    answer: >-
+      At the start the sender does not know what the path can carry, and nobody
+      tells it. So it begins with a small congestion window, today about ten
+      segments, and adds one segment for each one acknowledged, which doubles
+      the window every round trip. It ends at the first loss, at a threshold from an earlier loss, or in newer versions when the round trip begins to grow. After that the window grows more carefully, in Reno
+      by one segment per round trip. Despite the name, it is the fast phase.
+  - prompt: Why is the same download faster on a connection that is already in use?
+    answer: >-
+      Two reasons. The handshakes are done, and the congestion window has already
+      grown. On a path with a 100 ms round trip, 2 MB take eight rounds from a
+      window of ten segments, but one round if the window already covers them.
+      This is why connection pools and HTTP keep-alive help most on long paths.
+      The advantage can be lost: after an idle period, Linux by default lets the
+      window decay again.
+    followUps:
+      - Would a faster link help the new connection?
+  - prompt: How do Reno and CUBIC differ?
+    answer: >-
+      Both take a loss as the sign that the network is full. Reno halves its
+      window and then adds one segment per round trip, so on a long, fast path it
+      needs minutes to recover. CUBIC goes down to 70 percent, and its window is
+      a function of the time since the loss: quickly back towards the old value,
+      slowly around it and then faster again. On short paths, where that would be
+      slower than Reno, it follows an estimate of Reno's window. Linux has long
+      used CUBIC by default.
+  - prompt: What is bufferbloat?
+    answer: >-
+      A queue in front of a slow link that is far larger than it needs to be. A
+      sender that reacts only to loss keeps growing until that queue is full, so
+      the queue stays long and every packet on the link waits in it, also those
+      of a video call. Throughput looks fine while the round trip grows from a
+      few to hundreds of milliseconds. Remedies are queues that signal early,
+      such as CoDel, a smaller queue, or senders that watch the delay.
+    followUps:
+      - How would you show that a link has this problem?
+  - prompt: What does BBR do differently, and what are the risks?
+    answer: >-
+      It does not wait for a loss. It estimates the bandwidth of the bottleneck and the
+      shortest round trip, and paces its packets so that about that product is
+      in flight. This keeps queues short, and a random loss does not halve its rate.
+      The risks are in sharing: experiments have shown CUBIC flows getting far
+      less than their share next to BBR, and high retransmission rates. So I
+      would test it with the traffic it will share the link with.
+sources:
+  - label: 'RFC 5681 — TCP Congestion Control, section 3'
+    url: 'https://www.rfc-editor.org/rfc/rfc5681'
+  - label: 'RFC 9438 — CUBIC for Fast and Long-Distance Networks, section 4'
+    url: 'https://www.rfc-editor.org/rfc/rfc9438'
+  - label: 'RFC 9406 — HyStart++, section 4'
+    url: 'https://www.rfc-editor.org/rfc/rfc9406'
+  - label: 'Computer Networks: A Systems Approach — 6.3 TCP Congestion Control'
+    url: 'https://book.systemsapproach.org/congestion/tcpcc.html'
+  - label: 'Computer Networks: A Systems Approach — 6.4 Advanced Congestion Control: BBR'
+    url: 'https://book.systemsapproach.org/congestion/avoidance.html'
+  - label: 'High Performance Browser Networking, chapter 1 — Bufferbloat in your local router'
+    url: 'https://hpbn.co/primer-on-latency-and-bandwidth/'
+  - label: 'Linux kernel — IP sysctl: congestion control, slow start after idle'
+    url: 'https://docs.kernel.org/networking/ip-sysctl.html'
+---
+
+import BottleneckRuns from '../../../components/diagrams/BottleneckRuns.astro';
+import WindowRecovery from '../../../components/diagrams/WindowRecovery.astro';
+import WindowRounds from '../../../components/diagrams/WindowRounds.astro';
+import {
+  AFTER_TIMEOUT,
+  STORY,
+} from '../../../../labs/computer-networking/tcp-congestion-control/model';
+import modelSource from '../../../../labs/computer-networking/tcp-congestion-control/model.ts?raw';
+import exampleSource from '../../../../labs/computer-networking/tcp-congestion-control/example.ts?raw';
+import scriptSource from '../../../../labs/computer-networking/tcp-congestion-control/bottleneck.sh?raw';
+import clientSource from '../../../../labs/computer-networking/tcp-congestion-control/client.mjs?raw';
+
+## The second download is faster
+
+A service fetches a 2 MB report from another continent, 100 ms away. The first
+fetch on a new connection takes most of a second longer than the next one on the
+same connection. The server is equally fast both times, the link has hardly any
+other traffic, and the receive window is large.
+
+The sender was holding back. Think of crossing a frozen lake that you do not
+know. You put a little weight on the ice, then more, and when it cracks you step
+back and go on more carefully. TCP senders do that with a network: they send a
+little, then more, and take a lost packet as the crack. The analogy stops at the
+crack: you can also look at the ice, and one of the algorithms on this page
+measures the path so that it does not have to break it.
+
+The [previous lesson](/learn/computer-networking/tcp-flow-control/) had a
+receiver that announces its limit. A network announces nothing. Routers on the
+way have links of different speeds and queues in front of them, and if a queue is
+full, the next packet is dropped without a word.
+
+## Growing until something breaks
+
+So each sender keeps a number of its own, the **congestion window** or `cwnd`:
+how many segments it lets be unacknowledged. The smaller of `cwnd` and the
+receiver's window applies. The rules of RFC 5681, known as **Reno**, have two
+phases:
+
+- **Slow start:** for each acknowledged segment, the window grows by one
+  segment. So it doubles every round trip. The
+  [latency lesson](/learn/computer-networking/latency-and-bandwidth/) counted
+  what these rounds cost.
+- **Congestion avoidance:** the window grows by one segment per **round trip**.
+
+A second number decides between them, the **slow start threshold** or
+`ssthresh`. At first there is none, and slow start goes on until a segment is
+lost.
+
+<WindowRounds
+  events={STORY}
+  initial={10}
+  title="Growth and one loss"
+  caption="Computed with the tested Reno model: the window in each round trip, in segments. In round 4, one segment is lost and duplicate ACKs reveal it."
+/>
+
+When duplicate ACKs reveal a loss, Reno sets the threshold to **half** of what
+was in flight and continues from there. It does not go back to the start, because
+duplicate ACKs prove that later segments still get through.
+
+**Predict:** now the window is 40 segments, and this time the retransmission
+timer runs out: no ACK came at all. What should the sender conclude, and how do
+the next round trips look?
+
+<details>
+<summary>Check after predicting</summary>
+
+<WindowRounds
+  events={AFTER_TIMEOUT}
+  initial={10}
+  title="A timeout"
+  caption="The same model. The timer runs out in round 3."
+/>
+
+If nothing gets through, the old estimate is worth little. The window goes back
+to **one** segment. The threshold is again half of the old window, 20, and so
+the sender knows how far it may double. From there it continues one by one. This
+is the second price of a timeout, after the
+[wait for the timer itself](/learn/computer-networking/tcp-reliability/).
+
+</details>
+
+### Pitfall: a connection that rests forgets
+
+The 2 MB of the first paragraph are 2,000 segments of 1,000 bytes. From a window
+of 10, they take 8 round trips, or 0.8 seconds. With a window that has already
+grown to 2,000, they take one. That is the main reason why reusing a connection
+helps even if you ignore the handshakes.
+
+But an idle connection does not keep that advantage. By default Linux lets the
+window decay after a pause longer than the retransmission timeout
+(`tcp_slow_start_after_idle`). So a pooled connection that is used once a minute
+starts almost like a new one, although its handshake is saved.
+
+## A real bottleneck
+
+We sent data through a router whose outgoing link takes 10 Mbit/s and whose
+queue has room for about 57 of our packets. While the queue is not full, nothing
+is lost, and the window grows. Here is what `ss` reported on Linux:
+
+<BottleneckRuns
+  metric="window"
+  most={100}
+  step={50}
+  panels={[
+    { algorithm: 'reno', queue: 60000, name: 'Reno' },
+    { algorithm: 'cubic', queue: 60000, name: 'CUBIC' },
+  ]}
+  caption="Recorded in network namespaces on one machine, one transfer at a time, sampled every 50 ms. Without the queue, a round trip would take well under a millisecond."
+/>
+
+This is the **sawtooth** of loss-based congestion control. The sender does not
+settle at the right value. It climbs until the queue overflows, steps back and
+climbs again. Reno falls from 57 to about 28 segments. **CUBIC** falls only to
+about 39, because its factor is 0.7. At the very start, Reno's slow start shoots
+far past the limit, because the news of the first loss arrives a round trip
+late. Linux's CUBIC does not: it left slow start at about 20 segments, before
+anything was lost. RFC 9438 recommends such a method, HyStart++, which stops
+doubling when the round trip begins to grow, a sign that a queue is forming.
+
+Nevertheless the link is hardly ever idle: both transfers got about 9.5 of the 10
+Mbit/s. As long as something is waiting in the queue, the link has work.
+
+### Why Linux moved on from Reno
+
+One segment per round trip is fine for a window of 57. It is far too slow for a
+long path. The latency lesson's example of 1 Gbps over 100 ms needs 12.5 MB in
+flight, which is 12,500 segments of 1,000 bytes. After one loss:
+
+<WindowRecovery />
+
+CUBIC uses the time since the loss and not the number of round trips. Its window
+is a cubic curve around the window at which the loss happened: fast at first,
+flat near the old limit, where the next loss is likely, and then faster again to
+look for new capacity. On short paths Reno would be quicker than this curve, so
+CUBIC follows an estimate of Reno's window there. Our recorded transfer is such
+a case. On Linux, `net.ipv4.tcp_congestion_control` names the algorithm that new
+connections use.
+
+## The queue is the price
+
+Both algorithms need a full queue to learn anything. A full queue is also a
+delay, for everybody who uses that link.
+
+**Predict:** we give the router a queue ten times as long and send again with
+CUBIC. What happens to the throughput, and what to the round trip?
+
+<details>
+<summary>Check after predicting</summary>
+
+<BottleneckRuns
+  metric="rtt"
+  most={300}
+  step={100}
+  panels={[
+    { algorithm: 'cubic', queue: 60000, name: 'CUBIC, 60 kB queue' },
+    { algorithm: 'cubic', queue: 600000, name: 'CUBIC, 600 kB queue' },
+  ]}
+  caption="From the same recording. The longer queue was not full after six seconds, and no packet had been lost in it."
+/>
+
+The throughput stays the same, about 9.5 Mbit/s, because the link was already
+busy. The round trip rises to about 300 ms and would rise further. Every other
+packet that takes this link waits as long, for example those of a call or a DNS
+query. An oversized queue that a loss-based sender keeps full is called
+**bufferbloat**.
+
+</details>
+
+There are two ways out. The router can signal earlier, by dropping or marking
+packets before the queue is long; CoDel is such a method. Or the sender can look
+at something else than losses.
+
+**BBR** does the second. It estimates the highest rate at which data is
+delivered and the shortest round trip it has seen. Their product is the
+bandwidth-delay product: enough to keep the link busy and nothing in the queue.
+It paces its packets at about that rate, and from time to time tries a little
+more or a little less to renew the two estimates.
+
+<BottleneckRuns
+  metric="rtt"
+  most={50}
+  step={25}
+  panels={[
+    { algorithm: 'reno', queue: 60000, name: 'Reno' },
+    { algorithm: 'bbr', queue: 60000, name: 'BBR' },
+  ]}
+  caption="From the same recording, with the queue of 60 kB. All transfers got about 9.5 Mbit/s."
+/>
+
+After the first moments, BBR gets the same throughput with a round trip of about
+6 to 9 ms instead of 25 to 48. That does not make it the right choice
+everywhere. Our transfers had the link to themselves. In a shared queue,
+experiments have shown CUBIC flows getting far less bandwidth than BBR flows,
+and BBR causing many retransmissions. It is still being revised.
+
+### Pitfall: a loss is not always congestion
+
+Reno and CUBIC cannot tell why a segment was lost. A bad cable or a weak radio
+link drops packets without any queue being full, and the sender slows down
+anyway. On a long path, a small rate of such losses can keep the window far below
+what the link could carry. Practice card 02 puts a number on it.
+
+<details>
+<summary>Inspect the script and how it was measured</summary>
+
+Client, router and server are three network namespaces on one Linux machine. The
+router's queue is a token bucket filter (`tc … tbf`). Each algorithm was chosen
+for the client's route and ran twice, in turn with the others, for six seconds;
+the figures show the first round. The machine's processor, kernel and the date
+are stored with the samples. There is no artificial distance, so
+nearly all of the round trip is time in the queue. The numbers belong to this
+setup. What the tests compare is the shape: the factors after a loss, the equal
+throughput and the difference in delay.
+
+<CodeExample title="bottleneck.sh" language="bash" code={scriptSource} />
+
+<CodeExample title="client.mjs" language="js" code={clientSource} />
+
+</details>
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample title="Reno and CUBIC" code={modelSource} />
+
+<CodeExample
+  title="A loss and then a timeout"
+  code={exampleSource}
+  verified
+  output={
+    'acked: window 20, threshold none\nacked: window 40, threshold none\nloss: window 20, threshold 20\nacked: window 21, threshold 20\nacked: window 22, threshold 20\ntimeout: window 1, threshold 11\nacked: window 2, threshold 11\nacked: window 4, threshold 11\nacked: window 8, threshold 11\nacked: window 11, threshold 11'
+  }
+/>
+
+</details>
+
+The tests check this output exactly. They compare the models with the recorded
+transfers: the window after a loss, and the time from one loss to the next,
+which agree to within 15 percent. They check that all transfers got the same
+throughput within 2 percent, that BBR's round trip stayed below a third of
+Reno's, and the recovery times on the long path. The model works in whole round
+trips and leaves out delayed ACKs, the details of recovery, an early end of slow
+start, and other traffic. BBR is only recorded and not modelled.
+
+## Practice
+
+<LabCard
+  title="01 / Keep the window"
+  command="pnpm lab computer-networking/tcp-congestion-control"
+>
+  Implement `solve(events, initial)` in `starter.ts`, following
+  `labs/computer-networking/tcp-congestion-control/README.md`: return the window
+  and the threshold after each round trip. The hidden cases include leaving slow
+  start, losses in a row, a segment that times out twice and very small windows.
+  Before running the tests, predict: a window of 50 without a threshold meets a
+  timeout. After how many round trips is it larger than 25?
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+Six. The window goes 1, 2, 4, 8, 16 and 25, which takes five round trips. The
+last doubling is cut short by the threshold. The sixth round trip adds one
+segment.
+
+</details>
+
+<LabCard
+  title="02 / Lose without congestion"
+  command="pnpm exec vitest run labs/computer-networking/tcp-congestion-control/"
+>
+  Let a `Reno` sender use a path that never fills up but loses every 1,000th
+  segment: count what is sent in each round trip, and call `loss()` in the round
+  that passes a multiple of 1,000. Start with a window of 10 and write a test
+  for the average window over 10,000 round trips. Before you run it, predict:
+  does a loss rate of one in 4,000 give four times that average? And what
+  throughput does the first average allow with 1,000-byte segments and 100 ms?
+</LabCard>
+
+<details>
+<summary>Check after testing</summary>
+
+The average is 38.1 segments, and 78.4 with a quarter of the losses: twice as
+much, not four times. With Reno's numbers, a formula in RFC 9438 gives the square root of 1.5
+divided by the loss rate, here 38.7 and 77.5. 38 segments per 100 ms are about 3
+Mbit/s, on a path that could carry any amount. So for Reno, even rare random
+losses matter if the round trip is long.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="tcp-congestion-control-slow-call"
+  question="Video calls stutter whenever a colleague uploads a backup over the same office line. The upload runs at full speed, and hardly any packets are lost. What is the most likely explanation?"
+  options={[
+    {
+      label: 'The backup’s receiver announces too small a window',
+      explanation:
+        'A small receive window would limit the backup. But it runs at full speed, and it is the calls that suffer.',
+    },
+    {
+      label:
+        'The upload keeps a long queue in the router full, and the call’s packets wait in it',
+      correct: true,
+      explanation:
+        'High throughput, little loss and a high delay for everybody: that is bufferbloat. A look at the round trip during the upload would confirm it.',
+    },
+    {
+      label: 'The upload is still in slow start',
+      explanation:
+        'Slow start lasts for some round trips and not for a whole backup. A new connection also slows only itself down.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- The receiver announces its limit, but the network does not. The sender guesses
+  with a congestion window.
+- Slow start doubles the window each round trip. After a loss, Reno halves it and
+  adds one segment per round trip. After a timeout it starts again from one.
+- A new connection needs rounds to reach full speed. Reuse keeps the window,
+  unless the connection rests for too long.
+- CUBIC recovers by the time since the loss, which matters on long, fast paths.
+- Loss-based senders fill the queue, and an oversized queue turns into delay for
+  everybody. BBR estimates bandwidth and round trip instead, but shares less
+  predictably.

@@ -169,7 +169,8 @@ round trips.
 ## The response, in rounds
 
 After the first byte, the rest of the response does not simply stream at the
-link's rate. HPBN explains **slow start**: a new connection may have only its
+link's rate. HPBN explains
+[slow start](/learn/computer-networking/tcp-congestion-control/): a new connection may have only its
 **congestion window** of segments unacknowledged, ten segments on current
 systems (RFC 6928), and the window grows by a segment for every
 acknowledgment, so it doubles every round trip. The recorded connection shows
