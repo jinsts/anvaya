@@ -7014,3 +7014,8 @@ Computed from the lesson’s tested model, with a lab test that checks the scene
 
 Two scenes: once around the ring, and growing a wrapped ring the wrong way and the right way. They replace the ring figures; the shifting table stays.
 Computed from the lesson’s tested model, with a lab test that checks the scenes against it. Every step was captured at 1,280 px in light, two per scene at 390 px in dark, and reviewed. The checks are in the “Animated scenes: Data Structures & Algorithms” entry above.
+
+## Stacks: Work from the top: animated scenes — 2026-12-25
+
+Three scenes: pushes, a pop and growth; two shrink rules side by side; and the bracket checker on both strings. They replace the buffer and bracket figures; the table of copies stays.
+Computed from the lesson’s tested model, with a lab test that checks the scenes against it. Every step was captured at 1,280 px in light, two per scene at 390 px in dark, and reviewed. The checks are in the “Animated scenes: Data Structures & Algorithms” entry above.
