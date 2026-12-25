@@ -1,0 +1,10 @@
+title: Course Schedule II
+url: https://leetcode.com/problems/course-schedule-ii/
+difficulty: medium
+lessons: [dsa/depth-first-search]
+topics: [graph, depth-first-search, recursion]
+lists: [neetcode-150]
+hints:
+  - This is the previous check plus an order. At what moment in a course's search do you know every course that needs it has been placed, or every course it needs?
+  - Record each course when its search finishes. Think about which way your edges point before deciding whether to reverse the list.
+  - Return an empty result at the first edge into a course still in progress.

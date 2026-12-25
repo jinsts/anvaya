@@ -6559,3 +6559,884 @@ variables, on Node 24.23.0: zero type errors, warnings or hints (694 files);
 formatting and lint passed; 1,307 tests in 167 files passed, none skipped; 85
 pages built and validated; 350 browser tests passed. After this paragraph was
 written, `pnpm format:check` and `pnpm lint` were run again.
+
+## Binary trees: draft lesson — 2026-12-24
+
+**Scope.** Drafted `dsa/binary-trees` ("Binary trees: Visit every node in
+order") with the draft-lesson skill, from the planned topic "Binary trees and
+traversal" on main (split from "Trees & graphs" on 2026-12-16). It is the first
+lesson of the stacked branch the owner chose on 2026-12-24, which carries the
+remaining DSA pages in one pull request, one commit per lesson. It teaches
+depth and height counted in edges (−1 for an empty tree), the three
+depth-first orders as one recursion that records the node before, between or
+after its subtrees, level order with a queue, reading a tree from a level-order
+list with nulls, and why recursion needs O(h) stack while level order's queue
+holds up to a whole level. It links Linked lists, Queues and Stacks, and the
+Queues lesson now links back for level order.
+
+**Models and tests.** `labs/dsa/binary-trees/model.ts` holds the level-order
+reader and writer, the entry-to-parent pairing the list figure shows, size,
+height, levels, the recursive traversal with a frame counter, the level-order
+walk with its queue at each step, and chain and perfect-tree builders. Its 29
+tests assert every value the figures show; on 200 seeded random trees of up to
+40 nodes, that each order visits every node once, that the root is first in
+preorder, after its left subtree in inorder and last in postorder, that level
+order equals the levels read top to bottom, that height is the greatest depth,
+that recursion goes height + 1 calls deep and that a tree of n nodes has n + 1
+empty child places; that 300 random trees round-trip through lists; that a
+perfect tree's queue peaks at its bottom level (2^h) and a chain's at 1; that
+100,000 nodes filled level by level have height 16; and that on Node 24.23.0 a
+recursive traversal of a 1,000-node chain succeeds while a 100,000-node chain
+throws `RangeError: Maximum call stack size exceeded`. Misplaced entries,
+non-finite values and mutation are refused or checked. `binaryTreesExample()`
+is asserted with `toBe`. The attempt lab has 8 hidden cases (empty and one-node
+trees, chains on both sides, nulls in the middle and at the end, duplicates
+and negatives, a frozen input, refusals). `pnpm lab dsa/binary-trees` fails all
+8 against the starter. An independent Python implementation that traverses
+with explicit stacks reproduced every contract case and 500 seeded random
+lists, 176 of them refused (512 of 512 agree); it found that the first draft
+of unseen case 5 had a hand-typed inorder with two values swapped, which was
+corrected to the model's value before the contract was committed. Python also
+confirmed card 02's stack peaks (5 for a five-node left chain, 3 for the
+lesson tree).
+
+**Figures.** `TreeShape` (the lesson tree by depth, and again with its empty
+child places), `TraversalOrders` (inside the first "Check after predicting"),
+`LevelQueue` (inside the second), `LevelList` and `TraversalSpace` import the
+model; no value is typed by hand.
+
+**Sources and problems.** Opened on 2026-12-24: Open Data Structures chapter 6
+(root, parent, depth and height as path lengths, leaves, and n + 1 external
+nodes), section 6.1 (height of nil is −1, recursion as deep as the height can
+crash, non-recursive traversal needs a stack without parent links, and
+breadth-first traversal with a queue) and section 6.3 (definitions of pre-,
+in- and post-order). LeetCode's GraphQL `question(titleSlug:)` returned, on
+2026-12-24: Maximum Depth of Binary Tree (Easy), Binary Tree Level Order
+Traversal (Medium) and Binary Tree Inorder Traversal (Easy), none paid-only;
+their `exampleTestcases` write trees as level-order lists with `null`, which
+the lesson states. NeetCode's `.problemSiteData.json` lists the first two in
+Blind 75 and NeetCode 150 and the third in neither. Hints are original and
+contain no code. `tests/e2e/practice.spec.ts` now counts 45 problems, 23
+medium, and admits Binary Tree Level Order Traversal in the mock interview;
+the path progress text reads "1 of 7" and `catalog.spec.ts` reads "Lesson 1 of
+7".
+
+**Command and results.** `pnpm verify` with the native toolchain variables
+and the four network variables, on Node 24.23.0: zero type errors, warnings or
+hints (706 files); formatting and lint passed; 1,336 tests in 169 files
+passed, none skipped; 86 pages built and validated; 354 browser tests passed.
+The first run failed one native test because the Docker daemon in this
+container had stopped; it was restarted and the whole gate rerun, with the
+results above. `pnpm subject:report dsa/binary-trees`: 30 minutes, 3
+objectives, 5 interview questions, 3 sources, 2 predictions both gated, 5
+figures from labs, 1 verified output asserted, 8 lab cases, 3 problems, no
+flags.
+
+**Visual review.** `pnpm shots dsa/binary-trees` and a Playwright capture with
+every disclosure open, at 1280 and 390 px in light and dark themes, and the
+page without JavaScript; every image opened. Review changed two figures: the
+tree drawing was narrowed and moved right so that "depth 2" no longer touches
+node 4 at 390 px, and the space table's columns were shortened ("Call depth",
+"Queue peak", "Chain") and its caption's numbers formatted with separators.
+The list figure's caption now says no later entry belongs to a null, instead
+of saying nulls "take no places".
+
+**Limits and owner review.** The knockout-tournament analogy is new in the
+catalog. The overflow limit is a measurement in the Vitest worker on this
+container's Node 24.23.0; the lesson says the exact limit depends on the
+runtime and frame size. "LeetCode's examples write their trees this way" rests
+on the GraphQL example test cases of the problems linked here. The pitfall
+says inserting sorted keys into a binary search tree builds a chain, which the
+next lesson in this branch demonstrates.
+
+## Binary trees: lesson audit — 2026-12-24
+
+Ran the audit-subject single-lesson review on `dsa/binary-trees` at 41f8caa
+and wrote `docs/reviews/dsa-audit-2026-12-24-binary-trees.md`: P0 0, P1 0, P2
+0, P3 3 (tree interview themes without a page, the Binary search trees link
+that the next commit adds, and the hook's uncited branching examples). No
+lesson file changed, so the gate recorded above still applies; `pnpm
+format:check` and `pnpm lint` were run after this entry.
+
+## Binary search trees: draft lesson — 2026-12-24
+
+**Scope.** Drafted `dsa/binary-search-trees` ("Binary search trees: One
+comparison per level") with the draft-lesson skill, from the planned topic
+"Binary search trees" on main, as the second lesson of the stacked branch. It
+teaches the ordering rule over whole subtrees, why an inorder walk lists the
+keys in increasing order, search and insertion along one path, and how the
+insertion order decides the height and so the cost: middle-first, random and
+sorted orders compared. A pitfall shows a tree that passes a children-only
+check but breaks the rule. Removal is left to Open Data Structures 6.2 in one
+sentence. It reuses the binary trees lab's nodes, traversal and height, and
+the binary trees lesson's pitfall now links here.
+
+**Models and tests.** `labs/dsa/binary-search-trees/model.ts` holds search,
+insertion, building from a key sequence, the bounded check and the
+children-only mistake, average hit cost, a seeded Fisher–Yates shuffle, the
+middle-first order and the random-order statistics. Its 21 tests assert every
+value the figures show; on 300 seeded sequences of up to 50 keys with repeats,
+that the rule holds, inorder gives the distinct keys sorted, duplicates are
+counted and ignored, and a search finds exactly the stored keys; on 200 random
+trees, that every search compares at most h + 1 keys; that middle-first order
+gives height ⌊log₂ n⌋ for n up to 1,023 and height 19 for 1,000,000 keys; that
+increasing order builds a chain with n(n − 1)/2 comparisons and an average
+hit of (n + 1)/2; and that 200 seeded random orders give averages within 3%
+of the analytic value 2(1 + 1/n)Hₙ − 3, below 2 ln n, above the shortest
+tree's, and with a ratio to 2 ln n that rises from n = 7 to 127 to 1,023.
+Non-finite keys and mutation are refused or checked.
+`binarySearchTreesExample()` is asserted with `toBe`. The attempt lab has 8
+hidden cases (an empty and a one-key tree, a mixed tree with hits and misses,
+chains in both directions, repeats, fractions and negatives, frozen inputs,
+refusals). `pnpm lab dsa/binary-search-trees` fails all 8 against the
+starter. An independent Python implementation that stores child links in
+dictionaries and walks without recursion agreed on 509 of 509 inputs (the
+contract cases, the lesson's tree and 500 seeded runs). Card 01's answer and
+card 02's ceilings (70 for 65, none for 85) were traced by hand against the
+model's search paths.
+
+**Figures.** `BinaryTreeSvg` draws a tree from the binary trees model, with a
+search path, a new node or a flagged node marked. `BstSearch` (the hit, and
+the miss and insertion inside the first "Check after predicting"),
+`BstShapes` (inside the second), `BstCost` and `ChildrenOnly` import the
+model; no value is typed by hand.
+
+**Sources and problems.** Opened on 2026-12-24: Open Data Structures 6.2 (the
+binary search tree property, search, addition at the end of the search path,
+a key stored once, removal, and Theorem 6.1's O(n) because the tree can become
+a chain), algs4 section 3.2 (search hits and inserts in a BST built from N
+random keys need about 2 ln N, or 1.39 lg N, compares on average; inorder
+traversal prints the keys in order; operations take time proportional to the
+height in the worst case) and the Java SE 21 `TreeMap` API page (a red-black
+tree with guaranteed log(n) cost for `containsKey`, `get`, `put` and
+`remove`). LeetCode's GraphQL `question(titleSlug:)` returned, on 2026-12-24:
+Validate Binary Search Tree (Medium), Search in a Binary Search Tree (Easy),
+Insert into a Binary Search Tree (Medium) and Kth Smallest Element in a BST
+(Medium), none paid-only. NeetCode's data lists Validate and Kth Smallest in
+Blind 75 and NeetCode 150, Insert in neither, and does not list Search. Hints
+are original and contain no code. `tests/e2e/practice.spec.ts` now counts 49
+problems, 26 medium, and admits the three new medium titles in the mock
+interview; the path progress text reads "1 of 8" and `catalog.spec.ts` reads
+"Lesson 1 of 8".
+
+**Command and results.** Same command and environment as the binary trees
+entry: zero type errors, warnings or hints (718 files); formatting and lint
+passed; 1,357 tests in 171 files passed, none skipped; 87 pages built and
+validated; 358 browser tests passed. `pnpm subject:report
+dsa/binary-search-trees`: 30 minutes, 3 objectives, 5 interview questions, 3
+sources, 2 predictions both gated, 4 figures from labs, 1 verified output
+asserted, 8 lab cases, 4 problems, no flags.
+
+**Visual review.** `pnpm shots dsa/binary-search-trees` and a Playwright
+capture with every disclosure open, at 1280 and 390 px in light and dark
+themes, and the page without JavaScript; every image opened. Review shortened
+the cost table's headers ("Middle", "Random", "Sorted") so that every column
+fits at 390 px, and its caption now says what h stands for.
+
+**Self-review.** Rereading changed three sentences. The hook said a sorted
+array "finds a key quickly by halving", which no earlier lesson teaches; it
+now says only that inserting shifts larger keys. "The measured averages sit
+just below that estimate" overstated the fit at n = 7, so it now says they sit
+below it and approach it as n grows, which a test asserts. "Both books go on
+to structures that keep the height O(log n)" claimed more than the opened
+algs4 page shows, so the sentence names only Open Data Structures.
+
+**Limits and owner review.** The signpost analogy is new in the catalog. The
+random-order averages are a seeded simulation, cross-checked against the
+analytic expectation 2(1 + 1/n)Hₙ − 3; that formula appears only in the tests
+and this record, not in the lesson, because no registered page opened states
+it. The fifth interview answer contrasts tree and hash-map costs from the
+Hash maps lesson and this one; it cites no benchmark.
+
+## Binary search trees: lesson audit — 2026-12-24
+
+Ran the audit-subject single-lesson review on `dsa/binary-search-trees` at
+b9c5380 and wrote `docs/reviews/dsa-audit-2026-12-24-binary-search-trees.md`:
+P0 0, P1 0, P2 1, P3 2. The P2 (L6) is fixed here: the hook's analogy said an
+unlucky order "builds one long road with every turn the same way", which hinted
+at the answer to the second prediction, and now says only that the order of
+arrivals decides how long the roads become. The P3s are removal taught in one
+sentence and self-balancing trees without a page. After the fix, the full
+gate was rerun with the same command and environment: zero type errors,
+warnings or hints (718 files); formatting and lint passed; 1,357 tests in 171
+files passed, none skipped; 87 pages built and validated; 358 browser tests
+passed. `pnpm format:check` and `pnpm lint` were run again after this entry.
+
+## Graphs and breadth-first search: draft lesson — 2026-12-24
+
+**Scope.** Drafted `dsa/breadth-first-search` ("Graphs and breadth-first
+search: Explore by distance") with the draft-lesson skill, from the planned
+topic "Graphs and breadth-first search" on main, as the third lesson of the
+stacked branch. It defines vertices, edges and paths, compares adjacency lists
+with an adjacency matrix, traces breadth-first search with its queue, argues
+why the first distance a vertex receives is the fewest edges, rebuilds paths
+from parent links, preloads several sources, derives the O(n + m) cost, and
+warns against marking vertices when they are dequeued. The queues lesson's
+mention of breadth-first search now links here, closing its audit's F4.
+
+**Models and tests.** `labs/dsa/breadth-first-search/model.ts` holds
+adjacency lists and the matrix, the search with a record of every dequeue,
+paths from parents, the late-marking mistake with its full queue, complete
+graphs and the lab contract. Its 13 tests assert every value the figures show;
+on 300 seeded random graphs of up to 25 vertices with self-loops and repeated
+edges, that the distances equal those from repeatedly relaxing every edge
+without a queue; on 300 more, that vertices leave in non-decreasing distance,
+that the queue holds at most two adjacent distances in order, that each parent
+is a neighbour one edge nearer, that each rebuilt path has distance + 1
+vertices, that each reached vertex is enqueued once and that the entries
+scanned equal the reached vertices' list lengths; and, on graphs with every
+pair joined for n = 2, 8, 64 and 512, that late marking enqueues
+1 + n(n − 1)/2 times with a queue peak of n(n − 1)/2 − n + 2, against n and
+n − 1. They also check card 01's two traces, two sources at once, refusals and
+that inputs are not mutated. `breadthFirstSearchExample()` is asserted with
+`toBe`. The attempt lab has 8 hidden cases (one vertex, a path from the
+middle, a cycle, a disconnected graph, edge order changing parents, self-loops
+and repeated edges, a frozen star, refusals); `pnpm lab
+dsa/breadth-first-search` fails all 8 against the starter. An independent
+Python implementation using `collections.deque` and dictionaries agreed on
+1,011 of 1,011 inputs (the contract cases, the lesson's graph and 1,000 seeded
+random inputs, 418 of them refused).
+
+**Figures.** `GraphPicture` (the graph, and with distances and parent links
+heavier), `AdjacencyLists` (lists beside the matrix), `BfsTrace` (one row per
+dequeue, inside the first "Check after predicting") and `MarkTiming` (enqueues
+by when a vertex is marked, inside the pitfall's disclosure) import the model.
+Vertex positions in `GraphPicture` are a drawing choice; every edge, distance
+and parent comes from the model.
+
+**Sources and problems.** Opened on 2026-12-24: Open Data Structures chapter 12
+(graphs, vertices, edges, paths), 12.1 (Theorem 12.1: the matrix answers edge
+queries in constant time, lists a vertex's edges in O(n), in O(n²) space),
+12.2 (Theorem 12.2: adjacency lists add an edge in constant time, check an
+edge in O(deg(i)), use O(n + m) space; `addEdge(i, j)` appends j to i's list
+only) and 12.3 (breadth-first search with a seen array and a queue, O(n + m)
+with adjacency lists, visits vertices in order of distance, the parent array
+rebuilds shortest paths), and algs4 section 4.1 (adjacency-lists
+representation; breadth-first search computes a shortest path to every
+reachable vertex, no path has fewer edges, and takes time proportional to
+V + E). LeetCode's GraphQL `question(titleSlug:)` returned, on 2026-12-24:
+Find if Path Exists in Graph (Easy), Shortest Path in Binary Matrix (Medium)
+and Rotting Oranges (Medium), none paid-only. NeetCode's data lists Rotting
+Oranges in NeetCode 150 only, Shortest Path in Binary Matrix in neither list,
+and does not list Find if Path Exists. Hints are original and contain no code.
+`tests/e2e/practice.spec.ts` now counts 52 problems, 28 medium, and admits the
+two new medium titles in the mock interview; the path progress reads "1 of 9"
+and `catalog.spec.ts` reads "Lesson 1 of 9".
+
+**Command and results.** Same command and environment as the binary trees
+entry: zero type errors, warnings or hints (729 files); formatting and lint
+passed; 1,378 tests in 173 files passed, none skipped; 88 pages built and
+validated; 362 browser tests passed. `pnpm subject:report
+dsa/breadth-first-search`: 30 minutes, 3 objectives, 5 interview questions, 5
+sources, 2 predictions both gated, 4 figures from labs, 1 verified output
+asserted, 8 lab cases, 3 problems, no flags.
+
+**Visual review.** `pnpm shots dsa/breadth-first-search` and a Playwright
+capture with every disclosure open, at 1280 and 390 px in light and dark
+themes, and the page without JavaScript; every image opened. Review moved
+vertex 5's distance label below the vertex, where it had crossed the 4–5 edge,
+and cut the late-marking table to three columns with short headers so that it
+fits at 390 px without scrolling; the queue peak moved into its caption, and a
+test now asserts it.
+
+**Self-review.** Rereading changed three sentences. The first prediction's
+answer explained 5's parent with a muddled pair of distances; it now says 6 is
+at distance 2 and 4 at distance 3, and why 6 leaves the queue first. The
+pitfall said a tree's level-order walk "might" mark on dequeue; it now says
+why that is harmless in a tree and not in a graph. "Algorithms, 4th Edition
+proves" became "states", because the opened page gives the proposition, not a
+proof.
+
+**Limits and owner review.** The ripple analogy is new in the catalog. The
+argument that the queue holds at most two adjacent distances is the lesson's
+own, backed by a test on random graphs and by the sources' statement that the
+search finds shortest paths. The sentence that weighted shortest paths need "a
+different algorithm" names none, because no registered page on one was
+opened.
+
+## Graphs and breadth-first search: lesson audit — 2026-12-24
+
+Ran the audit-subject single-lesson review on `dsa/breadth-first-search` at
+80a7dd8 and wrote `docs/reviews/dsa-audit-2026-12-24-breadth-first-search.md`:
+P0 0, P1 0, P2 1, P3 2. The P2 (C1, P7) is fixed here: two of the three linked
+problems are set on grids, which the page did not relate to graphs; a paragraph
+under "Several starting points" now explains that each open cell is a vertex
+whose neighbours are computed from its row and column. The P3s are a missing
+two-colouring example and no figure or lab case for grids. After the fix, the
+full gate was rerun with the same command and environment: zero type errors,
+warnings or hints (729 files); formatting and lint passed; 1,378 tests in 173
+files passed, none skipped; 88 pages built and validated; 362 browser tests
+passed. `pnpm format:check` and `pnpm lint` were run again after this entry.
+
+## Depth-first search and topological order: draft lesson — 2026-12-24
+
+**Scope.** Drafted `dsa/depth-first-search` ("Depth-first search and
+topological order: Finish before you list") with the draft-lesson skill, from
+the planned topic "Depth-first search and topological order" on main, as the
+fourth lesson of the stacked branch and the last DSA page of the 2026-12-16
+split. It teaches directed graphs, the recursive search with white, grey and
+black vertices, why the reversed finish order respects every edge, why an
+edge to a grey vertex closes a cycle and one to a black vertex does not, an
+explicit stack of frames that keeps the recursive order, Open Data
+Structures' push-all variant and what it cannot do, the O(n + m) cost, and
+the mistake of listing vertices on entry. The DSA path's `planned` list is now
+empty.
+
+**Models and tests.** `labs/dsa/depth-first-search/model.ts` holds directed
+adjacency lists, the recursive search with an event log, the explicit-stack
+search, the push-all search, topological order, an order check, a chain and
+the lab contract. Its 14 tests assert every value the figures show, including
+the exact backward edges of the enter order (2 → 3, 4 → 5, 6 → 4) and none in
+the reversed finish order; card 01's two answers; that on 300 seeded random
+directed graphs with self-loops and repeated edges the explicit stack returns
+exactly what the recursion returns; that on 400 more, half acyclic by
+construction, a cycle is reported exactly when peeling vertices with no
+incoming edge fails (more than 50 cycles seen), each cycle is a real cycle of
+distinct vertices, and otherwise every edge points forward and every list is
+scanned once; that the push-all search reaches exactly the recursively
+reachable vertices on 200 graphs; that the recursion throws `RangeError`
+("Maximum call stack size exceeded") on a 100,000-vertex path while the
+explicit stack orders it with 100,000 frames; and refusals and frozen inputs.
+`depthFirstSearchExample()` is asserted with `toBe`. The attempt lab has 9
+hidden cases (one vertex, a reversed chain, a diamond, a three-cycle, a
+self-loop after a finished part, no edges, edge order changing the result on
+frozen input, a cycle not through vertex 0, refusals); `pnpm lab
+dsa/depth-first-search` fails all 9 against the starter. An independent
+Python implementation, iterative with a stack of list iterators, agreed on
+1,013 of 1,013 inputs (the contract cases, the lesson's graph with and
+without the extra edge, and 1,000 seeded random inputs, 359 with cycles and
+65 refused).
+
+**Figures.** `CourseGraph` (the prerequisite graph, and with the extra edge
+and the reported cycle inside the second "Check after predicting"),
+`DfsTrace` (one row per event with the open and finished vertices, inside the
+first) and `OrderCheck` (both orders with forward and backward edges as arcs)
+import the model. Vertex positions are a drawing choice.
+
+**Sources and problems.** Opened on 2026-12-24: Open Data Structures 12.3
+(depth-first search as recursion with white, grey and black; the recursive
+code "will fail for many large graphs by causing a stack overflow"; `dfs2`
+with an explicit stack that pushes all neighbours; Theorem 12.4, O(n + m) for
+both; a grey-to-grey edge reveals a cycle), 12.2 (`addEdge(i, j)` appends j to
+i's list) and algs4 section 4.2 (preorder, postorder and reverse postorder; a
+digraph has a topological order if and only if it is a DAG; reverse postorder
+in a DAG is a topological sort; time proportional to V + E). LeetCode's
+GraphQL `question(titleSlug:)` returned, on 2026-12-24: Course Schedule, Course
+Schedule II and Find Eventual Safe States, all Medium and none paid-only.
+NeetCode's data lists Course Schedule in Blind 75 and NeetCode 150, Course
+Schedule II in NeetCode 150 only, and Find Eventual Safe States in neither.
+Hints are original and contain no code. `tests/e2e/practice.spec.ts` now
+counts 55 problems, 31 medium, and admits the three titles in the mock
+interview; the path progress reads "1 of 10" and `catalog.spec.ts` reads
+"Lesson 1 of 10".
+
+**Command and results.** Same command and environment as the binary trees
+entry: zero type errors, warnings or hints (739 files); formatting and lint
+passed; 1,401 tests in 175 files passed, none skipped; 89 pages built and
+validated; 366 browser tests passed. `pnpm subject:report
+dsa/depth-first-search`: 30 minutes, 3 objectives, 5 interview questions, 3
+sources, 2 predictions both gated, 3 figures from labs, 1 verified output
+asserted, 9 lab cases, 3 problems, no flags.
+
+**Visual review.** `pnpm shots dsa/depth-first-search` and a Playwright
+capture with every disclosure open, at 1280 and 390 px in light and dark
+themes, and the page without JavaScript; every image opened, no overflow.
+Review of the order figure showed three backward edges in the enter order
+where the prose named two; the pitfall and the concept check now name 4 → 5
+as well, and a test asserts the exact set.
+
+**Self-review.** "1,000 random graphs" became "1,000 random inputs", because
+some of the cross-check's inputs are refused before any graph is built. The
+second prediction's answer points out that the edge that closes the cycle is
+2 → 3, not the newly added 5 → 2, which the model's event log confirms.
+
+**Limits and owner review.** The ball-of-thread analogy is new in the
+catalog. Card 02's answer (four terms) was traced by hand along the model's
+topological order; the learner writes `terms` and its test. The recursion
+depth at which Node overflows depends on the engine and its stack size; only
+the 100,000-vertex failure is asserted.
+
+## Depth-first search and topological order: lesson audit — 2026-12-24
+
+Ran the audit-subject single-lesson review on `dsa/depth-first-search` at
+3098ef1 and wrote `docs/reviews/dsa-audit-2026-12-24-depth-first-search.md`:
+P0 0, P1 0, P2 1, P3 2. The P2 (L11) is fixed here: the concept check's
+correct option stacked two clauses with unclear referents and now says that
+entering a task says nothing about tasks it depends on that lie on other
+paths. The P3s are the in-degree ordering method, which needs a source opened
+first, and undirected cycle detection left as a follow-up. After the fix, the
+full gate was rerun with the same command and environment: zero type errors,
+warnings or hints (739 files); formatting and lint passed; 1,401 tests in 175
+files passed, none skipped; 89 pages built and validated; 366 browser tests
+passed. `pnpm format:check` and `pnpm lint` were run again after this entry.
+
+## Layers and encapsulation: draft lesson — 2026-12-24
+
+**Scope.** Drafted `computer-networking/layers-and-encapsulation` ("Layers
+and encapsulation: Envelopes inside envelopes") with the draft-lesson skill,
+from the planned topic in the `net-local-delivery` section of
+`engineering-fundamentals` on main, as the first lesson of Networking
+Chapter 1 on the stacked branch. It reads a recorded SYN as Ethernet, IPv4
+and TCP headers, shows how each header's own fields name the next protocol
+and give its length, computes payload room from the MTU and the header stack
+(1460 for the SYN's MSS, 1448 with the timestamp option every data segment
+carries), shows a 3,000-byte write becoming three frames, works out what a
+tunnel takes from the payload and what headers cost small messages, and
+warns that segmentation and receive offload make a host's capture show
+segments larger than the MTU. The path section now lists the lesson under
+`lessons` and the three other Chapter 1 topics under `planned`.
+
+**Native evidence.** The subject's native registry
+(`labs/computer-networking/native/registry.ts`, with `toolchain.json`,
+`native.test.ts` and a README) runs three scripts in an unprivileged network
+namespace with a peer namespace joined by a veth pair:
+`capture.sh` (artifact `capture.txt`: the SYN, the SYN-ACK and the write's
+three data segments, normalized and compared on every check; three
+re-records in a row were unchanged), `syn-bytes.sh` (measurement
+`syn-bytes.json`: the SYN's 74 bytes parsed into headers, with provenance)
+and `offload.sh` (measurement `offload.json`: the same write with offload at
+its default, which both sides' captures recorded as one 3,000-byte segment).
+Tools: Linux 6.18.44, unshare (util-linux 2.39.3), iproute2 6.19.0, tcpdump
+4.99.6 with libpcap 1.10.6.
+
+**Models and tests.** `model.ts` holds the header constants, `maxPayload`,
+`encapsulate`, `onTheWire` and the lab contract `solve`. Its 17 tests read
+the recorded capture and check its data segments have the model's payloads
+and frame lengths and that every frame fits the MTU plus the Ethernet
+header; read the recorded SYN and check its addresses, ethertype, the
+don't-fragment bit, a 20-byte IPv4 header with total length 60 and protocol
+6, a 40-byte TCP header whose five options add up to its 20 extra bytes, and
+MSS 1460 = 1500 − 20 − 20; re-parse the bytes from a rebuilt dump; check the
+offload measurement exceeds the MTU on both sides; assert every value the
+figures show and card 01's and 02's answers; check on 500 seeded random
+inputs that segments add up, all but the last are full and every packet fits;
+and check refusals. `layersExample()` is asserted with `toBe`. The attempt
+lab has 8 hidden cases (exact fit, one byte over, IPv6, UDP, no payload, a
+jumbo MTU, no link header, refusals); `pnpm lab
+computer-networking/layers-and-encapsulation` fails all 8 against the
+starter. An independent Python implementation using `divmod` agreed on 1,000
+of 1,000 seeded random inputs (25 refused).
+
+**Figures.** `SynBytes` (the recorded SYN's bytes split by its own length
+fields, from `syn-bytes.json`), `SegmentFrames` (the model's three frames
+beside the captured lengths, from `model.ts` and `capture.txt`),
+`PayloadRoom` and `HeaderShare` (from `model.ts`). The tunnel row's 80 bytes
+is labelled illustrative.
+
+**Sources.** Opened on 2026-12-24: A Systems Approach 1.3 (headers, payload,
+encapsulation, demultiplexing key) and 2.6 (Ethernet frame: 64-bit preamble,
+48-bit addresses, 16-bit type, up to 1500 bytes of data, 32-bit CRC, the
+14-byte header a host sees); RFC 894 (MTU 1500), RFC 791 (IHL in 32-bit
+words, Total Length, Protocol), RFC 9293 (data offset, MSS option,
+effective send MSS less the TCP header actually sent), RFC 2464 (IPv6
+ethertype 86DD), RFC 8200 (the 40-byte header), RFC 1191 (DF bit and
+Datagram Too Big), and the kernel's Segmentation Offloads page (TSO, GSO and
+GRO). No problems are linked; the proposal lists none for this lesson.
+
+**Command and results.** Same command and environment as the binary trees
+entry, with `ANVAYA_UNSHARE`, `ANVAYA_IPROUTE2` and `ANVAYA_TCPDUMP` set for
+the networking registry: zero type errors, warnings or hints (755 files);
+formatting and lint passed; 1,430 tests in 178 files passed, none skipped,
+including the networking native test with no drift; 91 pages built and
+validated; 370 browser tests passed. The first run failed 2 browser tests
+(desktop and mobile) because the path sidebar now lists Computer Networking
+and its first chapter; `catalog.spec.ts` now expects them, and the rerun
+passed. `pnpm subject:report
+computer-networking/layers-and-encapsulation`: 25 minutes, 3 objectives, 5
+interview questions, 9 sources, 2 predictions both gated, 4 figures from labs,
+1 verified output asserted, 8 lab cases, no problems, no flags.
+
+**Visual review.** `pnpm shots computer-networking/layers-and-encapsulation`
+and a Playwright capture with every disclosure open, at 1280 and 390 px in
+light and dark themes, and the page without JavaScript; every image opened,
+no overflow. Review showed the frame labels running into "(captured: …)"
+without a space; fixed.
+
+**Self-review.** An earlier pitfall said only the sender's capture shows
+large segments; the offload measurement showed the receiver's capture did
+too (receive offload), so the pitfall and its interview answer now name both
+and the kernel page's GRO section is cited.
+
+**Limits and owner review.** The internal-mail analogy is new in the
+catalog. The 1448-byte figure depends on the timestamp option this kernel
+sent on every segment; the lesson presents it as what these segments carry,
+not as a universal value. The tunnel overhead in the prediction
+is a round number, not a measured protocol. The offload measurement records
+what one kernel did; whether a receiving capture shows merged segments
+depends on the driver and timing, which is why it is not compared.
+
+## Layers and encapsulation: lesson audit — 2026-12-24
+
+Ran the audit-subject single-lesson review on
+`computer-networking/layers-and-encapsulation` at 8aeee9c and wrote
+`docs/reviews/computer-networking-audit-2026-12-24-layers-and-encapsulation.md`:
+P0 0, P1 0, P2 1, P3 2. The P2 (E3, E9) is fixed here: the claim that every
+data segment carries a 12-byte timestamp option rested on frame lengths, so
+a new measurement, `segment-bytes.sh` (registered in
+`labs/computer-networking/native/registry.ts`), records the first data
+segment's 66 header bytes: a 1500-byte IPv4 packet whose 32-byte TCP header
+holds two no-operation bytes and the 10-byte timestamp option. A model test
+asserts it, the SYN parser became `parseSegment`, and the check-after text
+and "The tests check" paragraph cite the recording. One P3, two wording
+tidies, is also fixed; the other, path MTU discovery without evidence, waits
+for Chapter 2. After the fix, the full gate was rerun with the same command
+and environment: zero type errors, warnings or hints (755 files); formatting
+and lint passed; 1,431 tests in 178 files passed, none skipped; 91 pages
+built and validated; 370 browser tests passed. `pnpm format:check` and
+`pnpm lint` were run again after this entry.
+
+## Ethernet and switches: draft lesson — 2026-12-24
+
+**Scope.** Drafted `computer-networking/ethernet-switching` ("Ethernet and
+switches: Frames that find their port") with the draft-lesson skill, from the
+planned topic in `net-local-delivery`, as Networking Chapter 1's second
+lesson on the stacked branch. It teaches how a learning switch fills its
+table from source addresses, forwards, filters and floods, treats group
+addresses, ages and updates entries, what a moved host sees, broadcast
+domains, and why a loop of switches without a spanning tree circulates and
+multiplies a broadcast. The pitfall is the Linux bridge's `ageing_time` unit.
+
+**Native evidence.** `learning.sh` (with `bridge.sh`, `echo.mjs` and
+`send.mjs`) joins hosts a, b and c, each in its own network namespace,
+through a Linux bridge, sets `ageing_time 200`, and records with tcpdump
+(`-Q out`, immediate mode) what the bridge sends out of each port while a
+sends datagrams of 1 to 5 bytes to b, b echoes each, and c only listens. The
+artifact `learning.txt` is drift-checked by the subject's registry: three
+recordings in the scratchpad and two registry reruns were identical. The
+bridge sent c only datagrams 1 and 5. ip-link(8) calls `ageing_time` seconds,
+but 200 forgot both entries within about four seconds and kept them after
+one, so the value behaved as hundredths of a second.
+
+**Models and tests.** `model.ts` holds the learning switch (`trace`, `solve`),
+group-address detection, the worked example and the storm counter
+`stormCopies`. Its 12 tests check that the bridge sent each port exactly the
+frames the model forwards for the same timing and a 2-second ageing time,
+and that 200 seconds would have filtered datagram 5; the worked example; a
+moved host; expiry at the boundary; multicast; card 01's answer; agreement
+with a look-back reference on 300 seeded random runs; loops (a chain dies
+out, a triangle holds 2 copies for 100 hops, 4 fully linked switches double,
+parallel links bounce); and refusals. `switchingExample()` is asserted with
+`toBe`. The attempt lab has 8 hidden cases (unknown destination, broadcast,
+filtering on a 2-port switch, a moved host, one entry ageing out, expiry
+exactly at the boundary, an IPv6 multicast destination, refusals);
+`pnpm lab computer-networking/ethernet-switching` fails all 8 against the
+starter. An independent Python implementation that keeps a log of frames
+instead of a table agreed on 1,000 of 1,000 seeded random inputs (276
+refused, 559 with a filtered frame).
+
+**Figures.** `SwitchPorts` (the network, placed from the model's final
+table), `SwitchTrace` (the worked example, and with `moved` the three frames
+after A moves), `BridgeCapture` (each datagram's ports from `learning.txt`
+beside the model's decision) and `StormGrowth` (copies per hop from
+`stormCopies`).
+
+**Sources.** Opened on 2026-12-24: A Systems Approach 3.2 (learning from
+source addresses, flooding unknown destinations, the timeout and its reset,
+the port updated to the latest frame, the table as an optimization, a full
+table not adding addresses, loops and the spanning tree, broadcast, VLAN
+headers) and 2.6 (broadcast as all 1s, multicast with the first bit set,
+repeaters and hubs); RFC 7042 (the Group bit 01 and Local bit 02 of the
+first octet); ip-link(8) (`ageing_time` described in seconds, `stp_state`);
+bridge(8) (per-port learning and flooding, on by default). No problems are
+linked; the proposal lists none.
+
+**Command and results.** Same command and environment as the layers and
+encapsulation entry: zero type errors, warnings or hints (768 files);
+formatting and lint passed; 1,451 tests in 180 files passed, none skipped,
+including the networking native test with no drift; 92 pages built and
+validated; 374 browser tests passed. The first run failed one Operating
+Systems native test because this container's Docker daemon had stopped
+(Docker reported absent); I restarted it and reran the whole gate.
+`pnpm subject:report
+computer-networking/ethernet-switching`: 20 minutes, 3 objectives, 5
+interview questions, 5 sources, 2 predictions both gated, 4 figures from labs,
+1 verified output asserted, 8 lab cases, no problems, no flags.
+
+**Visual review.** `pnpm shots computer-networking/ethernet-switching` and a
+Playwright capture with every disclosure open, at 1280 and 390 px in light
+and dark themes, and the page without JavaScript; every image opened, no
+overflow. Review moved the second switch below the host row, where C's box
+had touched it, and cut the trace table from four columns to three after its
+last column ran off a 390 px screen.
+
+**Self-review.** The first recording missed datagram 5 because tcpdump hands
+packets over in blocks; the script now captures in immediate mode. A first
+version of contract case 5 expected one entry to survive when both had aged
+out; it was recomputed before the model ran it.
+
+**Limits and owner review.** The receptionist analogy is new in the catalog.
+The `ageing_time` unit is inferred from one kernel's behaviour, against the
+man page's wording. Card 02's answer follows from the book's full-table rule
+and the flooding rule; the learner writes `capacity` and its test. The
+interview answers on routers ending broadcast domains rely on the lesson's
+own definition, not a separate source.
+
+## Ethernet and switches: lesson audit — 2026-12-24
+
+Ran the audit-subject single-lesson review on
+`computer-networking/ethernet-switching` at 4a28019 and wrote
+`docs/reviews/computer-networking-audit-2026-12-24-ethernet-switching.md`:
+P0 0, P1 0, P2 1, P3 2. The P2 (E3, E9) is fixed here: the page said the
+recorded bridge runs without spanning tree, which the recording did not
+show, so `learning.sh` now prints `stp_state` first, `learning.txt` was
+re-recorded (`same` on rerun), a test asserts `stp_state 0`, and the page
+cites it. One P3 is also fixed: the hook's unsourced claim about containers
+now rests on the recording and links the namespaces lesson. The other,
+teaching the spanning tree algorithm itself, is left for the owner. After
+the fix, the full gate was rerun with the same command and environment: zero
+type errors, warnings or hints (768 files); formatting and lint passed;
+1,451 tests in 180 files passed, none skipped; 92 pages built and validated;
+374 browser tests passed. `pnpm format:check` and `pnpm lint` were run again
+after this entry.
+
+## Address resolution: draft lesson — 2026-12-25
+
+**Scope.** Drafted `computer-networking/address-resolution` ("Address
+resolution: ARP and IPv6 neighbour discovery") with the draft-lesson skill,
+from the planned topic in `net-local-delivery`, as Networking Chapter 1's
+third lesson on the stacked branch. It teaches how a host resolves a
+neighbour's MAC address, holding the packets that wait for it; which hosts
+add, update or ignore a mapping under RFC 826's reception algorithm; ARP
+announcements and what they can and cannot do; Linux's neighbour states as
+the model's boundary; and IPv6 solicited-node groups and their Ethernet
+addresses. The pitfall is expecting an announcement to reach every host.
+
+**Native evidence.** `neigh.sh` (with `udp.mjs`) joins a client and a server,
+each in its own network namespace, with a veth pair, prints the client's
+empty neighbour table, records the client's link with tcpdump (`-e`, ARP or
+UDP port 4000) while the client sends two datagrams to the server, and
+prints both tables afterwards. The artifact `neigh.txt` is drift-checked by
+the subject's registry: three recordings in the scratchpad and two registry
+reruns after recording were identical. It shows a broadcast request, a unicast reply, two
+datagrams, the client's entry `REACHABLE` and the server's `DELAY`. IPv6 is
+not recorded: this kernel has no IPv6 (no `/proc/sys/net/ipv6`).
+
+**Models and tests.** `model.ts` holds the host's ARP module (`trace`,
+`solve`) with a waiting queue and expiry, the worked example, and the IPv6
+functions `ipv6Groups`, `solicitedNode` and `multicastMac`. Its 9 tests check
+that the four recorded frames are the frames the model sends for the client
+and the server, in order, and that both recorded tables match the model's
+caches; the worked example; adding only when the packet is for this host,
+including an unsolicited reply; expiry at the boundary; card 01's answer;
+agreement with a reference that tracks accepted senders on 300 seeded random
+runs; RFC 4291's own solicited-node example and the 33:33 mapping; the
+lesson's example output with `toBe`; and refusals. The attempt lab has 8
+hidden cases (a hit, a miss with two waiting packets, expiry at the
+boundary, an announcement updating an entry, an announcement adding nothing,
+a request for this host, an overheard request refreshing an entry,
+refusals); `pnpm lab computer-networking/address-resolution` fails all 8
+against the starter. An independent Python implementation written from RFC
+826's text agreed on 1,000 of 1,000 seeded random inputs (134 refused, 581
+with a reply, 153 releasing several waiting packets).
+
+**Figures.** `ArpExchange` (the recorded frames, hosts named from the
+model's addresses, and both tables from `neigh.txt`), `CacheTrace` (the
+worked example from `trace`) and `SolicitedNode` (four addresses through
+`solicitedNode` and `multicastMac`).
+
+**Sources.** Opened on 2026-12-24 and 2026-12-25: A Systems Approach 3.3.6
+(the cache, timeouts because cards change, the broadcast query, the target
+adding the sender, others only refreshing, and why); RFC 826 (the packet
+reception algorithm and merge flag); RFC 5227 (the ARP Announcement
+definition and the quoted statement); RFC 4861 (solicitations to the
+solicited-node address, the per-neighbour queue, replacing the oldest,
+2<sup>24</sup> groups reducing interrupts, cache states); RFC 4291 (forming
+the solicited-node address, its example, shared groups, joining them);
+RFC 2464 section 7 (33:33 plus the last four octets); ip-neighbour(8) (the
+states and the quoted `reachable` text); the kernel's ip-sysctl page
+(`arp_accept`, and the quoted "will be updated regardless"). No problems are
+linked; the proposal lists none.
+
+**Command and results.** Same command and environment as the layers and
+encapsulation entry: zero type errors, warnings or hints (779 files);
+formatting and lint passed; 1,468 tests in 182 files passed, none skipped,
+including the networking native test with no drift; 93 pages built and
+validated; 378 browser tests passed. The first run failed one Operating
+Systems native test: `threads/share-output.txt` differed from its committed
+copy while I was running network namespace prototypes at the same time. This
+change does not touch it; three standalone runs of that registry passed, and
+the whole gate passed when rerun with nothing else running.
+`pnpm subject:report
+computer-networking/address-resolution`: 20 minutes, 3 objectives, 5
+interview questions, 8 sources, 2 predictions both gated, 3 figures from labs,
+1 verified output asserted, 8 lab cases, no problems, no flags.
+
+**Visual review.** `pnpm shots computer-networking/address-resolution` and a
+Playwright capture with every disclosure open, at 1280 and 390 px in light
+and dark themes, and the page without JavaScript; every image opened, no
+overflow. Review turned the IPv6 table into a list, because at 390 px its
+addresses wrapped in the middle of hex groups, and shortened the cache
+trace's labels ("2 × data to :02") after "data to …02" split across lines.
+
+**Self-review.** The first draft of card 01's test expected an empty cache;
+the entry updated at 20 s is only 20 seconds old at 40 s, and the test was
+corrected before it ran. The first cross-check refused 589 of 1,000 inputs,
+too many to test the valid paths, so invalid values were made rarer and it
+was rerun.
+
+**Limits and owner review.** The office analogy is new in the catalog. IPv6
+is model-only, checked against RFC 4291's example but not recorded. The
+announcement behaviour rests on RFC 826, RFC 5227 and the kernel's
+`arp_accept` text, and is not recorded, because the container has no tool to
+send one. The `DELAY` state is described only as the man page describes it.
+Card 02's answer follows from RFC 4861's queue rule; the learner writes
+`queueLimit` and its test. The interview answer on permanent entries as a
+defence rests on ip-neighbour(8)'s description of `permanent`.
+
+## Address resolution: lesson audit — 2026-12-25
+
+Ran the audit-subject single-lesson review on
+`computer-networking/address-resolution` at 1f8dadc and wrote
+`docs/reviews/computer-networking-audit-2026-12-25-address-resolution.md`:
+P0 0, P1 0, P2 1, P3 3. The P2 (L8) is fixed here: the page did not say that
+the model waits for a reply forever, or what a real host does instead. It now
+states RFC 4861's resend about every second (`RETRANS_TIMER`) and its giving
+up after three solicitations (`MAX_MULTICAST_SOLICIT`), checked against the
+RFC's constants table. One P3 is also fixed: the page now points out ARP's
+EtherType `0x0806` beside IPv4's `0x0800` in the recording, and a test
+asserts both. The others, recording an announcement and recording IPv6, need
+tooling and are left for the owner. After the fix, the full gate was rerun
+with the same command and environment: zero type errors, warnings or hints
+(779 files); formatting and lint passed; 1,468 tests in 182 files passed,
+none skipped; 93 pages built and validated; 378 browser tests passed.
+`pnpm format:check` and `pnpm lint` were run again after this entry.
+
+## Latency and bandwidth: draft lesson — 2026-12-25
+
+**Scope.** Drafted `computer-networking/latency-and-bandwidth` ("Latency and
+bandwidth: Round trips and the bandwidth-delay product") with the
+draft-lesson skill, from the planned topic in `net-local-delivery`, as
+Networking Chapter 1's fourth and last lesson on the stacked branch. It
+teaches the four delays, the round trips of DNS, TCP and TLS before the first
+byte, slow-start rounds after it, why more bandwidth rarely speeds up a page
+for a distant user, and the bandwidth-delay product as a window size. The
+pitfall is blaming the link for a window limit.
+
+**Evidence: a change from the proposal.** The proposal planned `curl -w`
+timings on loopback, kept as provenance only. The shared runner does not
+declare or check `curl`, and a script that called the system's copy would use
+an undeclared tool; loopback timings would also show no round-trip cost.
+Instead, `rounds.sh` (with `server.mjs`, `client.mjs` and `hold.mjs`) joins a
+client and a server namespace with a veth pair, records with tcpdump two GET
+requests over one kept-alive connection, and prints the congestion window
+ss reports on a new, idle connection. The packets and their order are
+deterministic, so the artifact `rounds.txt` is drift-checked like the other
+captures: five prototype runs were identical once ports, sequence numbers,
+timestamps and windows were masked, and two registry reruns after recording
+reported `same`. The first response came after two client flights, the
+second after one, and ss reported `cwnd:10`. Adding `tc` to delay the link
+would make the timings meaningful, but it is a new tool for the runner and
+is left for the owner.
+
+**Models and tests.** `model.ts` holds `fetchTiming` (setup round trips, the
+request, the server and slow-start rounds that last a round trip or their
+transmission time, capped by a receive window), `solve`,
+`roundTripsToFirstByte`, `fibreMs`, `transmissionMs`, `bdpBytes`,
+`windowLimitMbps` and the running request; `capture.ts` reads the recording.
+Its 15 tests check:
+
+- the recorded packets and the client flights against the model's round trips, and `cwnd:10` against `INITIAL_WINDOW`;
+- HPBN's 64 KB fetch (152 ms first byte, 264 ms on a new connection in rounds of 10, 20 and 15, 96 ms on a reused one, with transmission negligible) and the 298.8 ms the model gives at the book's 5 Mbps;
+- the book's 1.31 Mbps window limit, 122.1 KB window for 10 Mbps, 10 s and 0.1 s transmission example and Table 1-1's fibre round trips;
+- the running request's times and phases;
+- that more bandwidth or a shorter round trip never slows a request;
+- each setup step's round trips, receive-window caps and bandwidth-bound rounds;
+- the README's and card 01's answers;
+- agreement with a segment-by-segment reference on 300 seeded requests;
+- refusals.
+
+`latencyExample()` is asserted with `toBe`. The attempt lab has 8 hidden
+cases (one segment, 0-RTT resumption, a full TLS 1.2 handshake, one segment
+past the initial window, a warm connection, a bandwidth-bound transfer, a
+window-limited one, refusals); `pnpm lab
+computer-networking/latency-and-bandwidth` fails all 8 against the starter.
+An independent Python implementation written from the README agreed on 1,000
+of 1,000 seeded random inputs (57 refused, 282 with a window, 173
+bandwidth-bound from the first round). One model test first expected the
+window-capped request without its handshake round trip; the expectation was
+wrong, and was corrected.
+
+**Figures.** `RoundTrips` (the recorded packets with client flights
+numbered, and the cwnd from `rounds.txt`), `LatencyBudget` (the running
+request's phases at 20 and 150 ms from `fetchTiming`, on one scale) and
+`BandwidthGain` (completion time at seven bandwidths and both round trips).
+
+**Sources.** Opened on 2026-12-25: HPBN chapter 1 (the four delays, 200,000
+km/s in fibre, Table 1-1, the transmission example, latency near the
+physical limit, reducing round trips), chapter 2 (the handshake's round trip
+and sending the request with the final ACK, slow start from 10 segments per
+RFC 6928, growth per ACK, the 64 KB timelines, the bandwidth-delay product,
+the 16 KB and 122.1 KB examples, the 65,535-byte window field, window scaling
+announced in the handshake, the causes of a low window) and chapter 4 (two
+round trips for a full TLS handshake, TLS 1.3 at 1-RTT and 0-RTT resumed);
+ss(8) (`cwnd`). No problems are linked; the proposal lists none.
+
+**Command and results.** Same command and environment as the layers and
+encapsulation entry: zero type errors, warnings or hints (793 files);
+formatting and lint passed; 1,491 tests in 184 files passed, none skipped,
+including the networking native test with no drift; 94 pages built and
+validated; 382 browser tests passed. `pnpm subject:report
+computer-networking/latency-and-bandwidth`: 25 minutes, 3 objectives, 5
+interview questions, 4 sources, 2 predictions both gated, 3 figures from labs,
+1 verified output asserted, 8 lab cases, no problems, no flags.
+
+**Visual review.** `pnpm shots computer-networking/latency-and-bandwidth`
+and a Playwright capture with every disclosure open, at 1280 and 390 px in
+light and dark themes, and the page without JavaScript; every image opened,
+no overflow. Review stopped "1,000 Mbps" wrapping in the bandwidth table at
+390 px. Rereading the page then changed two statements. The bandwidth
+caption subtracted unrounded times (11.8 ms) that the rounded table shows as
+11.7 apart, so it now gives the two totals. The pitfall said more bandwidth
+changes neither number, but it raises the bandwidth-delay product, so it now
+says only that the window's rate stays the same.
+
+**Limits and owner review.** The conveyor-belt analogy is new in the
+catalog. The round-trip times, bandwidth, server time and page size of the
+running request are illustrative. DNS is charged one round trip of the
+path's length, an assumption the page states. The model has no loss, queues
+or delayed ACKs, so its times are lower bounds. The recording counts round
+trips and the initial window but measures no times. The evidence differs
+from the proposal's plan, as explained above. Card 02's answer follows
+HPBN's text; the learner writes `initialWindow` and its test.
+
+## Latency and bandwidth: lesson audit — 2026-12-25
+
+Ran the audit-subject single-lesson review on
+`computer-networking/latency-and-bandwidth` at 7edd6dc and wrote
+`docs/reviews/computer-networking-audit-2026-12-25-latency-and-bandwidth.md`:
+P0 0, P1 0, P2 1, P3 3. The P2 (C6, E9) is fixed here. The model sends
+HPBN's 1,460-byte segments, while the layers lesson measured 1,448 once
+timestamps are on, and the page did not say so. It now explains the
+difference and links the layers lesson; the model's comment names its
+figure; and a new test checks that 1,448-byte segments give the same segment
+count for the page and the same three rounds for HPBN's file. One P3 is also
+fixed: the 0-RTT step no longer says more than HPBN does. The others,
+measuring times with a delayed link and the change of evidence from the
+proposal, are left for the owner. After the fix, the full gate was rerun
+with the same command and environment: zero type errors, warnings or hints
+(793 files); formatting and lint passed; 1,492 tests in 184 files passed,
+none skipped; 94 pages built and validated; 382 browser tests passed.
+`pnpm format:check` and `pnpm lint` were run again after this entry.
+
+## Computer Networking Chapter 1: chapter audit — 2026-12-25
+
+Ran the audit-subject chapter review on
+`computer-networking#net-local-delivery` at 750777d and wrote
+`docs/reviews/computer-networking-chapter-1-audit-2026-12-25.md`: P0 0,
+P1 0, P2 1, P3 4. No lesson is changed. The P2 (C5) is a teaching-home
+question: page 4 explains slow start's initial window and doubling, which
+the proposal gives page 12, so the owner needs to decide the split before
+page 12 is drafted. The P3s are three office-set analogies in a row, links
+that run only backward, two mechanisms missing from the subject overview,
+and four claims that are model-only for lack of tools. While writing the
+audit, I checked the runner and found that it refuses only undeclared
+`tcpdump` and `dig`, so other tools on the machine's PATH are reachable
+from a script. That is recorded under F5. `pnpm subject:report
+computer-networking#net-local-delivery` and its JSON form reported four
+lessons and no flags. The full gate ran on the audit with the same command
+and environment: zero type errors, warnings or hints (793 files); formatting
+and lint passed; 1,492 tests in 184 files passed, none skipped; 94 pages
+built and validated; 382 browser tests passed. After the gate, three
+sentences of the review were corrected (a pitfall's name, "figure" for
+"layout", and the runner's refusal scope). `pnpm format:check` and
+`pnpm lint` were run again after those corrections and this entry.

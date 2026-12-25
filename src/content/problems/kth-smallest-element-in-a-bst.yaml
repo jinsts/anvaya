@@ -1,0 +1,10 @@
+title: Kth Smallest Element in a BST
+url: https://leetcode.com/problems/kth-smallest-element-in-a-bst/
+difficulty: medium
+lessons: [dsa/binary-search-trees]
+topics: [tree, binary-search-tree, stack]
+lists: [blind-75, neetcode-150]
+hints:
+  - Which traversal order lists a binary search tree's keys from smallest to largest?
+  - Walk in that order with an explicit stack and count the keys you record; stop as soon as the count reaches k instead of visiting the whole tree.
+  - That costs O(h + k) time and O(h) space. If the tree changes and the query repeats, keeping each node's subtree size lets one path find the k-th key.

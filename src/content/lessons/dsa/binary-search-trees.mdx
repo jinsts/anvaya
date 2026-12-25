@@ -1,0 +1,344 @@
+---
+title: 'Binary search trees: One comparison per level'
+shortTitle: 'Binary search trees'
+summary: 'Keep keys so that smaller ones go left and larger ones right, find or insert a key by following one path from the root, and see why the insertion order, through the height, decides whether that path is short.'
+subject: dsa
+path: dsa-foundations
+difficulty: foundation
+estimatedMinutes: 30
+learningObjectives:
+  - State the ordering rule of a binary search tree, check it with bounds inherited from every ancestor, and explain why an inorder walk lists its keys in increasing order
+  - Search for a key and insert a missing one by tracing one path from the root, counting the keys compared
+  - Explain why search and insertion cost O(h), and predict the height that sorted, random and middle-first insertion orders produce
+prerequisites: [dsa/binary-trees]
+tags: [trees, lookup, complexity]
+skills: []
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: What is the binary search tree property, and why does search take time proportional to the height?
+    answer: >-
+      Every key in a node's left subtree is smaller than the node's key and
+      every key in its right subtree is larger. So one comparison at a node
+      rules out a whole subtree, and a search moves down one level per
+      comparison until it matches or runs out of tree. It examines at most
+      h + 1 nodes for height h, which is O(log n) when the tree is balanced and
+      O(n) when it is a chain.
+  - prompt: How do you check that a binary tree is a valid binary search tree?
+    answer: >-
+      Walk it carrying a lower and an upper bound: the root may hold any key,
+      a left child inherits its parent's key as its upper bound and a right
+      child as its lower bound, and every node must lie strictly between its
+      bounds. Comparing each node only with its own children is not enough,
+      because a key deep in a left subtree can be larger than an ancestor
+      further up. Equivalently, an inorder walk must produce strictly
+      increasing keys. Both are O(n) time and O(h) stack.
+    followUps:
+      - How should the check treat duplicate keys?
+  - prompt: What happens if you insert keys into a binary search tree in sorted order, and how do you avoid it?
+    answer: >-
+      Each new key is larger than every key so far, so it becomes the right
+      child of the previous one and the tree is a chain of height n − 1.
+      Search and insertion become O(n), and building costs n(n − 1)/2
+      comparisons. If the keys are known up front, insert the middle key first
+      and then the middles of each half. Otherwise use a self-balancing tree,
+      such as the red-black tree behind Java's TreeMap, which guarantees
+      O(log n) operations.
+  - prompt: How would you find the k-th smallest key in a binary search tree?
+    answer: >-
+      An inorder walk visits the keys in increasing order, so stop at the k-th
+      key it records. With an explicit stack this costs O(h + k) time, since it
+      first walks down to the smallest key and then visits k keys. If such
+      queries are frequent, store each node's subtree size; then one path from
+      the root finds the k-th key in O(h).
+  - prompt: When would you choose a binary search tree over a hash map?
+    answer: >-
+      When order matters: a balanced search tree finds the smallest or largest
+      key, the next key above or below a value and every key in a range,
+      which a hash map cannot do without scanning everything. A hash map's
+      lookups are O(1) on average against the tree's O(log n), so for plain
+      membership and lookup by exact key it is usually the better choice.
+sources:
+  - label: 'Open Data Structures, section 6.2 — BinarySearchTree: searching, addition and why it can become unbalanced'
+    url: 'https://opendatastructures.org/ods-java/6_2_BinarySearchTree_Unbala.html'
+  - label: 'Algorithms, 4th Edition, section 3.2 — Binary Search Trees: cost with random keys, inorder traversal'
+    url: 'https://algs4.cs.princeton.edu/32bst/'
+  - label: 'Java SE 21 API — java.util.TreeMap, a red-black tree with guaranteed log(n) operations'
+    url: 'https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/TreeMap.html'
+---
+
+import BstCost from '../../../components/diagrams/BstCost.astro';
+import BstSearch from '../../../components/diagrams/BstSearch.astro';
+import BstShapes from '../../../components/diagrams/BstShapes.astro';
+import ChildrenOnly from '../../../components/diagrams/ChildrenOnly.astro';
+import modelSource from '../../../../labs/dsa/binary-search-trees/model.ts?raw';
+import exampleSource from '../../../../labs/dsa/binary-search-trees/example.ts?raw';
+
+## Signposts at every fork
+
+A sorted array keeps keys in order, but inserting into it shifts every larger
+key, as the [arrays lesson](/learn/dsa/arrays/) counts. A
+[hash map](/learn/dsa/hash-maps/) inserts and finds quickly but keeps no order,
+so it has no cheap smallest key, next key or range. A **binary search tree** (BST) keeps
+keys in order and lets a search and an insertion follow one path.
+
+Picture a road network where every fork has a signpost: names before this one,
+turn left; names after it, turn right. A driver looking for an address reads
+one sign per fork and never backtracks. The analogy stops at who places the
+signs: a planner would put them where they split the traffic evenly, but a BST
+places each one where its key happened to arrive, so the order of arrivals
+decides how long its roads become.
+
+This lesson uses the nodes, depth and height of the
+[binary trees lesson](/learn/dsa/binary-trees/).
+
+## The ordering rule
+
+A binary search tree is a binary tree whose nodes hold keys under one rule:
+every key in a node's **left subtree** is smaller than the node's key, and
+every key in its **right subtree** is larger. The rule covers whole subtrees,
+not only a node's children. This lesson stores each key once, as _Open Data
+Structures_ does.
+
+An inorder walk records a node between its left and right subtrees, so it
+records every smaller key before the node and every larger key after it: a
+BST's inorder sequence is its keys in increasing order.
+
+## Search follows one path
+
+To search for a key, start at the root. If the key equals the node's, stop. If
+it is smaller, everything that could match is in the left subtree, so go left;
+if larger, go right. Each comparison moves the search down one level, so a
+search compares at most one key per level. The lesson's tree holds seven keys,
+inserted in the order 50, 30, 70, 20, 40, 60, 80. A search for 40 compares
+three keys:
+
+<BstSearch stage="hit" />
+
+**Predict:** search the same tree for 65. Which keys does it compare, where
+does it stop, and where would 65 go if you inserted it?
+
+<details>
+<summary>Check after predicting</summary>
+
+<BstSearch stage="miss" />
+
+65 is larger than 50, so go right; smaller than 70, so go left; larger than
+60, so go right, where 60 has no child. The search compares 50, 70 and 60 and
+reports that 65 is missing. The place where it ran out is the only place 65
+can go without breaking the rule, so insertion attaches it there as a new
+leaf, at depth 3.
+
+</details>
+
+## Insert where the search ends
+
+That is the whole insertion algorithm: search for the key, and if the search
+ends at a missing child, attach a new node there. If the search finds the key,
+it is already stored, and nothing changes. Insertion changes one link and
+moves no other key, unlike a sorted array. Both operations cost the length of
+one path: at most h + 1 comparisons in a tree of height h.
+
+## Height decides the cost
+
+The shape of a BST depends on the order its keys arrived. The first key is the
+root forever, and every later key goes where its search runs out.
+
+**Predict:** insert the same seven keys in increasing order: 20, 30, 40, 50,
+60, 70, 80. What height do you get, and how many keys does a search for 80
+compare?
+
+<details>
+<summary>Check after predicting</summary>
+
+<BstShapes />
+
+Height 6, and a search for 80 compares all seven keys. Each key is larger than
+every key before it, so each goes right of the previous one: a chain, no
+better than a linked list. Building it costs 0 + 1 + … + 6 = 21 comparisons,
+against 10 in the lesson's order.
+
+</details>
+
+How bad is a typical order? The table inserts the keys 1 to n in three orders:
+middle first (the middle key, then the middles of each half), randomly, and in
+increasing order.
+
+<BstCost />
+
+The middle-first order gives the shortest possible tree, of height
+⌊log₂ n⌋. Random orders do worse, but not much: _Algorithms, 4th Edition_
+shows that a BST built from n random keys needs about 2 ln n, or 1.39 log₂ n,
+comparisons per search on average, and the measured averages sit below that
+estimate and approach it as n grows. Increasing order gives the chain, with an average of
+(n + 1) / 2. The tree does not fix its own shape. _Open Data Structures_ states
+this BST's operations as O(n) for exactly that reason, and goes on to
+structures whose operations are O(log n). Java's `TreeMap`, for example, is a
+red-black tree with guaranteed log(n) cost for `get`, `put`, `containsKey` and
+`remove`.
+
+<ComplexityTable
+  label="Binary search tree complexity"
+  caption="n keys, height h, no rebalancing"
+  rows={[
+    {
+      operation: 'Search',
+      time: 'O(h)',
+      notes: 'One comparison per level, at most h + 1.',
+    },
+    {
+      operation: 'Insert',
+      time: 'O(h)',
+      notes: 'A search, then one new link where it ends.',
+    },
+    {
+      operation: 'List the keys in order',
+      time: 'O(n)',
+      notes: 'An inorder walk, with O(h) stack.',
+    },
+    {
+      operation: 'Build from n keys',
+      time: 'O(n log n) to O(n²)',
+      notes: 'Middle first or random keep h about log n; sorted input makes a chain.',
+    },
+  ]}
+>
+
+Comparisons are assumed to cost O(1). The height is between ⌊log₂ n⌋ and
+n − 1, and this tree does nothing to keep it low; removal, which also follows
+one path, is left to _Open Data Structures_ section 6.2.
+
+</ComplexityTable>
+
+### Pitfall: checking each node against its children only
+
+A tempting check of the ordering rule compares each node with its own left and
+right child. That is not the rule. The rule bounds a node by all of its
+ancestors: a right child of 30 that sits inside 50's left subtree must be
+larger than 30 and also smaller than 50.
+
+<ChildrenOnly />
+
+Carry the bounds down instead: start with no limits, give a left child its
+parent's key as an upper bound and a right child its parent's key as a lower
+bound, and require every key to lie strictly between its bounds. An inorder
+walk that checks each key is larger than the previous one tests the same rule.
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample title="Binary search tree model" code={modelSource} />
+
+<CodeExample
+  title="The lesson's tree, its searches, a sorted build and the children-only check"
+  code={exampleSource}
+  verified
+  output={
+    'insert 50, 30, 70, 20, 40, 60, 80: height 2, inorder 20 30 40 50 60 70 80, 10 compares\nsearch 40: 50 → 30 → 40, found in 3 compares\nsearch 65: 50 → 70 → 60, not found; insert puts it right of 60\nthe same keys in increasing order: height 6, 21 compares to build; search 80 takes 7\naverage compares to find a key: 2.43 in the lesson tree, 4.00 in the chain\n[50, 30, 70, 20, 60] passes the children-only check: true; the full rule: false'
+  }
+/>
+
+</details>
+
+The tests check this output exactly and every value the figures show. On 300
+seeded random sequences of up to 50 keys with repeats, they check that the
+tree obeys the ordering rule after every build, that the inorder walk gives
+the distinct keys in increasing order, that duplicates are counted and
+ignored, and that a search finds exactly the stored keys. On 200 random trees,
+every search compares at most h + 1 keys. They check that the middle-first
+order gives height ⌊log₂ n⌋ and increasing order a chain built with
+n(n − 1)/2 comparisons, for n up to 1,023, and that the random averages lie
+within 3% of the exact expected value 2(1 + 1/n)Hₙ − 3, below 2 ln n and above
+the shortest tree's. Values that are not finite numbers are refused. A separate
+Python implementation, which stores child links in dictionaries and walks
+without recursion, gives the same results on the lab contract and 500 random
+runs.
+
+## Practice
+
+<LabCard
+  title="01 / Build and search"
+  command="pnpm lab dsa/binary-search-trees"
+>
+  Implement `solve(keys, queries)` in `starter.ts`, following
+  `labs/dsa/binary-search-trees/README.md`: insert the keys in order, ignoring
+  repeats, then search for each query, and return the inorder keys, the height
+  and, per query, whether it was found and how many keys it was compared with.
+  Refuse a key or query that is not a finite number with a `TypeError`. The
+  hidden cases include an empty tree, chains in both directions, repeated keys,
+  fractions and negatives. Before running the tests, predict the height and both
+  results for keys `[10, 5, 15, 12]` and queries `[12, 11]`.
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+10 is the root, 5 goes left, 15 right, and 12 goes right of 10 and then left
+of 15: height 2. The search for 12 compares 10, 15 and 12 and finds it. The
+search for 11 compares 10, 15 and 12 too, then finds 12's left child missing:
+not found, after 3 compares, at the place where 11 would be inserted.
+
+</details>
+
+<LabCard
+  title="02 / The smallest key not below"
+  command="pnpm exec vitest run labs/dsa/binary-search-trees/"
+>
+  Add `ceiling(root, x)` to `model.ts`: the smallest key in the tree that is at
+  least `x`, or `null` if there is none, found along one search path. Predict
+  its answers in the lesson's tree for 65 and for 85, then assert them, and that
+  `ceiling` agrees with a scan of the sorted keys on random trees, in
+  `model.test.ts`.
+</LabCard>
+
+<details>
+<summary>Check after testing</summary>
+
+Search for `x` as usual, and remember the last key at which the search turned
+left: it is larger than `x` and the smallest such key seen. For 65 the search
+turns right at 50, left at 70 (remember 70) and right at 60, then runs out, so
+the answer is 70. For 85 it turns right three times and never left, so the
+answer is `null`. An exact match returns the key itself.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="binary-search-trees-height"
+  question="A binary search tree holds 1,000,000 keys, and a search for its largest key compares 1,000,000 of them. What is the most likely explanation?"
+  options={[
+    {
+      label:
+        'The keys were inserted in increasing order, so the tree is a chain of height 999,999.',
+      correct: true,
+      explanation:
+        'Each key was larger than all before it and went right of the previous one. The search compares one key per level, and the chain has a level per key.',
+    },
+    {
+      label:
+        'A million keys is too many: every binary search tree that size needs a million compares.',
+      explanation:
+        'A tree of a million keys built middle first has height 19, so a search compares at most 20 keys. The count of keys does not decide the cost; the height does.',
+    },
+    {
+      label: 'Several keys hash to the same bucket, so the search scans them.',
+      explanation:
+        'A binary search tree does not hash. It compares keys along one path, and that path is long only when the tree is tall.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- In a **binary search tree**, every key in a node's left subtree is smaller
+  and every key in its right subtree larger; an inorder walk lists the keys in
+  increasing order.
+- **Search** compares one key per level, going left or right; **insert**
+  attaches a missing key where its search runs out.
+- Both cost **O(h)**: about log₂ n for a well-shaped tree, n for a chain.
+- The insertion order decides the shape. Sorted input builds a chain; random
+  input averages about 2 ln n comparisons; balanced trees such as red-black
+  trees guarantee O(log n).
+- Check the rule with bounds inherited from every ancestor, not only against
+  each node's children.

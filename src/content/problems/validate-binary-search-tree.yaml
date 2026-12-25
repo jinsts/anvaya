@@ -1,0 +1,10 @@
+title: Validate Binary Search Tree
+url: https://leetcode.com/problems/validate-binary-search-tree/
+difficulty: medium
+lessons: [dsa/binary-search-trees]
+topics: [tree, binary-search-tree, recursion]
+lists: [blind-75, neetcode-150]
+hints:
+  - Comparing each node with its two children is not enough. Find a small tree where every parent and child are ordered but a deeper key is on the wrong side of an ancestor.
+  - Pass each node the open interval its key must lie in. Going left narrows the upper end to the parent's key; going right narrows the lower end.
+  - Each node is checked once, so the time is O(n) with O(h) stack. An inorder walk that compares each key with the previous one is an equivalent check.

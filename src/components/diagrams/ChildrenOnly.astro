@@ -1,0 +1,29 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import BinaryTreeSvg from './BinaryTreeSvg.astro';
+import { fromLevelOrder } from '../../../labs/dsa/binary-trees/model';
+import {
+  isBst,
+  isBstChildrenOnly,
+  search,
+} from '../../../labs/dsa/binary-search-trees/model';
+import { CHILDREN_ONLY_TREE } from '../../../labs/dsa/binary-search-trees/example';
+// A tree from the tested model that passes a check of each node against its
+// own children but breaks the ordering rule.
+const root = fromLevelOrder(CHILDREN_ONLY_TREE);
+const bad = root!.left!.right!.value;
+const top = root!.value;
+const lost = search(root, bad);
+---
+
+<DiagramFrame
+  caption={`Model: every node is ordered against its own children, so the children-only check returns ${isBstChildrenOnly(root)}. But ${bad} sits in the left subtree of ${top} although it is larger, so the full rule returns ${isBst(root)}. A search for ${bad} compares ${lost.path.join(', ')} and ${lost.found ? 'finds it' : 'misses it'}.`}
+>
+  <BinaryTreeSvg
+    id="bst-children-only"
+    title={`A tree that breaks the ordering rule at ${bad}`}
+    root={root}
+    path={lost.path}
+    flagged={[bad]}
+  />
+</DiagramFrame>

@@ -1,0 +1,153 @@
+---
+import {
+  height,
+  levels,
+  size,
+  traverse,
+  type TreeNode,
+} from '../../../labs/dsa/binary-trees/model';
+// Draws a binary tree from the tested model: each node's row is its depth and
+// its column its place in an inorder walk, so every left subtree sits to the
+// left of its node. `path` outlines the nodes a search compared, `added`
+// marks a node just inserted, and `flagged` marks nodes that break a rule.
+interface Props {
+  id: string;
+  title: string;
+  root: TreeNode | null;
+  path?: readonly number[];
+  added?: number | null;
+  flagged?: readonly number[];
+}
+const { id, title, root, path = [], added = null, flagged = [] } = Astro.props;
+const column = new Map(
+  traverse(root, 'inorder').order.map((value, i) => [value, i]),
+);
+const COL = 52;
+const ROW = 62;
+const LEFT = 30;
+const TOP = 28;
+const R = 18;
+const x = (u: TreeNode) => LEFT + COL * column.get(u.value)!;
+const y = (depth: number) => TOP + ROW * depth;
+const onPath = new Set(path);
+const nodes: { value: number; x: number; y: number }[] = [];
+const links: {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  hot: boolean;
+}[] = [];
+const walk = (u: TreeNode, depth: number): void => {
+  nodes.push({ value: u.value, x: x(u), y: y(depth) });
+  for (const child of [u.left, u.right]) {
+    if (!child) continue;
+    links.push({
+      x1: x(u),
+      y1: y(depth),
+      x2: x(child),
+      y2: y(depth + 1),
+      hot:
+        onPath.has(u.value) &&
+        (onPath.has(child.value) || child.value === added),
+    });
+    walk(child, depth + 1);
+  }
+};
+if (root) walk(root, 0);
+const W = LEFT * 2 + COL * Math.max(size(root) - 1, 0);
+const H = TOP * 2 + ROW * Math.max(height(root), 0);
+const description = levels(root)
+  .map((values, depth) => `depth ${depth}: ${values.join(', ')}`)
+  .join('; ');
+const notes = [
+  path.length ? `Compared: ${path.join(', ')}.` : '',
+  added === null ? '' : `Just inserted: ${added}.`,
+  flagged.length ? `Breaks the rule: ${flagged.join(', ')}.` : '',
+]
+  .filter(Boolean)
+  .join(' ');
+---
+
+<svg
+  viewBox={`0 0 ${W} ${H}`}
+  role="img"
+  aria-labelledby={`${id}-t ${id}-d`}
+  class="bst"
+  style={`--w: ${W}`}
+>
+  <title id={`${id}-t`}>{title}</title>
+  <desc id={`${id}-d`}>
+    {description}. {notes}
+  </desc>
+  {links.map((l) => (
+    <line
+      class:list={['link', { hot: l.hot }]}
+      x1={l.x1}
+      y1={l.y1}
+      x2={l.x2}
+      y2={l.y2}
+    />
+  ))}
+  {nodes.map((n) => (
+    <g
+      class:list={[
+        'node',
+        {
+          path: onPath.has(n.value),
+          added: n.value === added,
+          flagged: flagged.includes(n.value),
+        },
+      ]}
+    >
+      <circle cx={n.x} cy={n.y} r={R} />
+      <text x={n.x} y={n.y} text-anchor="middle" dy="0.35em">
+        {n.value}
+      </text>
+    </g>
+  ))}
+</svg>
+<style>
+  svg.bst {
+    display: block;
+    width: 100%;
+    max-width: calc(var(--w) * 1px);
+    height: auto;
+    font-family: var(--font-body);
+  }
+  .link {
+    stroke: var(--border-strong);
+    stroke-width: 2;
+  }
+  .link.hot {
+    stroke: var(--accent);
+    stroke-width: 3;
+  }
+  .node circle {
+    fill: var(--surface);
+    stroke: var(--tone-blue);
+    stroke-width: 2;
+  }
+  .node.path circle {
+    fill: var(--tone-blue-soft);
+    stroke: var(--accent);
+    stroke-width: 3;
+  }
+  .node.added circle {
+    fill: var(--surface);
+    stroke: var(--accent);
+    stroke-width: 3;
+    stroke-dasharray: 4 3;
+  }
+  .node.flagged circle {
+    fill: var(--surface);
+    stroke: var(--error);
+    stroke-width: 3;
+  }
+  .node text {
+    fill: var(--text);
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+</style>

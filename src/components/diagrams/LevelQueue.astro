@@ -1,0 +1,81 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  LESSON_TREE,
+  fromLevelOrder,
+  levelOrder,
+} from '../../../labs/dsa/binary-trees/model';
+// The level-order walk of the lesson tree from the tested model: each step
+// takes the front node, records it and adds its children at the back.
+const walk = levelOrder(fromLevelOrder(LESSON_TREE));
+const first = walk.steps[0]!.visited;
+---
+
+<DiagramFrame
+  caption={`Model: the queue starts with the root, ${first}. Each step dequeues the front node, records it and enqueues its children, left first. It never holds more than ${walk.maxQueue} nodes here, and it empties after ${walk.steps.length} steps.`}
+>
+  <div
+    class="table-scroll"
+    tabindex="0"
+    role="region"
+    aria-label="Level-order traversal, one row per dequeue"
+  >
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Step</th>
+          <th scope="col">Dequeue and record</th>
+          <th scope="col">Queue after, front first</th>
+        </tr>
+      </thead>
+      <tbody>
+        {walk.steps.map((step, i) => (
+          <tr>
+            <td>{i + 1}</td>
+            <td>{step.visited}</td>
+            <td>
+              {step.queue.length === 0 ? (
+                <span class="none">empty</span>
+              ) : (
+                <span class="queue">
+                  {step.queue.map((v) => (
+                    <code class="item">{v}</code>
+                  ))}
+                </span>
+              )}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+</DiagramFrame>
+<style>
+  .table-scroll {
+    margin: 0;
+  }
+  th,
+  td {
+    padding-inline: var(--space-2);
+  }
+  td {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .queue {
+    display: inline-flex;
+    gap: var(--space-1);
+  }
+  .item {
+    padding: 0 var(--space-2);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--diagram-cell);
+  }
+  .none {
+    color: var(--muted);
+    font-family: var(--font-body);
+    font-style: italic;
+  }
+</style>

@@ -1,0 +1,10 @@
+title: Insert into a Binary Search Tree
+url: https://leetcode.com/problems/insert-into-a-binary-search-tree/
+difficulty: medium
+lessons: [dsa/binary-search-trees]
+topics: [tree, binary-search-tree]
+lists: []
+hints:
+  - Search for the new key as if it were already there. Where does the search stop when the key is absent?
+  - Attach the new node as the missing child where the search ran out. Remember the parent and which side you came from; an empty tree's answer is the new node itself.
+  - Only one path is followed and one link is set, so the cost is O(h). No existing node has to move.
