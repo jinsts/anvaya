@@ -8245,3 +8245,24 @@ passed.
 type errors, warnings or hints (932 files); formatting and lint passed; 1,730
 tests in 205 files passed; 104 pages built and validated; 424 browser tests
 passed.
+
+## Computer Networking overview: mechanisms and experiments of Chapters 1 to 4 — 2026-12-27
+
+**Scope.** A subject change that settles four P3 findings on C7 in
+`src/content/subjects/computer-networking.yaml`: F4 of the Chapter 1 audit, F3 of the
+Chapter 2 audit, F3 of the Chapter 3 audit and F1 of the Chapter 4 audit. No lesson, path or
+source changed.
+
+**Change.** `overview.mechanisms` now names learning switches and broadcast domains, the
+bandwidth-delay product, prefixes and subnets, the TTL, stateful filtering, message framing,
+the accept queue and closing. `overview.experiments` gains a capture on both sides of a NAT
+router and a dropped last segment.
+
+**Evidence.** Each mechanism was matched with the lesson that teaches it, and both experiments
+with a recording: `connection-tracking/nat.txt` (its inside and outside captures and tracked
+connections) and `tcp-reliability/loss.txt` (the repeat of the last segment after 0.2 s).
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (932 files); formatting and lint passed; 1,730
+tests in 205 files passed; 104 pages built and validated; 424 browser tests
+passed.
