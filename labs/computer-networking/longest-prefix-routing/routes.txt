@@ -1,0 +1,25 @@
+# ip route show
+default via 10.0.0.254 dev eth0 
+10.0.0.0/24 dev eth0 proto kernel scope link src 10.0.0.1 
+10.20.0.0/16 via 10.0.0.253 dev eth0 
+10.20.64.0/18 via 10.0.0.252 dev eth0 
+10.20.64.10 via 10.0.0.254 dev eth0 
+# ip route get
+10.0.0.2 dev eth0 src 10.0.0.1 uid 0 
+10.20.5.9 via 10.0.0.253 dev eth0 src 10.0.0.1 uid 0 
+10.20.70.1 via 10.0.0.252 dev eth0 src 10.0.0.1 uid 0 
+10.20.64.10 via 10.0.0.254 dev eth0 src 10.0.0.1 uid 0 
+203.0.113.80 via 10.0.0.254 dev eth0 src 10.0.0.1 uid 0 
+# metrics
+203.0.113.80 via 10.0.0.253 dev eth0 src 10.0.0.1 uid 0 
+# no route
+RTNETLINK answers: Network is unreachable
+# probes
+ttl 1: 10.0.0.1.E1 > 203.0.113.80.7: UDP, length 5
+ttl 64: 10.0.0.254 > 10.0.0.1: ICMP time exceeded in-transit, length 41
+ttl 2: 10.0.0.1.E1 > 203.0.113.80.7: UDP, length 5
+ttl 63: 192.0.2.2 > 10.0.0.1: ICMP time exceeded in-transit, length 41
+ttl 3: 10.0.0.1.E1 > 203.0.113.80.7: UDP, length 5
+ttl 62: 203.0.113.80 > 10.0.0.1: ICMP 203.0.113.80 udp port 7 unreachable, length 41
+ttl 64: 10.0.0.1.E2 > 198.51.100.9.7: UDP, length 5
+ttl 63: 192.0.2.2 > 10.0.0.1: ICMP time exceeded in-transit, length 41

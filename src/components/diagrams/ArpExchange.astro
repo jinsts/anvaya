@@ -1,0 +1,80 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import recorded from '../../../labs/computer-networking/address-resolution/neigh.txt?raw';
+import {
+  BROADCAST,
+  CLIENT,
+  SERVER,
+} from '../../../labs/computer-networking/address-resolution/model';
+// The recorded exchange, one row per frame, with the hosts named, and the
+// neighbour tables before and after (labs/computer-networking/
+// address-resolution/neigh.txt, rerun and compared on every check).
+const lines = recorded.trim().split('\n');
+const section = (name: string) => {
+  const rest = lines.slice(lines.indexOf(`# ${name}`) + 1);
+  const end = rest.findIndex((l) => l.startsWith('# '));
+  return end < 0 ? rest : rest.slice(0, end);
+};
+const who = (mac: string) =>
+  mac === BROADCAST
+    ? 'everyone'
+    : mac === CLIENT.mac
+      ? 'client'
+      : mac === SERVER.mac
+        ? 'server'
+        : mac;
+const frames = section('capture').map((line) => {
+  const m = line.match(
+    /^(\S+) > (\S+), ethertype \S+ \(\S+\), length \d+: (.*)$/,
+  )!;
+  const what = m[3]!
+    .replace(/, length \d+$/, '')
+    .replace(
+      /^10\.0\.0\.1\.4001 > 10\.0\.0\.2\.4000: UDP$/,
+      'UDP datagram to port 4000',
+    );
+  return { from: who(m[1]!), to: who(m[2]!), what };
+});
+const table = (name: string) => section(name)[0]?.trim() || 'empty';
+---
+
+<DiagramFrame
+  caption={`Recorded with tcpdump on the client's link, between two network namespaces: the client sent two datagrams to ${SERVER.ip}, one after the other. Neighbour tables from ip neigh: the client's was ${table('client neighbours before')} before; after, the client's held "${table('client neighbours after')}" and the server's "${table('server neighbours after')}".`}
+>
+  <div
+    class="table-scroll"
+    tabindex="0"
+    role="region"
+    aria-label="Frames of the recorded exchange"
+  >
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">#</th>
+          <th scope="col">From → to</th>
+          <th scope="col">Carries</th>
+        </tr>
+      </thead>
+      <tbody>
+        {frames.map((f, i) => (
+          <tr>
+            <th scope="row">{i + 1}</th>
+            <td>
+              {f.from} → {f.to}
+            </td>
+            <td>{f.what}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+</DiagramFrame>
+<style>
+  .table-scroll {
+    margin: 0;
+  }
+  th,
+  td {
+    padding-inline: var(--space-2);
+  }
+</style>

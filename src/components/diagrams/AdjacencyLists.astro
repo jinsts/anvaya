@@ -1,0 +1,137 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  LESSON_EDGES,
+  LESSON_N,
+  adjacencyLists,
+  adjacencyMatrix,
+} from '../../../labs/dsa/breadth-first-search/model';
+// The lesson's graph as adjacency lists and as a matrix, from the tested
+// model.
+const graph = adjacencyLists(LESSON_N, LESSON_EDGES);
+const matrix = adjacencyMatrix(graph);
+const entries = graph.adj.reduce((sum, list) => sum + list.length, 0);
+const cells = LESSON_N * LESSON_N;
+const vertices = [...Array(LESSON_N).keys()];
+---
+
+<DiagramFrame
+  caption={`Model: the same graph two ways. The lists hold ${entries} entries, two for each of the ${LESSON_EDGES.length} edges, in the order the edges were given. The matrix has ${cells} cells whatever the edges, ${entries} of them 1.`}
+>
+  <div class="both">
+    <section aria-label="Adjacency lists">
+      <p class="title">Adjacency lists</p>
+      <ol class="lists">
+        {graph.adj.map((list, v) => (
+          <li>
+            <span class="v">{v}</span>
+            <span class="arrow" aria-hidden="true">
+              →
+            </span>
+            {list.length === 0 ? (
+              <span class="none">empty</span>
+            ) : (
+              list.map((w) => <code class="item">{w}</code>)
+            )}
+          </li>
+        ))}
+      </ol>
+    </section>
+    <section aria-label="Adjacency matrix">
+      <p class="title">Adjacency matrix</p>
+      <div
+        class="table-scroll"
+        tabindex="0"
+        role="region"
+        aria-label="Adjacency matrix, rows and columns 0 to 7"
+      >
+        <table class="matrix">
+          <thead>
+            <tr>
+              <th scope="col">
+                <span class="sr-only">From</span>
+              </th>
+              {vertices.map((v) => (
+                <th scope="col">{v}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {matrix.map((row, a) => (
+              <tr>
+                <th scope="row">{a}</th>
+                {row.map((x) => (
+                  <td class:list={{ on: x === 1 }}>{x}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</DiagramFrame>
+<style>
+  .both {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+    gap: var(--space-4);
+    align-items: start;
+  }
+  .title {
+    margin: 0 0 var(--space-2);
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+  .lists {
+    display: grid;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+  }
+  .lists li {
+    display: flex;
+    gap: var(--space-1);
+    align-items: center;
+    margin: 0;
+  }
+  .v {
+    min-width: 1.25rem;
+    font-weight: 600;
+  }
+  .arrow {
+    color: var(--muted);
+  }
+  .item {
+    padding: 0 var(--space-2);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--diagram-cell);
+  }
+  .none {
+    color: var(--muted);
+    font-family: var(--font-body);
+    font-style: italic;
+  }
+  .table-scroll {
+    margin: 0;
+  }
+  .matrix th,
+  .matrix td {
+    padding: 2px var(--space-1);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    text-align: center;
+  }
+  .matrix td {
+    color: var(--muted);
+  }
+  .matrix td.on {
+    color: var(--text);
+    font-weight: 600;
+    background: var(--diagram-cell);
+  }
+</style>

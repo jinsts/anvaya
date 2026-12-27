@@ -187,7 +187,7 @@ test('study navigation is contextual and invalid path queries use the default', 
       '/learn/dsa/hash-maps/',
     );
     await expect(page.locator('.path-position:not([hidden])')).toContainText(
-      'Lesson 1 of 3',
+      'Lesson 1 of 10',
     );
   }
   await page
@@ -283,10 +283,12 @@ test('a subject with several chapters is grouped on path, subject and lesson pag
     '[data-path-sidebar="engineering-fundamentals"]',
   );
   // Each subject with several chapters gets its label; a chapter appears once
-  // it has a lesson, so Operating Systems shows only its drafted chapters.
+  // it has a lesson, so Operating Systems and Computer Networking show only
+  // their drafted chapters.
   await expect(sidebar.locator('.path-subject')).toHaveText([
     subject,
     'Operating Systems & Runtime Internals',
+    'Computer Networking',
   ]);
   await expect(sidebar.locator('.path-section summary')).toHaveText([
     'Machine state and data representation',
@@ -305,6 +307,8 @@ test('a subject with several chapters is grouped on path, subject and lesson pag
     'Node.js and V8',
     'The JVM',
     'Go and choosing a runtime',
+    'Network architecture and local delivery',
+    'IP networking',
   ]);
 });
 
@@ -336,6 +340,32 @@ test('operating systems is ten chapters from its approved proposal', async ({
     .click();
   await expect(page).toHaveURL(
     '/paths/engineering-fundamentals/#section-os-files-io',
+  );
+});
+
+test('computer networking is eight chapters from its approved proposal', async ({
+  page,
+}) => {
+  await page.goto('/paths/engineering-fundamentals/');
+  const chapters = page
+    .locator('#subject-computer-networking')
+    .locator('xpath=ancestor::section[1]')
+    .getByRole('heading', { level: 3 });
+  await expect(chapters).toHaveCount(8);
+  await expect(chapters.first()).toHaveText(
+    /^Chapter 1 Network architecture and local delivery$/,
+  );
+  await expect(chapters.last()).toHaveText(/^Chapter 8 Troubleshooting$/);
+
+  // The path sections are the only outline: no overview chapter sketch.
+  await page.goto('/subjects/computer-networking/');
+  await expect(page.locator('#future-chapters')).toHaveCount(0);
+  await page
+    .getByRole('heading', { level: 3, name: 'Chapter 5 Secure connections' })
+    .getByRole('link')
+    .click();
+  await expect(page).toHaveURL(
+    '/paths/engineering-fundamentals/#section-net-secure',
   );
 });
 

@@ -1,0 +1,340 @@
+---
+title: 'Ethernet and switches: Frames that find their port'
+shortTitle: 'Ethernet and switches'
+summary: 'Trace a learning switch frame by frame: how it learns each sender’s port, floods frames for addresses it has not seen, filters frames that need not cross it, forgets old entries, and why a loop of switches floods forever.'
+subject: computer-networking
+path: engineering-fundamentals
+difficulty: foundation
+estimatedMinutes: 20
+learningObjectives:
+  - Trace a learning switch's table and each frame's output ports through a sequence of frames, including broadcast, unknown and filtered frames
+  - Explain when flooding stops, what ageing an entry protects against, and what a host that moves sees until then
+  - Bound a broadcast domain and explain why a loop of switches without a spanning tree multiplies one broadcast
+prerequisites: [computer-networking/layers-and-encapsulation]
+tags: [networking, ethernet, switching]
+skills: []
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: How does a switch know which port to send a frame out of?
+    answer: >-
+      It learns from the source address of every frame it receives: a frame
+      from A on port 1 means A can be reached through port 1. To forward, it
+      looks up the destination. If the address is in the table, the frame goes
+      out of that one port, or nowhere if that is the port it came in on. If
+      not, or if it is a broadcast or multicast address, the frame goes out of
+      every other port. The table is only an optimization: an empty one still
+      delivers every frame, by flooding.
+    followUps:
+      - Why does a switch learn from the source address and not the destination?
+  - prompt: What is the difference between a hub, a switch and a router?
+    answer: >-
+      A hub repeats every frame out of every port, so every host sees all
+      traffic. A switch forwards each frame only towards its destination once
+      it has learned where that is, but still floods broadcasts, so all the
+      hosts it connects are one broadcast domain. A router works one layer up,
+      on IP addresses: it forwards packets between networks and does not pass
+      on link-layer broadcasts, so it ends a broadcast domain.
+  - prompt: A server moved to another switch port and is unreachable for a few minutes. Why?
+    answer: >-
+      Switches still hold the old port for its address and send its frames
+      there. The entry is corrected as soon as the server sends any frame,
+      because the switch learns the new port from it, or when the entry ages
+      out and frames to the server are flooded again. A server that only
+      listens can stay unreachable until the ageing time passes; sending any
+      frame fixes it at once.
+  - prompt: What is a broadcast storm, and what prevents it?
+    answer: >-
+      If switches are connected in a loop, a broadcast flooded by one comes
+      back to it through the others and is flooded again. Ethernet frames carry
+      no hop count, so the copies never die, and with more redundant links they
+      multiply until the links are full. Switches run a spanning tree
+      algorithm that leaves enough ports unused to break every loop, and uses
+      them again if an active link fails.
+  - prompt: What does a VLAN do?
+    answer: >-
+      It splits one physical set of switches into several separate broadcast
+      domains. A switch delivers each frame, broadcasts included, only to
+      ports in the same VLAN, so a broadcast in one does not reach hosts in
+      another.
+sources:
+  - label: 'Computer Networks: A Systems Approach, section 3.2 — Switched Ethernet: learning bridges, spanning tree, broadcast and VLANs'
+    url: 'https://book.systemsapproach.org/internetworking/ethernet.html'
+  - label: 'Computer Networks: A Systems Approach, section 2.6 — Multi-Access Networks: Ethernet addresses, broadcast and multicast'
+    url: 'https://book.systemsapproach.org/direct/ethernet.html'
+  - label: 'RFC 7042 — IANA Considerations and IETF Protocol and Documentation Usage for IEEE 802 Parameters: the Group and Local bits'
+    url: 'https://www.rfc-editor.org/rfc/rfc7042'
+  - label: 'ip-link(8) — bridge ageing_time and stp_state'
+    url: 'https://man7.org/linux/man-pages/man8/ip-link.8.html'
+  - label: 'bridge(8) — per-port learning and flood flags'
+    url: 'https://man7.org/linux/man-pages/man8/bridge.8.html'
+---
+
+import BridgeCapture from '../../../components/diagrams/BridgeCapture.astro';
+import StormGrowth from '../../../components/diagrams/StormGrowth.astro';
+import SwitchPorts from '../../../components/diagrams/SwitchPorts.astro';
+import SwitchTrace from '../../../components/diagrams/SwitchTrace.astro';
+import modelSource from '../../../../labs/computer-networking/ethernet-switching/model.ts?raw';
+import exampleSource from '../../../../labs/computer-networking/ethernet-switching/example.ts?raw';
+import learningScript from '../../../../labs/computer-networking/ethernet-switching/learning.sh?raw';
+import learningText from '../../../../labs/computer-networking/ethernet-switching/learning.txt?raw';
+
+## Before any routing
+
+Network namespaces on one Linux host, which the
+[namespaces lesson](/learn/operating-systems-runtime-internals/namespaces/)
+shows containers are built from, can reach each other through a Linux
+bridge with no IP router between them, as the three in this lesson's
+recording do. The [previous lesson](/learn/computer-networking/layers-and-encapsulation/)
+built a frame with an Ethernet header naming its destination; this one asks
+how a device in the middle, a **switch** (a bridge, in older and Linux
+terms), decides which of its ports a frame should leave by.
+
+A new receptionist does not know which office anyone sits in. When a parcel
+arrives for someone unknown, they send word down every corridor. But each
+time a person walks past, the receptionist notes which corridor they came
+from, and soon parcels go straight to the right corridor. The analogy stops at
+loops. A message sent down every corridor does not come back to the desk, but
+in a loop of switches a flooded frame returns to the switch that sent it, and
+it is flooded again.
+
+## Learning from the sender
+
+A switch's table maps addresses to ports. _A Systems Approach_ describes how a
+learning bridge fills it: it inspects the source address of every frame it
+receives and records the port the frame arrived on. To forward a frame, it
+looks up the destination:
+
+- A **broadcast** address (all 48 bits 1) or **multicast** address goes out
+  of every port except the arrival port. Both are **group** addresses: RFC
+  7042 names the lowest bit of the first byte the Group bit, so `ff:…`,
+  `01:…` and `33:…` are group addresses, and `02:00:00:00:00:01` is not.
+- A destination in the table goes out of its port, or nowhere if that is
+  the arrival port: the frame has already reached its destination's side.
+  This is **filtering**.
+- A destination not in the table is **flooded** out of every other port.
+  Flooding means the table is only an optimization, not needed for frames to
+  arrive.
+
+The worked example is a switch with four ports. A, B and C are on ports 1 to
+3, and port 4 leads to a second switch with D and E.
+
+<SwitchPorts />
+
+**Predict:** the switch has just started, with an empty table. A sends to B,
+B answers A, C broadcasts, A sends to C, D sends to E and E answers D. Which
+ports does each frame leave by?
+
+<details>
+<summary>Check after predicting</summary>
+
+<SwitchTrace />
+
+The first frame is flooded: the switch learns A's port but has never seen B.
+B's answer goes only to port 1, because A's frame taught the switch where A
+is. C's broadcast goes everywhere but port 3. D's frame to E is flooded too,
+since nothing has come from E yet, and E's answer is filtered: D is behind
+port 4, the same port E's frame arrived on, so the second switch has already
+delivered it.
+
+</details>
+
+## A real bridge, recorded
+
+The shared native runner reruns this script on every check. It puts hosts a,
+b and c in their own network namespaces, joins them through a Linux bridge
+with ports `pa`, `pb` and `pc`, and records what the bridge sends out of each
+port. Host a sends datagrams of 1 to 5 bytes to b, which answers each one,
+and c only listens:
+
+<BridgeCapture />
+
+c saw only datagram 1, before the bridge knew where b was, and datagram 5.
+Datagrams 2 to 4 were filtered from c's port. That matches the model frame for
+frame, including datagram 5: by then the entries for a and b had aged out.
+
+<details>
+<summary>Inspect the script and its recorded output</summary>
+
+<CodeExample title="learning.sh" code={learningScript} language="bash" />
+
+<CodeExample
+  title="What the bridge sent out of each port (learning.txt)"
+  code={learningText}
+  language="text"
+/>
+
+</details>
+
+## Forgetting on purpose
+
+_A Systems Approach_ attaches a timeout to every entry and discards it once
+no frame from that address has arrived for that long. This protects against a
+host that moves, and the timeout resets with each frame from the address. Its
+sketch of the algorithm also updates the port to the most recent frame's
+arrival port.
+
+**Predict:** A unplugs from port 1 and plugs into the second switch, behind
+port 4. Before A sends anything, B sends to A. Where does the switch send B's
+frame, and what makes A reachable again?
+
+<details>
+<summary>Check after predicting</summary>
+
+<SwitchTrace moved />
+
+B's frame goes to port 1, where A no longer is, and is lost. The switch has
+no way to notice: nothing has come from A since it moved. The first frame A
+sends teaches the switch port 4, and B's next frame arrives. A host that only
+listens stays unreachable until its entry ages out and frames to it are
+flooded again.
+
+</details>
+
+### Pitfall: reading the bridge's ageing time as seconds
+
+ip-link(8) describes the bridge's `ageing_time` as "the number of seconds" an
+entry is kept. The recorded bridge reported its default as 30000, and with
+`ageing_time 200` it forgot a and b between datagrams 4 and 5, about four
+seconds apart, while keeping them for datagram 4, one second after the
+previous frames. If 200 were seconds, datagram 5 would have been filtered. On
+this kernel and iproute2 6.19, the value behaved as hundredths of a second, so
+the default of 30000 would be 300 seconds. Check the unit against behaviour
+before changing an ageing time in production.
+
+## Loops and broadcast storms
+
+Every switch floods broadcasts, so all the hosts a set of switches joins are
+in one **broadcast domain**: a broadcast from any of them reaches all of
+them. A router, which forwards IP packets rather than frames, ends it.
+_A Systems Approach_ notes that switches can end up in a loop, by accident or
+on purpose for redundancy, and that a loop makes frames cycle forever:
+
+<StormGrowth />
+
+The Ethernet header has addresses and a type but no hop count, so nothing
+ends a copy. The book's answer is a distributed **spanning tree** algorithm:
+the switches agree on a subset of their links that reaches every switch with
+no cycle, and leave the other ports unused until a link fails. ip-link(8)
+lists `stp_state`, which turns the protocol on or off for a Linux bridge; the
+recorded bridge reports `stp_state 0` and has no loop to break.
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample title="Learning switch model" code={modelSource} />
+
+<CodeExample
+  title="The worked example and two loops"
+  code={exampleSource}
+  verified
+  output={
+    'A → B on port 1: flood, to port 2, 3, 4; table A:1\nB → A on port 2: forward, to port 1; table A:1 B:2\nC → everyone on port 3: broadcast, to port 1, 2, 4; table A:1 B:2 C:3\nA → C on port 1: forward, to port 3; table A:1 B:2 C:3\nD → E on port 4: flood, to port 1, 2, 3; table A:1 B:2 C:3 D:4\nE → D on port 4: filter, sent nowhere; table A:1 B:2 C:3 D:4 E:4\none broadcast in a loop of 3 switches, copies per hop: 2, 2, 2, 2, 2\nin 4 switches all linked: 3, 6, 12, 24, 48'
+  }
+/>
+
+</details>
+
+The tests check this output exactly and every value the figures show. They
+read the recorded capture and check that spanning tree was off
+(`stp_state 0`), that the bridge sent each port exactly
+the frames the model forwards to it for the same timing and an ageing time of
+2 seconds, that c saw only datagrams 1 and 5, and that with an ageing time of
+200 seconds the model would have sent c only datagram 1. They check a moved
+host, expiry exactly at the ageing time and not before, multicast addresses,
+and card 01's answer. On 300 seeded random runs, the switch agrees with a
+reference that looks back through the frames instead of keeping a table. In a
+chain of switches the copies of a broadcast run out; in a loop of three they
+stay at two for 100 hops; in four fully linked switches they double every
+hop. Bad ports, decreasing times, malformed addresses and group sources are
+refused. A separate Python implementation, which keeps a log of frames
+instead of a table, gives the same results on 1,000 random inputs.
+
+## Practice
+
+<LabCard
+  title="01 / Run a switch"
+  command="pnpm lab computer-networking/ethernet-switching"
+>
+  Implement `solve(ports, frames, ageing)` in `starter.ts`, following
+  `labs/computer-networking/ethernet-switching/README.md`: return each frame's
+  output ports and the final table. The hidden cases include broadcast,
+  multicast, unknown destinations, filtering, a host that moves, expiry at the
+  boundary and refusals. Before running the tests, predict the output ports and
+  the final table on a 3-port switch with an ageing time of 300 for these
+  frames: C to A on port 3 at 0 s, A to C on port 1 at 1 s, B to C on port 2 at
+  2 s, and B to A on port 2 at 400 s.
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+C's frame is flooded to ports 1 and 2. A's and B's frames go to port 3, where
+C is. At 400 s every entry is at least 300 s old, so all three are forgotten
+before B's frame is handled: the switch relearns B on port 2 and floods the
+frame to ports 1 and 3. The final table holds only B, on port 2, seen at
+400 s.
+
+</details>
+
+<LabCard
+  title="02 / Fill the table"
+  command="pnpm exec vitest run labs/computer-networking/ethernet-switching/"
+>
+  _A Systems Approach_'s bridge has a fixed table size and simply does not add
+  an address when the table is full. Add a `capacity` parameter to `trace` in
+  `model.ts` that does the same, and test it: with capacity 2, after A and B
+  have sent, frames from C are still forwarded, but frames to C are always
+  flooded. Then explain what someone who sends frames from thousands of made-up
+  source addresses achieves.
+</LabCard>
+
+<details>
+<summary>Check after testing</summary>
+
+While the table is full, C is never learned, so every frame to C is a frame
+to an unknown destination and goes out of every other port, until an entry
+ages out and makes room. Keeping the table full of made-up addresses means
+frames to hosts that were not already learned are flooded to every port,
+where any host on the switch can read them.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="ethernet-switching-learning"
+  question="A switch has just started. Host A on port 1 sends a frame to host B on port 2, and B never sends anything. What happens to A's later frames to B?"
+  options={[
+    {
+      label:
+        'They keep being flooded to every other port, because the switch learns only from source addresses and nothing has come from B.',
+      correct: true,
+      explanation:
+        'The switch learned where A is from A’s frames. It cannot learn B’s port until a frame with B as its source arrives.',
+    },
+    {
+      label:
+        'Only the first is flooded; the switch records B on the port where the flooded frame reached B.',
+      explanation:
+        'Flooding sends the frame out; it tells the switch nothing about where B is. Only a frame arriving from B can.',
+    },
+    {
+      label:
+        'They are dropped after the first, because the switch has no entry for B.',
+      explanation:
+        'An unknown destination is flooded, not dropped. The table is an optimization, and frames arrive without it.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- A switch learns each source address's port from the frames it receives.
+- It forwards a frame to the destination's port when known, filters it when
+  that is the arrival port, and floods it when unknown or a group address.
+- Each frame refreshes its source's entry, and entries age out, so a moved
+  host is reached again once it sends, or once its entry expires.
+- All hosts joined by switches are one broadcast domain; a router ends it.
+- In a loop, a flooded frame never dies, because Ethernet has no hop count;
+  a spanning tree leaves enough links unused to break every loop.

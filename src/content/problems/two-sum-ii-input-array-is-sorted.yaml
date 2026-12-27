@@ -1,0 +1,10 @@
+title: Two Sum II - Input Array Is Sorted
+url: https://leetcode.com/problems/two-sum-ii-input-array-is-sorted/
+difficulty: medium
+lessons: [dsa/two-pointers]
+topics: [two-pointers, arrays]
+lists: [neetcode-150]
+hints:
+  - 'The order is given for free. Compare the smallest and largest values: what does a sum that is too small say about the smallest one?'
+  - 'Start one index at each end and move exactly one inward per comparison. Mind how the problem numbers its positions when you return them.'
+  - 'Each comparison shrinks the range by one, so the scan is O(n) time with O(1) extra space, which is what the problem asks for.'

@@ -1,0 +1,67 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  ETHERNET_MTU,
+  LESSON_HEADERS,
+  encapsulate,
+} from '../../../labs/computer-networking/layers-and-encapsulation/model';
+// Efficiency by message size with the lesson's headers, from the tested model.
+const sizes = [1, 10, 100, 1000, 1448, 1449, 3000, 65536];
+const rows = sizes.map((n) => {
+  const e = encapsulate(n, ETHERNET_MTU, LESSON_HEADERS);
+  return {
+    n,
+    frames: e.segments.length,
+    bytes: e.frameBytes,
+    eff: e.efficiency,
+  };
+});
+const fmt = (n: number) => n.toLocaleString('en-US');
+---
+
+<DiagramFrame
+  caption={`Model: Ethernet, IPv4 and TCP with timestamps, MTU ${ETHERNET_MTU}. Small messages are mostly headers; large ones approach ${(rows.at(-1)!.eff * 100).toFixed(1)}%, the share of a full frame that is payload. One byte past a full segment costs a whole second frame.`}
+>
+  <div
+    class="table-scroll"
+    tabindex="0"
+    role="region"
+    aria-label="Efficiency by message size"
+  >
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Message bytes</th>
+          <th scope="col">Frames</th>
+          <th scope="col">Bytes sent</th>
+          <th scope="col">Payload share</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr>
+            <th scope="row">{fmt(r.n)}</th>
+            <td>{fmt(r.frames)}</td>
+            <td>{fmt(r.bytes)}</td>
+            <td>{(r.eff * 100).toFixed(1)}%</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+</DiagramFrame>
+<style>
+  .table-scroll {
+    margin: 0;
+  }
+  th,
+  td {
+    padding-inline: var(--space-2);
+  }
+  td,
+  th[scope='row'] {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+</style>

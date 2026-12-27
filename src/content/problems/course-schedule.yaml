@@ -1,0 +1,10 @@
+title: Course Schedule
+url: https://leetcode.com/problems/course-schedule/
+difficulty: medium
+lessons: [dsa/depth-first-search]
+topics: [graph, depth-first-search, recursion]
+lists: [blind-75, neetcode-150]
+hints:
+  - Draw an edge from each prerequisite to the course that needs it. What shape must the graph not contain if every course can be taken?
+  - Give each course three states during a depth-first search. Reaching a course whose search is still in progress is the only evidence you need.
+  - Start a search from every course still unvisited, so courses nothing depends on are covered too. The whole check is O(n + m).

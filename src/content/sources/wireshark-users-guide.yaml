@@ -1,0 +1,8 @@
+name: Wireshark User's Guide
+kind: documentation
+by: Richard Sharpe, Ed Warnicke and Ulf Lamping
+url: https://www.wireshark.org/docs/
+description: >-
+  The Wireshark project's official guide to its packet analyzer, covering
+  capturing packets, capture and display filters, reading the packet list and
+  details, and following TCP and other protocol streams.

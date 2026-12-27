@@ -1,0 +1,374 @@
+---
+title: 'Stacks: Work from the top'
+shortTitle: Stacks
+summary: 'Push and pop at the end of an array without moving anything else, resize the buffer without thrashing, and use last-in, first-out order to check brackets.'
+subject: dsa
+path: dsa-foundations
+difficulty: foundation
+estimatedMinutes: 30
+learningObjectives:
+  - Trace push and pop on an array-backed stack, naming the one cell each operation touches and why no other value moves
+  - Explain why the buffer doubles when full but halves only at a quarter full, and count the copies each shrink rule makes at the boundary
+  - Check a string's brackets with a stack, and name the first error as a mismatch, an unopened closer or an unclosed opener
+prerequisites: [dsa/arrays]
+tags: [stacks, arrays, complexity]
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: Why are push and pop on an array-backed stack amortized O(1), and when is a single one slow?
+    answer: >-
+      Both work at the end of the array: push writes at index `size` and pop
+      reads index `size − 1`, so neither shifts another value. A push onto a
+      full buffer first doubles it and copies all n values, which is O(n) for
+      that push. Because each resize leaves the buffer half full, at least a
+      quarter of the capacity in operations must happen before the next one, so
+      the copying averages to a constant per operation over any sequence.
+    followUps:
+      - How would you also return the stack's minimum in O(1)?
+  - prompt: Why does a resizing stack halve its buffer at a quarter full rather than at half full?
+    answer: >-
+      Halving at half full thrashes: from a full buffer, a push doubles it, the
+      next pop leaves it exactly half full and halves it, and the next push
+      doubles it again, so alternating operations each copy all n values. At a
+      quarter full, a resize in either direction leaves the buffer half full,
+      with room to grow and shrink before the next one. The cost is that the
+      buffer can hold almost four cells for every value.
+    followUps:
+      - What would go wrong if the buffer grew by a fixed number of cells?
+  - prompt: How do you check that a string's brackets are balanced, and what does it cost?
+    answer: >-
+      Push every opener. For each closer, the stack must be non-empty and its
+      top must be the matching opener, which is then popped; at the end the
+      stack must be empty. A counter is not enough, because it forgets which
+      kind of bracket is open and in what order. Each character is pushed and
+      popped at most once, so it is O(n) time and O(n) space in the worst case.
+    followUps:
+      - How would you report where the first error is?
+  - prompt: When would you build a stack from linked nodes instead of a resizing array?
+    answer: >-
+      A linked stack pushes and pops by changing the first node's link, so each
+      operation is O(1) in the worst case, not just amortized, and it never
+      holds spare cells. Each node costs a link and an allocation, and the nodes
+      are scattered in memory. A resizing array is usually faster and more
+      compact, so choose linked nodes when a single slow operation is
+      unacceptable, for example under a latency bound.
+  - prompt: How is recursion related to a stack, and when would you replace recursion with an explicit one?
+    answer: >-
+      Each call pushes a frame holding its locals and return address, and each
+      return pops the most recent frame, so unfinished calls resume in reverse
+      order. The call stack has a fixed size, so a recursion that goes very
+      deep, such as one level per element of a long list, can overflow it. An
+      explicit stack of pending work in a resizing array grows on the heap
+      instead, at the price of managing that state by hand.
+    followUps:
+      - Which traversal order does an explicit stack give you by default?
+sources:
+  - label: 'Open Data Structures, section 2.1 — ArrayStack: growing and shrinking'
+    url: 'https://opendatastructures.org/ods-java/2_1_ArrayStack_Fast_Stack_O.html'
+  - label: 'Algorithms, 4th Edition, section 1.3 — Bags, Queues, and Stacks'
+    url: 'https://algs4.cs.princeton.edu/13stacks/'
+  - label: 'Algorithms, 4th Edition — ResizingArrayStack.java'
+    url: 'https://algs4.cs.princeton.edu/13stacks/ResizingArrayStack.java.html'
+  - label: 'ECMAScript specification — Array.prototype.pop'
+    url: 'https://tc39.es/ecma262/multipage/indexed-collections.html#sec-array.prototype.pop'
+---
+
+import BracketTrace from '../../../components/diagrams/BracketTrace.astro';
+import ResizePolicies from '../../../components/diagrams/ResizePolicies.astro';
+import StackBuffer from '../../../components/diagrams/StackBuffer.astro';
+import modelSource from '../../../../labs/dsa/stacks/model.ts?raw';
+import exampleSource from '../../../../labs/dsa/stacks/example.ts?raw';
+
+## Undo the most recent change first
+
+You type a sentence, delete a word and paste a line. Undo removes the paste
+first, then restores the word: it always reverses the most recent change still
+standing. A **stack** keeps items in that order. The last item in is the first
+out, often written **LIFO**. **Push** adds an item on top, **pop** removes and
+returns the top item, and **peek** reads it without removing it.
+
+Think of a spring-loaded plate dispenser in a cafeteria. Plates go on top and
+come off the top, and every plate below is out of reach until the ones above it
+are gone. The analogy stops at capacity: a dispenser holds a fixed number of
+plates, while a stack on a resizing array copies its items into a bigger buffer
+and carries on.
+
+This lesson builds a stack on the dynamic array from the
+[arrays lesson](/learn/dsa/arrays/), using its readings 12, 24, 36 and 48.
+
+## Push and pop at the end
+
+An array-backed stack keeps its values in a **buffer**, bottom first, with a
+**size**: the number of values it holds. The top is at index `size − 1`. Push
+writes at index `size` and adds one to the size. Pop reads index `size − 1`,
+clears that cell and subtracts one.
+
+<StackBuffer stage="fill" />
+
+Each operation touches one cell at the end. Nothing shifts, so the cost the
+arrays lesson paid to insert at the front never arises: a stack never inserts
+anywhere but the top.
+
+**Predict:** from this stack, pop once and then push 48. What does the pop
+return, which cell does 48 go into, and does 24 move?
+
+<details>
+<summary>Check after predicting</summary>
+
+<StackBuffer stage="reuse" />
+
+The pop returns 36, the most recent push, clears cell 2 and leaves a size of
+two. The push then writes 48 into the same cell. 12 and 24 never move: every
+operation works at the top.
+
+</details>
+
+Clearing the popped cell matters in languages with a garbage collector. A buffer
+that still referred to a popped object would keep it alive, a leak that the
+_Algorithms_ reference code calls loitering. The model clears the cell so that
+the buffer holds only the stack's values.
+
+## Grow when full
+
+<StackBuffer stage="grow" />
+
+Pushing 60 fills the buffer. Pushing 72 finds it full, so it first doubles the
+capacity and copies the four values, then writes. This is the arrays lesson's
+doubling growth, with its argument: the copies over a sequence of pushes sum to
+at most twice the number of pushes, so a push is **amortized O(1)**, although
+the push that resizes copies every value.
+
+## When to shrink
+
+A stack that grows to a million values and then empties still holds a
+million-cell buffer. Shrinking returns that space, and halving looks like the
+mirror of doubling. The question is when.
+
+**Predict:** start from the full buffer of four values just before 72 was
+pushed, and alternate eight operations: push 72, pop, push 84, pop, and so on.
+If the buffer halves whenever a pop leaves it half full, how many values does
+each operation copy?
+
+<details>
+<summary>Check after predicting</summary>
+
+<ResizePolicies />
+
+Every push finds the buffer full and doubles it; every pop then leaves exactly
+half of the new buffer in use and halves it again. Each operation copies all
+four values, 32 in total, and with n values each operation would copy n: O(n)
+per operation for as long as the alternation lasts. Halving at a quarter full
+copies only on the first push.
+
+</details>
+
+Our model halves, rounding down, when a pop leaves the stack non-empty and at
+most a quarter full. Starting from one cell, every resize then leaves the
+buffer exactly half full, whichever way it went, so at least a quarter of the
+capacity in pushes or pops must happen before the next resize.
+_Algorithms, 4th Edition_ also halves its array when it is a quarter full.
+_Open Data Structures_ shrinks when the buffer is at least three times the
+size, and proves that any m pushes and pops from an empty stack spend O(m) time
+resizing. The same argument works for the quarter rule, which makes pop
+amortized O(1) too. The price is space: the buffer can hold almost four cells
+for every value.
+
+<ComplexityTable
+  label="Array-backed stack complexity"
+  caption="n values on the stack · double when full, halve when a quarter full"
+  rows={[
+    {
+      operation: 'Push',
+      time: 'O(1) amortized; O(n) worst',
+      notes: 'One write at index size; a full buffer is doubled first.',
+    },
+    {
+      operation: 'Pop',
+      time: 'O(1) amortized; O(n) worst',
+      notes: 'One read and one clear; a quarter-full buffer is halved after.',
+    },
+    {
+      operation: 'Peek, size, is empty',
+      time: 'O(1)',
+      notes: 'Read the top cell or the size; nothing changes.',
+    },
+  ]}
+>
+
+Unit-cost reads, writes and copies are assumed, and allocating k cells costs
+O(k). Space is O(n): starting from one cell, the buffer holds fewer than four
+cells per value whenever the stack is non-empty. A stack created with a large
+buffer keeps it until a pop leaves the stack non-empty and at most a quarter
+full.
+
+</ComplexityTable>
+
+## Brackets close in reverse order
+
+A stack hands items back in the reverse of the order it took them, which is
+exactly the order nested structures close in: the bracket that must close next
+is the one opened most recently. To check a string's brackets, push each opener
+and skip other characters. For each closer, the opener on top of the stack must
+be its partner, and then it is popped. Anything else is one of three errors: a
+closer that meets a different opener on top is a **mismatch**, a closer that
+meets an empty stack is **unopened**, and openers left at the end are
+**unclosed**.
+
+Here is the check on a function call with nested arguments:
+
+<BracketTrace text="balanced" />
+
+Eight bracket characters each cause one push or one pop. The stack is three
+deep at `[1, 2]`, inside the braces inside the call, and empty at the end, so
+the brackets balance. The check is O(n) time for n characters and uses space for
+the deepest nesting, O(n) in the worst case when every character opens.
+
+**Predict:** check `sum(x[i)]` the same way. At which index does the check
+stop, and which kind of error is it?
+
+<details>
+<summary>Check after predicting</summary>
+
+<BracketTrace text="mismatch" />
+
+`(` and `[` are pushed. At index 7, `)` arrives while `[` is on top, so it is a
+mismatch. Counting open brackets would accept this string, two opens and two
+closes, because a count forgets which bracket is open and in what order. The
+stack remembers both.
+
+</details>
+
+Function calls nest the same way. Each call pushes a frame and each return pops
+the most recent one, as [Call frames](/learn/computer-architecture-execution/call-frames/)
+traces through real machine code. That stack has a fixed size, so a recursion
+that goes too deep overflows it; an explicit stack in a resizing array can grow
+instead.
+
+### Pitfall: popping an empty stack
+
+In JavaScript, an array used only through `push` and `pop` is a stack, which is
+how the model's bracket checker keeps its openers. But ECMAScript defines `pop`
+on an empty array to return `undefined` rather than fail. Code that pops without
+checking treats an empty stack as if it held `undefined`, and the error surfaces
+later, far from its cause. Check that the stack is not empty before popping, as
+the bracket checker does before it compares a closer with the top. The model's
+own stack refuses instead: popping or peeking an empty stack throws a
+`RangeError` for underflow.
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample
+  title="Resizing array stack and bracket checker"
+  code={modelSource}
+/>
+
+<CodeExample
+  title="The lesson's stack, both shrink rules and both bracket strings"
+  code={exampleSource}
+  verified
+  output={
+    'push 12, push 24, push 36, pop → 36, push 48: [12, 24, 48], capacity 4\npush 60, push 72: [12, 24, 48, 60, 72], capacity 8, 4 copies\n8 alternating operations from a full buffer: halving at half full copies 32, at a quarter full 4\nf(a[i], {k: [1, 2]}): balanced, deepest stack 3\nsum(x[i)]: mismatch at index 7'
+  }
+/>
+
+</details>
+
+The tests check this output exactly, every buffer the figures show, the copies
+under both shrink rules, that halving at half full copies the whole stack on
+every boundary operation for 4, 16 and 64 values, that a stack started from
+one cell is left exactly half full by every resize and never holds four or
+more cells per value, and that every valid sequence of up to ten operations,
+from starting capacities 1 to 8, copies at most two values per operation. They
+also check the bracket checker's three kinds of error, its agreement with
+repeatedly deleting adjacent pairs such as `()` on every bracket string up to
+length 6, that JavaScript `pop` returns `undefined` on an empty array, and that
+underflow and invalid capacities are refused. A separate Python implementation
+of the lab contract gives the same results.
+
+## Practice
+
+<LabCard title="01 / Run the stack" command="pnpm lab dsa/stacks">
+  Implement `solve(ops, capacity)` in `starter.ts`, following
+  `labs/dsa/stacks/README.md`: apply pushes and pops to an empty stack in a
+  buffer of `capacity` cells, doubling when full and halving when a pop leaves
+  it non-empty and at most a quarter full, and return the popped values, the
+  values left, the final capacity and the values copied. Refuse underflow and an
+  invalid capacity with a `RangeError`. The hidden cases include growth,
+  shrinking, emptying the stack and a large starting buffer. Before running the
+  tests, predict the result for `[3, 'pop', 8, 9]` with capacity 1.
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+Push 3 fills the single cell. The pop returns 3 and empties the stack, and a
+pop that empties the stack never shrinks it. Push 8 fills the cell again, and
+push 9 doubles the buffer to two cells, copying 8: `popped: [3]`,
+`stack: [8, 9]`, capacity 2 and one copy. Check the capacity before applying
+any operation, and check for an empty stack before reading the top.
+
+</details>
+
+<LabCard
+  title="02 / Diagnose bracket errors"
+  command="pnpm exec vitest run labs/dsa/stacks/"
+>
+  Use `matchBrackets` from `model.ts`. Predict its result for `x])`, `{(})`
+  and `((a)`, including the kind of error and its index, then assert your
+  predictions in `model.test.ts` and run the tests. Explain why `((a)` reports
+  the index it does.
+</LabCard>
+
+<details>
+<summary>Check after testing</summary>
+
+`x])` fails at index 1: `]` meets an empty stack, so it is unopened. `{(})`
+fails at index 2 with a mismatch: `}` arrives while `(` is on top. `((a)` is
+unclosed at index 0: the `)` closes the inner `(` at index 1, so the outer one
+is the only bracket still open, and the most recent bracket still open is the
+one reported.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="stacks-shrink"
+  question="A resizing stack halves its buffer whenever a pop leaves it half full. Why can alternating push and pop at that point cost O(n) per operation?"
+  options={[
+    {
+      label:
+        'Each push finds the buffer full and doubles it, and the next pop halves it again, so every operation copies all n values.',
+      correct: true,
+      explanation:
+        'Both resizes land on the same boundary. Halving at a quarter full leaves the buffer half full after either resize, so operations can alternate without copying.',
+    },
+    {
+      label:
+        'Each pop shifts the remaining values left to close the gap it leaves.',
+      explanation:
+        'Pop removes the top value at the end of the array, so nothing shifts. The cost comes from resizing, not from the pop itself.',
+    },
+    {
+      label:
+        'Each halving drops values that must be pushed again before the next pop.',
+      explanation:
+        'A resize copies every value the stack holds into the new buffer; none is lost. The cost is that copy, repeated on every operation.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- A stack returns items in reverse order: **push** puts an item on top and
+  **pop** takes the most recent one (last in, first out).
+- On an array the top is index `size − 1`. Push and pop touch one cell at the
+  end, so no other value moves.
+- **Double when full, halve at a quarter full.** Either resize leaves the
+  buffer half full, so copying averages to O(1) per operation; halving at half
+  full thrashes at the boundary.
+- Brackets close in reverse order: push openers, pop on the matching closer.
+  The errors are a **mismatch**, an **unopened** closer and an **unclosed**
+  opener.
+- JavaScript `pop` on an empty array returns `undefined`; check before popping.

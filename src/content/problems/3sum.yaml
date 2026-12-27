@@ -1,0 +1,10 @@
+title: 3Sum
+url: https://leetcode.com/problems/3sum/
+difficulty: medium
+lessons: [dsa/two-pointers]
+topics: [two-pointers, sorting, arrays]
+lists: [blind-75, neetcode-150]
+hints:
+  - Fix one value. The other two must then sum to a known amount, which is a pair-sum question on the values after it.
+  - Sort once, then for each fixed value run an inward scan over the rest. That is O(n²) time after an O(n log n) sort.
+  - Distinct triples need distinct choices. After using a value, skip the equal values next to it, for the fixed value and for both indices after a match.

@@ -1,0 +1,6 @@
+02:00:00:00:00:01 > 02:00:00:00:00:02, ethertype IPv4 (0x0800), length 74: 10.0.0.1.E1 > 10.0.0.2.443: Flags [S], seq 0, options [mss 1460], length 0
+02:00:00:00:00:02 > 02:00:00:00:00:01, ethertype IPv4 (0x0800), length 74: 10.0.0.2.443 > 10.0.0.1.E1: Flags [S.], seq 0, ack 1, options [mss 1460], length 0
+02:00:00:00:00:01 > 02:00:00:00:00:02, ethertype IPv4 (0x0800), length 1514: 10.0.0.1.E1 > 10.0.0.2.443: Flags [.], seq 1:1449, ack 1, length 1448
+02:00:00:00:00:01 > 02:00:00:00:00:02, ethertype IPv4 (0x0800), length 1514: 10.0.0.1.E1 > 10.0.0.2.443: Flags [.], seq 1449:2897, ack 1, length 1448
+02:00:00:00:00:01 > 02:00:00:00:00:02, ethertype IPv4 (0x0800), length 170: 10.0.0.1.E1 > 10.0.0.2.443: Flags [P.], seq 2897:3001, ack 1, length 104
+mtu 1500

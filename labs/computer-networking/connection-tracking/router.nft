@@ -1,0 +1,21 @@
+# The router's rules: hide the LAN behind the router's address, and let
+# packets in only if they belong to a flow that started inside. The port
+# range keeps replacement ports among those the recording can label.
+table ip nat {
+  chain postrouting {
+    type nat hook postrouting priority srcnat;
+    oifname "wan" meta l4proto tcp masquerade to :40000-49999
+  }
+}
+table ip filter {
+  chain input {
+    type filter hook input priority filter; policy drop;
+    ct state established,related accept
+    iifname "wan" counter
+  }
+  chain forward {
+    type filter hook forward priority filter; policy drop;
+    ct state established,related accept
+    iifname "lan" oifname "wan" accept
+  }
+}

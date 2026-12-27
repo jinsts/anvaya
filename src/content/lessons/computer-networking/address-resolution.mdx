@@ -1,0 +1,363 @@
+---
+title: 'Address resolution: ARP and IPv6 neighbour discovery'
+shortTitle: 'Address resolution'
+summary: 'Watch the two ARP frames that come before a host’s first packet to a neighbour, trace a host’s cache through replies, overheard requests, announcements and expiry, and see how IPv6 asks a multicast group instead of everyone.'
+subject: computer-networking
+path: engineering-fundamentals
+difficulty: foundation
+estimatedMinutes: 20
+learningObjectives:
+  - Trace a host's ARP cache and the frames it sends through packets to send, ARP requests and replies, announcements and expiry
+  - Explain which hosts learn a mapping from an ARP packet and why, and what an IP address that moves to another machine needs
+  - Compute an IPv6 address's solicited-node group and its Ethernet address, and explain what asking a group saves
+prerequisites: [computer-networking/ethernet-switching]
+tags: [networking, arp, ipv6]
+skills: []
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: What happens on the link when a host sends its first packet to a neighbour on its subnet?
+    answer: >-
+      The host knows the neighbour's IP address but needs its MAC address for
+      the frame. It finds no entry in its ARP cache, holds the packet, and
+      broadcasts an ARP request asking who has that IP address, giving its own
+      IP and MAC addresses. The neighbour answers with a reply sent only to the
+      asker, both hosts now hold each other's mapping, and the held packet goes
+      out. Packets that follow use the cache until the entry expires.
+    followUps:
+      - What happens to packets the application sends while the request is unanswered?
+  - prompt: Why does the host that answers an ARP request add the asker to its cache, when it never asked?
+    answer: >-
+      It is about to receive a packet from the asker and will probably need to
+      send something back, so adding the mapping now saves a request in the
+      other direction. Other hosts that hear the broadcast only refresh an
+      entry they already have; adding every sender would fill their caches
+      with hosts they may never talk to.
+  - prompt: A service IP address failed over to a standby server, and clients cannot reach it for a while. Why, and what fixes it?
+    answer: >-
+      The clients' ARP caches still map the IP address to the old server's MAC
+      address, so their frames go to a machine that no longer answers for it,
+      until each entry expires. The standby can broadcast an ARP announcement,
+      a request whose sender and target are the service address: every host
+      that already caches that address updates it at once. Hosts without an
+      entry do not add one, which is fine, because they will ask when they
+      need it.
+  - prompt: How does IPv6 do address resolution differently from ARP?
+    answer: >-
+      Neighbour Discovery sends a neighbour solicitation to the target's
+      solicited-node multicast group, formed from the last 24 bits of its
+      address, instead of broadcasting. On Ethernet that group maps to a
+      multicast MAC address starting 33:33, so hosts that have not joined the
+      group need not process the frame. The target answers with a unicast
+      neighbour advertisement, and caches work much as in ARP.
+  - prompt: Why can a host on the same link redirect another host's traffic with ARP?
+    answer: >-
+      ARP has no authentication. A host updates a cached entry from any ARP
+      packet whose sender is that IP address, so a machine that sends packets
+      claiming another host's IP address with its own MAC address takes over
+      the traffic of every host that caches it. Defences have to come from
+      outside the protocol, such as permanent entries for critical neighbours,
+      which only an administrator can change.
+sources:
+  - label: 'Computer Networks: A Systems Approach, section 3.3.6 — Address Translation (ARP): the cache, queries and who learns from them'
+    url: 'https://book.systemsapproach.org/internetworking/basic-ip.html'
+  - label: 'RFC 826 — An Ethernet Address Resolution Protocol: the packet reception algorithm'
+    url: 'https://www.rfc-editor.org/rfc/rfc826'
+  - label: 'RFC 5227 — IPv4 Address Conflict Detection: ARP Announcements'
+    url: 'https://www.rfc-editor.org/rfc/rfc5227'
+  - label: 'RFC 4861 — Neighbor Discovery for IP version 6: address resolution, queues and neighbour cache states'
+    url: 'https://www.rfc-editor.org/rfc/rfc4861'
+  - label: 'RFC 4291 — IP Version 6 Addressing Architecture: solicited-node multicast addresses'
+    url: 'https://www.rfc-editor.org/rfc/rfc4291'
+  - label: 'RFC 2464 — Transmission of IPv6 Packets over Ethernet Networks: multicast address mapping'
+    url: 'https://www.rfc-editor.org/rfc/rfc2464'
+  - label: 'ip-neighbour(8) — neighbour entries and their states'
+    url: 'https://man7.org/linux/man-pages/man8/ip-neighbour.8.html'
+  - label: 'Linux kernel documentation, IP sysctl — arp_accept'
+    url: 'https://docs.kernel.org/networking/ip-sysctl.html'
+---
+
+import ArpExchange from '../../../components/diagrams/ArpExchange.astro';
+import CacheTrace from '../../../components/diagrams/CacheTrace.astro';
+import SolicitedNode from '../../../components/diagrams/SolicitedNode.astro';
+import modelSource from '../../../../labs/computer-networking/address-resolution/model.ts?raw';
+import exampleSource from '../../../../labs/computer-networking/address-resolution/example.ts?raw';
+import neighScript from '../../../../labs/computer-networking/address-resolution/neigh.sh?raw';
+import neighText from '../../../../labs/computer-networking/address-resolution/neigh.txt?raw';
+
+## Two frames nobody wrote
+
+A program that sends a UDP datagram to `10.0.0.2` names an IP address and a
+port, and nothing else. But the
+[switching lesson](/learn/computer-networking/ethernet-switching/) showed that
+frames on the link are delivered by MAC address, and the
+[layers lesson](/learn/computer-networking/layers-and-encapsulation/) that
+the Ethernet header is written below IP. Something has to turn `10.0.0.2`
+into a MAC address before the first frame can leave. On IPv4 that is the
+**Address Resolution Protocol** (ARP); on IPv6 it is part of **Neighbour
+Discovery**.
+
+Picture a new office where you know a colleague's name but not their desk.
+You call out "who is Priya? I am Sam, at desk 4", Priya answers you, and you
+write her desk on a sticky note that you throw away after a while. The
+analogy stops at who else writes something down. Priya notes Sam's desk
+without having asked, and anyone who already had a note for Sam updates it,
+while everyone else forgets the call at once.
+
+## The exchange, recorded
+
+The shared native runner reruns this script on every check. It joins two
+network namespaces, a client and a server, with a virtual Ethernet link,
+checks that the client's neighbour table is empty, then has the client send
+two datagrams to the server, one after the other:
+
+<ArpExchange />
+
+The first datagram waited for two frames the program never wrote: an ARP
+**request** broadcast to everyone, asking who has `10.0.0.2` and giving the
+client's own IP and MAC addresses, and an ARP **reply** sent only to the
+client. The second datagram went straight out. Both tables ended up holding
+the other host, although only the client asked. The recorded output below
+shows that ARP is not carried inside IP: its frames have their own EtherType,
+`0x0806`, where the datagrams' frames carry IPv4's `0x0800`.
+
+<details>
+<summary>Inspect the script and its recorded output</summary>
+
+<CodeExample title="neigh.sh" code={neighScript} language="bash" />
+
+<CodeExample
+  title="What the client's link carried (neigh.txt)"
+  code={neighText}
+  language="text"
+/>
+
+</details>
+
+## Who learns what
+
+_A Systems Approach_ explains the cache and its rules. A host with a packet
+for a neighbour checks its **ARP cache**; on a miss it broadcasts a request,
+and adds the reply's mapping to the cache. Entries time out, because a
+host's network card, and with it its MAC address, can change. RFC 826 states
+what a host does with any ARP packet it receives, request or reply:
+
+- If the sender's IP address is already in its cache, it updates the entry
+  with the sender's MAC address. The book calls this a refresh: the entry's
+  timeout starts again.
+- If the packet asks for, or answers, this host's own IP address, it adds the
+  sender if it was not already cached, and answers a request.
+- Otherwise it does nothing. A host the packet is not for, with no entry for
+  the sender, does not add one.
+
+The book's reason for the asymmetry is that the asked host will probably
+have to answer the asker, while the others may never talk to it. The model
+also holds the packets waiting for an address, sends one request for them,
+and sends all of them when the address is learned; RFC 4861 asks the same of
+an IPv6 host, with a small queue for each neighbour. The model waits for a
+reply forever; RFC 4861 resends a solicitation about every second
+(`RETRANS_TIMER`, 1,000 ms) and, after three unanswered
+(`MAX_MULTICAST_SOLICIT`), gives up, discards the waiting packets and reports
+the address unreachable to their senders.
+
+**Predict:** the client starts with an empty cache, forgetting each entry 60
+seconds after it was last updated. At 0 s it has two packets for `10.0.0.2`
+before the reply arrives. At 1 s it has another. At 2 s it hears `10.0.0.3`
+ask for `10.0.0.4`. At 3 s `10.0.0.2` sends a request for its own address
+from a new MAC address ending `22`. At 70 s the client has another packet for
+`10.0.0.2`. What does the client send each time, and what does its cache
+hold?
+
+<details>
+<summary>Check after predicting</summary>
+
+<CacheTrace />
+
+One request covers both waiting packets, and the reply releases both. The
+packet at 1 s is a cache hit. The overheard request at 2 s teaches the client
+nothing: it is not for the client, and `10.0.0.3` is not cached. The request
+at 3 s is not for the client either, but its sender is cached, so the entry
+now points at the new MAC address. At 70 s the entry is 67 seconds old and
+gone, so the client asks again.
+
+</details>
+
+A request whose sender and target are the same IP address is what RFC 5227
+calls an **ARP announcement**: "This is the address I am now using." It
+updates every host that caches the address, the 3 s row's fix for an address
+that moved to another machine, and adds it nowhere else. The Linux kernel's
+documentation of `arp_accept` says the same of the kernel: by default such
+frames create no new entries, while an existing entry "will be updated
+regardless".
+
+### Pitfall: expecting an announcement to reach every host
+
+An announcement updates only hosts that already cache the address; the
+3 s row shows the update, and the tests check that a host without the entry
+adds nothing. That is enough for a failover, because hosts without an
+entry will ask. But an announcement cannot pre-load caches, and any host on
+the link can send one: ARP has no authentication, so a machine that announces
+another host's address with its own MAC address takes over the traffic of
+every host that caches it.
+
+## Linux's version of expiry
+
+The model forgets an entry after a fixed time, as the book describes. Linux
+keeps more state. ip-neighbour(8) lists the states an entry can be in, and the
+recording shows two of them: the client's entry is `REACHABLE`, "valid until
+the reachability timeout expires", and the server's, learned from the request
+alone, is `DELAY`, which the page describes as validation currently delayed.
+These states come from Neighbour Unreachability Detection in RFC 4861; the
+recording shows Linux applying them to IPv4 entries too. The model leaves them
+out and keeps RFC 826's rules for which packets add, update or ignore a
+mapping.
+
+## IPv6: asking a group instead of everyone
+
+An ARP request is a broadcast, so every host on the link receives it and
+must look at it. RFC 4861 instead sends a **neighbour solicitation** to the
+target's **solicited-node multicast address**, and the target answers with a
+unicast neighbour advertisement. RFC 4291 forms that address by appending the
+target address's last 24 bits to `ff02::1:ff00:0/104`, and requires every
+host to join the group for each of its addresses. RFC 2464 maps an IPv6
+multicast address to an Ethernet multicast address: `33:33` followed by its
+last 32 bits.
+
+**Predict:** which group does a solicitation for `fe80::aa12:3456` go to, and
+which other address in the table below shares it?
+
+<details>
+<summary>Check after predicting</summary>
+
+<SolicitedNode />
+
+It goes to `ff02::1:ff12:3456`, the same group as `2001:db8::12:3456`,
+because only the last 24 bits count. RFC 4291 points out that a host's
+addresses that differ only in their high-order bits share one group, so it
+joins few, and RFC 4861 that spreading solicitations over 2<sup>24</sup>
+groups greatly reduces the interrupts on hosts other than the target.
+
+</details>
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample title="Address resolution model" code={modelSource} />
+
+<CodeExample
+  title="The worked example and one IPv6 address"
+  code={exampleSource}
+  verified
+  output={
+    '0s packet for 10.0.0.2: sends broadcast who-has 10.0.0.2; cache empty\n0s packet for 10.0.0.2: sends nothing; cache empty\n0s ARP reply from 10.0.0.2 (02:00:00:00:00:02) for 10.0.0.1: sends data to 02:00:00:00:00:02, data to 02:00:00:00:00:02; cache 10.0.0.2=02\n1s packet for 10.0.0.2: sends data to 02:00:00:00:00:02; cache 10.0.0.2=02\n2s ARP request from 10.0.0.3 (02:00:00:00:00:03) for 10.0.0.4: sends nothing; cache 10.0.0.2=02\n3s ARP request from 10.0.0.2 (02:00:00:00:00:22) for 10.0.0.2: sends nothing; cache 10.0.0.2=22\n70s packet for 10.0.0.2: sends broadcast who-has 10.0.0.2; cache empty\nIPv6 fd00::2: ask ff02::1:ff00:2 at 33:33:ff:00:00:02'
+  }
+/>
+
+</details>
+
+The tests check this output exactly and every value the figures show. They
+read the recorded capture and check that its four frames, their addresses
+and kinds, are the frames the model sends for the client and the server, and
+that both recorded tables hold the mapping the model's caches hold. They
+check that a host adds a sender only when the packet is for it, that a reply
+nobody asked for is still added, as RFC 826's algorithm has no way to tell,
+expiry exactly at the timeout and not before, and card 01's answer. On 300
+seeded random runs, the model agrees with a reference that keeps only which
+senders were accepted and when. The IPv6 functions reproduce RFC 4291's own
+example, `4037::01:800:200E:8C6C` to `ff02::1:ff0e:8c6c`. Malformed addresses,
+decreasing times, a timeout that is not positive and a packet for the host's
+own address are refused. A separate Python implementation, written from RFC
+826's text, gives the same results on 1,000 random inputs.
+
+## Practice
+
+<LabCard
+  title="01 / Run an ARP cache"
+  command="pnpm lab computer-networking/address-resolution"
+>
+  Implement `solve(host, timeout, events, initial)` in `starter.ts`, following
+  `labs/computer-networking/address-resolution/README.md`: return each event's
+  frames and the final cache. The hidden cases include a hit, a miss with
+  waiting packets, expiry at the boundary, an announcement, an overheard request
+  and refusals. Before running the tests, predict the frames and the final cache
+  for host `192.168.1.10` with a timeout of 30 seconds, a cache holding
+  `192.168.1.1` (updated at 0 s) and `192.168.1.20` (updated at 20 s), and
+  packets for `192.168.1.1` at 0 s, `192.168.1.20` at 5 s and `192.168.1.1` at
+  40 s.
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+The first two packets are cache hits and go out as data frames. At 40 s the
+entry for `192.168.1.1` is 40 seconds old and is forgotten before the packet
+is handled, so the host broadcasts a request and holds the packet. The entry
+for `192.168.1.20` is 20 seconds old and stays: the final cache holds only
+it, updated at 20 s.
+
+</details>
+
+<LabCard
+  title="02 / Bound the queue"
+  command="pnpm exec vitest run labs/computer-networking/address-resolution/"
+>
+  RFC 4861 says the queue of packets waiting for one neighbour should be limited
+  to a small number, and that a new arrival should replace the oldest when it is
+  full. Add a `queueLimit` parameter to `trace` in `model.ts` that does this,
+  and test it: with a limit of 1, three packets for an unresolved address
+  followed by its reply send one request and one data frame. Then explain what
+  an application that sends a burst of datagrams to a neighbour it has not
+  talked to yet observes.
+</LabCard>
+
+<details>
+<summary>Check after testing</summary>
+
+The queue never holds more than the limit, so the reply releases at most
+that many frames, the newest ones. The rest were dropped on the sending host
+before any frame left it, without an error the application can see: a UDP
+burst to a new neighbour can lose its first datagrams, while a protocol that
+retransmits, such as TCP, sends them again later.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="address-resolution-learning"
+  question="Hosts A, B and C share a link, and none has any ARP entries. A broadcasts a request for B's IP address and B replies. Which ARP caches now hold a mapping?"
+  options={[
+    {
+      label:
+        'A’s holds B, and B’s holds A. C’s stays empty, because the request was not for C and C had no entry for A.',
+      correct: true,
+      explanation:
+        'A adds the reply’s mapping. B adds A because the request was for B. C only updates entries it already has.',
+    },
+    {
+      label:
+        'All three: everyone who hears the broadcast request learns A’s mapping from it.',
+      explanation:
+        'Every host receives the request, but only the asked host adds the sender. Others only refresh an existing entry.',
+    },
+    {
+      label:
+        'Only A’s: B answered, but a host adds mappings only from replies to its own requests.',
+      explanation:
+        'The asked host adds the asker, because it will probably have to answer it. The recording shows the server holding the client.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- A host needs a neighbour's MAC address for every frame; on a cache miss it
+  holds the packet and broadcasts an ARP request, and the reply releases it.
+- The asked host adds the asker; any host updates an entry it already holds;
+  every other host ignores the packet.
+- Entries expire, so a moved address is fixed by an announcement that updates
+  existing entries, or by waiting.
+- ARP has no authentication: any host on the link can rewrite others' entries.
+- IPv6 sends a neighbour solicitation to the target's solicited-node group,
+  `ff02::1:ff` plus its last 24 bits, at Ethernet address `33:33` plus the
+  group's last 32 bits, instead of to everyone.

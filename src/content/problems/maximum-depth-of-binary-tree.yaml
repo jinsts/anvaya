@@ -1,0 +1,10 @@
+title: Maximum Depth of Binary Tree
+url: https://leetcode.com/problems/maximum-depth-of-binary-tree/
+difficulty: easy
+lessons: [dsa/binary-trees]
+topics: [tree, recursion]
+lists: [blind-75, neetcode-150]
+hints:
+  - Check how the problem counts depth before you start. This lesson's height counts edges; a count of nodes on the path is one more.
+  - The answer for a node is built from its two children's answers, and an empty subtree is the base case. Which traversal order records a node only after both children?
+  - Every node is visited once, so the time is O(n). A recursive answer uses O(h) stack; if the tree may be a long chain, use a queue level by level and count the levels instead.

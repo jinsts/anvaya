@@ -1,0 +1,113 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  READINGS,
+  drainByShifting,
+  runQueue,
+  type QueueOp,
+} from '../../../labs/dsa/queues/model';
+// Every count comes from the lab model: the shifting queue removes index 0
+// with the arrays lab's removeAt; the ring only moves its head.
+const shifted = drainByShifting(READINGS);
+const drain: QueueOp[] = [
+  ...READINGS,
+  ...READINGS.map((): QueueOp => 'dequeue'),
+];
+const ring = runQueue(drain, READINGS.length).steps.slice(READINGS.length);
+const total = shifted.moved.reduce((sum, n) => sum + n, 0);
+const most = Math.max(...shifted.moved, 1);
+const widths = shifted.moved.map((moved) => (moved / most) * 100);
+const ringMoved = ring.map((step) => step.copied);
+const ringTotal = ringMoved.reduce((sum, n) => sum + n, 0);
+---
+
+<DiagramFrame
+  caption={`Model: dequeueing all of [${READINGS.join(', ')}]. Removing index 0 of an array moves every later value left one place, ${total} moves in all; a ring buffer moves no value and advances its head instead. Unit-cost moves.`}
+>
+  <div
+    class="table-scroll"
+    tabindex="0"
+    role="region"
+    aria-label="Values moved by each dequeue, shifting array and ring buffer"
+  >
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Dequeue</th>
+          <th scope="col">Shifting array</th>
+          <th scope="col">Ring buffer</th>
+        </tr>
+      </thead>
+      <tbody>
+        {shifted.dequeued.map((value, i) => (
+          <tr>
+            <th scope="row">
+              <code>→ {value}</code>
+            </th>
+            <td>
+              <span class="count">{shifted.moved[i]} moved</span>
+              <span class="track">
+                <span class="bar" style={`width: ${widths[i]}%`} />
+              </span>
+            </td>
+            <td>
+              <span class="count">{ringMoved[i]} moved</span>
+              <span class="note">head → {ring[i]!.ring.head}</span>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+      <tfoot>
+        <tr>
+          <th scope="row">Total</th>
+          <td>{total} moved</td>
+          <td>{ringTotal} moved</td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+</DiagramFrame>
+<style>
+  .table-scroll {
+    margin: 0;
+  }
+  th,
+  td {
+    padding-inline: var(--space-2);
+  }
+  td,
+  tfoot th {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+  tbody th code {
+    font-size: var(--text-sm);
+    white-space: nowrap;
+  }
+  .count,
+  .note,
+  .track {
+    display: block;
+  }
+  .count {
+    white-space: nowrap;
+  }
+  .note {
+    color: var(--muted);
+    font-size: var(--text-xs);
+  }
+  .track {
+    width: 4.5rem;
+  }
+  .bar {
+    display: block;
+    height: 0.375rem;
+    margin-top: var(--space-1);
+    border-radius: var(--radius-sm);
+    background: var(--accent);
+  }
+  tfoot th,
+  tfoot td {
+    font-weight: 600;
+  }
+</style>

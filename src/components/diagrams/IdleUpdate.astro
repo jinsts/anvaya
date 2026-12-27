@@ -1,0 +1,78 @@
+---
+import { readFileSync } from 'node:fs';
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  packets,
+  section,
+} from '../../../labs/computer-networking/connection-tracking/recording';
+// The data packets of the idle connection, captured outside the router, and
+// what the client printed.
+const text = readFileSync(
+  'labs/computer-networking/connection-tracking/nat.txt',
+  'utf8',
+);
+const received = section(text, 'idle connection')
+  .filter((line) => line.startsWith('client received: '))
+  .map((line) => line.replace('client received: ', ''));
+const last = section(text, 'idle connection').at(-1)!;
+const server = '203.0.113.80:5432';
+// What listen.mjs and server.mjs sent, in order; the lengths must agree.
+const MESSAGES = ['subscribe', 'subscribed', 'update', 'update'];
+const seen = new Set<string>();
+const rows = packets(text, 'idle connection outside')
+  .filter((p) => p.length > 0)
+
+  .map((p, i) => {
+    if (MESSAGES[i]?.length !== p.length)
+      throw new Error(`Packet ${i} is not the message ${MESSAGES[i]}`);
+    const again = seen.has(`${p.from} ${p.seq}`);
+    seen.add(`${p.from} ${p.seq}`);
+    const down = p.from === server;
+    const arrived = down
+      ? received.some((message) => message.length === p.length)
+      : true;
+    return { ...p, message: MESSAGES[i], again, down, arrived };
+  });
+---
+
+<DiagramFrame
+  caption={`Recorded: every packet with data on the outside of the router, for a connection idle longer than its entry lives (2 seconds here, set for the recording; the default is five days). At the end the client printed: “${last.replace(/^client /, '')}”.`}
+>
+  <div
+    class="table-scroll"
+    tabindex="0"
+    role="region"
+    aria-label="Data packets of the idle connection"
+  >
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Sender</th>
+          <th scope="col">Message</th>
+          <th scope="col">Reached the other end</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr>
+            <th scope="row">{r.down ? 'server' : 'client'}</th>
+            <td>
+              {r.message} {r.again && <span>(sent again)</span>}
+            </td>
+            <td>{r.arrived ? 'yes' : <strong>no, dropped</strong>}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+</DiagramFrame>
+<style>
+  .table-scroll {
+    margin: 0;
+  }
+  th,
+  td {
+    padding-inline: var(--space-2);
+    font-variant-numeric: tabular-nums;
+  }
+</style>

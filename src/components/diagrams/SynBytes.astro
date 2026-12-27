@@ -1,0 +1,149 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import syn from '../../../labs/computer-networking/layers-and-encapsulation/syn-bytes.json';
+// The recorded SYN (labs/computer-networking/layers-and-encapsulation,
+// measured by syn-bytes.sh) as bytes, split into the three headers its own
+// length fields describe.
+const bytes: number[] = syn.bytes;
+const ipBytes = syn.ipv4.headerBytes;
+const tcpBytes = syn.tcp.headerBytes;
+const hex = (b: number) => b.toString(16).padStart(2, '0');
+const dontFragment = (bytes[14 + 6]! & 0x40) !== 0;
+const options = syn.tcp.options
+  .map((o) =>
+    o.kind === 2
+      ? `MSS ${o.value}`
+      : o.kind === 3
+        ? `window scale ${o.value}`
+        : o.kind === 1
+          ? 'padding (no-op)'
+          : o.name,
+  )
+  .join(', ');
+const layers = [
+  {
+    name: 'Ethernet header',
+    tone: 'link',
+    from: 0,
+    to: 14,
+    reader: 'read by the next device on the link',
+    fields: [
+      `to ${syn.ethernet.destination}`,
+      `from ${syn.ethernet.source}`,
+      `type 0x${syn.ethernet.type.toString(16).padStart(4, '0')}: IPv4 follows`,
+    ],
+  },
+  {
+    name: 'IPv4 header',
+    tone: 'network',
+    from: 14,
+    to: 14 + ipBytes,
+    reader: 'read by every router on the way',
+    fields: [
+      `version ${syn.ipv4.version}, header ${ipBytes} bytes`,
+      `total length ${syn.ipv4.totalLength}`,
+      `${dontFragment ? "don't fragment, " : ''}TTL ${syn.ipv4.ttl}`,
+      `protocol ${syn.ipv4.protocol}: TCP follows`,
+      `${syn.ipv4.source} → ${syn.ipv4.destination}`,
+    ],
+  },
+  {
+    name: 'TCP header',
+    tone: 'transport',
+    from: 14 + ipBytes,
+    to: 14 + ipBytes + tcpBytes,
+    reader: "read only by the server's TCP",
+    fields: [
+      `port ${syn.tcp.sourcePort} → ${syn.tcp.destinationPort}`,
+      `header ${tcpBytes} bytes, flags SYN`,
+      `options (${tcpBytes - 20} bytes): ${options}`,
+    ],
+  },
+];
+const recorded = syn.date.slice(0, 10);
+---
+
+<DiagramFrame
+  caption={`Recorded ${recorded} with tcpdump ${syn.tools.tcpdump.version.replace('tcpdump version ', '')} on Linux ${syn.kernel}, between two network namespaces: the client's SYN, all ${bytes.length} bytes in hex. Each header's own length field says where the next begins. The source port and the sequence and timestamp bytes change from run to run.`}
+>
+  <div class="layers">
+    {layers.map((layer) => (
+      <section
+        class:list={['layer', layer.tone]}
+        aria-label={`${layer.name}, ${layer.to - layer.from} bytes`}
+      >
+        <p class="head">
+          <strong>{layer.name}</strong>
+          <span>
+            {layer.to - layer.from} bytes, {layer.reader}
+          </span>
+        </p>
+        <p class="bytes" aria-hidden="true">
+          {bytes.slice(layer.from, layer.to).map((b) => (
+            <code>{hex(b)}</code>
+          ))}
+        </p>
+        <ul class="fields">
+          {layer.fields.map((f) => (
+            <li>{f}</li>
+          ))}
+        </ul>
+      </section>
+    ))}
+  </div>
+</DiagramFrame>
+<style>
+  .layers {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .layer {
+    padding: var(--space-2) var(--space-3);
+    border-left: 4px solid var(--tone);
+    border-radius: var(--radius-sm);
+    background: var(--tone-soft);
+  }
+  .link {
+    --tone: var(--tone-amber);
+    --tone-soft: var(--tone-amber-soft);
+  }
+  .network {
+    --tone: var(--tone-blue);
+    --tone-soft: var(--tone-blue-soft);
+  }
+  .transport {
+    --tone: var(--tone-teal);
+    --tone-soft: var(--tone-teal-soft);
+  }
+  .head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-2);
+    margin: 0;
+    font-size: var(--text-sm);
+  }
+  .head span {
+    color: var(--muted);
+  }
+  .bytes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    margin: var(--space-2) 0;
+  }
+  .bytes code {
+    padding: 0 3px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    font-size: var(--text-xs);
+  }
+  .fields {
+    margin: 0;
+    padding-left: var(--space-4);
+    font-size: var(--text-sm);
+  }
+  .fields li {
+    margin: 0;
+  }
+</style>

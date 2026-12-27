@@ -1,0 +1,10 @@
+title: Container With Most Water
+url: https://leetcode.com/problems/container-with-most-water/
+difficulty: medium
+lessons: [dsa/two-pointers]
+topics: [two-pointers, greedy, arrays]
+lists: [blind-75, neetcode-150]
+hints:
+  - Start with the widest pair, one line at each end. The shorter of the two lines limits the water.
+  - Pairing the shorter line with any line inside the current range gives less width and no more height, so that line can be ruled out. Which index should move?
+  - Move the shorter side inward after recording each area. Every step rules out one line, so the scan is O(n) time and O(1) space.

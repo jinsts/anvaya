@@ -1,0 +1,10 @@
+title: Valid Parentheses
+url: https://leetcode.com/problems/valid-parentheses/
+difficulty: easy
+lessons: [dsa/stacks]
+topics: [stack, strings]
+lists: [blind-75, neetcode-150]
+hints:
+  - Only the bracket opened most recently may close next. Which structure hands back the most recent item first?
+  - Push each opener. For a closer, the stack must be non-empty and its top must be the matching opener, which you then pop. Openers left over at the end also make the string invalid.
+  - Each character is pushed and popped at most once, so the check is O(n) time, with O(n) space in the worst case when every character opens.

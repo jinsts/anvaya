@@ -1,0 +1,65 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  multicastMac,
+  solicitedNode,
+} from '../../../labs/computer-networking/address-resolution/model';
+// IPv6 addresses, the solicited-node group a neighbour solicitation for each
+// is sent to (RFC 4291), and that group's Ethernet address (RFC 2464), from
+// the tested model. The first is RFC 4291's own example.
+const addresses = [
+  '4037::01:800:200E:8C6C',
+  'fd00::2',
+  '2001:db8::12:3456',
+  'fe80::aa12:3456',
+];
+const rows = addresses.map((a) => {
+  const group = solicitedNode(a);
+  return { address: a, group, mac: multicastMac(group) };
+});
+---
+
+<DiagramFrame caption="Model: a solicitation goes to ff02::1:ff followed by the target's last 24 bits, in a frame sent to 33:33 followed by the group's last 32 bits. The last two addresses differ above their last 24 bits and share a group. Not recorded: the kernel the recordings run on has no IPv6.">
+  <dl class="mapping">
+    {rows.map((r) => (
+      <div class="row">
+        <dt>
+          <code>{r.address}</code>
+        </dt>
+        <dd>
+          <span>
+            group <code>{r.group}</code>
+          </span>
+          <span>
+            Ethernet <code>{r.mac}</code>
+          </span>
+        </dd>
+      </div>
+    ))}
+  </dl>
+</DiagramFrame>
+<style>
+  .mapping {
+    margin: 0;
+    display: grid;
+    gap: var(--space-3);
+  }
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-4);
+    align-items: baseline;
+  }
+  dt {
+    flex: 0 0 15rem;
+    font-weight: 600;
+  }
+  dd {
+    margin: 0;
+    display: grid;
+    gap: var(--space-1);
+  }
+  code {
+    white-space: nowrap;
+  }
+</style>

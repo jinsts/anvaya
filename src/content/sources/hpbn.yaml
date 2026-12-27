@@ -1,0 +1,8 @@
+name: High Performance Browser Networking
+kind: book
+by: Ilya Grigorik
+url: https://hpbn.co/
+description: >-
+  The author's O'Reilly book, free to read on its own site, explains how
+  latency, bandwidth, TCP, UDP, TLS, wireless and mobile networks and HTTP/1.1
+  and HTTP/2 shape the performance of web applications.

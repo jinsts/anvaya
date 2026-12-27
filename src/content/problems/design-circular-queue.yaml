@@ -1,7 +1,7 @@
 title: Design Circular Queue
 url: https://leetcode.com/problems/design-circular-queue/
 difficulty: medium
-lessons: [computer-architecture-execution/io-mechanisms]
+lessons: [computer-architecture-execution/io-mechanisms, dsa/queues]
 topics: [queue, design]
 lists: []
 hints:

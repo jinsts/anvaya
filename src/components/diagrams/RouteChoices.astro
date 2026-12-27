@@ -1,0 +1,84 @@
+---
+import { readFileSync } from 'node:fs';
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  formatCidr,
+  networkOf,
+  parseCidr,
+} from '../../../labs/computer-networking/ip-addressing/model';
+import { matches } from '../../../labs/computer-networking/longest-prefix-routing/model';
+import {
+  recordedChoices,
+  recordedRoutes,
+} from '../../../labs/computer-networking/longest-prefix-routing/recording';
+// Which routes of the recorded table hold each destination, longest first,
+// from the tested model, beside the next hop the kernel chose.
+const text = readFileSync(
+  'labs/computer-networking/longest-prefix-routing/routes.txt',
+  'utf8',
+);
+const routes = recordedRoutes(text);
+const rows = recordedChoices(text).map(({ to, via }) => ({
+  to,
+  via,
+  prefixes: matches(routes, to).map((r) =>
+    formatCidr(networkOf(parseCidr(r.prefix))),
+  ),
+}));
+---
+
+<DiagramFrame caption="Recorded: the next hop Linux chose for each destination (ip route get). The matching prefixes come from the tested model, longest first; the first one, in bold, decides.">
+  <div
+    class="table-scroll"
+    tabindex="0"
+    role="region"
+    aria-label="Matching prefixes and chosen next hop by destination"
+  >
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Destination</th>
+          <th scope="col">Matching prefixes, and the next hop</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr>
+            <th scope="row">{r.to}</th>
+            <td>
+              {r.prefixes.map((p, i) =>
+                i === 0 ? (
+                  <p>
+                    <strong>{p}</strong> <span>→ {r.via ?? 'directly'}</span>
+                  </p>
+                ) : (
+                  <p class="other">{p}</p>
+                ),
+              )}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+</DiagramFrame>
+<style>
+  .table-scroll {
+    margin: 0;
+  }
+  th,
+  td {
+    padding-inline: var(--space-2);
+    font-variant-numeric: tabular-nums;
+    vertical-align: top;
+  }
+  td p {
+    margin: 0;
+  }
+  .other {
+    color: var(--muted);
+  }
+  td span {
+    white-space: nowrap;
+  }
+</style>

@@ -1,0 +1,354 @@
+---
+title: 'Latency and bandwidth: Round trips and the bandwidth-delay product'
+shortTitle: 'Latency and bandwidth'
+summary: 'Add up where one HTTPS request’s time goes: handshake round trips before the first byte, slow-start rounds after it, and why a faster link barely helps a distant user; then size a window from the bandwidth-delay product.'
+subject: computer-networking
+path: engineering-fundamentals
+difficulty: foundation
+estimatedMinutes: 25
+learningObjectives:
+  - Estimate time to first byte and to the last byte from the round trips of DNS, TCP and TLS, the server's time and slow-start rounds
+  - Explain why more bandwidth rarely speeds up a page for a distant user, and what does
+  - Compute a bandwidth-delay product and the throughput a window allows, and tell a window limit from a bandwidth limit
+prerequisites: [computer-networking/layers-and-encapsulation]
+tags: [networking, latency, performance]
+skills: []
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: What is the difference between latency and bandwidth, and which matters more for loading a web page?
+    answer: >-
+      Latency is how long one bit takes to cross the path, set mostly by
+      distance; bandwidth is how many bits per second the path carries. A page
+      fetch over a new connection spends several round trips on DNS, TCP and
+      TLS before its first byte, and small responses arrive in a few
+      slow-start rounds, each a round trip long. So for typical pages, latency
+      dominates, and beyond a few megabits per second more bandwidth changes
+      little.
+    followUps:
+      - When does bandwidth start to matter?
+  - prompt: Why does a CDN make a site faster even if the origin server is fast?
+    answer: >-
+      It shortens the round trip. Handshakes and slow-start rounds cost
+      round trips, and a round trip to an edge a few milliseconds away is far
+      shorter than one across an ocean. Every round trip saved before the
+      first byte, and every round of the response, shrinks by the same
+      factor. Cached content also skips the trip from the edge to the origin.
+  - prompt: Why do clients reuse connections instead of opening a new one per request?
+    answer: >-
+      A new TCP connection costs a round trip for its handshake, and TLS adds
+      one or two more, all before the request can leave. Its congestion window
+      also starts small, so a response larger than about ten segments needs
+      extra round trips. A reused connection skips the handshakes and keeps
+      its grown window.
+  - prompt: A transfer between two data centres 100 ms apart runs at a fraction of the 1 Gbps link. What would you check?
+    answer: >-
+      The window against the bandwidth-delay product. Filling 1 Gbps over a
+      100 ms round trip needs 12.5 MB in flight; a sender can have at most one
+      window unacknowledged per round trip, so a 64 KiB window caps the
+      transfer near 5 Mbps whatever the link. Check that window scaling is on
+      and that the receive and send buffers allow a window that large, and
+      look for loss, which shrinks the congestion window.
+  - prompt: Why does time to first byte stay high on a fast connection?
+    answer: >-
+      It is counted in round trips, not bits: DNS, the TCP handshake, the TLS
+      handshake and the request's own trip each cost a round trip, plus the
+      server's time. Bandwidth only shortens transmission, which for the first
+      segment is a fraction of a millisecond. Fewer round trips (connection
+      reuse, TLS 1.3, resumption) or shorter ones (a nearby edge) lower it.
+sources:
+  - label: 'High Performance Browser Networking, chapter 1 — Primer on Latency and Bandwidth: the four delays and fibre round trips'
+    url: 'https://hpbn.co/primer-on-latency-and-bandwidth/'
+  - label: 'High Performance Browser Networking, chapter 2 — Building Blocks of TCP: the handshake, slow start and the bandwidth-delay product'
+    url: 'https://hpbn.co/building-blocks-of-tcp/'
+  - label: 'High Performance Browser Networking, chapter 4 — Transport Layer Security: handshake round trips and resumption'
+    url: 'https://hpbn.co/transport-layer-security-tls/'
+  - label: 'ss(8) — socket statistics, including the congestion window'
+    url: 'https://man7.org/linux/man-pages/man8/ss.8.html'
+---
+
+import BandwidthGain from '../../../components/diagrams/BandwidthGain.astro';
+import LatencyBudget from '../../../components/diagrams/LatencyBudget.astro';
+import RoundTrips from '../../../components/diagrams/RoundTrips.astro';
+import modelSource from '../../../../labs/computer-networking/latency-and-bandwidth/model.ts?raw';
+import exampleSource from '../../../../labs/computer-networking/latency-and-bandwidth/example.ts?raw';
+import roundsScript from '../../../../labs/computer-networking/latency-and-bandwidth/rounds.sh?raw';
+import roundsText from '../../../../labs/computer-networking/latency-and-bandwidth/rounds.txt?raw';
+
+## The same page, six times slower
+
+In this lesson's model, an HTTPS request for a 50 KiB page over a new
+connection at 50 Mbps finishes in 141.2 ms when the server is 20 ms away and
+921.2 ms when it is 150 ms away. The bytes and the bandwidth are the same;
+only the round-trip time changed, and it changed the total by more than six
+times. The [layers lesson](/learn/computer-networking/layers-and-encapsulation/)
+showed what a request's bytes look like on the wire; this one asks where its
+time goes.
+
+Picture a conveyor belt between two rooms. Its speed, how many boxes a minute
+it carries, is the bandwidth; its length, how long one box takes to cross, is
+the latency. Making the belt faster does not make the first box arrive any
+sooner. The analogy stops at queuing: a belt never makes a box wait at the
+entrance, but a busy router holds packets in a buffer, and that wait is part
+of their latency.
+
+## Four delays
+
+_High Performance Browser Networking_ (HPBN) splits a packet's latency into
+four parts:
+
+- **Propagation**: the signal crossing the distance. Light in fibre covers
+  about 200,000 km a second, 200 km every millisecond, so New York to London,
+  5,585 km, is at least a 56 ms round trip.
+- **Transmission**: putting the bits on the wire, set by the link's rate and
+  not by distance. HPBN's example: 10 megabits take 10 seconds at 1 Mbps and
+  0.1 seconds at 100 Mbps.
+- **Processing**: a router examining the packet and choosing where it goes.
+- **Queuing**: waiting in a router's buffer when packets arrive faster than
+  they can be sent on.
+
+The book's point is that propagation is near its physical limit: fibre is
+already within a small factor of the speed of light in a vacuum. Bandwidth can
+keep growing; round trips can mostly be made fewer or shorter, not faster.
+
+## Round trips before the first byte
+
+Before a client can send its request over a new connection, HPBN counts:
+
+- **TCP**: one round trip for the three-way handshake. The client may send
+  its request right after its final ACK.
+- **TLS**: two more round trips for a full TLS 1.2 handshake, one for TLS 1.3,
+  and none for a resumed TLS 1.3 session (0-RTT).
+- **DNS**: this lesson's model charges one round trip of the same length to
+  look up the name, an assumption: a nearby resolver or a cache often answers
+  faster.
+
+Then the request takes half a round trip to reach the server, the server does
+its work, and the first byte takes half a round trip back. The shared native
+runner reruns a recording of this on every check: a client sends two GET
+requests over one connection to a server in another network namespace, and
+tcpdump records every packet. A **flight** is what the client sends before it
+has to wait for the server:
+
+<RoundTrips />
+
+The first response came after two flights, the handshake and the request; the
+second, on the same connection, after one. Bandwidth played no part in either
+count.
+
+<details>
+<summary>Inspect the script and its recorded output</summary>
+
+<CodeExample title="rounds.sh" code={roundsScript} language="bash" />
+
+<CodeExample
+  title="The recorded connection (rounds.txt)"
+  code={roundsText}
+  language="text"
+/>
+
+</details>
+
+**Predict:** the running request uses DNS, TCP and TLS 1.3, and its server
+takes 20 ms. At a 150 ms round trip, roughly when does its first byte arrive?
+
+<details>
+<summary>Check after predicting</summary>
+
+<LatencyBudget />
+
+Three setup round trips take 450 ms; the request's trip to the server, the
+server's 20 ms and the first segment's trip back add 75 + 20 + 75 ms, plus a
+quarter of a millisecond to transmit one segment at 50 Mbps: the first byte
+arrives at 620.2 ms. At 20 ms the same sum is 100.2 ms. Both bars are mostly
+round trips.
+
+</details>
+
+## The response, in rounds
+
+After the first byte, the rest of the response does not simply stream at the
+link's rate. HPBN explains **slow start**: a new connection may have only its
+**congestion window** of segments unacknowledged, ten segments on current
+systems (RFC 6928), and the window grows by a segment for every
+acknowledgment, so it doubles every round trip. The recorded connection shows
+ss(8)'s `cwnd:10` on a new connection before any data. The 50 KiB page is 36
+segments of 1,460 bytes, sent in rounds of 10, 20 and 6: two extra round trips
+after the first byte. The model uses HPBN's 1,460 bytes, the MSS the recorded
+SYN announces; the [layers lesson](/learn/computer-networking/layers-and-encapsulation/)
+measured 1,448 in each data segment once TCP timestamps take their 12 bytes.
+That changes no count here: the page is still 36 segments, and HPBN's 64 KB
+file still takes three rounds.
+
+The model reproduces HPBN's own example, a 64 KB file over a 56 ms round trip
+with a 40 ms server: 264 ms on a new connection, in rounds of 10, 20 and 15,
+and 96 ms on a reused one whose window is already open. The book's timeline
+leaves out transmission time, so the model matches it with transmission set to
+nearly nothing; at the book's 5 Mbps, the model adds it and gets 298.8 ms.
+
+## More bandwidth, same wait
+
+Each round lasts one round trip, unless sending the round takes longer than
+that. Only then is the transfer **bandwidth-bound**, and only then does more
+bandwidth help.
+
+**Predict:** at the 150 ms round trip, how much faster does the running
+request finish at 1,000 Mbps than at 5 Mbps?
+
+<details>
+<summary>Check after predicting</summary>
+
+<BandwidthGain />
+
+About 1 percent: 931.8 ms against 920.1 ms. At 5 Mbps, a round of 20 segments
+takes 47 ms to send, still less than the 150 ms round trip, so every round
+already lasts a round trip. At the 20 ms round trip and 5 Mbps or less, the
+first round of 10 segments takes longer to send than a round trip, and there
+bandwidth does matter. HPBN's advice follows: reduce round trips and move data closer to
+users.
+
+</details>
+
+## The bandwidth-delay product
+
+HPBN defines the **bandwidth-delay product** (BDP) as a link's capacity times
+its round-trip time: the most data that can be in flight, sent but not yet
+acknowledged. A sender can have at most one window unacknowledged per round
+trip, so a window smaller than the BDP leaves gaps, and the throughput is at
+most the window divided by the round trip. The book's examples, which the
+model reproduces: a 16 KB window over a 100 ms round trip allows 1.31 Mbps
+however fast the link, and filling 10 Mbps over 100 ms needs a window of at
+least 122.1 KB. TCP's window field holds at most 65,535 bytes, so larger
+windows need the window scaling option, which both sides announce in the
+handshake.
+
+### Pitfall: blaming the link for a window limit
+
+A transfer that runs at a fraction of the link is often limited by a window,
+not the link. In the model's example output, a 64 KiB window over a 150 ms
+round trip allows 3.50 Mbps, while filling 100 Mbps over the same path needs
+1,875,000 bytes in flight. More bandwidth does not raise the 3.50 Mbps; it
+only raises the bandwidth-delay product the window falls short of.
+HPBN lists the usual causes: a small receive window, loss shrinking the
+congestion window, or traffic shaping. Compare the window with the BDP
+before you blame the link.
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample title="Latency and bandwidth model" code={modelSource} />
+
+<CodeExample
+  title="The running request at two round trips, and two window limits"
+  code={exampleSource}
+  verified
+  output={
+    'RTT 20 ms: first byte 100.2 ms, done 141.2 ms, rounds 10+20+6 (dns 20.0 ms, tcp 20.0 ms, tls13 20.0 ms, request 10.0 ms, server 20.0 ms, response 51.2 ms)\nRTT 150 ms: first byte 620.2 ms, done 921.2 ms, rounds 10+20+6 (dns 150.0 ms, tcp 150.0 ms, tls13 150.0 ms, request 75.0 ms, server 20.0 ms, response 376.2 ms)\nat 1000 Mbps instead: done 140.1 ms and 920.1 ms\nBDP of 100 Mbps over 150 ms: 1875000 bytes\na 64 KiB window over 150 ms allows 3.50 Mbps'
+  }
+/>
+
+</details>
+
+The tests check this output exactly and every value the figures show. They
+read the recorded connection and check that the client waited for the server
+the number of round trips the model counts before each response, two on the
+new connection and one on the reused one, and that ss reported the model's
+initial window of 10 segments. They reproduce HPBN's numbers: the 64 KB fetch
+on a new and a reused connection, the fibre round trips of its Table 1-1,
+the transmission example, the window limit and the window needed to fill
+10 Mbps, and that 1,448-byte segments give the same rounds. They check each
+setup step's round trips, a receive window capping
+every round, the switch to bandwidth-bound rounds, that more bandwidth or a
+shorter round trip never makes a request slower, and the README's and card
+01's answers. On 300 seeded random requests, the model agrees with a
+reference that sends one segment at a time. Impossible inputs are refused.
+The model has no loss and no queues, so every time it gives is a lower bound.
+
+## Practice
+
+<LabCard
+  title="01 / Time a request"
+  command="pnpm lab computer-networking/latency-and-bandwidth"
+>
+  Implement `solve(rtt, bandwidth, request)` in `starter.ts`, following
+  `labs/computer-networking/latency-and-bandwidth/README.md`: return when the
+  first and the last byte arrive. The hidden cases include a resumed TLS 1.3
+  session, a full TLS 1.2 handshake, a response one segment past the initial
+  window, a reused connection, a bandwidth-bound transfer, a window-limited one
+  and refusals. Before running the tests, predict both times for an 80 ms round
+  trip at 100 Mbps, with TCP and a TLS 1.2 handshake, a server that answers at
+  once, and a response of exactly 30 segments.
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+Three round trips of setup end at 240 ms; the request reaches the server at
+280 ms. The first segment takes 0.1168 ms to send and 40 ms to arrive:
+320.1168 ms. The 30 segments go in rounds of 10 and 20. Each round takes less
+than a round trip to send, so the second leaves at 360 ms, takes 2.336 ms to
+send, and its last byte arrives at 402.336 ms.
+
+</details>
+
+<LabCard
+  title="02 / An older initial window"
+  command="pnpm exec vitest run labs/computer-networking/latency-and-bandwidth/"
+>
+  HPBN suggests repeating its 64 KB example with the older initial window of
+  four segments. Add an `initialWindow` parameter to `fetchTiming` in
+  `model.ts`, defaulting to 10, and test the book's fetch with 4: how many
+  rounds does it take, and how much longer is it? Then explain why raising the
+  initial window helps short transfers more than long ones.
+</LabCard>
+
+<details>
+<summary>Check after testing</summary>
+
+The 45 segments go in rounds of 4, 8, 16 and 17 instead of 10, 20 and 15: one
+more round, so one more 56 ms round trip, 320 ms instead of 264, as HPBN
+says. A short transfer spends most of its time in the first few rounds, so
+starting bigger removes a large share of its round trips; a long transfer
+spends most of its time after the window has grown, where the starting size
+no longer matters.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="latency-and-bandwidth-fix"
+  question="Users 150 ms from your servers say a 50 KiB HTTPS page is slow, on 50 Mbps connections. Which change shortens its load time the most?"
+  options={[
+    {
+      label:
+        'Serving it from an edge 20 ms from the users, so every handshake and round is a short round trip.',
+      correct: true,
+      explanation:
+        'The time is mostly round trips: in the model, 921.2 ms falls to 141.2 ms when the round trip does.',
+    },
+    {
+      label: 'Giving users 1,000 Mbps instead of 50.',
+      explanation:
+        'Every round already takes less than a round trip to send; the model saves about one millisecond.',
+    },
+    {
+      label: 'Halving the server’s 20 ms of work.',
+      explanation:
+        'It saves 10 ms of about 921, because the server’s time is small next to six round trips.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- Latency is propagation, transmission, processing and queuing; propagation
+  is set by distance and already near the speed of light.
+- A new HTTPS connection spends round trips on DNS, TCP and TLS before the
+  request leaves, then one more before the first byte.
+- Slow start sends the response in rounds that double from ten segments,
+  each a round trip long, so small responses cost round trips, not bandwidth.
+- More bandwidth helps only when a round takes longer to send than a round
+  trip; fewer or shorter round trips help everywhere.
+- The bandwidth-delay product is the data in flight that fills a path; a
+  window smaller than it caps throughput at window divided by round trip.

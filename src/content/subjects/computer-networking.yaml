@@ -41,14 +41,18 @@ skills:
     focus: >-
       Explain a request's path through the network with clear sequence
       diagrams.
+# Aligned with the approved proposal on 2026-12-16; its eight chapters are the
+# path sections in engineering-fundamentals.yaml.
 overview:
   introduction: >-
     Distributed software assumes that bytes sent will arrive. This subject
-    examines how that assumption is earned and where it breaks: addressing and
-    routing, TCP reliability and congestion control, UDP and QUIC, name
-    resolution, the evolution of HTTP, TLS, and the proxies and load balancers
-    between clients and servers. It ends with the tools that show the network
-    directly: packet captures and connection state.
+    examines how that assumption is earned and where it breaks: frames and
+    address resolution on a local network, addressing, routing and NAT, TCP
+    reliability, flow control and congestion control, sockets, TLS, name
+    resolution, the evolution of HTTP up to QUIC, and the proxies, load
+    balancers and caches between clients and servers. Its evidence is
+    recorded in private network namespaces, never on the live internet, and it
+    ends by diagnosing failures from packet captures and connection state.
   whyItMatters: >-
     Latency, timeouts, connection resets, certificate errors and slowdowns
     behind load balancers are everyday problems for backend engineers. Each has
@@ -61,7 +65,7 @@ overview:
       between networks.
     - Work with IP addressing, subnets, routing, NAT and firewall rules.
     - Explain TCP connection setup, reliability, flow control and congestion
-      control, and when UDP fits better.
+      control, and why DNS and QUIC build on UDP instead.
     - Compare HTTP/1.1, HTTP/2 and HTTP/3, and explain how TLS secures a
       connection.
     - Diagnose connectivity, latency and connection management problems from
@@ -90,18 +94,19 @@ overview:
       checks and graceful draining.
     - Troubleshooting certificate, DNS and connectivity failures.
   experiments:
-    - Capture one HTTPS request with `tcpdump` or Wireshark and identify its
-      DNS, TCP and TLS phases.
+    - Capture the SYN of one request between two network namespaces with
+      `tcpdump`, and read its headers layer by layer.
+    - Watch ARP resolve a neighbour across a virtual Ethernet pair, and its
+      entry change state in `ip neigh`.
     - Write a small TCP echo server and client with sockets, and watch their
       connection states with `ss`.
-    - Send UDP datagrams over a link made lossy with `tc netem`, and measure
-      loss and reordering.
+    - Resolve a name against a local authoritative server with `dig`, and
+      watch a cached answer's TTL count down.
     - Fetch the same resource over HTTP/1.1 and HTTP/2 with `curl`, and compare
       connections and timing.
-    - Resolve a name step by step with `dig +trace` and observe caching and
-      TTLs.
     - Put a reverse proxy in front of a service, then reproduce and explain a
       keep-alive and idle-timeout mismatch.
+    - Capture one HTTPS request and identify its DNS, TCP and TLS phases.
   architecture:
     - Every remote call adds latency and a failure mode, so network cost shapes
       service granularity and API design.
@@ -109,8 +114,8 @@ overview:
       system behaves under load and partial failure.
     - Trust boundaries and network segmentation are part of a security
       architecture, not an afterthought.
-    - Protocol choice among HTTP/1.1, HTTP/2, gRPC, WebSockets and QUIC affects
-      streaming, multiplexing and infrastructure compatibility.
+    - Protocol choice among HTTP/1.1, HTTP/2 and HTTP/3 over QUIC affects
+      multiplexing, head-of-line blocking and what proxies must support.
     - Edge components such as CDNs, gateways and service meshes move
       responsibilities out of application code.
   competencies:
@@ -126,11 +131,3 @@ overview:
     - System design interviews expect fluent discussion of load balancers,
       CDNs, DNS, protocols and connection management.
     - TCP against UDP, HTTP versions and TLS are frequent follow-up questions.
-  chapters:
-    - 'Network architecture: layers, encapsulation and local networks'
-    - 'IP networking: addressing, subnetting, routing, NAT and firewalls'
-    - 'Transport: TCP and UDP internals, and socket programming'
-    - 'Naming and the web: DNS, HTTP/1.1, HTTP/2 and HTTP/3'
-    - Secure communication with TLS
-    - Proxies, load balancing and connection performance
-    - Network troubleshooting and packet analysis

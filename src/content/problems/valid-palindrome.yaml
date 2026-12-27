@@ -1,0 +1,9 @@
+title: Valid Palindrome
+url: https://leetcode.com/problems/valid-palindrome/
+difficulty: easy
+lessons: [dsa/two-pointers]
+topics: [two-pointers, strings]
+lists: [blind-75, neetcode-150]
+hints:
+  - A palindrome pairs its first character with its last, its second with its second-to-last, and so on. You do not need a reversed copy to check those pairs.
+  - Walk one index in from each end. Skip characters the problem tells you to ignore, compare the rest case-insensitively, and stop at the first mismatch or when the indices meet. That is O(n) time and O(1) extra space.

@@ -1,0 +1,66 @@
+---
+import { readFileSync } from 'node:fs';
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import { MACHINES } from '../../../labs/computer-networking/longest-prefix-routing/model';
+import { recordedProbes } from '../../../labs/computer-networking/longest-prefix-routing/recording';
+// Each recorded probe and the ICMP report the client got back for it.
+const rows = recordedProbes(
+  readFileSync(
+    'labs/computer-networking/longest-prefix-routing/routes.txt',
+    'utf8',
+  ),
+).map((p) => ({
+  ...p,
+  who: MACHINES.find((m) =>
+    m.interfaces.some((i) => i.split('/')[0] === p.reportFrom),
+  )!.name,
+}));
+---
+
+<DiagramFrame caption="Recorded: four UDP datagrams to a port nobody listens on, captured at the client with the ICMP report each one caused.">
+  <div
+    class="table-scroll"
+    tabindex="0"
+    role="region"
+    aria-label="Probes by TTL and the reports they caused"
+  >
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Probe</th>
+          <th scope="col">Report</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr>
+            <th scope="row">
+              TTL {r.ttl} <span>to {r.to}</span>
+            </th>
+            <td>
+              {r.expired ? 'time exceeded' : 'port unreachable'}{' '}
+              <span>
+                from {r.reportFrom} ({r.who})
+              </span>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+</DiagramFrame>
+<style>
+  .table-scroll {
+    margin: 0;
+  }
+  th,
+  td {
+    padding-inline: var(--space-2);
+    font-variant-numeric: tabular-nums;
+    vertical-align: top;
+  }
+  th span {
+    font-weight: 400;
+    white-space: nowrap;
+  }
+</style>

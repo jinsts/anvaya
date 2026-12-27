@@ -1,0 +1,10 @@
+title: Design Circular Deque
+url: https://leetcode.com/problems/design-circular-deque/
+difficulty: medium
+lessons: [dsa/queues]
+topics: [queue, design]
+lists: []
+hints:
+  - Start from a ring with a head index and a count. Adding at the back writes at (head + count) mod k, exactly as a queue does.
+  - Adding at the front moves head back one cell first, to (head − 1 + k) mod k, and writes there. Removing from the back only lowers the count.
+  - Decide full and empty from the count, never from two indices being equal. Every operation is O(1) time with O(k) space for the ring.

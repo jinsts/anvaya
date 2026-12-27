@@ -87,3 +87,107 @@ older releases, because its build needs glibc 2.42, so the setup script takes
 the machine's own build of the same version; its identity is the `javac`
 version. Docker recordings still need the owner's machine where no daemon
 runs, as in this change's cloud container.
+
+## Amendment: network namespaces — 2026-12-16
+
+Status: proposed; implemented locally for owner review.
+
+**Context.** The approved Computer Networking proposal records packet
+captures, socket and route tables and DNS answers, and the owner decided on
+2026-12-16 that root may be used only inside `unshare -n` namespaces, never on
+the host's interfaces. Captures vary from run to run in their ephemeral ports,
+initial sequence numbers, timestamps and window sizes, and the kernel's
+network stack shapes what they show.
+
+**Decision.**
+
+- Four tools join the runner, found only from their variables:
+  `ANVAYA_UNSHARE` (util-linux `unshare`, with `nsenter` beside it),
+  `ANVAYA_IPROUTE2` (a folder with `ip` and `ss`), `ANVAYA_TCPDUMP` and
+  `ANVAYA_DIG`. `scripts/setup-network-tools-ubuntu.sh` extracts tcpdump
+  4.99.6, iproute2 6.19 and dig 9.20 from Ubuntu 26.04 packages, with the
+  libraries they need, and writes wrappers; `unshare` is the machine's own.
+- A network script is a shell script in the subject's lab. The runner runs it
+  with `unshare --map-root-user --net`, so it is root only in a new user and
+  network namespace, even when the runner itself is root, and sees only that
+  namespace's interfaces. Its folder holds the script, its declared files and
+  a `bin` folder with `ip`, `ss`, `node`, `unshare`, `nsenter` and the tools it
+  declares in `uses`; an undeclared `tcpdump` or `dig` refuses to run. Helpers
+  sourced before it bring the loopback up, start peer namespaces inside its
+  own (`peer`, `in_peer`) for veth pairs, and capture a declared number of
+  packets once tcpdump is listening (`capture_start`, `capture_wait`,
+  `capture_print`); a capture that sees fewer packets within 10 seconds
+  fails.
+- Two kinds use it. A `netns` artifact is the script's output after
+  `normalizeNetwork`: ephemeral ports become E1, E2 …, SYN and SYN-ACK
+  sequence numbers become tcpdump's relative 0 and 1, windows and TCP options
+  other than the MSS are dropped, and dig's query ID, timing and date are
+  removed. A hex dump is refused there; a `netns` measurement hands the raw
+  output to its parser and records it with provenance instead.
+- The namespace's identity is the kernel series (major and minor version),
+  plus util-linux's version as `runtime`, which is never compared. A network
+  artifact is therefore compared only on the kernel series it was recorded
+  with. Where a namespace cannot be created, the namespace is absent with the
+  reason, and tcpdump with it: tcpdump's check, like every capture, runs only
+  inside a namespace. Where tcpdump may not capture, it is absent with
+  tcpdump's own message.
+- Recording writes to `toolchain.json` only the tools the subject's registry
+  uses, so a machine with more tools set adds nothing unrelated.
+
+**Consequences.** Network evidence is drift-checked like the other
+artifacts, in every gate run where the variables are set, and the runner's
+handling of it is tested with stand-in tools on every machine. The real-tool
+tests capture a loopback handshake twice and compare, resolve a neighbour
+across a veth pair to a peer namespace, measure a hex dump and query a local
+DNS server with dig. The kernel series in the identity means recordings made
+in the agent's container (6.18) are skipped, with the reason, on the owner's
+WSL2 kernel until the owner records them there, and the reverse. Impaired
+links (`tc netem`) and NAT rules (`nft`) are not part of this change: netem is
+missing from this container's kernel and stays owner-run, and `nft` is to be
+pinned like the others before the chapter that needs it.
+
+## Amendment: NAT, HTTP and link tools, and a script's PATH — 2026-12-25
+
+Status: approved by the owner on 2026-12-25; implemented for owner review.
+
+**Context.** Chapter 2 of Computer Networking records NAT rules and tracked
+connections, and the Chapter 1 audit (F5) listed claims that no declared tool
+could record. It also found that the runner refused only an undeclared
+`tcpdump` or `dig`: a script's PATH ended with the caller's, so any other
+command on the machine was reachable without being declared or recorded. While
+this change was tested, the latency lesson's script turned out to leave its
+server running, which held the script's output open until the runner's
+120-second limit on every gate run, and left the server behind.
+
+**Decision.**
+
+- Five tools join `uses`. `nft` (`ANVAYA_NFT`, nftables 1.1.6) is present only
+  where it can add a table inside a namespace. `curl` (`ANVAYA_CURL`, 8.18)
+  records its own, OpenSSL's and nghttp2's versions, not the machine's zlib.
+  `arping` (`ANVAYA_ARPING`, iputils) sends ARP requests and announcements.
+  `tc` comes from the iproute2 folder. `netem` is the same command where the
+  kernel can also delay packets, checked by adding a 1 ms delay inside a
+  namespace: a script that needs a delay declares `netem`, and is skipped,
+  not failed, where the kernel lacks it.
+- A script's PATH is its `bin` folder alone: `ip`, `ss`, `node`, `unshare`,
+  `nsenter`, a fixed list of the machine's text and process utilities
+  (`UTILITIES` in `scripts/native.ts`) and the tools it declared. A known tool
+  that is not declared refuses to run by name; any other command is not
+  found. This prevents an accidental dependency; it is not a sandbox, since a
+  script can still name an absolute path.
+- A script runs in a session of its own (util-linux `setsid`), and when it
+  ends, every process it left in that session's group is ended, so its output
+  closes and its namespaces go away.
+- `normalizeNetwork` also makes `/proc/net/nf_conntrack` comparable: ports as
+  elsewhere, the seconds left as T, and no reference count.
+- `ubuntu_extract` refreshes a private package list once when a download
+  fails, because the archive removes a package version when it is superseded.
+
+**Consequences.** The four Chapter 1 captures are unchanged, and the
+networking registry finishes in seconds instead of minutes. Refusals are
+tested for every known tool, for an unknown command and for a kernel without
+netem or nf_tables, with stand-in tools on every machine; the real-tool tests
+fetch through a masquerading router, announce an address and shape a link.
+This container's kernel has no netem, so delayed-link recordings still need
+another machine. nft's interactive mode links libedit, whose Ubuntu 26.04
+build needs glibc 2.42, so nft uses the machine's own copy.

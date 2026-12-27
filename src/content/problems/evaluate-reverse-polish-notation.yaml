@@ -1,0 +1,10 @@
+title: Evaluate Reverse Polish Notation
+url: https://leetcode.com/problems/evaluate-reverse-polish-notation/
+difficulty: medium
+lessons: [dsa/stacks]
+topics: [stack, math]
+lists: [neetcode-150]
+hints:
+  - In postfix order an operator always applies to the two most recent values that have not been used yet.
+  - Push numbers. On an operator, pop the right operand first and then the left, and push the result. The order matters for subtraction and division.
+  - Check how the problem says division should round, and test it with negative operands. One pass is O(n) time with O(n) stack space.
