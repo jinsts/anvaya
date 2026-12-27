@@ -19,6 +19,7 @@ import {
   runNative,
   splitSummary,
   toolsFor,
+  UTILITIES,
   type Registry,
   type StraceRecording,
 } from '../../scripts/native.ts';
@@ -26,6 +27,10 @@ import {
 // Stand-ins for the real toolchains, so the runner's own logic is tested the
 // same way on every machine. Each answers its version question the way the
 // real tool does and produces fixed output.
+/** The machine's setsid, by path: a script's own PATH does not hold it. */
+const SETSID = execFileSync('sh', ['-c', 'command -v setsid'], {
+  encoding: 'utf8',
+}).trim();
 const script = (...lines: string[]) => ['#!/bin/sh', ...lines, ''].join('\n');
 const FAKES: Record<string, string> = {
   'bin/cc': script(
@@ -106,12 +111,32 @@ const FAKES: Record<string, string> = {
     'exec "$@"',
   ),
   'util/nsenter': script('exit 0'),
+  // The real one: the prelude signals the group it creates.
+  'util/setsid': script(`exec ${SETSID} "$@"`),
   'net/iproute2/ip': script(
     'if [ "$1" = -V ]; then echo "ip utility, iproute2-9.9"; fi',
   ),
   'net/iproute2/ss': script(
     'if [ "$1" = -V ]; then echo "ss utility, iproute2-9.9"; exit 0; fi',
     'echo "ESTAB 0 0 127.0.0.1:8080 127.0.0.1:41000"',
+  ),
+  'net/iproute2/tc': script(
+    'if [ "$1" = -V ]; then echo "tc utility, iproute2-9.9"; exit 0; fi',
+    'if [ -n "$FAKE_NO_NETEM" ]; then echo "Error: Specified qdisc kind is unknown." >&2; exit 2; fi',
+    'echo "tc $*"',
+  ),
+  'net/nft': script(
+    'if [ "$1" = --version ]; then echo "nftables v9.9 (Fake)"; exit 0; fi',
+    'if [ -n "$FAKE_NFT_DENIED" ]; then echo "Error: Could not process rule: Operation not supported" >&2; exit 1; fi',
+    'echo "nft $*"',
+  ),
+  'net/curl': script(
+    'if [ "$1" = --version ]; then echo "curl 9.9 (x86_64-fake) libcurl/9.9 OpenSSL/9.8 zlib/1.3 nghttp2/9.7"; exit 0; fi',
+    'echo "curl $*"',
+  ),
+  'net/arping': script(
+    'if [ "$1" = -V ]; then echo "arping from iputils 99990101"; exit 0; fi',
+    'echo "arping $*"',
   ),
   'net/tcpdump': script(
     'if [ "$1" = --version ]; then printf "tcpdump version 9.9\\nlibpcap version 9.9 (fake)\\n"; exit 0; fi',
@@ -176,6 +201,9 @@ beforeAll(() => {
     ANVAYA_IPROUTE2: join(fakes, 'net/iproute2'),
     ANVAYA_TCPDUMP: join(fakes, 'net/tcpdump'),
     ANVAYA_DIG: join(fakes, 'net/dig'),
+    ANVAYA_NFT: join(fakes, 'net/nft'),
+    ANVAYA_CURL: join(fakes, 'net/curl'),
+    ANVAYA_ARPING: join(fakes, 'net/arping'),
     JAVA_TOOL_OPTIONS: '-Dnoise=1',
   };
 });
@@ -293,6 +321,11 @@ describe('the shared native runner', () => {
       ['iproute2', 'absent', 'ANVAYA_IPROUTE2 is not set'],
       ['tcpdump', 'absent', 'ANVAYA_TCPDUMP is not set'],
       ['dig', 'absent', 'ANVAYA_DIG is not set'],
+      ['nft', 'absent', 'ANVAYA_NFT is not set'],
+      ['tc', 'absent', 'ANVAYA_IPROUTE2 is not set'],
+      ['netem', 'absent', 'ANVAYA_IPROUTE2 is not set'],
+      ['curl', 'absent', 'ANVAYA_CURL is not set'],
+      ['arping', 'absent', 'ANVAYA_ARPING is not set'],
     ]);
   });
 
@@ -325,6 +358,21 @@ describe('the shared native runner', () => {
       libpcap: 'libpcap version 9.9 (fake)',
     });
     expect(tools.dig.identity).toEqual({ version: 'DiG 9.9' });
+    expect(tools.nft.identity).toEqual({ version: 'nftables v9.9 (Fake)' });
+    expect(tools.tc.identity).toEqual({ version: 'tc utility, iproute2-9.9' });
+    expect(tools.netem).toMatchObject({
+      status: 'present',
+      identity: { version: 'tc utility, iproute2-9.9' },
+    });
+    // Not the zlib version, which is the machine's own.
+    expect(tools.curl.identity).toEqual({
+      version: 'curl 9.9',
+      tls: 'OpenSSL/9.8',
+      http2: 'nghttp2/9.7',
+    });
+    expect(tools.arping.identity).toEqual({
+      version: 'arping from iputils 99990101',
+    });
   });
 
   it('reports the namespace absent, and why, where one may not be created, and tcpdump with it', () => {
@@ -348,6 +396,38 @@ describe('the shared native runner', () => {
       reason:
         "tcpdump cannot capture here: tcpdump: any: You don't have permission to perform this capture on that device",
     });
+  });
+
+  it('reports netem absent, and why, where the kernel lacks it, but keeps tc', () => {
+    const tools = detectTools({ ...env, FAKE_NO_NETEM: '1' });
+    expect(tools.tc.status).toBe('present');
+    expect(tools.netem).toMatchObject({
+      status: 'absent',
+      reason:
+        'this kernel cannot delay packets: Error: Specified qdisc kind is unknown.',
+    });
+  });
+
+  it('reports nft absent, and why, where the kernel refuses a table', () => {
+    const tools = detectTools({ ...env, FAKE_NFT_DENIED: '1' });
+    expect(tools.nft).toMatchObject({
+      status: 'absent',
+      reason:
+        'nft cannot add a table here: Error: Could not process rule: Operation not supported',
+    });
+  });
+
+  it('checks nft and netem only inside a namespace', () => {
+    const tools = detectTools({ ...env, FAKE_NETNS_DENIED: '1' });
+    for (const tool of ['nft', 'netem'] as const) {
+      expect(tools[tool].status).toBe('absent');
+      expect(tools[tool].reason).toContain(
+        `${tool} runs only in a network namespace, and netns is absent (cannot create`,
+      );
+    }
+    // The tools without a check there only report their versions.
+    expect(tools.tc.status).toBe('present');
+    expect(tools.curl.status).toBe('present');
   });
 
   it('reports strace absent, and why, when it may not trace', () => {
@@ -654,6 +734,99 @@ describe('the shared native runner', () => {
     );
   });
 
+  it('refuses every known tool a script did not declare', () => {
+    for (const command of ['tcpdump', 'dig', 'nft', 'tc', 'curl', 'arping']) {
+      const registry = networkLab(`${command} --anything`);
+      registry.artifacts = [
+        { kind: 'netns', script: 'net.sh', file: 'net.txt' },
+      ];
+      expect(() => runNative(registry, { record: true, env })).toThrow(
+        `${command} is not in the uses of net.sh`,
+      );
+    }
+  });
+
+  it('runs the tools a script declared, and gives tc to a script that needs netem', () => {
+    const registry = networkLab(
+      'nft list ruleset',
+      'tc qdisc show',
+      'curl http://shop.test/',
+      'arping -A 10.0.0.1',
+    );
+    registry.artifacts = [
+      {
+        kind: 'netns',
+        script: 'net.sh',
+        uses: ['nft', 'netem', 'curl', 'arping'],
+        file: 'net.txt',
+      },
+    ];
+    runNative(registry, { record: true, env });
+    expect(read('net.txt')).toBe(
+      'nft list ruleset\ntc qdisc show\ncurl http://shop.test/\narping -A 10.0.0.1\n',
+    );
+    // Without netem in the kernel, the script is skipped, not failed.
+    const report = runNative(registry, { env: { ...env, FAKE_NO_NETEM: '1' } });
+    expect(report.drift[0]).toMatchObject({ status: 'skipped' });
+    expect(report.drift[0]!.reason).toContain(
+      'netem is absent (this kernel cannot delay packets',
+    );
+  });
+
+  it('leaves the rest of the machine out of a script’s PATH', () => {
+    // A command on the caller's PATH that the runner does not know.
+    const extra = mkdtempSync(join(tmpdir(), 'anvaya-extra-'));
+    labs.push(extra);
+    writeFileSync(join(extra, 'undeclared'), '#!/bin/sh\necho reached\n');
+    chmodSync(join(extra, 'undeclared'), 0o755);
+    const wide = { ...env, PATH: `${extra}:${env.PATH}` };
+    const registry = networkLab('undeclared');
+    expect(() => runNative(registry, { record: true, env: wide })).toThrow(
+      /undeclared: not found/,
+    );
+    // The listed utilities stay, and nothing else does.
+    const listed = networkLab('echo bin/* | tr " " "\\n"');
+    listed.artifacts = [{ kind: 'netns', script: 'net.sh', file: 'net.txt' }];
+    runNative(listed, { record: true, env: wide });
+    expect(read('net.txt').trim().split('\n').sort()).toEqual(
+      [
+        ...UTILITIES,
+        ...['ip', 'ss', 'node', 'unshare', 'nsenter'],
+        ...['tcpdump', 'dig', 'nft', 'tc', 'curl', 'arping'],
+      ]
+        .map((name) => `bin/${name}`)
+        .sort(),
+    );
+  });
+
+  it('ends whatever a script left running, and keeps its exit status', async () => {
+    // sleep holds the script's output open until it ends.
+    const started = Date.now();
+    const registry = networkLab('sleep 60 &', 'echo $! >&2', 'echo done');
+    runNative(registry, { record: true, env });
+    expect(read('net.txt')).toBe('done\n');
+    const failing = networkLab('sleep 60 &', 'echo "pid $!" >&2', 'exit 3');
+    let message = '';
+    try {
+      runNative(failing, { record: true, env });
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    expect(message).toContain('with status 3');
+    // Gone, or dead and not yet reaped by the process that inherited it. A
+    // signalled process still runs for a moment before it dies.
+    const stat = `/proc/${message.match(/pid (\d+)/)![1]}/stat`;
+    const state = () => {
+      try {
+        return readFileSync(stat, 'utf8').split(' ')[2];
+      } catch {
+        return 'Z';
+      }
+    };
+    await expect.poll(state, { timeout: 5_000, interval: 5 }).toBe('Z');
+    expect(Date.now() - started).toBeLessThan(20_000);
+  });
+
   it('fails a capture that sees fewer packets than it waits for', () => {
     const registry = networkLab('capture_start syn lo 3', 'capture_wait syn');
     expect(() =>
@@ -790,6 +963,24 @@ describe('trace and listing helpers', () => {
         'ESTAB 0 0 [::1]:8080 [::1]:E2',
         'LISTEN 0 511 0.0.0.0:32767 0.0.0.0:*',
         '',
+      ].join('\n'),
+    );
+  });
+
+  it('normalizes a tracked connection’s ports, time left and reference count', () => {
+    expect(
+      normalizeNetwork(
+        [
+          'IP 10.0.0.1.41744 > 203.0.113.80.80: Flags [.], ack 1, length 0',
+          'ipv4     2 tcp      6 431999 ESTABLISHED src=10.0.0.1 dst=203.0.113.80 sport=41744 dport=80 src=203.0.113.80 dst=203.0.113.1 sport=80 dport=41744 [ASSURED] mark=0 zone=0 use=2',
+          'ipv4     2 udp      17 29 src=10.0.0.1 dst=203.0.113.80 sport=40000 dport=53 [UNREPLIED] src=203.0.113.80 dst=203.0.113.1 sport=53 dport=1024 mark=0 zone=0 use=3',
+        ].join('\n'),
+      ),
+    ).toBe(
+      [
+        'IP 10.0.0.1.E1 > 203.0.113.80.80: Flags [.], ack 1, length 0',
+        'ipv4 2 tcp 6 T ESTABLISHED src=10.0.0.1 dst=203.0.113.80 sport=E1 dport=80 src=203.0.113.80 dst=203.0.113.1 sport=80 dport=E1 [ASSURED] mark=0 zone=0',
+        'ipv4 2 udp 17 T src=10.0.0.1 dst=203.0.113.80 sport=E2 dport=53 [UNREPLIED] src=203.0.113.80 dst=203.0.113.1 sport=53 dport=1024 mark=0 zone=0',
       ].join('\n'),
     );
   });
@@ -1159,3 +1350,101 @@ describe.skipIf([...NETWORK, 'ANVAYA_DIG'].some((name) => !process.env[name]))(
     }, 60_000);
   },
 );
+
+describe.skipIf(
+  [...NETWORK, 'ANVAYA_NFT', 'ANVAYA_CURL', 'ANVAYA_ARPING'].some(
+    (name) => !process.env[name],
+  ),
+)('with real nft, curl, arping and tc in namespaces', () => {
+  it('fetches through a masquerading router and records the tracked connection', () => {
+    const registry = networkLab(
+      'peer client',
+      'peer server',
+      'echo 1 >/proc/sys/net/ipv4/ip_forward',
+      'ip link add c0 type veth peer name eth0 netns "$(peer_pid client)"',
+      'ip link add s0 type veth peer name eth0 netns "$(peer_pid server)"',
+      'ip address add 10.0.0.254/24 dev c0; ip link set c0 up',
+      'ip address add 203.0.113.1/24 dev s0; ip link set s0 up',
+      'in_peer client ip address add 10.0.0.1/24 dev eth0',
+      'in_peer client ip link set eth0 up',
+      'in_peer client ip route add default via 10.0.0.254',
+      'in_peer server ip address add 203.0.113.80/24 dev eth0',
+      'in_peer server ip link set eth0 up',
+      'nft add table ip nat',
+      "nft 'add chain ip nat post { type nat hook postrouting priority srcnat; }'",
+      'nft add rule ip nat post oifname s0 masquerade',
+      'in_peer server node server.mjs &',
+      'until [ -f ready ]; do sleep 0.05; done',
+      'in_peer client curl -sS http://203.0.113.80/',
+      'grep -c "^ipv4 .* tcp " /proc/net/nf_conntrack',
+      // The states after a close vary; the addresses do not.
+      'sed "s/ [A-Z_]* src/ STATE src/" /proc/net/nf_conntrack',
+    );
+    writeFileSync(
+      join(lab, 'server.mjs'),
+      [
+        "import { createServer } from 'node:http';",
+        "import { writeFileSync } from 'node:fs';",
+        'createServer((request, response) =>',
+        "  response.end(`from ${request.socket.remoteAddress}\\n`)).listen(80, () => writeFileSync('ready', ''));",
+        '',
+      ].join('\n'),
+    );
+    registry.artifacts = [
+      {
+        kind: 'netns',
+        script: 'net.sh',
+        files: ['server.mjs'],
+        uses: ['nft', 'curl'],
+        file: 'net.txt',
+      },
+    ];
+    runNative(registry, { record: true });
+    expect(read('net.txt')).toBe(
+      [
+        'from 203.0.113.1',
+        '1',
+        'ipv4 2 tcp 6 T STATE src=10.0.0.1 dst=203.0.113.80 sport=E1 dport=80 src=203.0.113.80 dst=203.0.113.1 sport=80 dport=E1 [ASSURED] mark=0 zone=0',
+        '',
+      ].join('\n'),
+    );
+    expect(runNative(registry).drift).toEqual([
+      { file: 'net.txt', status: 'same' },
+    ]);
+  }, 60_000);
+
+  it('announces an address and shapes a link, and says when netem is missing', () => {
+    const registry = networkLab(
+      'ip link add v0 address 02:00:00:00:00:01 type veth peer name v1',
+      'ip address add 10.0.0.1/24 dev v0',
+      'ip link set v0 up; ip link set v1 up',
+      'tc qdisc add dev v0 root tbf rate 1mbit burst 1600 limit 3000',
+      'tc qdisc show dev v0 | grep -o "rate [^ ]*"',
+      'capture_start arp v1 1 arp',
+      'arping -q -c 1 -A -I v0 10.0.0.1',
+      'capture_wait arp',
+      'capture_print arp -e',
+    );
+    registry.artifacts = [
+      {
+        kind: 'netns',
+        script: 'net.sh',
+        uses: ['tcpdump', 'tc', 'arping'],
+        file: 'net.txt',
+      },
+    ];
+    runNative(registry, { record: true });
+    expect(read('net.txt')).toBe(
+      [
+        'rate 1Mbit',
+        '02:00:00:00:00:01 > ff:ff:ff:ff:ff:ff, ethertype ARP (0x0806), length 42: Reply 10.0.0.1 is-at 02:00:00:00:00:01, length 28',
+        '',
+      ].join('\n'),
+    );
+    const { netem } = detectTools(process.env);
+    if (netem.status === 'absent')
+      expect(netem.reason).toBe(
+        'this kernel cannot delay packets: Error: Specified qdisc kind is unknown.',
+      );
+  }, 60_000);
+});

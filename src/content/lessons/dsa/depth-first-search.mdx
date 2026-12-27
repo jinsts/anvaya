@@ -1,0 +1,354 @@
+---
+title: 'Depth-first search and topological order: Finish before you list'
+shortTitle: 'Depth-first search and topological order'
+summary: 'Explore a directed graph by going as deep as possible before backing up, use the order in which vertices finish to list them so that every edge points forward, and recognise the edge that proves no such order exists.'
+subject: dsa
+path: dsa-foundations
+difficulty: foundation
+estimatedMinutes: 30
+learningObjectives:
+  - Trace depth-first search on a directed graph with white, grey and black vertices, recording when each vertex is entered and finished
+  - Explain why the reversed finish order is a topological order of a graph without cycles, and why the enter order is not
+  - Detect a cycle from an edge that reaches a grey vertex, and replace the recursion with an explicit stack that keeps the same order
+prerequisites: [dsa/stacks, dsa/breadth-first-search]
+tags: [graphs, recursion, stacks]
+skills: []
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: How does depth-first search give a topological order, and why is it correct?
+    answer: >-
+      Run a full search, starting from every vertex not yet visited, and record
+      each vertex when its visit finishes; then reverse that list. A visit
+      finishes only after every vertex it can reach has finished, so for any
+      edge a → b, b finishes before a, and a comes before b in the reversed
+      list. The whole thing costs O(n + m) with adjacency lists. If the graph
+      has a cycle, no topological order exists, and the search finds it.
+  - prompt: How do you detect a cycle in a directed graph with depth-first search?
+    answer: >-
+      Colour a vertex grey when its visit starts and black when it finishes.
+      An edge from v to a grey vertex w means w's visit is still open below v
+      on the call stack, so there is a path from w to v, and with the edge back
+      to w that is a cycle. An edge to a black vertex is not: that vertex
+      finished, so nothing it reaches leads back to the open path. Following
+      parents from v up to w lists the cycle.
+    followUps:
+      - How does the check change for an undirected graph?
+  - prompt: Why can a recursive depth-first search fail on a large graph, and how do you fix it?
+    answer: >-
+      Each open visit is a frame on the call stack, and the stack holds as many
+      as the longest path of open visits, which can be n. The call stack has a
+      fixed size, so a long path overflows it. Replace the recursion with an
+      explicit stack of frames, each holding a vertex and the position reached
+      in its adjacency list, so the search enters and finishes vertices in the
+      same order without using the call stack.
+  - prompt: When would you choose breadth-first search over depth-first search, and the other way round?
+    answer: >-
+      Both visit every reachable vertex in O(n + m). Breadth-first search
+      reaches vertices in order of distance, so it finds shortest paths counted
+      in edges. Depth-first search follows one path to its end before backing
+      up, so it knows when everything reachable from a vertex is done; that
+      finish order gives topological orders, and the open path exposes cycles.
+      Its stack grows with the longest path, while the queue grows with the
+      widest level.
+  - prompt: Given courses and prerequisite pairs, how do you decide whether every course can be taken?
+    answer: >-
+      Make a directed graph with an edge from each prerequisite to the course
+      that needs it. Every course can be taken exactly when the graph has no
+      cycle, so run depth-first search with colours and report failure at the
+      first edge to a grey vertex. If there is none, the reversed finish order
+      is a valid order in which to take them.
+sources:
+  - label: 'Open Data Structures, section 12.3 — Graph Traversal: depth-first search, its colours, stack overflow and cycles'
+    url: 'https://opendatastructures.org/ods-java/12_3_Graph_Traversal.html'
+  - label: 'Open Data Structures, section 12.2 — AdjacencyLists: addEdge(i, j) appends j to the list of i'
+    url: 'https://opendatastructures.org/ods-java/12_2_AdjacencyLists_Graph_a.html'
+  - label: 'Algorithms, 4th Edition, section 4.2 — Directed Graphs: depth-first orders, cycles and topological sort'
+    url: 'https://algs4.cs.princeton.edu/42digraph/'
+---
+
+import CourseGraph from '../../../components/diagrams/CourseGraph.astro';
+import DfsTrace from '../../../components/diagrams/DfsTrace.astro';
+import OrderCheck from '../../../components/diagrams/OrderCheck.astro';
+import modelSource from '../../../../labs/dsa/depth-first-search/model.ts?raw';
+import exampleSource from '../../../../labs/dsa/depth-first-search/example.ts?raw';
+
+## A ball of thread
+
+A degree lists courses and their prerequisites, and a student needs an order
+that takes every prerequisite before the course that needs it. A build tool
+needs the same for libraries, and a spreadsheet for cells that use other
+cells. Each is a directed graph that needs its vertices listed so that every
+edge points forward.
+
+An explorer in a cave unwinds a ball of thread behind them, follows one
+passage as far as it goes, and at a dead end winds the thread back to the last
+junction with a passage still unexplored. Depth-first search walks a graph the
+same way. The analogy stops at what is worth recording. The explorer only
+needs the way out; the search also notes the moment it winds back past each
+vertex for the last time, and that finish order is what solves the ordering
+problem.
+
+The [breadth-first search lesson](/learn/dsa/breadth-first-search/) explored
+by distance with a queue. This one follows a path with a stack, the call stack
+of the [stacks lesson](/learn/dsa/stacks/).
+
+## Go deep, then back up
+
+In a **directed graph** each edge goes one way, from a to b; the adjacency
+list of a holds b, and b's list does not hold a. The lesson's graph has an
+edge from each prerequisite to a course that needs it:
+
+<CourseGraph />
+
+Depth-first search gives each vertex a colour, as _Open Data Structures_
+does: **white** before its visit starts, **grey** while the visit runs, and
+**black** when it has finished. A visit turns its vertex grey, scans its list
+and visits each white neighbour in turn, then turns the vertex black. A full
+search starts a visit from each vertex still white, in increasing order, so
+it reaches vertices that nothing points to.
+
+**Predict:** run the full search on the course graph, scanning each list in
+edge order. In what order do the vertices finish, and how many visits are open
+at once at the deepest point?
+
+<details>
+<summary>Check after predicting</summary>
+
+<DfsTrace />
+
+They finish in the order 5, 3, 1, 4, 2, 0, 6. At the deepest point four
+visits are open: 0, 1, 3 and 5, one path from 0. When 2 scans its edge to 3,
+3 is already black, so the search skips it; 6 starts its own visit only after
+everything reachable from 0 has finished.
+
+</details>
+
+## Why the finish order works
+
+When a visit finishes, every vertex it can reach has already finished. Its
+white neighbours were visited, and finished, inside it; its black neighbours
+had finished before. So for every edge from a to b, b finishes before a.
+Reverse the finish order, and a comes before b for every edge: a
+**topological order**. Here it is 6, 0, 2, 4, 1, 3, 5. _Algorithms, 4th
+Edition_ states both halves: a directed graph has a topological order exactly
+when it has no directed cycle, and the reversed finish order (reverse
+postorder) of a depth-first search is one.
+
+## Grey means a cycle
+
+The argument skipped one case: an edge from a to a neighbour that is grey.
+A grey vertex is an open visit further down the call stack, so the path of
+open visits already runs from it to a. The edge back closes a **cycle**, and
+no order can put each vertex of a cycle after the one before it. An edge to a
+black vertex, like 2 → 3 above, is safe: that visit finished, and nothing it
+reaches leads back to the open path. _Open Data Structures_ uses the same
+property to detect cycles.
+
+**Predict:** add one edge, from 5 to 2. Which edge does the search find
+reaching a grey vertex, and which cycle does it report?
+
+<details>
+<summary>Check after predicting</summary>
+
+<CourseGraph cycle />
+
+The search enters 0, 1, 3 and 5 as before. Now 5's list holds 2, which is
+still white, so 2 is entered from 5, with 0, 1, 3 and 5 open. 2's first edge
+leads to 3, which is grey: that edge, not the new one, closes the cycle
+3 → 5 → 2 → 3. Following parents from 2 back up to 3 lists it, and the search
+stops: no topological order exists.
+
+</details>
+
+## Without recursion
+
+The call stack holds one frame per open visit, as many as the longest path of
+open visits, which can be every vertex. _Open Data Structures_ warns that the
+recursive version fails for many large graphs with a stack overflow; the
+lab's recursive search does so on a path of 100,000 vertices, as the
+[binary trees lesson](/learn/dsa/binary-trees/)'s recursive walk did on a
+chain.
+
+The fix keeps the order: an explicit stack of frames, each a vertex and the
+position reached in its list. The top frame takes its next neighbour; a white
+one gets a new frame, and a frame whose list is used up is popped and its
+vertex finished. The lab's version enters, finishes and finds cycles exactly
+as the recursion does, and handles the 100,000-vertex path with a stack of
+100,000 frames on the heap.
+
+_Open Data Structures_ also gives a shorter version: pop a vertex and, if it
+is white, colour it and push all its neighbours. It reaches the same vertices
+in O(n + m), but in its own order (from 0 here: 0, 2, 4, 5, 3, 1), and it never
+learns when a vertex finishes, so it cannot produce a topological order or
+tell grey from black.
+
+## The cost
+
+Each vertex is entered once and finished once, and each list is scanned once,
+during its vertex's visit: O(n + m) time with adjacency lists, as _Open Data
+Structures_ states for both versions. The colours take O(n) space, and the
+stack holds at most n frames.
+
+<ComplexityTable
+  label="Depth-first search complexity"
+  caption="n vertices, m directed edges, adjacency lists"
+  rows={[
+    {
+      operation: 'Full depth-first search',
+      time: 'O(n + m)',
+      notes: 'Each vertex entered once, each list scanned once.',
+    },
+    {
+      operation: 'Topological order',
+      time: 'O(n + m)',
+      notes: 'Record finishes, then reverse the list.',
+    },
+    {
+      operation: 'Detect a cycle',
+      time: 'O(n + m)',
+      notes: 'Stop at the first edge to a grey vertex.',
+    },
+    {
+      operation: 'Extra space',
+      time: 'O(n)',
+      notes: 'Colours, and up to n stack frames.',
+    },
+  ]}
+>
+
+A graph can have many topological orders; which one the search returns
+depends on the order of the vertices and of each list. Every one of them puts
+each edge forward.
+
+</ComplexityTable>
+
+### Pitfall: listing vertices as you enter them
+
+Recording a vertex when its visit starts is tempting, because a vertex is
+entered before the vertices it leads to along the path being followed. But a
+vertex can be entered before a vertex on another path that points to it:
+
+<OrderCheck />
+
+The enter order lists 3 before 2, 5 before 4 and 4 before 6, although 2 → 3,
+4 → 5 and 6 → 4 are edges; course 3 would be taken before its prerequisite 2. Record each vertex
+when it finishes and reverse the list.
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample
+  title="Depth-first search and topological order model"
+  code={modelSource}
+/>
+
+<CodeExample
+  title="The course graph's search, its order, and the cycle one more edge makes"
+  code={exampleSource}
+  verified
+  output={
+    '7 courses, 8 prerequisite edges: 0:[1,2] 1:[3] 2:[3,4] 3:[5] 4:[5] 5:[] 6:[4]\nenter order (preorder): 0 1 3 5 2 4 6\nfinish order (postorder): 5 3 1 4 2 0 6\ntopological order (reverse postorder): 6 0 2 4 1 3 5\ndeepest path of open calls: 4\nadd 5 → 2: scanning 2 reaches grey 3, cycle 3 → 5 → 2 → 3, no order exists'
+  }
+/>
+
+</details>
+
+The tests check this output exactly and every value the figures show. On 300
+seeded random directed graphs with up to 20 vertices, self-loops and repeated
+edges, the explicit stack returns exactly what the recursion does. On 400
+more, half built without cycles, they check that a cycle is reported exactly
+when repeatedly removing vertices with no incoming edge fails to remove them
+all, that each reported cycle is a real cycle of distinct vertices, and
+otherwise that every edge points forward in the order and every list is
+scanned once. The recursive search throws `RangeError` on a 100,000-vertex
+path, and the explicit stack orders it. Vertices out of range are refused. A
+separate Python implementation, iterative with a stack of list iterators,
+gives the same results on the lab contract and 1,000 random inputs.
+
+## Practice
+
+<LabCard title="01 / Order or cycle" command="pnpm lab dsa/depth-first-search">
+  Implement `solve(n, edges)` in `starter.ts`, following
+  `labs/dsa/depth-first-search/README.md`: run the full search with colours and
+  return the reversed finish order, or, at the first edge to a grey vertex, the
+  cycle from that vertex down the open path. Refuse vertices out of range with a
+  `RangeError`. The hidden cases include a graph with no edges, a self-loop, a
+  cycle that does not pass through vertex 0 and an order that depends on the
+  order of the edges. Before running the tests, predict the result for `n = 4`
+  and edges `[[0, 1], [2, 1], [1, 3]]`, then with `[3, 0]` added.
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+From 0 the search enters 0, 1 and 3, and they finish 3, 1, 0; then 2 starts,
+finds 1 black and finishes. The finish order 3, 1, 0, 2 reversed is
+`[2, 0, 1, 3]`. With `[3, 0]` added, 3's list holds 0, which is grey, so the
+search stops with the cycle `[0, 1, 3]`.
+
+</details>
+
+<LabCard
+  title="02 / How many terms"
+  command="pnpm exec vitest run labs/dsa/depth-first-search/"
+>
+  Add `terms(graph)` to `model.ts`: the fewest terms needed to take every
+  course, if any number of courses fit in a term and a course can be taken only
+  in a term after all its prerequisites. Walk the topological order once, giving
+  each course one term more than the latest of its prerequisites. Predict the
+  answer for the lesson's graph, then assert it in `model.test.ts`, with a chain
+  of 5 courses and a graph with no edges.
+</LabCard>
+
+<details>
+<summary>Check after testing</summary>
+
+Walk 6, 0, 2, 4, 1, 3, 5: courses 6 and 0 have no prerequisites and take term
+1; 2 and 1 follow 0 in term 2; 4 follows 2 (term 2) and 6 (term 1), so term 3;
+3 follows 1 and 2, so term 3; 5 follows 3 and 4, so term 4. Four terms, one
+more than the edges on the longest path, 0 → 2 → 4 → 5. A chain of 5 needs 5
+terms and a graph with no edges needs 1. The walk is O(n + m), because each
+course is placed after all its prerequisites in the order.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="depth-first-search-order"
+  question="A build tool runs depth-first search over task dependencies and lists each task when its visit starts. On a graph with no cycles, some task is listed before a task it depends on. Why?"
+  options={[
+    {
+      label:
+        'Entering a task says nothing about tasks it depends on that lie on other paths, which may not have been entered yet; listing each task when it finishes, then reversing, fixes it.',
+      correct: true,
+      explanation:
+        'Only finishing guarantees that everything reachable is done. In the lesson, 3 is entered from 1 before 2 is entered, although 3 depends on 2.',
+    },
+    {
+      label:
+        'Depth-first search cannot order tasks; only breadth-first search can.',
+      explanation:
+        'The reversed finish order of a depth-first search is a topological order of any graph without cycles; the tool recorded the wrong moment.',
+    },
+    {
+      label: 'The graph must contain a cycle after all.',
+      explanation:
+        'The lesson’s graph has no cycle, and its enter order still puts 3 before 2, 5 before 4 and 4 before 6. With a cycle, no order would exist at all.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- **Depth-first search** colours a vertex grey when its visit starts and black
+  when it finishes, visiting white neighbours in between.
+- A vertex finishes only after everything it reaches, so the **reversed finish
+  order** is a topological order when there is no cycle.
+- An edge to a **grey** vertex closes a cycle; an edge to a black vertex does
+  not.
+- The call stack grows with the longest open path; an **explicit stack of
+  frames** keeps the same order without overflowing.
+- Everything costs **O(n + m)** with adjacency lists; listing vertices on
+  entry is **not** a topological order.

@@ -12,11 +12,15 @@
 //   ANVAYA_JAVA_HOME  OpenJDK 21, with bin/javac, bin/java and bin/javap
 //   ANVAYA_GO         the go command of Go 1.26
 //   ANVAYA_DOCKER     a Docker command line whose daemon answers
-//   ANVAYA_UNSHARE    util-linux unshare, with nsenter beside it, which gives
-//                     every network script a namespace of its own
-//   ANVAYA_IPROUTE2   a folder holding ip and ss from iproute2 6.19
+//   ANVAYA_UNSHARE    util-linux unshare, with nsenter and setsid beside it,
+//                     which gives every network script a namespace of its own
+//   ANVAYA_IPROUTE2   a folder holding ip, ss and tc from iproute2 6.19; tc
+//                     also needs the kernel's netem to delay or lose packets
 //   ANVAYA_TCPDUMP    tcpdump 4.99.6
 //   ANVAYA_DIG        dig 9.20
+//   ANVAYA_NFT        nft 1.1.6 (nftables)
+//   ANVAYA_CURL       curl 8.18
+//   ANVAYA_ARPING     arping from iputils 20250605
 //   ANVAYA_ENVIRONMENT  optional words describing the machine, recorded with
 //                     each measurement (for example "WSL2 on the owner's laptop")
 //
@@ -63,11 +67,14 @@ export type Tool =
   | 'docker'
   | 'netns'
   | 'iproute2'
-  | 'tcpdump'
-  | 'dig';
+  | NetworkTool;
 
-/** Network tools a script may call besides ip and ss, which it always has. */
-export type NetworkTool = 'tcpdump' | 'dig';
+/**
+ * Network tools a script may call besides ip and ss, which it always has.
+ * `netem` is tc where the kernel can also delay, lose and reorder packets.
+ */
+export type NetworkTool =
+  'tcpdump' | 'dig' | 'nft' | 'tc' | 'netem' | 'curl' | 'arping';
 
 /**
  * A shell script run in a network namespace of its own (see NETNS_PRELUDE
@@ -77,7 +84,7 @@ export interface NetworkScript {
   script: Source;
   /** Other lab files copied beside it, such as a Node.js server. */
   files?: Source[];
-  /** The tools it calls besides ip and ss; any other is refused. */
+  /** The tools it calls besides ip, ss and UTILITIES; any other is refused. */
   uses?: NetworkTool[];
 }
 
@@ -329,7 +336,7 @@ export interface Report {
   measurements: ({ file: string } & Record<string, unknown>)[];
 }
 
-// netns comes before tcpdump, whose check needs a namespace.
+// netns comes before the tools whose checks need a namespace.
 const TOOLS: Tool[] = [
   'cc',
   'cc-arm64',
@@ -341,6 +348,11 @@ const TOOLS: Tool[] = [
   'iproute2',
   'tcpdump',
   'dig',
+  'nft',
+  'tc',
+  'netem',
+  'curl',
+  'arping',
 ];
 const VARIABLE: Record<Tool, string> = {
   cc: 'ANVAYA_CC',
@@ -353,7 +365,49 @@ const VARIABLE: Record<Tool, string> = {
   iproute2: 'ANVAYA_IPROUTE2',
   tcpdump: 'ANVAYA_TCPDUMP',
   dig: 'ANVAYA_DIG',
+  nft: 'ANVAYA_NFT',
+  tc: 'ANVAYA_IPROUTE2',
+  netem: 'ANVAYA_IPROUTE2',
+  curl: 'ANVAYA_CURL',
+  arping: 'ANVAYA_ARPING',
 };
+/** The command each network tool puts on a script's PATH. */
+const COMMAND: Record<NetworkTool, string> = {
+  tcpdump: 'tcpdump',
+  dig: 'dig',
+  nft: 'nft',
+  tc: 'tc',
+  netem: 'tc',
+  curl: 'curl',
+  arping: 'arping',
+};
+/**
+ * The machine's own text and process utilities, which every network script
+ * and the prelude may call. A script's PATH holds nothing else beyond its
+ * tools, so it cannot depend on a command the toolchain does not record.
+ */
+export const UTILITIES = [
+  'awk',
+  'cat',
+  'cut',
+  'env',
+  'grep',
+  'head',
+  'mkdir',
+  'readlink',
+  'rm',
+  'sed',
+  'seq',
+  'sh',
+  'sleep',
+  'sort',
+  'tail',
+  'timeout',
+  'tr',
+  'true',
+  'uniq',
+  'wc',
+];
 /**
  * How every network script and check enters its namespace: a new user
  * namespace whose root is the caller, so the script is root only there.
@@ -432,6 +486,15 @@ export function detectTools(
       found[tool] = absent(`${VARIABLE[tool]} is not set`);
       continue;
     }
+    /** Runs a tool's check in a network namespace, never on the host. */
+    const inside = (command: string[]) => {
+      const netns = found.netns;
+      if (netns.status !== 'present')
+        throw new Error(
+          `${tool} runs only in a network namespace, and netns is absent (${netns.reason})`,
+        );
+      return attempt(netns.path!, [...NAMESPACE, ...command], env);
+    };
     try {
       if (tool === 'cc' || tool === 'cc-arm64') {
         const version = attempt(path, ['--version'], env);
@@ -499,8 +562,9 @@ export function detectTools(
       } else if (tool === 'netns') {
         const version = attempt(path, ['--version'], env);
         if (version.status !== 0) throw new Error(`${path} --version failed`);
-        if (!existsSync(join(dirname(path), 'nsenter')))
-          throw new Error(`no nsenter beside ${path}`);
+        for (const name of ['nsenter', 'setsid'])
+          if (!existsSync(join(dirname(path), name)))
+            throw new Error(`no ${name} beside ${path}`);
         // A container or the kernel's settings can forbid user namespaces.
         const probe = attempt(path, [...NAMESPACE, 'true'], env);
         if (probe.status !== 0)
@@ -531,18 +595,9 @@ export function detectTools(
         const version = attempt(path, ['--version'], env);
         if (version.status !== 0) throw new Error(`${path} --version failed`);
         const lines = version.stdout.split('\n');
-        const netns = found.netns;
         // tcpdump never opens the host's interfaces: its check, like every
         // capture, runs inside a namespace, so it needs one.
-        if (netns.status !== 'present')
-          throw new Error(
-            `tcpdump runs only in a network namespace, and netns is absent (${netns.reason})`,
-          );
-        const probe = attempt(
-          netns.path!,
-          [...NAMESPACE, path, '-Z', 'root', '-p', '-i', 'any', '-d'],
-          env,
-        );
+        const probe = inside([path, '-Z', 'root', '-p', '-i', 'any', '-d']);
         if (probe.status !== 0)
           throw new Error(
             `tcpdump cannot capture here: ${lastLine(probe.stderr)}`,
@@ -565,6 +620,69 @@ export function detectTools(
           status: 'present',
           path,
           identity: { version: firstLine(version.stderr || version.stdout) },
+        };
+      } else if (tool === 'nft') {
+        const version = attempt(path, ['--version'], env);
+        if (version.status !== 0)
+          throw new Error(
+            `${path} --version failed: ${lastLine(version.stderr)}`,
+          );
+        // Rules live in a network namespace; the kernel needs nf_tables.
+        const probe = inside([path, 'add', 'table', 'ip', 'anvaya']);
+        if (probe.status !== 0)
+          throw new Error(
+            `nft cannot add a table here: ${firstLine(probe.stderr)}`,
+          );
+        found[tool] = {
+          tool,
+          status: 'present',
+          path,
+          identity: { version: firstLine(version.stdout) },
+        };
+      } else if (tool === 'tc' || tool === 'netem') {
+        const tc = join(path, 'tc');
+        const version = attempt(tc, ['-V'], env);
+        if (version.status !== 0) throw new Error(`${tc} -V failed`);
+        if (tool === 'netem') {
+          const probe = inside([
+            tc,
+            ...'qdisc add dev lo root netem delay 1ms'.split(' '),
+          ]);
+          if (probe.status !== 0)
+            throw new Error(
+              `this kernel cannot delay packets: ${firstLine(probe.stderr)}`,
+            );
+        }
+        found[tool] = {
+          tool,
+          status: 'present',
+          path: tc,
+          identity: { version: firstLine(version.stdout) },
+        };
+      } else if (tool === 'curl') {
+        const version = attempt(path, ['--version'], env);
+        if (version.status !== 0) throw new Error(`${path} --version failed`);
+        const line = firstLine(version.stdout);
+        found[tool] = {
+          tool,
+          status: 'present',
+          path,
+          identity: {
+            // The first line also names the machine's own zlib, so only the
+            // parts that shape a request are compared.
+            version: line.match(/^curl \S+/)?.[0] ?? line,
+            tls: line.match(/\bOpenSSL\/\S+/)?.[0] ?? null,
+            http2: line.match(/\bnghttp2\/\S+/)?.[0] ?? null,
+          },
+        };
+      } else if (tool === 'arping') {
+        const version = attempt(path, ['-V'], env);
+        if (version.status !== 0) throw new Error(`${path} -V failed`);
+        found[tool] = {
+          tool,
+          status: 'present',
+          path,
+          identity: { version: firstLine(version.stdout) },
         };
       } else {
         const version = attempt(
@@ -677,21 +795,20 @@ export function splitSummary(text: string): { trace: string; summary: string } {
 /**
  * Helpers a network script can call, sourced before it in its namespace. The
  * script runs with `sh -eu` from a folder holding it, its files and a `bin`
- * folder on PATH with ip, ss, node and the tools it declared.
+ * folder, its whole PATH, with ip, ss, node, UTILITIES and the tools it
+ * declared.
  */
 export const NETNS_PRELUDE = `# Written by scripts/native.ts (ADR 0010) before each network script.
-anvaya_peers=
-anvaya_cleanup() {
-  for anvaya_pid in $anvaya_peers; do kill "$anvaya_pid" 2>/dev/null || :; done
-}
-trap anvaya_cleanup EXIT
+# The script leads a process group of its own. When it ends, everything it
+# left running (peers, servers, captures) ends too: a leftover process would
+# hold the script's output open and keep its namespace alive.
+trap 'trap "" TERM; kill -s TERM 0' EXIT
 ip link set lo up
 
 # peer NAME: a second namespace, inside this one, with its loopback up.
 peer() {
   unshare --net sleep 300 &
   anvaya_pid=$!
-  anvaya_peers="$anvaya_peers $anvaya_pid"
   eval "anvaya_peer_$1=$anvaya_pid"
   anvaya_tries=0
   # Wait until the new process has left this namespace for its own.
@@ -775,8 +892,9 @@ const EPHEMERAL = 32768;
  * relative numbers for the later segments; receive windows are dropped, and
  * TCP options are kept only for the MSS; with tcpdump -v, IP identifiers
  * become ID and checksums are dropped; dig's query ID becomes ID and its
- * timing and date lines are dropped. A hex dump is refused: its bytes vary
- * from run to run, so it belongs in a measurement.
+ * timing and date lines are dropped; in /proc/net/nf_conntrack, the seconds
+ * left become T and the reference count is dropped. A hex dump is refused:
+ * its bytes vary from run to run, so it belongs in a measurement.
  */
 export function normalizeNetwork(text: string): string {
   const ports: string[] = [];
@@ -797,6 +915,15 @@ export function normalizeNetwork(text: string): string {
         /((?:\d{1,3}\.){3}\d{1,3}[.:]|\]:|[0-9a-f]*::?[0-9a-f:]*\.)(\d{1,5})\b/gi,
         (_, address: string, port: string) => address + label(port),
       );
+      // A tracked connection: ipv4 2 tcp 6 431999 ESTABLISHED src=…
+      if (/^ipv[46]\s+\d+\s+\w+\s+\d+\s+\d+\s/.test(out))
+        out = out
+          .replace(/^(ipv[46])\s+(\d+\s+\w+)\s+(\d+)\s+\d+/, '$1 $2 $3 T')
+          .replace(
+            /\b([sd]port=)(\d+)/g,
+            (_, name: string, port: string) => name + label(port),
+          )
+          .replace(/ use=\d+/, '');
       const syn = out.match(/Flags \[S([^\]]*)\]/);
       if (syn) {
         out = out.replace(/\bseq \d+/, 'seq 0');
@@ -975,8 +1102,10 @@ export function runNative(registry: Registry, options: Options = {}): Report {
   };
   /**
    * Runs a network script in a namespace of its own and returns its output.
-   * Its bin folder holds ip and ss, node, unshare and nsenter, and the tools
-   * it declared; an undeclared tool is a stand-in that refuses to run.
+   * Its PATH is a bin folder alone, holding ip and ss, node, unshare and
+   * nsenter, UTILITIES and the tools it declared. An undeclared tool the
+   * runner knows is a stand-in that refuses to run; any other command is not
+   * found.
    */
   const inNamespace = (entry: NetworkScript, args: string[] = []) => {
     const folder = workspace();
@@ -994,17 +1123,24 @@ export function runNative(registry: Registry, options: Options = {}): Report {
     };
     for (const [name, target] of Object.entries(links))
       symlinkSync(target, join(bin, name));
-    for (const name of ['tcpdump', 'dig'] as const) {
-      if (entry.uses?.includes(name))
-        symlinkSync(tools[name].path!, join(bin, name));
-      else {
-        writeFileSync(
-          join(bin, name),
-          `#!/bin/sh\necho "${name} is not in the uses of ${entry.script}" >&2\nexit 127\n`,
-        );
-        chmodSync(join(bin, name), 0o755);
-      }
+    for (const name of UTILITIES) {
+      const target = (env.PATH ?? '')
+        .split(':')
+        .map((path) => join(path, name))
+        .find((path) => existsSync(path));
+      if (target) symlinkSync(target, join(bin, name));
     }
+    for (const name of entry.uses ?? [])
+      if (!existsSync(join(bin, COMMAND[name])))
+        symlinkSync(tools[name].path!, join(bin, COMMAND[name]));
+    for (const command of new Set(Object.values(COMMAND)))
+      if (!existsSync(join(bin, command))) {
+        writeFileSync(
+          join(bin, command),
+          `#!/bin/sh\necho "${command} is not in the uses of ${entry.script}" >&2\nexit 127\n`,
+        );
+        chmodSync(join(bin, command), 0o755);
+      }
     writeFileSync(join(folder, 'anvaya-net.sh'), NETNS_PRELUDE);
     writeFileSync(
       join(folder, 'anvaya-run.sh'),
@@ -1012,15 +1148,32 @@ export function runNative(registry: Registry, options: Options = {}): Report {
     );
     const result = spawnSync(
       tools.netns.path!,
-      [...NAMESPACE, '/bin/sh', '-eu', 'anvaya-run.sh', ...args],
+      [
+        ...NAMESPACE,
+        // The script leads a session, and so a process group, of its own,
+        // which the prelude's cleanup signals.
+        join(dirname(tools.netns.path!), 'setsid'),
+        '--wait',
+        '/bin/sh',
+        '-eu',
+        'anvaya-run.sh',
+        ...args,
+      ],
       {
         cwd: folder,
         encoding: 'utf8',
-        env: { ...env, PATH: `${bin}:${env.PATH ?? ''}` },
+        env: { ...env, PATH: bin },
         maxBuffer: 64 << 20,
         timeout: 120_000,
       },
     );
+    // After a timeout the cleanup never ran: end what is left of the group.
+    if (result.error)
+      try {
+        process.kill(-result.pid, 'SIGKILL');
+      } catch {
+        // Nothing was left.
+      }
     if (result.status !== 0)
       throw new Error(
         `${entry.script} failed in its network namespace with status ${result.status}: ${result.stderr}`,

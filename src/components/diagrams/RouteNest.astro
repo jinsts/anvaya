@@ -1,0 +1,34 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import PrefixBox from './PrefixBox.astro';
+import {
+  CLIENT,
+  choose,
+  matches,
+  prefixTree,
+  table,
+} from '../../../labs/computer-networking/longest-prefix-routing/model';
+// The client's prefixes, each inside the longest other prefix that holds it,
+// with one destination's matches marked, from the tested model.
+const routes = table(CLIENT);
+const to = '10.20.70.1';
+const path = matches(routes, to).map((r) => r.prefix);
+const chosen = choose(routes, to)!.prefix;
+---
+
+<DiagramFrame
+  caption={`Model: the same table drawn as blocks inside blocks. A packet to ${to} is inside every box with a thick border; the innermost of them is its route.`}
+>
+  <ul class="nest">
+    {prefixTree(routes).map((node) => (
+      <PrefixBox node={node} path={path} chosen={chosen} />
+    ))}
+  </ul>
+</DiagramFrame>
+<style>
+  .nest {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+</style>

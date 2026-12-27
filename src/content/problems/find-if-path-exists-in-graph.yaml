@@ -1,0 +1,10 @@
+title: Find if Path Exists in Graph
+url: https://leetcode.com/problems/find-if-path-exists-in-graph/
+difficulty: easy
+lessons: [dsa/breadth-first-search]
+topics: [graph, breadth-first-search, queue]
+lists: []
+hints:
+  - The edges come as a list of pairs. What structure lets you find every neighbour of a vertex without scanning all of them?
+  - Search outward from the source, marking each vertex the moment you first queue it; you can stop as soon as the destination is marked.
+  - Building the lists and the search each cost O(n + m). What do you return when the source and the destination are the same vertex?

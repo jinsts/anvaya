@@ -145,3 +145,49 @@ WSL2 kernel until the owner records them there, and the reverse. Impaired
 links (`tc netem`) and NAT rules (`nft`) are not part of this change: netem is
 missing from this container's kernel and stays owner-run, and `nft` is to be
 pinned like the others before the chapter that needs it.
+
+## Amendment: NAT, HTTP and link tools, and a script's PATH — 2026-12-25
+
+Status: approved by the owner on 2026-12-25; implemented for owner review.
+
+**Context.** Chapter 2 of Computer Networking records NAT rules and tracked
+connections, and the Chapter 1 audit (F5) listed claims that no declared tool
+could record. It also found that the runner refused only an undeclared
+`tcpdump` or `dig`: a script's PATH ended with the caller's, so any other
+command on the machine was reachable without being declared or recorded. While
+this change was tested, the latency lesson's script turned out to leave its
+server running, which held the script's output open until the runner's
+120-second limit on every gate run, and left the server behind.
+
+**Decision.**
+
+- Five tools join `uses`. `nft` (`ANVAYA_NFT`, nftables 1.1.6) is present only
+  where it can add a table inside a namespace. `curl` (`ANVAYA_CURL`, 8.18)
+  records its own, OpenSSL's and nghttp2's versions, not the machine's zlib.
+  `arping` (`ANVAYA_ARPING`, iputils) sends ARP requests and announcements.
+  `tc` comes from the iproute2 folder. `netem` is the same command where the
+  kernel can also delay packets, checked by adding a 1 ms delay inside a
+  namespace: a script that needs a delay declares `netem`, and is skipped,
+  not failed, where the kernel lacks it.
+- A script's PATH is its `bin` folder alone: `ip`, `ss`, `node`, `unshare`,
+  `nsenter`, a fixed list of the machine's text and process utilities
+  (`UTILITIES` in `scripts/native.ts`) and the tools it declared. A known tool
+  that is not declared refuses to run by name; any other command is not
+  found. This prevents an accidental dependency; it is not a sandbox, since a
+  script can still name an absolute path.
+- A script runs in a session of its own (util-linux `setsid`), and when it
+  ends, every process it left in that session's group is ended, so its output
+  closes and its namespaces go away.
+- `normalizeNetwork` also makes `/proc/net/nf_conntrack` comparable: ports as
+  elsewhere, the seconds left as T, and no reference count.
+- `ubuntu_extract` refreshes a private package list once when a download
+  fails, because the archive removes a package version when it is superseded.
+
+**Consequences.** The four Chapter 1 captures are unchanged, and the
+networking registry finishes in seconds instead of minutes. Refusals are
+tested for every known tool, for an unknown command and for a kernel without
+netem or nf_tables, with stand-in tools on every machine; the real-tool tests
+fetch through a masquerading router, announce an address and shape a link.
+This container's kernel has no netem, so delayed-link recordings still need
+another machine. nft's interactive mode links libedit, whose Ubuntu 26.04
+build needs glibc 2.42, so nft uses the machine's own copy.

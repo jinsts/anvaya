@@ -1,0 +1,79 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  height,
+  leftChain,
+  levelOrder,
+  perfectTree,
+  size,
+  traverse,
+  type TreeNode,
+} from '../../../labs/dsa/binary-trees/model';
+// Two shapes at two sizes from the tested model: how deep the recursion goes
+// and how many nodes the level-order queue holds at once.
+const shapes: { name: string; tree: TreeNode | null }[] = [
+  { name: 'Perfect', tree: perfectTree(2) },
+  { name: 'Chain', tree: leftChain(7) },
+  { name: 'Perfect', tree: perfectTree(9) },
+  { name: 'Chain', tree: leftChain(1023) },
+];
+const rows = shapes.map(({ name, tree }) => ({
+  name,
+  n: size(tree),
+  h: height(tree),
+  frames: traverse(tree, 'inorder').maxFrames,
+  queue: levelOrder(tree).maxQueue,
+}));
+const big = rows[2]!;
+const chain = rows[3]!;
+const fmt = (n: number) => n.toLocaleString('en-US');
+---
+
+<DiagramFrame
+  caption={`Model: two shapes with the same number of nodes, where every node of a chain has one child. Recursion goes height + 1 calls deep: ${fmt(big.frames)} for the perfect tree of ${fmt(big.n)} nodes, ${fmt(chain.frames)} for the chain. The level-order queue holds the perfect tree's whole bottom level, ${fmt(big.queue)} nodes, but only ${fmt(chain.queue)} node of the chain at a time.`}
+>
+  <div
+    class="table-scroll"
+    tabindex="0"
+    role="region"
+    aria-label="Recursion depth and queue size by tree shape"
+  >
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Shape</th>
+          <th scope="col">Nodes</th>
+          <th scope="col">Height</th>
+          <th scope="col">Call depth</th>
+          <th scope="col">Queue peak</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr>
+            <th scope="row">{row.name}</th>
+            <td>{row.n.toLocaleString('en-US')}</td>
+            <td>{row.h.toLocaleString('en-US')}</td>
+            <td>{row.frames.toLocaleString('en-US')}</td>
+            <td>{row.queue.toLocaleString('en-US')}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+</DiagramFrame>
+<style>
+  .table-scroll {
+    margin: 0;
+  }
+  th,
+  td {
+    padding-inline: var(--space-2);
+  }
+  td {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    white-space: nowrap;
+  }
+</style>

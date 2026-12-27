@@ -1,0 +1,35 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import BinaryTreeSvg from './BinaryTreeSvg.astro';
+import {
+  LESSON_KEYS,
+  build,
+  insert,
+  search,
+} from '../../../labs/dsa/binary-search-trees/model';
+// The lesson's tree from the tested model, with one search path outlined. For
+// the miss, the key is then inserted where the search ran out.
+interface Props {
+  stage: 'hit' | 'miss';
+}
+const { stage } = Astro.props;
+const key = stage === 'hit' ? 40 : 65;
+const { root } = build(LESSON_KEYS);
+const found = search(root, key);
+const tree = stage === 'miss' ? insert(root, key).root : root;
+const last = found.path.at(-1)!;
+const caption =
+  stage === 'hit'
+    ? `Model: the keys ${LESSON_KEYS.join(', ')} inserted in that order. A search for ${key} compares ${found.path.join(', ')}: ${found.path.length} keys, one per level, and finds it.`
+    : `Model: a search for ${key} compares ${found.path.join(', ')} and runs out at the ${key < last ? 'left' : 'right'} of ${last}. Inserting ${key} attaches it there, dashed, as a new leaf at depth ${found.path.length}.`;
+---
+
+<DiagramFrame caption={caption}>
+  <BinaryTreeSvg
+    id={`bst-${stage}`}
+    title={`Binary search tree, search for ${key}`}
+    root={tree}
+    path={found.path}
+    added={stage === 'miss' ? key : null}
+  />
+</DiagramFrame>

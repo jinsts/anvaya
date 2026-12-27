@@ -1,0 +1,66 @@
+---
+// One prefix of RouteNest and, inside it, the prefixes it holds.
+import {
+  formatCidr,
+  networkOf,
+  parseCidr,
+} from '../../../labs/computer-networking/ip-addressing/model';
+import type { PrefixNode } from '../../../labs/computer-networking/longest-prefix-routing/model';
+interface Props {
+  node: PrefixNode;
+  path: string[];
+  chosen: string;
+}
+const { node, path, chosen } = Astro.props;
+const { prefix, via } = node.route;
+---
+
+<li class:list={{ held: path.includes(prefix), chosen: prefix === chosen }}>
+  <p>
+    <strong>{formatCidr(networkOf(parseCidr(prefix)))}</strong>
+    <span>{via ? `via ${via}` : 'on the link'}</span>
+    {prefix === chosen && <em>chosen</em>}
+  </p>
+  {node.children.length > 0 && (
+    <ul>
+      {node.children.map((child) => (
+        <Astro.self node={child} path={path} chosen={chosen} />
+      ))}
+    </ul>
+  )}
+</li>
+<style>
+  li {
+    margin: 0;
+    padding: var(--space-2);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    font-size: var(--text-sm);
+  }
+  li.held {
+    border: 3px solid var(--accent);
+  }
+  li.chosen {
+    background: var(--accent-soft);
+  }
+  ul {
+    display: grid;
+    gap: var(--space-2);
+    margin: var(--space-2) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  p {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-3);
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+  }
+  em {
+    font-style: normal;
+    font-weight: 700;
+    color: var(--accent);
+  }
+</style>

@@ -1,0 +1,95 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  ROUTER,
+  tell,
+} from '../../../labs/computer-networking/connection-tracking/model';
+// Six packets through the tested model, with the tracked flows after each.
+const steps = tell().map(({ packet, verdict, table }) => ({
+  packet,
+  result: verdict.forwarded
+    ? packet.on === 'lan'
+      ? `leaves as ${verdict.from}${verdict.entry === 'new' ? ', new entry' : ''}`
+      : `delivered to ${verdict.to}`
+    : `dropped: ${verdict.reason}`,
+  dropped: !verdict.forwarded,
+  table: table.map((e) => {
+    const idle = e.replied ? ROUTER.idle.replied : ROUTER.idle.unreplied;
+    return {
+      ...e,
+      until: e.lastSeen + idle,
+      kind: e.replied ? 'replied' : 'no reply yet',
+    };
+  }),
+}));
+---
+
+<DiagramFrame
+  caption={`Model: six UDP packets at the router ${ROUTER.address}, and the flows it tracks after each. An entry without a reply ends after ${ROUTER.idle.unreplied} idle seconds, and one with a reply after ${ROUTER.idle.replied}, Linux's default times.`}
+>
+  <ol class="story">
+    {steps.map((s) => (
+      <li class:list={{ dropped: s.dropped }}>
+        <p class="note">
+          <strong>{s.packet.at} s</strong> {s.packet.note}
+        </p>
+        <p>
+          {s.packet.from} <span>→ {s.packet.to}</span>
+        </p>
+        <p class="result">{s.result}</p>
+        <ul aria-label="Tracked flows after this packet">
+          {s.table.map((e) => (
+            <li>
+              port {e.port} ={' '}
+              <span>
+                {e.host}, {e.kind}, until {e.until} s
+              </span>
+            </li>
+          ))}
+        </ul>
+      </li>
+    ))}
+  </ol>
+</DiagramFrame>
+<style>
+  .story {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+  }
+  .story > li {
+    margin: 0;
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--border-strong);
+    border-left: 4px solid var(--accent);
+    border-radius: var(--radius-sm);
+  }
+  .story > li.dropped {
+    border-left-style: dashed;
+    border-left-color: var(--border-strong);
+  }
+  p {
+    margin: 0;
+  }
+  .result {
+    font-weight: 600;
+  }
+  ul {
+    margin: var(--space-2) 0 0;
+    padding: var(--space-2) 0 0;
+    border-top: 1px solid var(--border);
+    list-style: none;
+    color: var(--muted);
+    font-size: var(--text-xs);
+  }
+  ul li {
+    margin: 0;
+  }
+  p span {
+    white-space: nowrap;
+  }
+</style>

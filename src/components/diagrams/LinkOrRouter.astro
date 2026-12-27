@@ -1,0 +1,63 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  DESTINATIONS,
+  HOST,
+  formatAddress,
+  formatCidr,
+  networkOf,
+  nextStep,
+  parseAddress,
+  parseCidr,
+} from '../../../labs/computer-networking/ip-addressing/model';
+// The host's own decision for each destination, from the tested model.
+const host = parseCidr(HOST);
+const rows = DESTINATIONS.map((d) => {
+  const address = parseAddress(d);
+  return {
+    d,
+    masked: formatAddress(networkOf({ ...address, prefix: host.prefix })),
+    step: nextStep(host, address),
+  };
+});
+---
+
+<DiagramFrame
+  caption={`Model: ${HOST} keeps the first ${host.prefix} bits of each destination and compares them with its own network, ${formatCidr(networkOf(host))}.`}
+>
+  <div
+    class="table-scroll"
+    tabindex="0"
+    role="region"
+    aria-label={`Where ${HOST} sends each packet`}
+  >
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Destination</th>
+          <th scope="col">First {host.prefix} bits</th>
+          <th scope="col">Sent</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr>
+            <th scope="row">{r.d}</th>
+            <td>{r.masked}</td>
+            <td>{r.step === 'link' ? 'directly' : 'to the router'}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+</DiagramFrame>
+<style>
+  .table-scroll {
+    margin: 0;
+  }
+  th,
+  td {
+    padding-inline: var(--space-2);
+    font-variant-numeric: tabular-nums;
+  }
+</style>

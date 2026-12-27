@@ -1,0 +1,73 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  LESSON_EDGES,
+  LESSON_N,
+  adjacencyLists,
+  bfs,
+  bfsMarkOnDequeue,
+  completeGraph,
+  type Graph,
+} from '../../../labs/dsa/breadth-first-search/model';
+// Enqueues and queue peaks when vertices are marked on enqueue (correct) and
+// on dequeue (the mistake), from the tested model.
+const graphs: { name: string; graph: Graph }[] = [
+  { name: "Lesson's", graph: adjacencyLists(LESSON_N, LESSON_EDGES) },
+  ...[8, 64, 512].map((n) => ({
+    name: `All pairs, ${n}`,
+    graph: completeGraph(n),
+  })),
+];
+const rows = graphs.map(({ name, graph }) => {
+  const early = bfs(graph, 0);
+  const late = bfsMarkOnDequeue(graph, 0);
+  return { name, reached: early.order.length, early, late };
+});
+const fmt = (n: number) => n.toLocaleString('en-US');
+const big = rows.at(-1)!;
+---
+
+<DiagramFrame
+  caption={`Model: enqueues in a search from 0, by when a vertex is marked. "All pairs, n" joins every pair of n vertices. Marked on enqueue, each reached vertex enters the queue once. Marked on dequeue, every edge that reaches a vertex first enqueues it again: with all pairs of ${fmt(big.reached)} vertices joined, ${fmt(big.late.enqueues)} enqueues instead of ${fmt(big.early.enqueues)}, and the queue peaks at ${fmt(big.late.maxQueue)} entries. Both visit the same vertices in the same order.`}
+>
+  <div
+    class="table-scroll"
+    tabindex="0"
+    role="region"
+    aria-label="Enqueues by when vertices are marked"
+  >
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Graph</th>
+          <th scope="col">On enqueue</th>
+          <th scope="col">On dequeue</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr>
+            <th scope="row">{row.name}</th>
+            <td>{fmt(row.early.enqueues)}</td>
+            <td>{fmt(row.late.enqueues)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+</DiagramFrame>
+<style>
+  .table-scroll {
+    margin: 0;
+  }
+  th,
+  td {
+    padding-inline: var(--space-2);
+  }
+  td {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    white-space: nowrap;
+  }
+</style>

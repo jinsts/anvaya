@@ -1,0 +1,54 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import recorded from '../../../labs/computer-networking/latency-and-bandwidth/rounds.txt?raw';
+import {
+  flightsBeforeResponses,
+  packets,
+} from '../../../labs/computer-networking/latency-and-bandwidth/capture';
+// The recorded connection, packet by packet, with the client's flights
+// numbered (labs/computer-networking/latency-and-bandwidth/rounds.txt).
+const rows = packets(recorded);
+const waits = flightsBeforeResponses(recorded);
+const cwnd = recorded.match(/cwnd:(\d+)/)?.[1];
+---
+
+<DiagramFrame
+  caption={`Recorded with tcpdump between two network namespaces: two GET requests over one connection. A flight is what the client sends before it must wait for the server. The first response came after ${waits[0]} flights, the second after ${waits[1]}. ss reported a congestion window of ${cwnd} segments on a new connection.`}
+>
+  <div
+    class="table-scroll"
+    tabindex="0"
+    role="region"
+    aria-label="Packets of the recorded connection"
+  >
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">#</th>
+          <th scope="col">From</th>
+          <th scope="col">Carries</th>
+          <th scope="col">Client flight</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((p, i) => (
+          <tr>
+            <th scope="row">{i + 1}</th>
+            <td>{p.from}</td>
+            <td>{p.what}</td>
+            <td>{p.flight ?? ''}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+</DiagramFrame>
+<style>
+  .table-scroll {
+    margin: 0;
+  }
+  th,
+  td {
+    padding-inline: var(--space-2);
+  }
+</style>

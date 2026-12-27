@@ -1,0 +1,110 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  SITE,
+  SITE_PREFIX,
+  formatAddress,
+  formatCidr,
+  parseCidr,
+  split,
+  subnet,
+} from '../../../labs/computer-networking/ip-addressing/model';
+// One block halved once for each added prefix bit, from the tested model.
+const site = parseCidr(SITE);
+const levels = Array.from({ length: SITE_PREFIX - site.prefix + 1 }, (_, d) =>
+  split(site, site.prefix + d).map((block, i) => ({
+    text: formatCidr(block),
+    bits: d ? i.toString(2).padStart(d, '0') : '',
+  })),
+);
+const leaves = split(site, SITE_PREFIX).map((block) => {
+  const s = subnet(block);
+  return {
+    block: formatCidr(block),
+    first: formatAddress(s.first),
+    last: formatAddress(s.last),
+  };
+});
+const { hosts } = subnet(split(site, SITE_PREFIX)[0]!);
+---
+
+<DiagramFrame
+  caption={`Model: ${SITE} split into four /${SITE_PREFIX}s. Each added prefix bit halves every block; the bits shown are those added after the first ${site.prefix}. Each /${SITE_PREFIX} has ${hosts.toLocaleString('en-US')} addresses for hosts; its broadcast address is the one after the last.`}
+>
+  <div class="halves" aria-hidden="true">
+    {levels.map((blocks) => (
+      <div class="level" style={`--n: ${blocks.length}`}>
+        {blocks.map((b) => (
+          <div class="block">
+            {b.bits && <strong>{b.bits}</strong>}
+            {blocks.length < 4 && <span>{b.text}</span>}
+          </div>
+        ))}
+      </div>
+    ))}
+  </div>
+  <div
+    class="table-scroll"
+    tabindex="0"
+    role="region"
+    aria-label={`The four /${SITE_PREFIX} subnets of ${SITE}`}
+  >
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Bits</th>
+          <th scope="col">Subnet</th>
+          <th scope="col">Hosts</th>
+        </tr>
+      </thead>
+      <tbody>
+        {leaves.map((l, i) => (
+          <tr>
+            <td>{levels.at(-1)![i]!.bits}</td>
+            <th scope="row">{l.block}</th>
+            <td>
+              {l.first} <span>to {l.last}</span>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+</DiagramFrame>
+<style>
+  .halves {
+    display: grid;
+    gap: var(--space-1);
+    margin-bottom: var(--space-4);
+  }
+  .level {
+    display: grid;
+    grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+    gap: var(--space-1);
+  }
+  .block {
+    display: grid;
+    justify-items: center;
+    padding: var(--space-1);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--accent-soft);
+    font-size: var(--text-xs);
+  }
+  strong {
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+  }
+  .table-scroll {
+    margin: 0;
+  }
+  th,
+  td {
+    padding-inline: var(--space-2);
+    font-variant-numeric: tabular-nums;
+  }
+  th,
+  td span {
+    white-space: nowrap;
+  }
+</style>

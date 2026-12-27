@@ -1,0 +1,73 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import { LESSON_TREE, attachments } from '../../../labs/dsa/binary-trees/model';
+// Each entry of the lesson's level-order list and the node it belongs to,
+// from the tested model.
+const entries = attachments(LESSON_TREE);
+const where = (a: (typeof entries)[number]) =>
+  a.parent === null ? 'root' : `${a.side} of ${a.parent}`;
+const nulls = entries.filter((a) => a.value === null).length;
+---
+
+<DiagramFrame
+  caption={`Model: the list [${LESSON_TREE.map((v) => v ?? 'null').join(', ')}], one cell per entry, with the node each one belongs to. After the root, the entries fill the waiting nodes' child places two at a time, in level order. The ${nulls} nulls mark missing children; no later entry belongs to them.`}
+>
+  <ol
+    class="list"
+    aria-label={entries
+      .map((a) => `entry ${a.index}, ${a.value ?? 'null'}: ${where(a)}`)
+      .join('; ')}
+  >
+    {entries.map((a) => (
+      <li class:list={['cell', { empty: a.value === null }]}>
+        <span class="index">{a.index}</span>
+        <span class="value">{a.value ?? 'null'}</span>
+        <span class="where">{where(a)}</span>
+      </li>
+    ))}
+  </ol>
+</DiagramFrame>
+<style>
+  .list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(4.25rem, 1fr));
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .cell {
+    display: grid;
+    justify-items: center;
+    gap: 2px;
+    margin: 0;
+    padding: var(--space-1) var(--space-1) var(--space-2);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--diagram-cell);
+  }
+  .cell.empty {
+    border-style: dashed;
+    background: transparent;
+  }
+  .index {
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+  }
+  .value {
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+  .empty .value {
+    color: var(--muted);
+    font-weight: 400;
+  }
+  .where {
+    color: var(--muted);
+    font-size: var(--text-xs);
+    text-align: center;
+  }
+</style>

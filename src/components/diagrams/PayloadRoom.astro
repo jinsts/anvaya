@@ -1,0 +1,83 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  ETHERNET_MTU,
+  IPV4_HEADER,
+  IPV6_HEADER,
+  TCP_HEADER,
+  TCP_WITH_TIMESTAMPS,
+  UDP_HEADER,
+  maxPayload,
+} from '../../../labs/computer-networking/layers-and-encapsulation/model';
+// Payload room per packet for common header stacks, from the tested model.
+const rows = [
+  ['IPv4 + TCP', ETHERNET_MTU, IPV4_HEADER, TCP_HEADER],
+  [
+    'IPv4 + TCP with timestamps',
+    ETHERNET_MTU,
+    IPV4_HEADER,
+    TCP_WITH_TIMESTAMPS,
+  ],
+  ['IPv6 + TCP', ETHERNET_MTU, IPV6_HEADER, TCP_HEADER],
+  ['IPv4 + UDP', ETHERNET_MTU, IPV4_HEADER, UDP_HEADER],
+  [
+    'IPv4 + TCP, inside an 80-byte tunnel',
+    ETHERNET_MTU - 80,
+    IPV4_HEADER,
+    TCP_HEADER,
+  ],
+].map(([name, mtu, network, transport]) => ({
+  name: name as string,
+  mtu: mtu as number,
+  headers: (network as number) + (transport as number),
+  room: maxPayload(mtu as number, {
+    link: 14,
+    network: network as number,
+    transport: transport as number,
+  }),
+}));
+---
+
+<DiagramFrame caption="Model: payload room is the MTU less the network and transport headers. Every byte of header, option or tunnel comes out of the payload. The tunnel row is illustrative: 80 bytes stands for whatever a tunnel adds.">
+  <div
+    class="table-scroll"
+    tabindex="0"
+    role="region"
+    aria-label="Payload room per packet"
+  >
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Headers</th>
+          <th scope="col">MTU</th>
+          <th scope="col">Header bytes</th>
+          <th scope="col">Payload room</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr>
+            <th scope="row">{r.name}</th>
+            <td>{r.mtu}</td>
+            <td>{r.headers}</td>
+            <td>{r.room}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+</DiagramFrame>
+<style>
+  .table-scroll {
+    margin: 0;
+  }
+  th,
+  td {
+    padding-inline: var(--space-2);
+  }
+  td {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+</style>
