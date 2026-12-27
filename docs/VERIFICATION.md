@@ -8950,3 +8950,20 @@ Three scenes: six packets at the router, the recorded idle connection, and keepa
 Computed from the lesson’s tested model, with a lab test that checks the scenes. Every step was captured at 1,280 px and two per scene at 390 px, and reviewed.
 
 The checks are in the “IP addressing: animated scenes” entry above.
+
+## Merge Networking Chapters 3 and 4 into the animated scenes — 2026-12-27
+
+This brings in `main` and pull requests 46 and 51, so that the open pull
+requests merge in order without conflicts. Besides this file, four conflicted.
+The network registry keeps both sides' recordings. `explorer.css` keeps the TCP
+connection explorer's styles, without the steppers that scenes replaced.
+"Latency and bandwidth" and "NAT and stateful firewalls" keep their scenes and
+gain the links to the TCP lessons. The lessons of Chapters 3 and 4 have no
+scenes yet.
+
+Each step of `pnpm verify` was run: zero type errors in 1,091 files; formatting
+and lint passed; 104 pages built and validated; 562 browser tests passed; 1,915
+unit and lab tests passed and 17 were skipped, with the network tools unset.
+With them set, 44 of the native runner's 45 tests passed. The failures are the
+ones in the previous merge's entry, in the same files, and come from this
+machine. No recording was changed and no screenshots were reviewed.
