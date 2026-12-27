@@ -8382,3 +8382,21 @@ new folder.
 
 **Limits and owner review.** The recording was made only in the agent's container. The owner's
 machine needs the setup script again before the TLS recordings run there.
+
+## Merge the page-faults branch into Networking Chapters 3 and 4 — 2026-12-27
+
+This brings in `main` and pull request 46, so that the open pull requests
+merge in order without conflicts. Only this file conflicted, and both sides'
+records are kept. Each step of `pnpm verify` was run: zero type errors in 932
+files; formatting and lint passed; 104 pages built and validated; 424 browser
+tests passed; 1,719 unit and lab tests passed and 17 were skipped. The network
+tools were left unset for that test run. The native runner's own tests were
+then run with them: 44 of 45 passed, openssl's included.
+
+The failures come from this machine. The remaining runner test reads
+`/proc/net/nf_conntrack`, which this kernel forbids in an unprivileged
+namespace; it fails on `main` too. So does the Operating Systems drift check:
+strace pads three traces differently for longer process ids. The network
+recordings, run on their own, differ in the same four files on this branch
+before the merge (`learning.txt`, `nat.txt`, `window.txt` and `cuts.txt`). No
+recording was changed.
