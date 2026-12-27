@@ -188,6 +188,16 @@ export const ARTIFACTS: Artifact[] = [
     uses: ['tcpdump'],
     file: 'socket-timeouts/closing.txt',
   },
+  // tls-handshake: a first visit, a retry, TLS 1.2, a resumed session and early
+  // data, as the client and as someone on the way see them; a changed bit; and
+  // an order that is sent again.
+  {
+    kind: 'netns',
+    script: 'tls-handshake/handshakes.sh',
+    files: ['tls-handshake/tap.mjs'],
+    uses: ['openssl'],
+    file: 'tls-handshake/handshakes.txt',
+  },
 ];
 
 export const MEASUREMENTS: Measurement[] = [

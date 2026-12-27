@@ -311,6 +311,7 @@ test('a subject with several chapters is grouped on path, subject and lesson pag
     'IP networking',
     'Transport',
     'Sockets',
+    'Secure connections',
   ]);
 });
 

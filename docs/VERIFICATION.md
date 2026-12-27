@@ -8400,3 +8400,58 @@ strace pads three traces differently for longer process ids. The network
 recordings, run on their own, differ in the same four files on this branch
 before the merge (`learning.txt`, `nat.txt`, `window.txt` and `cuts.txt`). No
 recording was changed.
+
+## TLS 1.3 handshake and resumption: lesson — 2026-12-27
+
+**Scope.** New draft `computer-networking/tls-handshake`, the first page of the Secure
+connections chapter: what each message proves, what a listener can read, the retry after a
+wrong key share, tickets, and early data with its replay. In the same change the latency
+lesson was corrected: it said that a resumed TLS 1.3 session needs no round trip, which
+is true only for early data.
+
+**Evidence.** One recording, compared on every native check. `handshakes.txt` holds
+connections of OpenSSL 3.5.5 with itself, as the client sees them and as a relay without
+keys sees them: a first visit, a server that accepts only P-256, TLS 1.2, a resumed
+session and early data. The relay also changes one bit of a ClientHello, which ends the
+handshake with "decryption failed or bad record mac", and sends a client's first records a second
+time: a server that accepts tickets again received two orders, and one that accepts
+each ticket once received one. The recording was identical in 192 of 192 repeats, twelve at a time
+beside ten busy loops, and in 72 of 72 after the relay's way of closing was changed, and the
+final script in 96 of 96.
+
+**Models and tests.** 21 lab tests: the model accepts the recorded order of all TLS 1.3
+handshakes, and each hidden case and practice answer is checked. A second program in Python, written
+from the figures of the RFC as a list of valid handshakes, agreed on about 20,000 random transcripts.
+`pnpm lab computer-networking/tls-handshake` failed 8 of 8 against the starter.
+
+**Sources.** RFC 9846, RFC 8470, RFC 9849 and High Performance Browser Networking, chapter 4,
+were opened. The proposal names RFC 8446, which RFC 9846 replaced in July 2026, so the lesson
+cites the new one. No problem fits.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (945 files); formatting and lint passed; 1,758
+tests in 207 files passed; 105 pages built and validated; 428 browser tests
+passed. `pnpm subject:report computer-networking/tls-handshake`: 30 minutes, 3
+objectives, 5 interview questions, 6 sources, 3 predictions all gated, 4 figure
+components from labs, used six times, 1 verified output asserted, 8 lab cases,
+no problem, no flags.
+
+**First-run failures.** The relay first took the second ClientHello for encrypted. Tickets
+were refused as long as the client was killed instead of ending its connection. 30 of 19,844 transcripts
+differed between the two programs, all with a second ClientHello that offered other
+extensions than the first; the task now says that it offers the same. Waiting for a line in the
+server's output never ended, because the server does not always print it, so the script now waits for its sockets. In the first full
+gate one browser test failed in both projects, because its list of the sidebar's chapters lacked the new one.
+
+**Visual review.** Every figure at 1280 and 390 px in both themes with the answers
+open. Review found that some encrypted messages had the border of readable ones and that the server's
+records stood on the client's side, both from a style rule that was too weak. It also led to
+a break inside "EncryptedExtensions" and a key that stays together at 390 px, and to more
+space above the second server of the replay.
+
+**Limits and owner review.** The model checks the order of messages, not keys or signatures.
+How key shares give a common secret is left to the planned cryptography lesson. The round trips of
+TLS 1.2 are counted in the recording; that resuming saves one there is cited. The replay needed
+`-no_anti_replay`, because OpenSSL accepts each ticket once by default; that several servers
+often do not share their tickets is general experience. The sentences on Encrypted Client Hello and on
+quantum computers are one line each and not demonstrated.
