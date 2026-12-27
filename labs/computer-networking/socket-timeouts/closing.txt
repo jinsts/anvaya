@@ -1,0 +1,20 @@
+# half-close
+client 100 bytes
+client FIN
+server 300 bytes
+server FIN
+# write after close
+server FIN
+client 100 bytes
+server RST
+# unread data
+client 100 bytes
+server 9 bytes
+server RST
+# waiting for an answer
+program stopped: ESTAB, Send-Q 0, no timer
+cable pulled: ESTAB, Send-Q 0, no timer
+# a slow answer: 12 bytes, one every 100 ms
+no limit: answer complete, 12 bytes
+idle timeout 1000 ms: answer complete, 12 bytes
+deadline 1000 ms: gave up, deadline

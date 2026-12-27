@@ -1,6 +1,7 @@
 import { describe as group, expect, it } from 'vitest';
 import {
   EXAMPLE,
+  FAULT_AROUND,
   each,
   faultsExample,
   modelSteps,
@@ -55,6 +56,30 @@ group('the model', () => {
     ]);
     expect(t.at(-1)!.kind).toBe('page cache');
   });
+  it('maps a window of cached file pages on one fault', () => {
+    const read = (process: string, page: number): Event => ({
+      op: 'read-file',
+      process,
+      page,
+    });
+    const t = trace([
+      ...each(20, (p) => read('P1', p)),
+      { op: 'fork', parent: 'P1', child: 'P2' },
+      ...each(20, (p) => read('P2', p)),
+    ]);
+    // The parent's uncached reads each wait for storage.
+    expect(t.slice(0, 20).every((s) => s.kind === 'read from disk')).toBe(true);
+    // The child faults on page 0 and page 16 only.
+    const child = t.slice(21);
+    expect(
+      child.flatMap((s, page) => (s.kind === 'none' ? [] : [page])),
+    ).toEqual([0, FAULT_AROUND]);
+    expect(child.filter((s) => s.kind === 'page cache')).toHaveLength(2);
+  });
+  it('counts 64 cached pages in four windows of 64 KiB', () => {
+    expect(FAULT_AROUND * 4096).toBe(64 * 1024);
+    expect(modelSteps(64)['child-file']).toEqual({ minor: 4, major: 0 });
+  });
   it('counts every process, including exited ones, in creation order', () => {
     expect(Object.keys(simulate(EXAMPLE).faults)).toEqual(['P1', 'P2']);
   });
@@ -105,7 +130,7 @@ group('the recording', () => {
   // own faults with getrusage. The lesson says every count matched the model.
   const model = modelSteps(64);
   it('matched the model in every step of every round', () => {
-    expect(recording.records).toHaveLength(8 * 3);
+    expect(recording.records).toHaveLength(9 * 3);
     for (const r of recording.records)
       expect({ minor: r.minor, major: r.major }).toEqual(model[r.step]);
   });

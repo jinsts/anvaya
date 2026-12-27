@@ -1,0 +1,82 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import recorded from '../../../labs/computer-networking/socket-backlog/bind.txt?raw';
+import {
+  LEFT,
+  OPTIONS,
+  listens,
+} from '../../../labs/computer-networking/socket-backlog/recording';
+// Whether a new server can listen on the port, for what the old one left.
+const options = {
+  none: 'no option set',
+  'new SO_REUSEADDR': 'SO_REUSEADDR, new socket only',
+  'both SO_REUSEADDR': 'SO_REUSEADDR, both sockets',
+  'both SO_REUSEPORT': 'SO_REUSEPORT, both sockets',
+};
+const names = {
+  'TIME-WAIT': 'TIME-WAIT connection',
+  'open connection': 'open connection',
+  'listening socket': 'listening socket',
+};
+---
+
+<DiagramFrame caption="Recorded on Linux. Each column names what the old server left on the port. A new socket tries to bind to the same address and to listen.">
+  <table>
+    <thead>
+      <tr>
+        {LEFT.map((left) => (
+          <th scope="col">{names[left]}</th>
+        ))}
+      </tr>
+    </thead>
+    {OPTIONS.map((option) => (
+      <tbody>
+        <tr>
+          <th scope="rowgroup" colspan={LEFT.length}>
+            {options[option]}
+          </th>
+        </tr>
+        <tr>
+          {LEFT.map((left) => {
+            const works = listens(recorded, left, option);
+            return (
+              <td class={works ? 'works' : 'fails'}>
+                {works ? '✓ listens' : '✕ in use'}
+              </td>
+            );
+          })}
+        </tr>
+      </tbody>
+    ))}
+  </table>
+</DiagramFrame>
+<style>
+  table {
+    width: 100%;
+    table-layout: fixed;
+    margin: 0;
+    border-collapse: collapse;
+    font-size: var(--text-sm);
+  }
+  th,
+  td {
+    padding: var(--space-2) var(--space-1);
+    border: 1px solid var(--border-strong);
+    text-align: center;
+    vertical-align: middle;
+  }
+  th {
+    font-weight: 700;
+  }
+  th[scope='rowgroup'] {
+    text-align: start;
+    background: var(--surface);
+  }
+  .works {
+    background: var(--accent-soft);
+    font-weight: 700;
+  }
+  .fails {
+    background: var(--subtle);
+  }
+</style>

@@ -1,0 +1,179 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import { wait } from '../../../labs/computer-networking/socket-timeouts/deadline';
+import {
+  DRIP,
+  LIMIT,
+  STALL,
+} from '../../../labs/computer-networking/socket-timeouts/example';
+// A steady and a stalling answer, each under one of two limits of equal length.
+const idle = { idle: LIMIT, deadline: Infinity };
+const deadline = { idle: Infinity, deadline: LIMIT };
+const groups = [
+  { name: 'steady, a piece every 100 ms', arrivals: DRIP },
+  { name: 'stalls after the third piece', arrivals: STALL },
+].map(({ name, arrivals }) => ({
+  name,
+  rows: [
+    { name: 'idle', arrivals, ...wait(arrivals, idle) },
+    { name: 'deadline', arrivals, ...wait(arrivals, deadline) },
+  ],
+}));
+const end = 1400;
+const LEFT = 62;
+const WIDTH = 212;
+const ROW = 26;
+const GROUP = 30;
+const x = (ms: number) => LEFT + (ms / end) * WIDTH;
+const height = groups.length * (GROUP + 2 * ROW);
+const placed = groups.map((group, g) => ({
+  ...group,
+  y: g * (GROUP + 2 * ROW) + 18,
+  rows: group.rows.map((row, i) => ({
+    ...row,
+    y: g * (GROUP + 2 * ROW) + GROUP + ROW * i + ROW / 2,
+  })),
+}));
+const told = placed
+  .flatMap((group) =>
+    group.rows.map(
+      (row) =>
+        `Answer ${group.name}, ${row.name} limit: ${row.received} pieces, ${row.why} at ${row.ended} ms.`,
+    ),
+  )
+  .join(' ');
+---
+
+<DiagramFrame
+  caption={`Computed with the tested model. Each limit is ${LIMIT} ms long; the answer has ${DRIP.length} pieces. The idle limit starts again with every piece, and the deadline does not. The times are illustrative; the two steady cases were also recorded with real sockets.`}
+>
+  <svg
+    viewBox={`0 0 290 ${height + 24}`}
+    role="img"
+    aria-labelledby="limits-title limits-desc"
+  >
+    <title id="limits-title">An idle timeout and a deadline</title>
+    <desc id="limits-desc">{told}</desc>
+    {placed.map((group) => (
+      <>
+        <text x="0" y={group.y} class="group">
+          {group.name}
+        </text>
+        {group.rows.map((row) => (
+          <>
+            <text x="0" y={row.y + 4}>
+              {row.name}
+            </text>
+            <line
+              x1={x(0)}
+              x2={x(row.ended)}
+              y1={row.y}
+              y2={row.y}
+              class="waiting"
+            />
+            {row.arrivals.slice(0, row.received).map((at) => (
+              <circle cx={x(at)} cy={row.y} r="3.5" class="piece" />
+            ))}
+            {row.why === 'complete' ? (
+              <text x={x(row.ended) + 8} y={row.y + 4}>
+                done
+              </text>
+            ) : (
+              <path
+                d={`M${x(row.ended) - 5} ${row.y - 6}l10 12m0-12l-10 12`}
+                class="gave-up"
+              />
+            )}
+          </>
+        ))}
+      </>
+    ))}
+    <line x1={x(0)} x2={x(end)} y1={height + 4} y2={height + 4} class="tick" />
+    {[0, 500, 1000].map((ms) => (
+      <>
+        <line
+          x1={x(ms)}
+          x2={x(ms)}
+          y1={height + 4}
+          y2={height + 8}
+          class="tick"
+        />
+        <text x={x(ms)} y={height + 20} class="axis">
+          {ms}
+        </text>
+      </>
+    ))}
+    <text x={x(end)} y={height + 20} class="axis">
+      ms
+    </text>
+  </svg>
+  <ul aria-label="Key">
+    <li>
+      <svg viewBox="0 0 12 12" aria-hidden="true">
+        <circle cx="6" cy="6" r="4" class="piece" />
+      </svg>
+      a piece arrives
+    </li>
+    <li>
+      <svg viewBox="0 0 12 12" aria-hidden="true">
+        <path d="M1 0l10 12m0-12l-10 12" class="gave-up" />
+      </svg>
+      the client gives up
+    </li>
+  </ul>
+</DiagramFrame>
+<style>
+  svg {
+    display: block;
+    width: 100%;
+    max-width: 25rem;
+    margin-inline: auto;
+  }
+  text {
+    fill: var(--text);
+    font-size: var(--text-xs);
+  }
+  .group {
+    font-weight: 700;
+  }
+  .axis {
+    fill: var(--muted);
+    text-anchor: middle;
+  }
+  .waiting {
+    stroke: var(--border-strong);
+    stroke-width: 2;
+  }
+  .piece {
+    fill: var(--accent);
+  }
+  .gave-up {
+    fill: none;
+    stroke: var(--text);
+    stroke-width: 2.5;
+  }
+  .tick {
+    stroke: var(--border-strong);
+  }
+  ul {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-2) var(--space-4);
+    margin: var(--space-3) 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--text-sm);
+  }
+  ul li,
+  ul li + li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+  }
+  ul svg {
+    width: 0.75rem;
+    margin: 0;
+  }
+</style>

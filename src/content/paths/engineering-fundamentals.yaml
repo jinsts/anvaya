@@ -234,19 +234,19 @@ sections:
     subject: computer-networking
     # tcp-connections, tcp-reliability, tcp-flow-control,
     # tcp-congestion-control
-    planned:
-      - 'TCP connection lifecycle: Handshake, teardown and states'
-      - 'TCP reliability: Sequence numbers and retransmission'
-      - 'Flow control: The receive window'
-      - 'Congestion control: Slow start, CUBIC and BBR'
+    lessons:
+      - computer-networking/tcp-connections
+      - computer-networking/tcp-reliability
+      - computer-networking/tcp-flow-control
+      - computer-networking/tcp-congestion-control
   - id: net-sockets
     title: Sockets
     subject: computer-networking
     # socket-framing, socket-backlog, socket-timeouts
-    planned:
-      - 'Sockets: Byte streams and message framing'
-      - 'Accepting connections: Backlog and port reuse'
-      - 'Closing and timing out: Half-close, resets and deadlines'
+    lessons:
+      - computer-networking/socket-framing
+      - computer-networking/socket-backlog
+      - computer-networking/socket-timeouts
   - id: net-secure
     title: Secure connections
     subject: computer-networking

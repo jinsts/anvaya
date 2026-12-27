@@ -1,0 +1,28 @@
+# the program does not read
+window scale 7
+ack 8001 window 48000
+ack 16001 window 44032
+ack 24001 window 36736
+ack 32001 window 29440
+ack 40001 window 22272
+ack 48001 window 14976
+ack 56001 window 7040
+ack 63041 window 0
+client Send-Q 16960, waits for a window
+server Recv-Q 63040
+# the program reads a little
+the program reads 500 bytes
+window 0
+client Send-Q 16960, waits for a window
+server Recv-Q 62540
+# the program reads everything, and the update is lost
+the program reads 62540 bytes
+client Send-Q 16960, waits for a window
+server Recv-Q 0
+# after the next probe
+client Send-Q 0
+server Recv-Q 16960
+# the program reads the rest
+the program reads 16960 bytes
+client Send-Q 0
+server Recv-Q 0

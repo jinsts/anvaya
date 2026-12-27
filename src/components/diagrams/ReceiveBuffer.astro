@@ -1,0 +1,156 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  ReceiveWindow,
+  type WindowEvent,
+} from '../../../labs/computer-networking/tcp-flow-control/model';
+// The three parts of a receive buffer after each event, from the tested model.
+interface Props {
+  buffer: number;
+  segment: number;
+  events: WindowEvent[];
+  caption: string;
+}
+const { buffer, segment, events, caption } = Astro.props;
+const receiver = new ReceiveWindow(buffer, segment);
+const rows = [
+  { does: 'at the start', ...receiver.announced },
+  ...events.map((event) => {
+    if ('receive' in event) receiver.receive(event.receive);
+    else receiver.read(event.read);
+    const does =
+      'receive' in event
+        ? `${event.receive.toLocaleString('en')} bytes arrive`
+        : `program reads ${event.read.toLocaleString('en')}`;
+    return { does, ...receiver.announced };
+  }),
+].map((row) => ({ ...row, back: buffer - row.held - row.window }));
+const parts = [
+  { key: 'held', name: 'held' },
+  { key: 'window', name: 'window' },
+  { key: 'back', name: 'free, not announced' },
+] as const;
+---
+
+<DiagramFrame caption={caption}>
+  <ol aria-label="Receive buffer after each event">
+    {rows.map((row) => (
+      <li>
+        <span class="does">{row.does}</span>
+        <span class="bar">
+          {parts.map(
+            ({ key, name }) =>
+              row[key] > 0 && (
+                <span
+                  class:list={['part', key]}
+                  style={`flex-grow:${row[key]}`}
+                >
+                  <span class="sr-only">{name} </span>
+                  <span class:list={[row[key] < buffer / 10 && 'sr-only']}>
+                    {row[key].toLocaleString('en')}
+                  </span>
+                </span>
+              ),
+          )}
+        </span>
+        <span class="window">window {row.window.toLocaleString('en')}</span>
+      </li>
+    ))}
+  </ol>
+  <ul class="key" aria-label="Key, in bytes">
+    {parts.map(({ key, name }) => (
+      <li class={key}>{name}</li>
+    ))}
+  </ul>
+</DiagramFrame>
+<style>
+  ol,
+  .key {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--text-sm);
+  }
+  ol {
+    display: grid;
+    gap: var(--space-3);
+  }
+  ol li {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: var(--space-1) var(--space-3);
+    margin: 0;
+  }
+  .window {
+    font-weight: 700;
+    grid-row: 1;
+    grid-column: 2;
+  }
+  .bar {
+    display: flex;
+    grid-column: 1 / -1;
+    border: 1px solid var(--border-strong);
+  }
+  .part {
+    flex-basis: 0;
+    min-width: 0;
+    padding-block: var(--space-1);
+    overflow: hidden;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+  .held {
+    --fill: var(--accent);
+  }
+  .part.held {
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+  .window.part,
+  .part.window {
+    grid-area: auto;
+    font-weight: 400;
+    background: var(--surface);
+  }
+  .part + .part {
+    border-inline-start: 1px solid var(--border-strong);
+  }
+  .part.back {
+    background: repeating-linear-gradient(
+      45deg,
+      var(--subtle) 0 4px,
+      var(--border) 4px 6px
+    );
+  }
+  .key {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-2) var(--space-4);
+    margin-top: var(--space-3);
+  }
+  .key li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+    font-weight: 400;
+  }
+  .key li::before {
+    content: '';
+    width: 1rem;
+    height: 1rem;
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+  }
+  .key .held::before {
+    background: var(--accent);
+  }
+  .key .back::before {
+    background: repeating-linear-gradient(
+      45deg,
+      var(--subtle) 0 4px,
+      var(--border) 4px 6px
+    );
+  }
+</style>

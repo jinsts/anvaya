@@ -1,0 +1,229 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  run,
+  type Action,
+  type Event,
+  type Segment,
+} from '../../../labs/computer-networking/tcp-connections/model';
+// Time runs downwards. Every state, segment and number comes from running the
+// events through the lesson's tested model.
+interface Props {
+  events: Event[];
+  /** Leave out this many events at the start; their result is the first row. */
+  skip?: number;
+  title: string;
+  caption: string;
+}
+const { events, skip = 0, title, caption } = Astro.props;
+const steps = run(events);
+const shown = steps.slice(skip);
+const first = steps[skip - 1]?.states ?? (['CLOSED', 'CLOSED'] as const);
+const ROW = 46;
+const TOP = 58;
+const X = { client: 108, server: 252 };
+const at = (row: number) => TOP + (row + 1) * ROW;
+const DOES: Partial<Record<Action, string>> = {
+  listen: 'listens',
+  connect: 'connects',
+  close: 'closes',
+  abort: 'aborts',
+  expire: 'time is up',
+  resend: 'timer: repeats',
+};
+const name = (s: Segment) =>
+  [
+    s.kind,
+    ...(s.kind === 'ACK' ? [] : [`seq ${s.seq}`]),
+    ...(s.ack === null ? [] : [`ack ${s.ack}`]),
+  ].join(' ');
+const arrows = shown.flatMap((step, row) => {
+  if (!step.sent) return [];
+  const arrives = shown.findIndex((other) => other.arrived === step.sent);
+  const [from] = step.event;
+  const to = from === 'client' ? 'server' : 'client';
+  const end = arrives < 0 ? row + 1 : arrives;
+  const lost = arrives >= 0 && shown[arrives]!.event[1] === 'lose';
+  const part = lost ? 0.62 : 1;
+  const [x1, y1] = [X[from], at(row)];
+  const x2 = x1 + (X[to] - x1) * part - (from === 'client' ? 4 : -4);
+  const y2 = y1 + (at(end) - y1) * part;
+  // The label runs along the wire, and near its start if another crosses it.
+  const crossed = shown.some(
+    (other, i) =>
+      other.sent !== null &&
+      other.event[0] === to &&
+      i < end &&
+      shown.findIndex((s) => s.arrived === other.sent) > row &&
+      i !== row,
+  );
+  const share = !crossed ? 0.57 : end - row > 1 ? 0.25 : 0.32;
+  const angle = (Math.atan((y2 - y1) / (x2 - x1)) * 180) / Math.PI;
+  const [x, y] = [x1 + (x2 - x1) * share, y1 + (y2 - y1) * share];
+  const turn = `translate(${x} ${y}) rotate(${angle})`;
+  return [{ lost, label: name(step.sent), x1, y1, x2, y2, turn }];
+});
+const marks = shown.map(({ event: [side, action], states }, row) => {
+  const before = row === 0 ? first : shown[row - 1]!.states;
+  const i = side === 'client' ? 0 : 1;
+  return {
+    side,
+    y: at(row),
+    lost: action === 'lose',
+    does: DOES[action] ?? '',
+    state: states[i] === before[i] ? '' : states[i],
+  };
+});
+const height = at(shown.length) - 12;
+const told = shown
+  .map(({ event: [side, action], arrived, sent, states }) => {
+    const what =
+      action === 'lose'
+        ? `never gets the ${arrived!.kind}`
+        : arrived
+          ? `gets ${name(arrived)}`
+          : DOES[action];
+    return `The ${side} ${what}${sent ? ` and sends ${name(sent)}` : ''}. States: client ${states[0]}, server ${states[1]}.`;
+  })
+  .join(' ');
+const id = title.toLowerCase().replace(/[^a-z]+/g, '-');
+---
+
+<DiagramFrame caption={caption}>
+  <svg
+    viewBox={`0 0 360 ${height}`}
+    role="img"
+    aria-labelledby={`${id}-title ${id}-desc`}
+  >
+    <title id={`${id}-title`}>{title}</title>
+    <desc id={`${id}-desc`}>{told}</desc>
+    <defs>
+      <marker
+        id={`${id}-head`}
+        viewBox="0 0 8 8"
+        refX="7"
+        refY="4"
+        markerWidth="7"
+        markerHeight="7"
+        orient="auto"
+      >
+        <path d="M0 0 8 4 0 8z" class="head"></path>
+      </marker>
+    </defs>
+    {(['client', 'server'] as const).map((side, i) => (
+      <>
+        <text x={X[side]} y="16" class="who">
+          {side}
+        </text>
+        <text x={X[side]} y="34" class="state middle">
+          {first[i]}
+        </text>
+        <line x1={X[side]} x2={X[side]} y1="44" y2={height} class="life" />
+      </>
+    ))}
+    {arrows.map((a) => (
+      <>
+        <line
+          x1={a.x1}
+          y1={a.y1}
+          x2={a.x2}
+          y2={a.y2}
+          class:list={['wire', a.lost && 'lost']}
+          marker-end={a.lost ? undefined : `url(#${id}-head)`}
+        />
+        {a.lost && (
+          <text x={a.x2} y={a.y2 + 5} class="cross">
+            ✕ lost
+          </text>
+        )}
+      </>
+    ))}
+    {arrows.map((a) => (
+      <text y="-5" transform={a.turn} class="segment">
+        {a.label}
+      </text>
+    ))}
+    {marks
+      .filter((m) => !m.lost)
+      .map((m) => {
+        const outside = m.side === 'client' ? X.client - 9 : X.server + 9;
+        const two = m.does && m.state;
+        return (
+          <>
+            <circle cx={X[m.side]} cy={m.y} r="3.5" class="dot" />
+            {m.does && (
+              <text
+                x={outside}
+                y={m.y + (two ? -7 : 4)}
+                class:list={['does', m.side]}
+              >
+                {m.does}
+              </text>
+            )}
+            {m.state && (
+              <text
+                x={outside}
+                y={m.y + (two ? 7 : 4)}
+                class:list={['state', m.side]}
+              >
+                {m.state}
+              </text>
+            )}
+          </>
+        );
+      })}
+  </svg>
+</DiagramFrame>
+<style>
+  svg {
+    display: block;
+    width: 100%;
+    max-width: 28rem;
+    margin-inline: auto;
+  }
+  text {
+    fill: var(--text);
+    font-size: var(--text-xs);
+  }
+  .who,
+  .state {
+    font-weight: 700;
+  }
+  .who,
+  .middle,
+  .segment {
+    text-anchor: middle;
+  }
+  .state {
+    fill: var(--accent);
+    font-family: var(--font-mono);
+  }
+  .does {
+    fill: var(--muted);
+  }
+  .does.client,
+  .state.client {
+    text-anchor: end;
+  }
+  .segment,
+  .cross {
+    paint-order: stroke;
+    stroke: var(--surface);
+    stroke-width: 4px;
+  }
+  .life {
+    stroke: var(--border-strong);
+    stroke-width: 2;
+  }
+  .wire {
+    stroke: var(--text);
+    stroke-width: 1.5;
+  }
+  .wire.lost {
+    stroke-dasharray: 4 3;
+  }
+  .head,
+  .dot {
+    fill: var(--text);
+  }
+</style>

@@ -1,0 +1,391 @@
+---
+title: 'Closing and timing out: Half-close, resets and deadlines'
+shortTitle: 'Closing and timing out'
+summary: 'Find out why a server that says "too large" is heard after a small upload and turns into "connection reset by peer" after a large one, why the first write to a closed connection succeeds, and which waits never end unless your program ends them.'
+subject: computer-networking
+path: engineering-fundamentals
+difficulty: intermediate
+estimatedMinutes: 27
+learningObjectives:
+  - Predict which packets shutdown and close send, and what the other end's next calls return
+  - Explain what ECONNRESET and EPIPE say about the connection, and close a connection without losing the last answer
+  - Choose a time limit for each phase of a call, and tell an idle timeout from a deadline
+prerequisites:
+  - computer-networking/socket-framing
+  - computer-networking/tcp-connections
+  - computer-networking/tcp-reliability
+tags: [networking, tcp]
+skills: []
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: What is the difference between a FIN and a RST for the program that receives it?
+    answer: >-
+      A FIN says that the other end sends nothing more. The program first reads all that arrived,
+      then gets end of file, and may still send. A RST says that the
+      connection is gone. The next call fails, with `ECONNRESET` or `EPIPE`, and everything still
+      under way is lost. A FIN is still no proof that the data is complete, since the kernel of a crashed program sends one too, so the protocol has to say where a message ends.
+    followUps:
+      - Can the receiver of a FIN tell whether the other end has closed or only half-closed?
+  - prompt: A client writes a request, `write` succeeds, and the read that follows says that the connection has ended. What happened?
+    answer: >-
+      Probably the server had closed the connection before, for example because it was idle for too long.
+      `write` only puts bytes into the kernel's send buffer, so it does not notice. The server's kernel answers
+      with a RST, since nobody can read them. The client read end of file because the FIN
+      was already there. This server program has never seen the request, but the client cannot
+      know that in general, so it should only repeat it if doing it twice is harmless.
+    followUps:
+      - What would a second write have returned?
+  - prompt: Uploads that are too large end in "connection reset by peer" instead of the server's error message. What do you change?
+    answer: >-
+      The server answers early and closes while request data is still arriving. Closing with
+      unread data sends a RST, and so does data that arrives after the close. The client's
+      write then fails, and many clients never read the answer. The server should
+      send its answer, end only its own direction with `shutdown`, and read and discard the
+      rest, up to a limit of bytes and time, before it closes. A client can help by reading
+      while it sends.
+  - prompt: Your HTTP client has a "timeout of 10 seconds", but some calls take minutes. How?
+    answer: >-
+      Many libraries mean the longest silence, not the whole call. An answer that arrives in small
+      pieces starts that timer again each time. Connecting, retries and redirects may each
+      have limits of their own as well. I would look up what the setting covers, keep it to notice
+      a stalled server early, and add a deadline for the whole call. The deadline should be
+      what the caller of my service can still wait for.
+    followUps:
+      - Why should you pass the remaining time on, and not a fixed value?
+  - prompt: A request ran into its timeout. May you send it again on the same connection?
+    answer: >-
+      Not on the same connection. The answer may still come, and then it would be read as the
+      answer to the next request, so I would close the connection. Whether to send it again at all depends on
+      the request. The server may have done the work, because a timeout says nothing about
+      that. Repeating is safe if doing it twice has the same effect as once, or if the
+      server can recognize the second one, for example by an id.
+sources:
+  - label: 'shutdown(2) — ending one direction'
+    url: 'https://man7.org/linux/man-pages/man2/shutdown.2.html'
+  - label: 'send(2) — EPIPE, SIGPIPE and MSG_NOSIGNAL'
+    url: 'https://man7.org/linux/man-pages/man2/send.2.html'
+  - label: 'socket(7) — SO_RCVTIMEO, SO_SNDTIMEO and SO_KEEPALIVE'
+    url: 'https://man7.org/linux/man-pages/man7/socket.7.html'
+  - label: 'RFC 9293, sections 3.6 and 3.6.1 — closing a connection, half-closed connections'
+    url: 'https://www.rfc-editor.org/rfc/rfc9293.html#section-3.6'
+  - label: 'RFC 9112, section 9.6 — closing a connection in stages'
+    url: 'https://www.rfc-editor.org/rfc/rfc9112.html#section-9.6'
+  - label: 'Linux kernel — IP sysctl: how long a connection attempt lasts'
+    url: 'https://docs.kernel.org/networking/ip-sysctl.html'
+---
+
+import CallLadder from '../../../components/diagrams/CallLadder.astro';
+import TwoLimits from '../../../components/diagrams/TwoLimits.astro';
+import modelSource from '../../../../labs/computer-networking/socket-timeouts/model.ts?raw';
+import exampleSource from '../../../../labs/computer-networking/socket-timeouts/example.ts?raw';
+import deadlineSource from '../../../../labs/computer-networking/socket-timeouts/deadline.ts?raw';
+import callsSource from '../../../../labs/computer-networking/socket-timeouts/calls.c?raw';
+import callsRecorded from '../../../../labs/computer-networking/socket-timeouts/calls.txt?raw';
+import scriptSource from '../../../../labs/computer-networking/socket-timeouts/closing.sh?raw';
+import waitSource from '../../../../labs/computer-networking/socket-timeouts/wait.mjs?raw';
+import closingRecorded from '../../../../labs/computer-networking/socket-timeouts/closing.txt?raw';
+
+## An error message that gets lost
+
+A service accepts uploads up to a limit. If a file is over it, the server sends
+a clear message, "too large", and closes the connection. In the tests this
+works. In production, users with really big files report something else:
+"connection reset by peer". The server's log says that the message was sent.
+
+Think of two pen friends. "This is my last letter, but do write back" ends one
+direction. Moving away without a word ends both: the next letter to the old address
+still goes into the letterbox without trouble, and only days later it
+comes back as undeliverable. The analogy stops at the letters that were never opened:
+nobody tells their sender, but a TCP connection that is closed with unread data
+says so, and quite harshly.
+
+In [Backlog and port reuse](/learn/computer-networking/socket-backlog/) a connection
+began. Here it ends, on purpose or because someone has waited too long.
+
+## Two directions, two ways to end
+
+A TCP connection consists of two streams, and each ends by itself with a
+[FIN](/learn/computer-networking/tcp-connections/). A program has two calls for it:
+
+- **`shutdown`** with `SHUT_WR` ends only the program's own stream. It can
+  still read. The connection is **half-closed**.
+- **`close`** gives up the socket. The program can neither send nor read any more.
+
+With `shutdown`, a client can say "that was the whole request" and still wait for
+the answer:
+
+<CallLadder
+  script="half-close"
+  caption="Recorded on Linux: each call, what it returned, and the packets it sent, without pure acknowledgements. The server learns from its second read that no more will come, and answers after that."
+/>
+
+A read returns **end** (0 bytes) once everything before the FIN has been read. This says that
+no more bytes come. It does not say why. The other end may have shut down one
+direction, closed the socket, or crashed, because the kernel closes the sockets of a
+dead program. The FIN also does not say whether the last message was
+complete. A [reader of framed messages](/learn/computer-networking/socket-framing/)
+must check that nothing is left over; that is what `end()` in its
+`FrameReader` is for.
+
+## The write that succeeds too late
+
+Now a server closes an idle connection. The client has not read since, so
+its program does not know. It sends a request of 100 bytes, and then another.
+
+**Predict:** what do the two calls to `write` return, and what does a `read`
+return after them?
+
+<details>
+<summary>Check after predicting</summary>
+
+<CallLadder
+  script="write after close"
+  caption="Recorded on Linux. The first write returns before the server's kernel has answered it."
+/>
+
+The first write succeeds. The FIN only said that the server sends nothing more,
+and the kernel takes the bytes. The server's kernel has nobody to give them to and
+answers with a RST. Only the second write fails, with `EPIPE`. The read returns
+the end that the FIN announced, and does not mention the lost request.
+
+</details>
+
+A write that returned means that the **own kernel** has the bytes, and nothing more. Two
+errors tell that a connection cannot be used any more:
+
+- **`ECONNRESET`**: a RST came although the other end had not finished its
+  stream.
+- **`EPIPE`**: the program writes although this cannot work any more. It has shut down its
+  own direction, a RST came after a FIN, or an earlier call has already reported the
+  reset.
+
+On Linux, `EPIPE` also comes with the signal `SIGPIPE`, which ends a program that
+does not handle it. In C, `MSG_NOSIGNAL` turns it off for one call.
+
+## Closing with unread data
+
+Back to the upload. The server reads the beginning, sees that the file is too large,
+answers and closes. The rest of the request is still arriving. Here are the calls,
+with the sizes made small:
+
+<CallLadder
+  script="unread data"
+  caption="Recorded on Linux. The server closes without having read the request, and its kernel sends a RST instead of a FIN."
+/>
+
+`close` with **unread data** in the receive buffer sends a **RST**, to tell the other end
+that data was lost. The same happens if more data arrives after the `close`. A small
+request was already read when the server closed. A large one was not:
+
+| Request         | The server, after its answer          | The client's `write`     |
+| --------------- | ------------------------------------- | ------------------------ |
+| 1,000 bytes     | closes                                | succeeds                 |
+| 8,000,000 bytes | closes                                | fails, with `ECONNRESET` |
+| 8,000,000 bytes | shuts down, reads the rest and closes | succeeds                 |
+
+In the second case, some of the request had arrived unread when the server closed. If
+the rest arrives only **after** the `close`, a FIN goes out first and then the RST, and the
+client gets `EPIPE` instead. Which of the two it sees is a matter of timing.
+
+In our recording, a client that still called `read` after the failed write got the
+answer. But many programs stop at the first error, and RFC 9112 warns that a reset
+may erase what the client has not read yet. So the server should close **in
+stages**:
+
+1. send the answer;
+2. `shutdown` its own direction, so that the client sees the end of the answer;
+3. read and discard what still comes, until the client's FIN;
+4. `close`.
+
+Step 3 needs a limit in bytes and in time. Otherwise a client that never stops
+sending keeps the connection forever.
+
+## Who ends a wait?
+
+A client has sent its request and waits for the answer. The server's kernel has confirmed
+the bytes, but its program hangs. We stopped `relay` to see this, and then even
+pulled the cable. In both cases, `ss` on the client showed an open connection, an empty
+send queue and **no timer**. TCP repeats what has not been confirmed. If nothing is
+missing, it has nothing to do, and a `read` waits forever.
+
+So the limits of the kernel depend on the phase of a call:
+
+<div
+  className="table-scroll"
+  tabIndex={0}
+  role="region"
+  aria-label="Who ends each phase of a call"
+>
+
+| Phase                      | Without a limit of your own, on Linux by default                                                          |
+| -------------------------- | --------------------------------------------------------------------------------------------------------- |
+| connecting, no answer      | fails after 131 seconds                                                                                   |
+| sending, nothing confirmed | fails after [more than 15 minutes](/learn/computer-networking/tcp-reliability/)                           |
+| waiting for the answer     | waits forever                                                                                             |
+| idle, between two requests | stays open forever, unless [keepalive](/learn/computer-networking/connection-tracking/) finds a dead peer |
+
+</div>
+
+None of these is what a user would wait for. A program needs its own limits, and there are
+two kinds. An **idle timeout** limits the silence: it starts again with every byte
+that arrives. `SO_RCVTIMEO` is one, for a single `read`. A **deadline**
+limits the whole call and never starts again.
+
+**Predict:** an answer comes in 12 pieces, one every 100 ms. One client has an
+idle timeout of 1,000 ms, another one a deadline of 1,000 ms. Which of them gets the
+answer? And which gives up first if the server stalls after the third piece?
+
+<details>
+<summary>Check after predicting</summary>
+
+<TwoLimits />
+
+With the idle timeout, the steady answer is complete after 1,200 ms, longer than the
+timeout. A server that sends one byte every 900 ms could keep this client for
+hours. The deadline ends every call after 1,000 ms at the latest, but it cannot
+tell a steady answer from a dead server.
+
+</details>
+
+So use **both**: a short idle timeout notices a server that stopped, and a
+deadline limits what the caller has to wait. If your service calls others in turn, give each of them
+the time that is **left**, not a new full limit. Otherwise the last one still works
+when the user has long gone.
+
+### Pitfall: what a timeout does not tell
+
+A timeout says only that **you** stopped waiting. The request may be lost, still
+running or done, with its answer under way. Two things follow:
+
+- **Do not reuse the connection.** The late answer would arrive as the answer to the
+  next request. Close it.
+- **Do not simply send the request again**, unless doing it twice is as good as
+  once. A second "book this order" may book a second order.
+
+<details>
+<summary>Inspect the recordings and the programs that made them</summary>
+
+`calls.c` has both ends in one program on one Linux machine and prints what each
+call returned. `closing.sh` captures the packets of the same scripts, and starts the
+clients that wait. Its other helpers, `packets.mjs` and `drip.mjs`, are in
+the lab folder. `peer`, `in_peer` and the capture functions come from the shared
+runner.
+
+<CodeExample title="calls.c" language="c" code={callsSource} />
+
+<CodeExample title="Its recorded output" language="text" code={callsRecorded} />
+
+<CodeExample title="closing.sh" language="bash" code={scriptSource} />
+
+<CodeExample title="wait.mjs" language="js" code={waitSource} />
+
+<CodeExample title="Recorded output" language="text" code={closingRecorded} />
+
+</details>
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample title="Two ends of a connection" code={modelSource} />
+
+<CodeExample
+  title="The server that closed first"
+  code={exampleSource}
+  verified
+  output={
+    'server close: ok\nclient write 100: 100\nclient write 100: EPIPE\nclient read: end\npackets: server FIN, client 100 bytes, server RST'
+  }
+/>
+
+<CodeExample title="An idle timeout and a deadline" code={deadlineSource} />
+
+</details>
+
+The tests check this output exactly, and compare the model with every recorded call and
+packet above. The model describes Linux and assumes that all that a call sends arrives before the
+next call. On a real network, a second write may also succeed, because the RST is
+still on its way. It leaves out acknowledgements and full buffers.
+
+## Practice
+
+<LabCard
+  title="01 / Follow both ends"
+  command="pnpm lab computer-networking/socket-timeouts"
+>
+  Implement `solve(steps)` in `starter.ts`, following
+  `labs/computer-networking/socket-timeouts/README.md`: return what each call
+  returns and which packets are sent. The hidden cases include half-closed
+  connections, unread data and calls after a reset. Before running the tests,
+  predict: the server writes 9 bytes and closes, with a request unread. The
+  client reads three times. What does it get?
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+First the 9 bytes, then `ECONNRESET`, then the end. What arrived before the reset can still be read on
+Linux. The error is reported once, to the first call that has nothing else to
+return. In the ladder above, the failed write had already taken it.
+
+</details>
+
+<LabCard
+  title="02 / Which limit fires?"
+  command="pnpm exec vitest run labs/computer-networking/socket-timeouts/"
+>
+  Pieces of an answer arrive after 100, 200, 900, 1,000 and 1,100 ms. On paper,
+  work out when a client gives up and how many pieces it has, with a deadline of
+  1,000 ms and an idle timeout of first 500 and then 800 ms. Then add both as
+  tests of `wait` from `deadline.ts`. With which values would the client get the
+  whole answer?
+</LabCard>
+
+<details>
+<summary>Check after testing</summary>
+
+With 500 ms it gives up at 700 ms with 2 pieces, because of the silence after the piece at
+200 ms. With 800 ms it survives the gap and ends at the deadline with 4 pieces. The
+answer needs an idle timeout of at least 700 ms and a deadline of at least 1,100 ms.
+A gap that is normal for this server must fit into the idle timeout.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="socket-timeouts-reset"
+  question="A server sends its last answer and calls close. Now and then, a client reports ECONNRESET and has no answer. The network loses nothing. What is the most likely reason?"
+  options={[
+    {
+      label: 'The server closed before its answer was sent',
+      explanation:
+        'After a normal close, the kernel still sends what is in the send buffer, and the FIN after it.',
+    },
+    {
+      label:
+        'The server closed while bytes from the client were unread or still arriving, so its kernel sent a RST',
+      correct: true,
+      explanation:
+        'For example the rest of a large request, or a second request. The server should end its own direction, read the rest with a limit, and then close.',
+    },
+    {
+      label: 'The client was too slow, and the FIN ran into a timeout',
+      explanation:
+        'A FIN waits behind the data and does not hurry the reader. A slow reader gets the answer and then the end.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- `shutdown` ends one direction and still lets you read. `close` ends both, and with
+  unread data it sends a RST instead of a FIN.
+- The first write after the other end has closed succeeds. The error comes with
+  a later call: a write that returned proves nothing about the other side.
+- To close without losing the last answer: send it, shut down, read the rest up to a
+  limit, close.
+- A client that waits for an answer waits forever unless it has a limit. An idle
+  timeout notices silence, and a deadline limits the whole call.
+- After a timeout you do not know what the server did. Close the connection, and
+  repeat only what is safe to do twice.

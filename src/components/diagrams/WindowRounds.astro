@@ -1,0 +1,131 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  solve,
+  type RoundEvent,
+} from '../../../labs/computer-networking/tcp-congestion-control/model';
+// The congestion window in each round trip, from the tested Reno model.
+interface Props {
+  events: RoundEvent[];
+  initial: number;
+  title: string;
+  caption: string;
+}
+const { events, initial, title, caption } = Astro.props;
+const after = solve(events, initial);
+const rounds = events.map((event, i) => {
+  const { cwnd, ssthresh } =
+    i === 0 ? { cwnd: initial, ssthresh: null } : after[i - 1]!;
+  return { event, cwnd, slow: ssthresh === null || cwnd < ssthresh };
+});
+const MAX = Math.max(...rounds.map((r) => r.cwnd));
+const W = 340;
+const BASE = 150;
+const TOP = 34;
+const width = (W - 10) / rounds.length;
+const x = (i: number) => 5 + width * i;
+const h = (cwnd: number) => ((BASE - TOP) * cwnd) / MAX;
+const SAYS = { acked: '', loss: 'loss', timeout: 'timeout' };
+const id = title.toLowerCase().replace(/[^a-z]+/g, '-');
+---
+
+<DiagramFrame caption={caption}>
+  <svg
+    viewBox={`0 0 ${W} 186`}
+    role="img"
+    aria-labelledby={`${id}-title ${id}-desc`}
+  >
+    <title id={`${id}-title`}>{title}</title>
+    <desc id={`${id}-desc`}>
+      {rounds
+        .map(
+          (r, i) =>
+            `Round trip ${i + 1}: ${r.cwnd} segments, ${r.slow ? 'slow start' : 'congestion avoidance'}${SAYS[r.event] && `, ends with a ${SAYS[r.event]}`}.`,
+        )
+        .join(' ')}
+    </desc>
+    {rounds.map((r, i) => (
+      <>
+        <rect
+          x={x(i) + 2}
+          y={BASE - h(r.cwnd)}
+          width={width - 4}
+          height={h(r.cwnd)}
+          class={r.slow ? 'slow' : 'steady'}
+        />
+        <text x={x(i) + width / 2} y={BASE - h(r.cwnd) - 5}>
+          {r.cwnd}
+        </text>
+        {SAYS[r.event] && (
+          <text x={x(i) + width / 2} y={BASE - h(r.cwnd) - 19} class="event">
+            ✕ {SAYS[r.event]}
+          </text>
+        )}
+        <text x={x(i) + width / 2} y={BASE + 14} class="round">
+          {i + 1}
+        </text>
+      </>
+    ))}
+    <line x1="5" x2={W - 5} y1={BASE} y2={BASE} class="base" />
+    <text x={W / 2} y="181" class="round">
+      round trip
+    </text>
+  </svg>
+  <ul class="key" aria-label="Key, window in segments">
+    <li class="slow">slow start</li>
+    <li class="steady">congestion avoidance</li>
+  </ul>
+</DiagramFrame>
+<style>
+  svg {
+    display: block;
+    width: 100%;
+    max-width: 28rem;
+    margin-inline: auto;
+  }
+  text {
+    fill: var(--text);
+    font-size: var(--text-xs);
+    text-anchor: middle;
+  }
+  .event {
+    font-weight: 700;
+  }
+  .round {
+    fill: var(--muted);
+  }
+  .base {
+    stroke: var(--border-strong);
+  }
+  rect.slow {
+    fill: var(--tone-amber);
+  }
+  rect.steady {
+    fill: var(--accent);
+  }
+  .key {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-2) var(--space-4);
+    margin: var(--space-3) 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--text-sm);
+  }
+  .key li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+  }
+  .key li::before {
+    content: '';
+    width: 1rem;
+    height: 1rem;
+    background: var(--accent);
+  }
+  .key .slow::before {
+    background: var(--tone-amber);
+  }
+</style>

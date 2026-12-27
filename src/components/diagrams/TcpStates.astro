@@ -1,0 +1,228 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  LIFE,
+  run,
+  transitions,
+  type State,
+} from '../../../labs/computer-networking/tcp-connections/model';
+// Boxes are placed by hand; the arrows, their causes and answers come from
+// the tested model, and the two highlighted routes from its run of the
+// recorded connection.
+const W = 104;
+const BOX: Partial<Record<State, [number, number]>> = {
+  CLOSED: [180, 18],
+  LISTEN: [292, 74],
+  'SYN-SENT': [68, 102],
+  'SYN-RECEIVED': [292, 142],
+  ESTABLISHED: [180, 196],
+  'FIN-WAIT-1': [68, 262],
+  'CLOSE-WAIT': [292, 262],
+  'FIN-WAIT-2': [68, 332],
+  CLOSING: [180, 332],
+  'LAST-ACK': [292, 332],
+  'TIME-WAIT': [68, 402],
+};
+// Each arrow's path and where its number goes.
+const EDGES: [State, State, string, [number, number]][] = [
+  ['CLOSED', 'SYN-SENT', 'M128 18H68V89', [68, 48]],
+  ['CLOSED', 'LISTEN', 'M232 18H292V61', [292, 40]],
+  ['LISTEN', 'SYN-RECEIVED', 'M292 87V129', [292, 107]],
+  ['SYN-SENT', 'ESTABLISHED', 'M68 115V196H128', [68, 160]],
+  ['SYN-RECEIVED', 'ESTABLISHED', 'M292 155V196H232', [292, 178]],
+  ['ESTABLISHED', 'FIN-WAIT-1', 'M150 209V228H68V249', [109, 228]],
+  ['ESTABLISHED', 'CLOSE-WAIT', 'M210 209V228H292V249', [251, 228]],
+  ['FIN-WAIT-1', 'FIN-WAIT-2', 'M68 275V319', [68, 296]],
+  ['FIN-WAIT-1', 'CLOSING', 'M120 262H180V319', [180, 288]],
+  ['CLOSE-WAIT', 'LAST-ACK', 'M292 275V319', [292, 296]],
+  ['FIN-WAIT-2', 'TIME-WAIT', 'M68 345V389', [68, 366]],
+  ['CLOSING', 'TIME-WAIT', 'M180 345V402H120', [180, 374]],
+  ['LAST-ACK', 'CLOSED', 'M292 345V452H233', [292, 398]],
+  ['TIME-WAIT', 'CLOSED', 'M68 415V452H127', [68, 434]],
+];
+const all = transitions(1).filter(
+  (t) => t.cause !== 'abort' && t.cause !== 'RST',
+);
+const route = (i: 0 | 1) => {
+  let last: State = 'CLOSED';
+  const pairs = new Set<string>();
+  for (const { states } of [...run([...LIFE, ['client', 'expire']])]) {
+    if (states[i] !== last) pairs.add(`${last} ${states[i]}`);
+    last = states[i];
+  }
+  return pairs;
+};
+const [client, server] = [route(0), route(1)];
+const DOES: Record<string, string> = {
+  listen: 'the program listens',
+  connect: 'the program connects',
+  close: 'the program closes',
+  expire: 'the waiting time is over',
+};
+const edges = EDGES.map(([from, to, path, number], i) => {
+  const change = all.find((t) => t.from === from && t.to === to);
+  if (!change) throw new Error(`The model never goes ${from} to ${to}`);
+  const pair = `${from} ${to}`;
+  return {
+    n: i + 1,
+    path,
+    number,
+    from,
+    to,
+    who: client.has(pair) ? 'client' : server.has(pair) ? 'server' : 'other',
+    cause: DOES[change.cause] ?? `${change.cause} arrives`,
+    sends: change.sends,
+  };
+});
+---
+
+<DiagramFrame caption="The states of one end of a connection, after Figure 5 of RFC 9293. Thick arrows: the client of the recorded connection. Dashed: its server. The rest is possible too. Left out here: resets, giving up an open, both sides connecting at once, and one segment that does two steps.">
+  <div class="layout">
+    <svg
+      viewBox="0 0 360 472"
+      role="img"
+      aria-labelledby="tcp-states-title tcp-states-desc"
+    >
+      <title id="tcp-states-title">TCP connection state diagram</title>
+      <desc id="tcp-states-desc">
+        {edges
+          .map(
+            (e) =>
+              `${e.n}: ${e.from} to ${e.to}${e.who === 'other' ? '' : `, ${e.who}`}.`,
+          )
+          .join(' ')}
+      </desc>
+      <defs>
+        <marker
+          id="tcp-states-head"
+          viewBox="0 0 8 8"
+          refX="7"
+          refY="4"
+          markerWidth="8"
+          markerHeight="8"
+          markerUnits="userSpaceOnUse"
+          orient="auto"
+        >
+          <path d="M0 0 8 4 0 8z" class="head"></path>
+        </marker>
+      </defs>
+      {edges.map((e) => (
+        <path
+          d={e.path}
+          class:list={['edge', e.who]}
+          marker-end="url(#tcp-states-head)"
+        />
+      ))}
+      {edges.map((e) => (
+        <>
+          <circle cx={e.number[0]} cy={e.number[1]} r="10" class="tag" />
+          <text x={e.number[0]} y={e.number[1] + 4} class="number">
+            {e.n}
+          </text>
+        </>
+      ))}
+      {Object.entries(BOX).map(([state, [x, y]]) => (
+        <>
+          <rect
+            x={x - W / 2}
+            y={y - 13}
+            width={W}
+            height="26"
+            rx="5"
+            class:list={['box', state === 'ESTABLISHED' && 'open']}
+          />
+          <text x={x} y={y + 4} class="state">
+            {state}
+          </text>
+        </>
+      ))}
+      <rect x="128" y="439" width="104" height="26" rx="5" class="box" />
+      <text x="180" y="456" class="state">
+        CLOSED
+      </text>
+    </svg>
+    <ol class="key" aria-label="What each arrow needs, and what it sends">
+      {edges.map((e) => (
+        <li>
+          <strong>{e.n}</strong>
+          <span>
+            {e.cause}
+            {e.sends && (
+              <>
+                : send <b>{e.sends}</b>
+              </>
+            )}
+          </span>
+        </li>
+      ))}
+    </ol>
+  </div>
+</DiagramFrame>
+<style>
+  .layout {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-4) var(--space-5);
+  }
+  svg {
+    display: block;
+    flex: 1 1 18rem;
+    max-width: 26rem;
+  }
+  text {
+    fill: var(--text);
+    font-size: var(--text-xs);
+    text-anchor: middle;
+  }
+  .state {
+    font-family: var(--font-mono);
+  }
+  .number {
+    font-weight: 700;
+  }
+  .box {
+    fill: var(--subtle);
+    stroke: var(--border-strong);
+  }
+  .box.open {
+    fill: var(--accent-soft);
+    stroke: var(--accent);
+  }
+  .edge {
+    fill: none;
+    stroke: var(--diagram-edge);
+    stroke-width: 1.25;
+  }
+  .edge.client {
+    stroke: var(--accent);
+    stroke-width: 3;
+  }
+  .edge.server {
+    stroke: var(--tone-rose);
+    stroke-width: 2.5;
+    stroke-dasharray: 6 4;
+  }
+  .head {
+    fill: var(--text);
+  }
+  .tag {
+    fill: var(--surface);
+    stroke: var(--border-strong);
+  }
+  .layout .key {
+    flex: 0 1 15rem;
+    display: grid;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--text-sm);
+  }
+  .layout .key li {
+    display: grid;
+    grid-template-columns: 1.5rem 1fr;
+    margin: 0;
+  }
+</style>
