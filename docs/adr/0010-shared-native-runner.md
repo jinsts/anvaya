@@ -191,3 +191,32 @@ fetch through a masquerading router, announce an address and shape a link.
 This container's kernel has no netem, so delayed-link recordings still need
 another machine. nft's interactive mode links libedit, whose Ubuntu 26.04
 build needs glibc 2.42, so nft uses the machine's own copy.
+
+## Amendment: openssl for TLS recordings — 2026-12-27
+
+Status: approved by the owner with the Computer Networking proposal
+(2026-12-16: OpenSSL "extracted from Ubuntu 26.04 like the other tools");
+implemented for owner review.
+
+**Context.** Chapter 5 of Computer Networking records TLS handshakes and
+certificate checks. The machine's own `openssl` depends on the base image, reads
+the machine's configuration and trusts the machine's certificates.
+
+**Decision.**
+
+- `openssl` (`ANVAYA_OPENSSL`, 3.5.5) joins `uses`. Its identity is the line of
+  `openssl version`, which names both the program and the library it loaded.
+- The setup script's wrapper points `OPENSSL_CONF` at the configuration from the
+  same package.
+- Scripts make their own test authority and certificates, with fixed dates, and
+  check them at a fixed time (`-attime`). They pass `-no-CAfile`, `-no-CApath`
+  and `-no-CAstore`, so that the machine's trusted certificates decide nothing.
+  No certificate or key is committed.
+- Nothing is added to `normalizeNetwork`. Keys, random values and signatures
+  differ in every handshake, so a script prints only the lines a lesson needs.
+
+**Consequences.** No existing capture changes. The tests refuse an undeclared
+`openssl`, skip a script where its library does not load, and with the real tool
+issue a certificate and record a TLS 1.3 handshake twice with the same result.
+Without `-attime` or the three options, a recording would change with the date or
+the machine.

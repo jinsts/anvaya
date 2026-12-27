@@ -8266,3 +8266,26 @@ connections) and `tcp-reliability/loss.txt` (the repeat of the last segment afte
 type errors, warnings or hints (932 files); formatting and lint passed; 1,730
 tests in 205 files passed; 104 pages built and validated; 424 browser tests
 passed.
+
+## Native runner: openssl for TLS recordings — 2026-12-27
+
+**Scope.** The platform change that the owner approved with the Computer Networking
+proposal, to be made before Chapter 5. `scripts/native.ts` knows `openssl` (`ANVAYA_OPENSSL`),
+the setup script extracts 3.5.5 from Ubuntu 26.04 with a wrapper that reads its own
+configuration, and ADR 0010, the native lab's README and `docs/playbooks/verify-change.md`
+describe it. No lesson or recording changed.
+
+**Models and tests.** With stand-in tools: `openssl` is reported absent when its variable is
+unset, is identified by its version line, runs when declared, refuses by name when not, and a
+script that needs it is skipped with the reason when its library does not load. With the
+real tool: a script issues a certificate that is valid for one fixed day, serves it, and
+records `TLSv1.3` and the error for a self-signed certificate; a second run compares as `same`.
+
+**Command and results.** Full `pnpm verify` with every tool variable set, now
+with `ANVAYA_OPENSSL`: zero type errors, warnings or hints (932 files);
+formatting and lint passed; 1,732 tests in 205 files passed; 104 pages built
+and validated; 424 browser tests passed. The setup script was run in full to a
+new folder.
+
+**Limits and owner review.** The recording was made only in the agent's container. The owner's
+machine needs the setup script again before the TLS recordings run there.
