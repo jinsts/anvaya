@@ -11,6 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
 
 struct status {
@@ -58,6 +59,19 @@ static void *second_thread(void *unused) {
   return NULL;
 }
 
+// Threads once T has left the count. pthread_join can return just before the
+// kernel removes the exiting thread from it, so look again for up to 5 s.
+static long threads_after_exit(void) {
+  const struct timespec pause = {0, 1000000};  // 1 ms
+  for (int tries = 0; tries < 5000; tries++) {
+    long threads = read_status().threads;
+    if (threads == 1) return threads;
+    nanosleep(&pause, NULL);
+  }
+  fprintf(stderr, "share: T is still counted 5 s after pthread_join\n");
+  exit(2);
+}
+
 static const char *same(long a, long b) { return a == b ? "same" : "different"; }
 
 int main(void) {
@@ -102,6 +116,6 @@ int main(void) {
 
   must(write(finish[1], "x", 1) == 1, "write finish");
   must(pthread_join(thread, NULL) == 0, "pthread_join");
-  printf("after T exits: Threads %ld\n", read_status().threads);
+  printf("after T exits: Threads %ld\n", threads_after_exit());
   return 0;
 }
