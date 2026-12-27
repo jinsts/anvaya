@@ -8464,3 +8464,47 @@ quantum computers are one line each and not demonstrated.
 type errors, warnings or hints (945 files); formatting and lint passed; 1,758
 tests in 207 files passed; 105 pages built and validated; 428 browser tests
 passed.
+
+## Certificates: chains and validation: lesson — 2026-12-27
+
+**Scope.** New draft `computer-networking/certificate-validation`, the last page of the Secure
+connections chapter: the path from a server's certificate to a trusted one, the checks on it,
+names, revocation, pinning and client certificates. The handshake lesson links to it.
+
+**Evidence.** One recording, compared on every native check. `chains.txt` holds 13 connections of
+OpenSSL 3.5.5 with itself: a complete chain, a missing intermediate, an unrelated certificate, a
+different root of the same name, three names, a date after the end, a certificate signed by one that
+may not sign, a certificate without a name list, a revoked one with and without the list, and a
+server that asks for a client certificate. Each names what the client said, at which certificate, and the
+alert that the server read. It was identical in 144 of 144 repeats, twelve at a time beside ten busy loops.
+
+**Models and tests.** 21 lab tests compare the model with eight of the recorded connections, name what the
+model leaves out, and check the cross-signed certificate of the second card. The model was also
+compared with `openssl verify` on real certificates: the path, or the error and its position, agreed for
+3,000 of 3,000 random sets of certificates. `pnpm lab computer-networking/certificate-validation` failed 8 of 8
+against the starter.
+
+**Sources.** RFC 5280 sections 3.2, 3.3, 4.2.1.9, 4.2.2.1 and 6.1, RFC 9525 sections 6 and 7, and
+RFC 9846 section 4.5 were opened. No problem fits.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (955 files); formatting and lint passed; 1,779
+tests in 209 files passed; 106 pages built and validated; 432 browser tests
+passed. `pnpm subject:report computer-networking/certificate-validation`: 25
+minutes, 3 objectives, 5 interview questions, 5 sources, 2 predictions both
+gated, 2 figure components from labs, used four times, 1 verified output
+asserted, 8 lab cases, no problem, no flags.
+
+**First-run failures.** Two servers sent their own certificate twice, and messages that a server had printed for one
+client were counted for the next. The script wrote to a file that the repeat test also uses, so
+all repeats differed until it was renamed.
+
+**Visual review.** Every figure at 1280 and 390 px in both themes with the answers
+open. Review turned the "signed by" arrows, which had pointed at the wrong certificate, and
+made the table of connections fit at 390 px, where its last column was cut off.
+
+**Limits and owner review.** The keys of the model are names; it leaves out revocation, path length and
+name constraints. It checks the root's dates as OpenSSL does. These statements are general
+experience: that some clients fetch or remember intermediates while many background programs do
+not, that minimal images often come without roots, that roots are kept offline, and the
+advice on pinning. The Java message in the opening story is quoted from memory and was not recorded.

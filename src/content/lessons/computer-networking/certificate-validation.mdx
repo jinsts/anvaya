@@ -1,0 +1,342 @@
+---
+title: 'Certificates: Chains and validation'
+shortTitle: 'Certificate chains'
+summary: 'Follow a server certificate up to an authority that the client already trusts, run the checks on the way, and explain why the same server can work in a browser and fail in a nightly job.'
+subject: computer-networking
+path: engineering-fundamentals
+difficulty: advanced
+estimatedMinutes: 25
+learningObjectives:
+  - Build the path from a server's certificate to a trusted one, and run the checks on it in order
+  - Tell from an error whether the server's chain, the client's trust store, the name or the date is wrong
+  - Explain what a valid certificate does not tell you, and what revocation and client certificates add
+prerequisites:
+  - computer-networking/tls-handshake
+tags: [networking]
+skills: []
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: How does a client decide whether to trust a server's certificate?
+    answer: >-
+      It builds a path from the server's certificate to a root certificate in its own trust store. Each
+      certificate must be signed with the key of the next one, and all but the first must be
+      allowed to sign for others. Then the name that the client asked for must be in the server's certificate, and
+      today must be within the dates. Depending on the client, it also checks for revocation. The handshake
+      then proves that the server has the private key.
+    followUps:
+      - Why does the server not need to send the root?
+  - prompt: A site works in the browser, but a Java service gets "unable to find valid certification path". What do you check?
+    answer: >-
+      First, what the server sends. If the intermediate certificate is missing, some clients still find it,
+      because they fetch it from an address in the certificate or have it from another site. Others fail. The fix is on the server: send the
+      full chain. If the chain is complete, the service's trust store does not have the root, which is
+      common with a company's own authority or an old image.
+    followUps:
+      - Why is switching off validation in the service not a fix?
+  - prompt: What is the difference between the common name and the subject alternative names?
+    answer: >-
+      Both can hold a host name. The common name is an old free-text part of the subject. The current
+      rules say that clients use only the list of alternative names. Some libraries still fall back to the
+      common name if there is no list, so a certificate without it may work in one client
+      and fail in the next. A star in the list stands for one label only.
+  - prompt: An attacker has stolen your server's private key. What now?
+    answer: >-
+      The certificate stays valid until its last day, so the attacker can pass as the server if they
+      get into the network path. I would replace the key and the certificate, and ask the authority to revoke
+      the old one. But a client notices this only if it looks. So certificates with short
+      lives, renewed automatically, limit the damage more reliably. Recorded connections stay secret thanks to forward secrecy.
+    followUps:
+      - Would certificate pinning in the mobile app help here?
+  - prompt: What does mutual TLS add, and what does it not solve?
+    answer: >-
+      The server asks for a certificate too, and the client signs the handshake with its key. So the server
+      knows which client it is, without a password on the wire. It usually trusts its own authority for this, not the
+      public ones. It does not say what the client may do; that remains authorization. And
+      it means more certificates that have to be issued, renewed and withdrawn.
+sources:
+  - label: 'RFC 5280, section 6.1 — Basic path validation'
+    url: 'https://www.rfc-editor.org/rfc/rfc5280.html#section-6.1'
+  - label: 'RFC 5280, section 3.3 — Revocation'
+    url: 'https://www.rfc-editor.org/rfc/rfc5280.html#section-3.3'
+  - label: 'RFC 5280, section 4.2.2.1 — Authority information access: where to find an issuer’s certificate'
+    url: 'https://www.rfc-editor.org/rfc/rfc5280.html#section-4.2.2.1'
+  - label: 'RFC 9525, section 6 — Verifying service identity: names and wildcards'
+    url: 'https://www.rfc-editor.org/rfc/rfc9525.html#section-6'
+  - label: 'RFC 9846, section 4.5 — Certificates in the TLS 1.3 handshake'
+    url: 'https://www.rfc-editor.org/rfc/rfc9846.html#section-4.5'
+---
+
+import CertificateVisits from '../../../components/diagrams/CertificateVisits.astro';
+import ChainCheck from '../../../components/diagrams/ChainCheck.astro';
+import modelSource from '../../../../labs/computer-networking/certificate-validation/model.ts?raw';
+import exampleSource from '../../../../labs/computer-networking/certificate-validation/example.ts?raw';
+import scriptSource from '../../../../labs/computer-networking/certificate-validation/chains.sh?raw';
+import recorded from '../../../../labs/computer-networking/certificate-validation/chains.txt?raw';
+
+## It works in the browser
+
+A shop renews its certificate. The team opens the page in a browser: a padlock, everything
+is fine. That night the billing job, a Java program, cannot connect. Its log says that it was "unable to
+find valid certification path". Nobody has changed the job for months.
+
+Someone suggests switching off the check in the job. That would work, and it would
+also accept anybody who pretends to be the shop. To repair the right thing, you have to know what
+the client was looking for.
+
+Think of a letter of introduction. You do not know the visitor, but they
+bring a letter from someone who, in turn, has a letter from an old friend of yours. If
+one letter is missing, the chain ends with a stranger. The analogy stops at a letter that its writer
+regrets: a friend might call you. A certificate stays valid until its last day, unless you ask.
+
+## A chain of signatures
+
+A **certificate** says "this public key belongs to this name", and is signed. The
+[handshake](/learn/computer-networking/tls-handshake/) proves that the server has the matching
+private key. What remains is the question whether the statement itself is true.
+
+The client cannot know every signer in the world. It has a **trust store**, a list of certificates that came with
+the operating system, the browser or the language runtime. They belong to certificate authorities (CAs), and are called **roots**
+or trust anchors. A root rarely signs servers directly. It signs an
+**intermediate**, and the intermediate signs the servers, so that the root's key can stay locked away.
+
+So the client needs a path from the server's certificate to one of its roots:
+
+<ChainCheck
+  of="complete"
+  caption="Computed with the tested model. The server sends the first two certificates; the client has the last one already. The names and dates are invented."
+/>
+
+The server's certificate has to come first. The root need not be sent at all: the client must have it
+already, because a root that the server brings along proves nothing. Anyone can make a certificate that is
+signed by itself.
+
+## The checks
+
+With the path in hand, the client asks four questions. All of them have to be answered with yes:
+
+1. **Is each certificate signed by the next one?** The name of the issuer is not enough. The signature must fit the
+   issuer's key.
+2. **May the signers sign?** Every certificate except the first must say that its owner is a CA.
+3. **Is it the name I asked for?** It must be in the server's certificate.
+4. **Is today within the dates?** This counts for every certificate, not only for the first.
+
+**Predict:** the shop has a genuine certificate and its private key. Its owner uses that key to sign a
+certificate for `bank.test`, and sends the whole chain: `bank.test`, `shop.test`, `Issuing CA`.
+Every signature is good and leads to a trusted root. Which question saves the bank?
+
+<details>
+<summary>Check after predicting</summary>
+
+<ChainCheck
+  of="forged"
+  caption="Computed with the tested model. A recorded OpenSSL client stops at the same certificate, with “invalid CA certificate”."
+/>
+
+The second one. Without it, everyone with a certificate for their own site could issue
+certificates for all others.
+
+</details>
+
+### Names
+
+The client compares the name **it** wanted to reach, from the URL or the configuration, with the list of **subject
+alternative names**. What the server says about itself does not count.
+
+A star stands for exactly one label. `*.shop.test` covers `eu.shop.test`, but
+neither `eu.pay.shop.test` nor `shop.test` itself. This is why the shop's certificate lists both.
+
+Older certificates had the host only in the subject, as the **common name**. The current rules
+forbid clients to use it. In our recording, OpenSSL still accepted a certificate for
+`plain.test` that has no list at all. A stricter client refuses the same certificate.
+
+## What went wrong at night
+
+Here is what clients and servers said in six recorded connections:
+
+<CertificateVisits />
+
+**Predict:** the browser accepts the shop, and the job does not. Which row could describe the
+job? And why might the browser get by?
+
+<details>
+<summary>Check after predicting</summary>
+
+The second row: since the renewal, the server sends only its own certificate.
+
+<ChainCheck
+  of="missing"
+  caption="Computed with the tested model. The path ends at the first certificate, because nobody has shown the client the issuer's."
+/>
+
+A certificate can contain an address where its issuer's certificate can be downloaded. Some clients
+use it, and some remember intermediates from other sites. Neither OpenSSL nor many
+programs that run without a person do that. So the server has to send its intermediates.
+
+The fourth row gives the same error, but at certificate **1**: the chain was complete, and the client did not know
+the root. Then the problem is in the client's trust store.
+
+</details>
+
+### Pitfall: testing the chain with a browser
+
+A browser can hide a missing intermediate. Look at what the server really sends:
+
+```bash
+openssl s_client -connect shop.example:443 -servername shop.example </dev/null
+```
+
+Under "Certificate chain", it prints every certificate with its subject (`s:`) and issuer (`i:`). Each issuer should be the
+next subject, up to one that is in the trust store. (Replace the name with your
+server; the recorded calls are below.)
+
+### Pitfall: the server's log blames the client
+
+The server only learns that the client has given up, as an alert such as "unknown ca". That sounds as if the
+**server** did not know an authority. It is the client's opinion about the server's chain.
+
+## A valid certificate can be wrong
+
+All four checks look at what was true when the certificate was signed. If the private key is stolen in the
+second week, nothing in the certificate changes. The CA can **revoke** it: it
+publishes a signed list of the certificates that it has taken back, a CRL. There are also ways to
+ask about a single certificate.
+
+But the client has to look. We revoked the shop's certificate and connected twice:
+
+- without the list, the client accepted the certificate as before;
+- with the list and the option `-crl_check`, it refused with "certificate revoked".
+
+If a client cannot get the list, it has to choose: refuse a server that is probably fine, or accept
+one that may not be. Certificates with a short life avoid this choice. A stolen key is then
+useless after days or weeks, whether anyone looks or not. That works only if renewal
+is automatic.
+
+Some apps go the other way and accept only certain keys. This is called **pinning**. It protects against
+a CA that signs the wrong certificate. But if the server's key has to change in a hurry, all apps that
+do not know the new one are locked out, so at least one spare key must be in the list.
+
+## When the server asks back
+
+So far only the server has shown a certificate. With **mutual TLS**, the server asks for one
+too, and runs the same checks. For the name, there is no URL to compare with. The server reads the name
+from the certificate and decides what this client may do.
+
+In the recording, a server that trusts only a "Staff CA" refused a client that sent no
+certificate: "peer did not return a certificate". With one, it knew that the client was
+`billing-job`. In TLS 1.3, the first client had already accepted the server and finished
+its side of the handshake at that moment. The refusal can only reach it later, for example
+when it reads the answer.
+
+<details>
+<summary>Inspect the recording and the script that made it</summary>
+
+`chains.sh` makes its own authorities and starts servers and clients of OpenSSL 3.5.5 on one Linux
+machine. The option `-attime` sets the day on which the client checks.
+
+<CodeExample title="chains.sh" language="bash" code={scriptSource} />
+
+<CodeExample title="Recorded output" language="text" code={recorded} />
+
+</details>
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample title="Building and checking a path" code={modelSource} />
+
+<CodeExample
+  title="Five visits"
+  code={exampleSource}
+  verified
+  output={
+    'complete: shop.test <- Issuing CA <- Root CA\nmissing: untrusted at 0\nforged: not_a_ca at 1\nname: wrong_name at 0\nlate: expired at 0'
+  }
+/>
+
+</details>
+
+The tests check this output exactly, and compare the model with the recorded connections. The model gives names
+to keys instead of computing signatures. It leaves out revocation, limits on the length of a
+path and limits on the names that a CA may sign. It also checks the root's dates, as
+OpenSSL does; the standard leaves that open.
+
+## Practice
+
+<LabCard
+  title="01 / Check a chain"
+  command="pnpm lab computer-networking/certificate-validation"
+>
+  Implement `solve(sent, name, today, anchors)` in `starter.ts`, following
+  `labs/computer-networking/certificate-validation/README.md`: find the path to
+  a trusted certificate, or say what is wrong and where. The hidden cases
+  include certificates in the wrong order, two authorities with the same name
+  and stars in names. Before running the tests, predict: a root is signed by
+  itself. Does the client learn anything from checking that signature?
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+No. It shows only that whoever made the certificate had the key in it, and anyone can do that with
+a key of their own. The client trusts a root because it is in the trust store.
+
+</details>
+
+<LabCard title="02 / A new authority">
+  On paper: your company replaces its "Root CA" with a new "Next CA". Your
+  server gets a certificate from Next CA today, but many clients know only Root
+  CA, and will get the new root over the coming months. Which certificate could
+  Root CA sign so that old and new clients both accept your server? What does
+  the server send, and which path does each client find?
+</LabCard>
+
+<details>
+<summary>Check after deciding</summary>
+
+Root CA signs a certificate for Next CA's name **and key**. This is called a cross-signed certificate. The server
+sends its own certificate and this one.
+
+- An old client finds `shop.test`, then the cross-signed Next CA, then Root CA.
+- A new client has Next CA itself and stops there: `shop.test`, then Next CA. It ignores the
+  other certificate.
+
+It works because the server's certificate names only the issuer and fits its key. It does not say who has
+signed the issuer. The lab's tests check both paths.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="certificate-validation-root"
+  question="After an update of its base image, a service fails with “unable to get local issuer certificate” at certificate 1. The server sends its own certificate and one intermediate. Other clients work. Where do you look first?"
+  options={[
+    {
+      label: 'At the server: it does not send the intermediate',
+      explanation:
+        'Then the client would stop at certificate 0. It got as far as the intermediate, so that one was there.',
+    },
+    {
+      label:
+        'At the service’s trust store: the root is missing in the new image',
+      correct: true,
+      explanation:
+        'The path reached the intermediate and found no trusted issuer for it. Minimal images often come without a list of roots.',
+    },
+    {
+      label: 'At the name in the server’s certificate',
+      explanation:
+        'A wrong name gives an error of its own, and only after a path has been found.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- A client trusts a server's certificate if a path of signatures leads to a root that it
+  already has.
+- It checks the signatures, who may sign, the name it asked for, and the dates.
+- The server must send its intermediates. A browser can hide that they are missing.
+- "At 0" points to the server's chain, "at 1" to the client's trust store.
+- A valid certificate may have been revoked. Short lives protect clients that do not look.

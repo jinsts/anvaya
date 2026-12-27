@@ -1,0 +1,63 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import recorded from '../../../labs/computer-networking/certificate-validation/chains.txt?raw';
+import { visit } from '../../../labs/computer-networking/certificate-validation/recording';
+// What the client and the server of each recorded connection said.
+const rows = [
+  ['complete', 'the certificate and its intermediate'],
+  ['missing', 'the intermediate is not sent'],
+  ['one too many', 'an unrelated certificate in between'],
+  ['other root', 'the client trusts a different “Root CA”'],
+  ['another name', 'the client asks for eu.pay.shop.test'],
+  ['in august', 'the certificate ended in July'],
+].map(([name, what]) => ({ what, ...visit(recorded, name!) }));
+---
+
+<DiagramFrame caption="Recorded with OpenSSL 3.5.5 on both sides. The number in brackets is the certificate at which the client stopped: 0 is the server's own. The last column is the alert that the server receives.">
+  <div
+    class="table-scroll"
+    tabindex="0"
+    role="region"
+    aria-label="Recorded connections"
+  >
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Case</th>
+          <th scope="col">Client</th>
+          <th scope="col">Server reads</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr>
+            <th scope="row">{row.what}</th>
+            <td>
+              {row.at === undefined ? 'accepts' : `${row.client} (${row.at})`}
+            </td>
+            <td>{row.server[0]?.replace(/^.*alert /, '') ?? 'nothing'}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+</DiagramFrame>
+<style>
+  table {
+    width: 100%;
+    font-size: var(--text-sm);
+  }
+  tbody th {
+    font-weight: 600;
+    text-align: start;
+  }
+  @media (max-width: 40rem) {
+    table {
+      font-size: var(--text-xs);
+    }
+    table th,
+    table td {
+      padding-inline: var(--space-1);
+    }
+  }
+</style>

@@ -198,6 +198,14 @@ export const ARTIFACTS: Artifact[] = [
     uses: ['openssl'],
     file: 'tls-handshake/handshakes.txt',
   },
+  // certificate-validation: what clients say about good and bad certificates,
+  // what their servers read, a revoked one, and a client's certificate.
+  {
+    kind: 'netns',
+    script: 'certificate-validation/chains.sh',
+    uses: ['openssl'],
+    file: 'certificate-validation/chains.txt',
+  },
 ];
 
 export const MEASUREMENTS: Measurement[] = [
