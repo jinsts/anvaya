@@ -7766,3 +7766,18 @@ file conflicted, and `main`'s records are kept first. After the second merge,
 `pnpm verify` with the same variables plus the network ones (unshare, tcpdump,
 iproute2, dig) passed: zero type errors; format and lint passed; 1,311 tests
 in 167 files; 85 pages validated; 350 browser tests.
+
+## Merge `main` into the page-faults branch again — 2026-12-27
+
+`main` was merged after pull request 45. Only this file conflicted, and
+`main`'s records are kept first. Each step of `pnpm verify` was run: zero type
+errors in 834 files; formatting and lint passed; 97 pages built and validated;
+394 browser tests passed. Of the unit and lab tests, 1,568 passed.
+
+Three native checks failed on this machine, and fail in the same way on
+`main` without this branch: the test that reads `/proc/net/nf_conntrack`,
+which this kernel forbids inside an unprivileged namespace, and the drift
+checks of the Operating Systems and Computer Networking labs. The first of
+those stopped at `go build -race`, which needs a system C compiler; the second
+reported `ethernet-switching/learning.txt` and `connection-tracking/nat.txt`.
+No recording was changed.
