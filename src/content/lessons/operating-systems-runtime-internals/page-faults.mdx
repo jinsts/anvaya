@@ -79,6 +79,8 @@ sources:
     url: https://docs.kernel.org/admin-guide/sysctl/vm.html
   - label: 'posix_fadvise(2) and madvise(2) — dropping cached pages and turning off readahead for the recording'
     url: https://man7.org/linux/man-pages/man2/posix_fadvise.2.html
+  - label: 'Linux kernel: Locking — map_pages, which maps the easily reached pages around a fault and skips any it would have to wait for'
+    url: https://docs.kernel.org/filesystems/locking.html
 ---
 
 import CowPages from '../../../components/diagrams/CowPages.astro';
@@ -122,7 +124,10 @@ handed out lazily:
   frame and it becomes writable again (OSTEP chapter 23; fork(2)).
 - **File pages.** A page of a mapped file comes from the **page cache**, the
   kernel's copy of file data in memory. If the page is cached, mapping it is
-  quick; if not, the kernel must first read it from storage.
+  quick; if not, the kernel must first read it from storage. On a file fault
+  the kernel also maps the cached pages around the faulting one, which it
+  calls **fault-around**: it asks the file system to map the pages it can
+  reach without waiting and to skip the rest (kernel: Locking, `map_pages`).
 
 getrusage(2) counts them in two groups. A **minor** fault is "serviced without
 any I/O": the zero page, a new or copied frame, a cached file page. A
@@ -136,9 +141,12 @@ P2's write to page 0 gives it a copy in a new frame. P1's write to page 0 then f
 its frame mapped by no one else, so the kernel reuses it, still at the cost of
 a fault, and page 1's frame stays shared because neither has written it.
 
-The model leaves out what the kernel adds on top: huge pages, swap, reclaim,
-readahead (reading neighbouring file pages before they are asked for) and
-mapping several cached file pages on one fault.
+The model includes fault-around as an aligned window of 16 pages, 64 KiB:
+pages 0–15, 16–31 and so on, with the file mapped from a window boundary. A
+file fault maps every cached page of its window, so a process that reads
+cached pages one after another faults once per window. It leaves out what
+the kernel adds on top of that: huge pages, swap, reclaim and readahead
+(reading neighbouring file pages before they are asked for).
 
 ## Count the faults of a real program
 
@@ -150,7 +158,8 @@ getrusage before and after each step. It asks for 4 KiB pages
 minor and major faults does each step take? Steps: read 64 new pages, then
 write them; write 64 other new pages, then write them again; fork, and let
 the child read them and then write them; let the child exit and the parent
-write them; read 64 uncached pages of a file.
+write them; read 64 uncached pages of a file; fork again, and let the child
+read the same file pages, which are now in the page cache.
 
 <details>
 <summary>Check after predicting: the recorded faults</summary>
@@ -164,7 +173,15 @@ inherited pages without a fault, but its writes copy every page. When the
 parent writes after the child has exited, nothing is copied, yet every write
 still faults once, because fork left the parent's pages read-only. The file
 read is the only step with major faults: one per page, since every page had
-to come from storage. Every count matched the model in every round.
+to come from storage. Fault-around could not help there, because none of the
+neighbours was cached yet. The child's file read is the opposite: the pages
+are cached, but fork did not copy the parent's file mappings, so the child
+faults, and each fault maps a whole window of 16. It takes 4 minor faults,
+not 64. Every count matched the model in every round.
+
+`faults.c` maps the file on a 64 KiB boundary so that the windows start at
+page 0. A mapping that starts in the middle of a window spreads the 64 pages
+over five windows, and so five faults.
 
 </details>
 
@@ -240,10 +257,11 @@ shows the same OOM killer acting at a container's memory limit.
 The tests check this output exactly, that a writable page takes no second
 fault, that fork write-protects the parent too, that an exited child releases
 its frames, that a child faults file pages in again from the page cache, that
-impossible events are refused, and that every step of every recorded round of
+one file fault maps a window of 16 cached pages, that impossible events are
+refused, and that every step of every recorded round of
 `faults.c` took exactly the model's count. They also check the overcommit
 recording's refused and granted requests. A separate Python implementation
-that tracks each frame's holders instead of a count agreed with all eleven
+that tracks each frame's holders instead of a count agreed with all thirteen
 hidden cases.
 
 ## Practice
