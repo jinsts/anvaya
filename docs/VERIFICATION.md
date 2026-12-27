@@ -8508,3 +8508,12 @@ name constraints. It checks the root's dates as OpenSSL does. These statements a
 experience: that some clients fetch or remember intermediates while many background programs do
 not, that minimal images often come without roots, that roots are kept offline, and the
 advice on pinning. The Java message in the opening story is quoted from memory and was not recorded.
+
+## Certificates: chains and validation: lesson audit — 2026-12-27
+
+**Scope.** `docs/reviews/computer-networking-audit-2026-12-27-certificate-validation.md` scores the lesson against every ID: P0 0, P1 0, P2 0, P3 3. No lesson or lab changed.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (955 files); formatting and lint passed; 1,779
+tests in 209 files passed; 106 pages built and validated; 432 browser tests
+passed.
