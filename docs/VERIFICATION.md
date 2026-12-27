@@ -8455,3 +8455,12 @@ TLS 1.2 are counted in the recording; that resuming saves one there is cited. Th
 `-no_anti_replay`, because OpenSSL accepts each ticket once by default; that several servers
 often do not share their tickets is general experience. The sentences on Encrypted Client Hello and on
 quantum computers are one line each and not demonstrated.
+
+## TLS 1.3 handshake and resumption: lesson audit — 2026-12-27
+
+**Scope.** `docs/reviews/computer-networking-audit-2026-12-27-tls-handshake.md` scores the lesson against every ID: P0 0, P1 0, one P2 fixed, P3 3. The section on the retry had no figure; it now shows the retried handshake with the lesson's own ladder, captured at 1280 and 390 px in both themes.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (945 files); formatting and lint passed; 1,758
+tests in 207 files passed; 105 pages built and validated; 428 browser tests
+passed.

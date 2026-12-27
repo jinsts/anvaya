@@ -148,7 +148,8 @@ attacker. Three messages of the server change this:
 
 </div>
 
-Whether the client may trust the authority is a question of its own, and the topic of the next page.
+Whether the client may trust the authority is a question of its own, and the topic of
+the next page.
 
 **Predict:** an attacker downloads the certificate of `shop.test`, which is
 public, and sends it in a handshake of their own. They have a valid key share. At which message
@@ -194,7 +195,12 @@ any keys. So the client writes the name into its first message, in an extension 
 The client's guess can fail. One of our servers accepts only the older curve P-256, for which
 the client had sent no key share. The server then answers with a `HelloRetryRequest`:
 "send me a key share of this kind". The client starts again, and the handshake takes
-**two round trips**.
+**two round trips**:
+
+<HandshakeLadder
+  handshake="RETRY"
+  caption="A first visit with a retry, from the tested model, in the order of the recorded handshake. The second ClientHello carries the key share that the server asked for."
+/>
 
 A client could avoid this by sending a key share for every method. But key shares cost
 space. OpenSSL's first message was 1,546 bytes long, because its default method
