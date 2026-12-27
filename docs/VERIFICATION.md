@@ -8517,3 +8517,12 @@ advice on pinning. The Java message in the opening story is quoted from memory a
 type errors, warnings or hints (955 files); formatting and lint passed; 1,779
 tests in 209 files passed; 106 pages built and validated; 432 browser tests
 passed.
+
+## Computer Networking: Chapter 5 audit — 2026-12-27
+
+**Scope.** `docs/reviews/computer-networking-chapter-5-audit-2026-12-27.md` scores the Secure connections chapter against every ID: P0 0, P1 0, P2 0, P3 4. No lesson or lab changed. The findings: revocation and client certificates have no figure, only OpenSSL was recorded, no server refuses early data, and the overview has no experiment on certificates.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (955 files); formatting and lint passed; 1,779
+tests in 209 files passed; 106 pages built and validated; 432 browser tests
+passed.
