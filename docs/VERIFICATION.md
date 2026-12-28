@@ -7689,6 +7689,17 @@ when the process holds the script's output open and when it does not. Full
 pages built and validated; 394 browser tests passed. `pnpm format:check` and
 `pnpm lint` were run again after this entry.
 
+## Subject standard: record owner decision S5 on P5 — 2026-12-24
+
+Scope: one sentence added to P5 in `docs/SUBJECT_STANDARD.md`, and a dated
+note on the 2026-11-28 Computer Architecture & Execution audit. The owner
+chose to keep P5 strict: a card that predicts a hidden case's input, or a
+reveal that gives its value, does not count as the lesson's one worked case.
+No lesson, lab or test changed; the 2026-11-28 A2 fixes already meet the
+rule. Checked with `pnpm format:check` and `pnpm lint`.
+
+For owner review: the new P5 wording.
+
 ## share.c: wait for the joined thread to leave the count — 2026-12-27
 
 **Scope:** `threads/share.c` read `Threads` once, right after `pthread_join`,
@@ -7705,8 +7716,8 @@ loops on four CPUs, the old program differed in 4 of 5,242 runs and the new one
 in 0 of 11,813. Built with the machine's own GCC, the old program differed in 5
 of 5,424 runs under the same load (the captured output differs only in its last
 line, `after T exits: Threads 2`) and in 4 of 3,000 idle runs, so load is not
-required; beside four and 16 busy loops no run differed. A copy that waits for a count never
-reached exits with status 2 after 5.6 seconds.
+required; beside four and 16 busy loops no run differed. A copy that waits for a
+count never reached exits with status 2 after 5.6 seconds.
 
 **Command and results:** the steps of `pnpm verify`, run separately with every
 tool variable set, the machine's own OpenJDK 21.0.13.1 and a local Docker
