@@ -9256,3 +9256,21 @@ browser tests passed.
 
 The scene was captured at 390 and 1280 px in both themes: every step at 390 px in
 the light theme, and at least one in each other combination.
+
+## Scene for TCP flow control — 2026-12-28
+
+`tcp-flow-control` got an animated scene of a receive buffer that fills, of small
+reads that do not open the window again, and of a large read that does. It replaces the static
+buffer figure (`ReceiveBuffer.astro`, removed; no other page used it) and the
+prose around it.
+
+The scene's windows and buffer contents come from the lesson's tested model, and
+`scene.test.ts` checks them.
+
+Same command as the previous entry, on a snapshot that adds only this change to
+it: zero type errors in 1,118 files; formatting and lint passed; 1,984 tests
+passed in 294 files with none skipped; 106 pages built and validated; 576
+browser tests passed.
+
+The scene was captured at 390 and 1280 px in both themes: every step at 390 px in
+the light theme, and at least one in each other combination.
