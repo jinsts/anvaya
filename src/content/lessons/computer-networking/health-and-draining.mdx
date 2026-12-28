@@ -1,0 +1,287 @@
+---
+title: 'Health checks and draining: Taking a backend out gently'
+shortTitle: 'Health and draining'
+summary: 'Find out how a load balancer notices that a backend is ill, why it always notices late, and in which order a backend has to leave so that a deploy loses no request.'
+subject: computer-networking
+path: engineering-fundamentals
+difficulty: intermediate
+estimatedMinutes: 20
+learningObjectives:
+  - Predict from the settings of the checks when a backend is taken out and when it comes back
+  - Put the steps of a clean stop in the right order, and say what each wrong order loses
+  - Explain why a backend that is alive may still have to be left alone
+prerequisites:
+  - computer-networking/load-balancing
+  - operating-systems-runtime-internals/signals
+tags: [networking]
+skills: []
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: Every deploy produces a handful of 502 errors. Where do you look?
+    answer: >-
+      At the order in which an old instance leaves. If it stops listening before the balancer has taken it out, new requests are refused. If its process ends too
+      early, running ones are cut off. I would let it fail its health check first and go on serving for longer than the balancer needs to notice, then close, then wait for the running
+      requests. I would also check that the new instances are ready before the old ones go.
+    followUps:
+      - The errors appear only for one slow endpoint. What does that tell you?
+  - prompt: What is the difference between a liveness and a readiness check?
+    answer: >-
+      Liveness asks whether the process should be restarted, for example because it hangs. Readiness asks whether it should get requests now. During the start and during draining, a process is alive
+      but not ready. If one check is used for both, a program that needs long to start is killed again and again, or one that is draining is restarted in the middle of its work.
+  - prompt: Should a health check also test the database?
+    answer: >-
+      With care. If the database is down, every backend fails at the same time, and the balancer has nobody left. Then even pages that do not need the database are gone, and a short
+      problem becomes a full outage. I would check what belongs to this backend alone, and let requests that need the database fail with a clear error. Many balancers also go on sending if
+      too many backends look ill at once.
+    followUps:
+      - What would you still want to know about the database, and where would you show it?
+  - prompt: How do you choose the interval and the number of failures?
+    answer: >-
+      Interval times number of failures is roughly how long a dead backend still gets requests. Short intervals and few failures react quickly, but then one lost packet or a pause of the garbage collector
+      takes a healthy backend out. Its share goes to the others, which may be too much for them. So I would ask for two or three failures, and watch the real answers in addition, because these come much more often than checks.
+  - prompt: How do you drain long-lived connections, for example WebSockets or gRPC streams?
+    answer: >-
+      Waiting for them to end by themselves may take hours. HTTP/2 has a message for this: with GOAWAY, the server says that it takes no new streams on this connection, and the
+      client opens a new one elsewhere. For WebSockets the program has to tell its clients to connect again. In any case there is a last moment after which the rest is cut off, and the clients should
+      come back at slightly different times.
+sources:
+  - label: 'RFC 9110, sections 10.2.3 and 15.6.4 — Retry-After and 503 Service Unavailable'
+    url: 'https://www.rfc-editor.org/rfc/rfc9110.html#section-15.6.4'
+  - label: 'RFC 9112, section 9.6 — Closing a connection without losing the last answer'
+    url: 'https://www.rfc-editor.org/rfc/rfc9112.html#section-9.6'
+  - label: 'RFC 9113, section 6.8 — GOAWAY'
+    url: 'https://www.rfc-editor.org/rfc/rfc9113.html#section-6.8'
+  - label: 'Node.js — server.close()'
+    url: 'https://nodejs.org/api/http.html#serverclosecallback'
+---
+
+import ShareTimeline from '../../../components/diagrams/ShareTimeline.astro';
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/computer-networking/health-and-draining/scene';
+import { lines } from '../../../../labs/computer-networking/health-and-draining/recording';
+import modelSource from '../../../../labs/computer-networking/health-and-draining/model.ts?raw';
+import deploySource from '../../../../labs/computer-networking/health-and-draining/deploy.ts?raw';
+import exampleSource from '../../../../labs/computer-networking/health-and-draining/example.ts?raw';
+import scriptSource from '../../../../labs/computer-networking/health-and-draining/deploy.sh?raw';
+import balancerSource from '../../../../labs/computer-networking/health-and-draining/balancer.mjs?raw';
+import backendSource from '../../../../labs/computer-networking/health-and-draining/backend.mjs?raw';
+import recorded from '../../../../labs/computer-networking/health-and-draining/deploy.txt?raw';
+
+## A few errors with every deploy
+
+The shop is deployed ten times a day. Each time, a few customers see an error, and a minute later all is well again. Nobody finds a bug in the
+new version. The errors come from the way the **old** version leaves.
+
+Think of a supermarket that closes one of its tills. If the cashier just stands up, the queue is stranded. So first a sign goes up behind the last customer, then
+the queue is served, and only then does the cashier go. The analogy stops at the sign: here nobody sees it at once. The [balancer](/learn/computer-networking/load-balancing/) comes by every few
+seconds to look.
+
+## How a balancer notices
+
+It asks. Every few seconds it sends each backend a small request, a **health check**. One bad answer may be chance. So it needs several in a row before it takes a
+backend out, and also several good ones before it brings it back.
+
+**Predict:** a backend hangs from second 5. Checks come every 2 seconds, and three have to fail. Until when does it get its full share of requests?
+
+<details>
+<summary>Check after predicting</summary>
+
+<ShareTimeline />
+
+Until second 10. The checks at 6, 8 and 10 fail. For five seconds, its requests went to a backend that did not answer.
+
+At second 15 it works again, and at 18 the balancer believes it. It then gets its share little by little. This is called **slow start**: a program that has just started has
+empty caches and may still be [compiling its code](/learn/operating-systems-runtime-internals/jvm-execution/).
+
+</details>
+
+So a balancer always notices **late**. Faster checks help, but then a short pause can already take a healthy backend out.
+
+### Watching the real answers
+
+Checks have a second weakness: they see only what they ask. A backend whose `/health` says yes, and which answers every order with an error, passes.
+
+That is why many balancers also watch the answers to real requests. After several errors in a row they take the backend out for some time. This is called
+**ejection** or a **passive** check. It would have found the broken backend that looks idle from the last page.
+
+## Leaving in the right order
+
+At a deploy, the backend **knows** that it is going to leave. The [stop signal](/learn/operating-systems-runtime-internals/signals/) tells it. The balancer does not know yet.
+
+**Predict** in each chapter which requests are lost.
+
+<ScenePlayer scene={scene} />
+
+The clean way to stop is called **connection draining**. It has four steps:
+
+1. Say no to health checks, but go on serving.
+2. Wait until the balancer has surely noticed: longer than the interval times the number of failures.
+3. Close the port, and finish the requests that are running.
+4. End.
+
+The second step feels wrong, because the program was told to stop and seems to do nothing. It is the one that is most often missing.
+
+## The same with real programs
+
+We stopped backend `a` twice while requests were coming in. The balancer needs two failed checks. Each line shows the backend that answered and the status:
+
+<CodeExample
+  title="SIGTERM ends the backend at once"
+  language="text"
+  code={lines(recorded, 'without draining')}
+/>
+
+**Predict:** the second time, `a` drains. Which answers change, and what does check 1 say?
+
+<details>
+<summary>Check after predicting the second run</summary>
+
+<CodeExample
+  title="SIGTERM starts the draining"
+  language="text"
+  code={lines(recorded, 'with draining')}
+/>
+
+No request is lost. `a` still answered requests 2 and 4 after the signal, and even finished the report. The check says 503, "Service Unavailable", and
+that is not an error here. It is the sign at the till.
+
+</details>
+
+The status 502 comes from the balancer: it got no valid answer from the backend. This one does not try again, so that we can see every loss. Many balancers send a request to
+another backend if the connection was refused, because then it has certainly not been processed. The report that was cut off is different: nobody knows how far it had come.
+
+### Pitfall: the time limit
+
+Whoever stops the program does not wait forever. After a limit, often 10 or 30 seconds, comes a signal that cannot be handled. All four steps have to fit into it.
+If your slowest request takes 40 seconds, no order of steps can save it under a limit of 30.
+
+### Pitfall: connections that never end
+
+Closing the port only stops **new** connections. A client with an open one can go on sending. HTTP/1.1 can say `Connection: close` in an answer. HTTP/2 has the frame `GOAWAY`: no new streams
+here, but the running ones will be finished. For WebSockets, the program has to do this itself.
+
+## Alive is not the same as ready
+
+A program that is starting or draining is alive, but it should not get requests. So there are two questions, and good platforms ask them separately:
+
+<div
+  class="table-scroll"
+  tabIndex={0}
+  role="region"
+  aria-label="Liveness and readiness"
+>
+
+| Check         | Question                    | If the answer is no |
+| ------------- | --------------------------- | ------------------- |
+| **liveness**  | Does it still work at all?  | restart it          |
+| **readiness** | Should it get requests now? | send them elsewhere |
+
+</div>
+
+If one check serves both, a backend that is draining gets restarted, or one that starts slowly is killed before it is ready.
+
+<details>
+<summary>Inspect the recording and the programs that made it</summary>
+
+`deploy.sh` runs the balancer, two backends in Node.js 24 and `curl` 8.18 on one Linux machine. The script asks for each check itself, so that the order of
+events is the same in every run. A real balancer has a clock for that.
+
+<CodeExample title="deploy.sh" language="bash" code={scriptSource} />
+
+<CodeExample title="backend.mjs" language="js" code={backendSource} />
+
+<CodeExample title="balancer.mjs" language="js" code={balancerSource} />
+
+</details>
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample title="The share of one backend" code={modelSource} />
+
+<CodeExample title="Stopping a backend" code={deploySource} />
+
+<CodeExample
+  title="A backend that hangs, and three ways to stop"
+  code={exampleSource}
+  verified
+  output={
+    '4 s: 100 %, 6 s: 100 %, 8 s: 100 %, 10 s: 0 %, 12 s: 0 %, 14 s: 0 %, 16 s: 0 %, 18 s: 0 %, 20 s: 25 %, 22 s: 50 %, 24 s: 75 %\nlost requests: 7, 5, 0'
+  }
+/>
+
+</details>
+
+The tests check this output exactly, and compare what each recorded deploy lost and kept with the text. In the model, a check
+has its result at once. A real one waits for a timeout first, so the balancer notices even later.
+
+## Practice
+
+<LabCard
+  title="01 / In or out"
+  command="pnpm lab computer-networking/health-and-draining"
+>
+  Implement `solve(settings, events)` in `starter.ts`, following
+  `labs/computer-networking/health-and-draining/README.md`: return the share of
+  traffic after every check and every answer. The hidden cases include a backend
+  that flaps, ejection and slow start. Before running the tests, predict: three
+  failures take a backend out, and it fails every second check. What share does
+  it get?
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+All of it, forever. There are never three failures in a row. That is the price for ignoring chance, and a reason to watch the real answers too.
+
+</details>
+
+<LabCard title="02 / Fit it into 30 seconds">
+  On paper: a balancer checks every 5 seconds, and a check that gets no answer
+  fails after 2 seconds. Three failures take a backend out. Your slowest request
+  takes 8 seconds. After the stop signal, the platform waits 30 seconds. How
+  long does the backend go on serving before it closes, and does everything fit?
+  Your backend answers failing checks at once with 503.
+</LabCard>
+
+<details>
+<summary>Check after deciding</summary>
+
+In the worst case, a check has just succeeded when the signal comes. The failures then come after 5, 10 and 15 seconds, so it has to serve for a little more than 15, say 17. A request that arrives at the very end needs 8 more. That makes 25, and it fits.
+
+The 2 seconds do not matter here, because a draining backend answers. They would count for one that hangs.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="draining-order"
+  question="A backend handles SIGTERM like this: it closes its port at once, finishes all running requests, and exits with status 0. Deploys still cause errors. Why?"
+  options={[
+    {
+      label: 'Running requests are cut off',
+      explanation: 'They are not. It waits for them before it exits.',
+    },
+    {
+      label: 'New requests are refused until the balancer has noticed',
+      correct: true,
+      explanation:
+        'The balancer goes on sending them for as long as its checks need. The backend has to keep its port open for that time.',
+    },
+    {
+      label: 'Status 0 tells the balancer that the backend is healthy',
+      explanation:
+        'The balancer never sees the status of the process. It sees only answers, or none.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- A balancer takes a backend out after several failed checks in a row. Until then, requests go to a backend that may be dead.
+- Checks see only what they ask. Watching the real answers finds a backend that passes its checks and fails its work.
+- To leave without losses: fail the check, go on serving, close the port when nothing new comes, finish, and end.
+- All of that must fit into the time that the platform waits before it ends the program by force.
+- Alive and ready are two questions with two different consequences.

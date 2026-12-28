@@ -246,6 +246,17 @@ export const ARTIFACTS: Artifact[] = [
     uses: ['curl'],
     file: 'load-balancing/balancer.txt',
   },
+  // health-and-draining: a deploy with and without draining.
+  {
+    kind: 'netns',
+    script: 'health-and-draining/deploy.sh',
+    files: [
+      'health-and-draining/backend.mjs',
+      'health-and-draining/balancer.mjs',
+    ],
+    uses: ['curl'],
+    file: 'health-and-draining/deploy.txt',
+  },
 ];
 
 export const MEASUREMENTS: Measurement[] = [

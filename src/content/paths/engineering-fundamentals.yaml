@@ -268,8 +268,8 @@ sections:
     # load-balancing, health-and-draining, connection-pools, http-caching
     lessons:
       - computer-networking/load-balancing
+      - computer-networking/health-and-draining
     planned:
-      - 'Health checks and draining: Taking a backend out gently'
       - 'Connection pools and timeouts: Keep-alive mismatches'
       - 'HTTP caching and CDNs: Freshness at the edge'
   - id: net-troubleshooting

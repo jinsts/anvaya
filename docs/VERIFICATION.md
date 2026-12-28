@@ -9421,3 +9421,17 @@ RFC 9110 and 7239, the System Design Primer and the chapter of _A Systems Approa
 Same command as the previous entry, on a snapshot that adds only this change to it: zero type errors in 1,198 files; formatting and lint passed; 2,100 tests passed in 315 files with none skipped; 111 pages built and validated; 618 browser tests passed. The checked tree also held the lesson's review, committed on its own after it with only the commit's hash filled in.
 
 Every figure and every scene step was captured at 390 px in the light theme, and figures and several steps at 1280 px and in the dark theme, with Playwright scripts of our own instead of `pnpm shots`. A keyboard and screen-reader pass on a real device was not done.
+
+## Lesson draft: health-and-draining — 2026-12-28
+
+Checks with an interval and a threshold, their cost in failed requests, and the order of a clean shutdown.
+
+`deploy.txt` records a deploy that stops at once and one that drains. It is compared on every native check, and was the same in 36 of 36 repeats beside busy loops. The script asks for each check itself, so it has no clock.
+
+The lab's 17 tests check what each deploy lost and kept. The model agrees with a second implementation in Python on 39,460 distinct random cases. `pnpm lab` fails 8 of 8 cases before an attempt.
+
+RFC 9110, 9112 and 9113 and the Node.js page were opened. The behaviour of products is described from experience, for the owner to judge.
+
+Same command as the previous entry, on a snapshot that adds only this change to it: zero type errors in 1,212 files; formatting and lint passed; 2,117 tests passed in 318 files with none skipped; 112 pages built and validated; 624 browser tests passed. The checked tree also held the lesson's review, committed on its own after it with only the commit's hash filled in.
+
+Every figure and every scene step was captured at 390 px in the light theme, and figures and several steps at 1280 px and in the dark theme, with Playwright scripts of our own instead of `pnpm shots`. A keyboard and screen-reader pass on a real device was not done.
