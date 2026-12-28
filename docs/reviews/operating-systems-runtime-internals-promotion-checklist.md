@@ -112,19 +112,17 @@ _No decision is needed; it was left because this pass covered P3s only._
 - [ ] F2 · allocator lab has no coalescing case. Size classes have nothing to
       merge. _Decision: add a second lab card with a first-fit free list, or
       leave coalescing to prose._
-- [ ] F3 · fork and file pages. The page-faults model assumes a forked child
-      faults its parent's file pages in again; that rests on an exploratory
-      run. **New measurement on 2026-12-10** (not committed): a child reading
-      64 cached file pages through the inherited `MADV_RANDOM` mapping took
-      **5 minor faults, not 64**, in each of three rounds. The kernel's
-      fault-around maps neighbouring cached pages on one fault, and the model
-      leaves fault-around out. The child does fault the pages again (it took
-      faults where none would be needed if fork had copied the entries), but
-      a recording cannot match the model's count as it stands. _Decision:
-      model fault-around (the kernel maps up to `fault_around_bytes` of neighbours; its default was not read here), have the child read one
-      page per window, or keep the claim as prose with this measurement._
-      Recommendation: model fault-around. The lesson already names it as left
-      out, and the count is a vivid example.
+- [x] F3 · fork and file pages. _Settled on 2026-12-24 (owner chose "model
+      fault-around")._ The model now maps every cached page of an aligned
+      16-page (64 KiB) window on a file fault, `faults.c` maps the file on a
+      64 KiB boundary and adds a `child-file` step, and the recording shows a
+      child reading 64 cached pages through the inherited mapping took 4
+      minor faults in each of three rounds, matching the model. A side run
+      with the mapping 1, 8 or 15 pages off the boundary took 5, as the
+      model predicts for five windows. The 64 KiB default is
+      `fault_around_pages` in the kernel's `mm/memory.c` (v6.18), which is not
+      a registered source; the lesson backs the size with the recording and
+      cites the kernel's Locking page for `map_pages`.
 
 **Claims to review**
 
@@ -134,7 +132,8 @@ _No decision is needed; it was left because this pass covered P3s only._
   - Fault retry and segmentation faults are stated at OSTEP's level.
 - [ ] **page-faults**
   - The recipe-binder analogy.
-  - Fork copying no file-page entries (see F3 above).
+  - Fork copying no file-page entries (_settled_: the `child-file` step
+    records the child faulting them in again, 4 faults for 4 windows).
   - Readahead lowering the major count is noted, not measured.
   - The OOM-killer ConceptCheck outcome was not run.
 - [ ] **resident-memory**
