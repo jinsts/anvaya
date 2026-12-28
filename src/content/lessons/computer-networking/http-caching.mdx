@@ -1,0 +1,291 @@
+---
+title: 'HTTP caching and CDNs: Freshness at the edge'
+shortTitle: 'HTTP caching'
+summary: 'Find out why a bug that is fixed can live on for an hour, how a cache decides whether it may use an old answer, and which rules to send for a page, a picture and a shopping cart.'
+subject: computer-networking
+path: engineering-fundamentals
+difficulty: intermediate
+estimatedMinutes: 25
+learningObjectives:
+  - Decide for a stored answer whether a cache uses it, asks about it or fetches a new one
+  - Choose caching rules so that a change becomes visible in time
+  - Calculate what a CDN's hit ratio means for the latency and for the origin
+prerequisites:
+  - computer-networking/http1
+  - computer-networking/latency-and-bandwidth
+tags: [networking, caching]
+skills: []
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: You have fixed a bug in a script, but some customers still see it. What do you check?
+    answer: >-
+      First which copy they get. The fields `Age` and `Cache-Control` of the answer show whether it comes from a cache and how long it stays fresh. A copy in the CDN I can remove, but not one in a browser. If the script
+      has a long `max-age` under a fixed address, the only quick way is a new address, so the page has to point to it. For the future I would put a hash of the content into the name.
+    followUps:
+      - The page that points to the script is cached for an hour, too. What now?
+  - prompt: What is the difference between no-cache and no-store?
+    answer: >-
+      `no-store` means that no cache may keep the answer. `no-cache` means that it may be kept, but has to be checked with the server before each use. With an ETag, this check is a short question and often a 304
+      without a body. So `no-cache` is right for a page that must always be up to date, and `no-store` for things that must not lie around, such as a bank statement.
+  - prompt: How do you make sure that a CDN never shows one user's data to another?
+    answer: >-
+      Answers that belong to one user get `private` or `no-store`, and I would make that the default, so that caching has to be switched on for each public address. A cookie does not protect an answer: the
+      specification says that even one with `Set-Cookie` may be stored. If an answer depends on a request field, it needs `Vary`. And I would test it, by asking as two users through the CDN.
+    followUps:
+      - Why is "Vary on Cookie" rarely a good solution?
+  - prompt: The hit ratio of your CDN falls from 98 to 96 percent. Is that a problem?
+    answer: >-
+      It sounds small, but the misses have doubled, and with them the load on the origin. For the users, the mean changes little, but twice as many get the slow answer. I would look for the reason: a new query parameter that makes every
+      address different, a `Vary` on a field with many values, or a shorter lifetime.
+  - prompt: What happens when a very popular answer becomes stale at the edge?
+    answer: >-
+      Many requests may arrive in the time until the new answer is there. If the cache passes on all of them, the origin gets a burst. A good cache sends one request and lets the others wait for its result, or answers
+      with the old copy in the meantime, if the rules allow that. I would also vary the lifetimes a little, so that not everything expires at the same moment.
+sources:
+  - label: 'RFC 9111, sections 4 to 5 — Freshness, validation and Cache-Control'
+    url: 'https://www.rfc-editor.org/rfc/rfc9111.html#section-4.2'
+  - label: 'RFC 9111, section 7.3 — Caching of sensitive information'
+    url: 'https://www.rfc-editor.org/rfc/rfc9111.html#section-7.3'
+  - label: 'RFC 9211 — The Cache-Status field'
+    url: 'https://www.rfc-editor.org/rfc/rfc9211.html#section-2'
+  - label: 'MDN — HTTP caching'
+    url: 'https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Caching'
+  - label: 'Computer Networks: A Systems Approach — Content distribution networks'
+    url: 'https://book.systemsapproach.org/applications/overlays.html#content-distribution-networks'
+---
+
+import FreshnessTimeline from '../../../components/diagrams/FreshnessTimeline.astro';
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/computer-networking/http-caching/scene';
+import { lines } from '../../../../labs/computer-networking/http-caching/recording';
+import modelSource from '../../../../labs/computer-networking/http-caching/model.ts?raw';
+import exampleSource from '../../../../labs/computer-networking/http-caching/example.ts?raw';
+import scriptSource from '../../../../labs/computer-networking/http-caching/caching.sh?raw';
+import cacheSource from '../../../../labs/computer-networking/http-caching/cache.mjs?raw';
+import originSource from '../../../../labs/computer-networking/http-caching/origin.mjs?raw';
+import recorded from '../../../../labs/computer-networking/http-caching/caching.txt?raw';
+
+## The bug that lives on
+
+The shop shows a wrong price. Ten minutes later it is fixed, and everybody in the office sees the right one. But for almost an hour, customers go on
+writing that the price is wrong. They are right.
+
+Think of a newsstand that sells dated papers. As long as today's date is on it, the seller hands out the paper without calling the printer. If there was a
+mistake in it, it is sold until the evening. The analogy stops at an old paper: a cache can ask the printer whether the old one is still correct, and then go on
+using it.
+
+## Who keeps copies
+
+A **cache** keeps answers and uses them again. There may be several on the way:
+
+- A **private** cache serves one user. Every browser has one.
+- A **shared** cache serves many. The most important one is a **CDN**, a network of servers in many cities. Its copies are close to the customers, so a request does not have to cross an
+  [ocean](/learn/computer-networking/latency-and-bandwidth/).
+
+The server where the answers are made is called the **origin**.
+
+## Fresh, stale and still the same
+
+Neither of them asks the origin each time. The origin tells them in advance how long an answer may be used, in the field `Cache-Control`. With `max-age=60`, it is **fresh** for 60 seconds. After that it
+is **stale**.
+
+A stale copy is not thrown away. If the answer had an `ETag`, a short text that names this version, the cache can ask: "Is it still this one?" The origin
+either says **304 Not Modified**, without sending the content again, or it sends the new one.
+
+**Predict:** a price list has `max-age=60` and an ETag. Requests come after 0, 30, 70, 110, 140 and 200 seconds. The prices change at 90. What does the cache do each
+time, and who sees an old price?
+
+<details>
+<summary>Check after predicting</summary>
+
+<FreshnessTimeline />
+
+The request at 110 gets the old prices, 20 seconds after the change. The cache was not wrong: at 70 it was told that the copy is good for another minute.
+
+</details>
+
+We did the same with a small cache of our own, and with `curl`. The prices may be used for 2 seconds. The second line of each answer is `Cache-Status`, where a cache can say what it did:
+
+<CodeExample
+  title="Four requests, two seconds apart in the middle"
+  language="text"
+  code={lines(recorded, 'prices, which may be used for 2 s')}
+/>
+
+`fwd` means that the request was forwarded, and why: there was no copy (`uri-miss`), or it was `stale`.
+
+## Two caches in a row
+
+Now there is a CDN in front of the origin, and a browser in front of the CDN. The page may be cached for an hour. **Predict** at each question which version the customer sees.
+
+<ScenePlayer scene={scene} />
+
+Look at Bob's copy. It is not fresh for an hour from the moment when **he** got it. The CDN tells in the field `Age` how old the copy already is, and his browser counts on from there.
+
+The scene shows the difference that matters most:
+
+- You can empty a **CDN**. That is called a purge, and it is a feature of the CDN, not of HTTP.
+- You cannot empty a **browser**. What it was once allowed to keep, it may use until the time is over.
+
+So give them different limits. `s-maxage` is for shared caches only. With `max-age=0, s-maxage=3600`, the CDN keeps the page for an hour, and browsers ask it each time.
+
+## Which rule for what
+
+- **A script or picture with a hash in its name:** `max-age=31536000`, which is a year.
+- **A page:** `max-age=0, s-maxage=600` and an ETag. Browsers ask, and the CDN can be purged.
+- **A shopping cart or an account:** `private, no-cache` or `no-store`. It belongs to one user.
+
+The first one is a trick that solves most of the problem. If a file is called `app.3f9a.js`, a new version gets a new name. The content of the old address never changes, and nobody
+asks for it any more.
+
+### Pitfall: no-cache is not "do not cache"
+
+With `no-cache`, a cache may keep the answer, but must ask before each use. Only `no-store` forbids keeping it.
+
+### Pitfall: no rule is also a rule
+
+If the origin sends no lifetime at all, a cache may **guess** one, for example from the time of the last change. Then a page is cached although nobody asked for it. So
+always say what you want.
+
+### Pitfall: one answer for all
+
+A shared cache looks at the address. If the answer also depends on something else, it has to be told. `Vary: Accept-Language` makes it keep one answer for each language:
+
+<CodeExample
+  title="English, German and English again"
+  language="text"
+  code={lines(recorded, 'a page that depends on the language')}
+/>
+
+If this field is missing, the German page is given to everybody. It gets worse with personal pages. A cookie does not stop a cache: even an answer that sets one may be stored. Without `private`, one customer
+can see the account of another.
+
+## What a CDN is worth
+
+Assume that the CDN answers in 10 ms, and that the way on to the origin costs 100 ms more. The share of requests that the CDN can answer by itself is the **hit ratio**.
+
+<div
+  class="table-scroll"
+  tabIndex={0}
+  role="region"
+  aria-label="Hit ratio"
+>
+
+| Hit ratio | Mean time | Requests to the origin, of 1,000 |
+| --------- | --------- | -------------------------------- |
+| 0 %       | 110 ms    | 1,000                            |
+| 90 %      | 20 ms     | 100                              |
+| 95 %      | 15 ms     | 50                               |
+
+</div>
+
+From 90 to 95 percent, the mean changes by only 5 ms. But the origin has **half** the work. And a mean hides something: one customer in twenty still waits 110 ms.
+
+Even a request that misses is often faster with a CDN. The [handshakes](/learn/computer-networking/tls-handshake/) then go only as far as the next city, and the CDN has
+[open connections](/learn/computer-networking/connection-pools/) to the origin.
+
+<details>
+<summary>Inspect the recording and the programs that made it</summary>
+
+`caching.sh` runs `curl` 8.18, the cache and the origin in Node.js 24 on one Linux machine. The cache knows only `max-age`, `no-store`, `ETag` and `Vary`.
+It also drops its copy if a change passes through it, as the specification demands.
+
+<CodeExample title="caching.sh" language="bash" code={scriptSource} />
+
+<CodeExample title="cache.mjs" language="js" code={cacheSource} />
+
+<CodeExample title="origin.mjs" language="js" code={originSource} />
+
+<CodeExample title="Recorded output" language="text" code={recorded} />
+
+</details>
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample title="One cache" code={modelSource} />
+
+<CodeExample
+  title="A price list that changes"
+  code={exampleSource}
+  verified
+  output={
+    '0 s: 200, version 1\n30 s: hit, version 1\n70 s: 304, version 1\n110 s: hit, version 1\n140 s: 200, version 2\n200 s: 304, version 2'
+  }
+/>
+
+</details>
+
+The tests check this output exactly, and compare what the recorded cache did with the model. The model never guesses a lifetime, and answers arrive at once.
+
+## Practice
+
+<LabCard
+  title="01 / Write the cache"
+  command="pnpm lab computer-networking/http-caching"
+>
+  Implement `solve(shared, response, changes, requests)` in `starter.ts`,
+  following `labs/computer-networking/http-caching/README.md`: return for each
+  request whether it is a hit, a 304 or a 200, and which version it gets. The
+  hidden cases include `no-store`, `no-cache`, `s-maxage` and `Vary`. Before
+  running the tests, predict: an answer has `max-age=300`, but no ETag. What can
+  the cache do after 300 seconds?
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+It has to fetch the whole answer again, even if nothing has changed, because it has no way to ask about its copy. (HTTP also knows a second way to ask, with the time
+of the last change. The lab leaves it out.)
+
+</details>
+
+<LabCard title="02 / A sale at noon">
+  On paper: the price page has `max-age=600` for all caches. A sale starts at
+  12:00, and all prices have to be right from that moment. What do you do, and
+  when? The page is not allowed to be slow before or after.
+</LabCard>
+
+<details>
+<summary>Check after deciding</summary>
+
+A copy that is fetched at 11:59 may be used until 12:09. So the rule has to change **before** noon: from 11:50 at the latest, send `max-age=0, s-maxage=600`. The CDN still
+has all the work, and no browser holds a copy that it may use unasked. At 12:00, publish the new prices and purge the CDN.
+
+After noon you can go back to the old rule.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="caching-mistake"
+  question="By mistake, a page was sent with max-age=31536000 for ten minutes. You correct the rule to no-cache and purge the CDN. Who still sees the old page tomorrow?"
+  options={[
+    {
+      label: 'Nobody, because the rule is corrected',
+      explanation:
+        'The new rule comes only with a new answer. A browser with a fresh copy does not ask for one.',
+    },
+    {
+      label: 'Everybody, until the year is over',
+      explanation:
+        'Browsers without a copy ask, and get the new page with the new rule.',
+    },
+    {
+      label: 'Those who opened it in these ten minutes',
+      correct: true,
+      explanation:
+        'Their browsers may use the copy for a year, unless they reload or empty their cache. Only a different address helps.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- A fresh copy is used without asking, even if the origin has something newer.
+- A stale copy is checked. With an ETag, the answer can be a short 304.
+- A CDN can be purged, and a browser cannot. Give browsers a short limit, or give each version its own address.
+- Mark what belongs to one user as `private`, and name in `Vary` what an answer depends on.
+- Watch the misses, not the hits: from 90 to 95 percent, the origin's work is halved.

@@ -9449,3 +9449,17 @@ RFC 9110 and 9112, the MDN guide and the Node.js page were opened. For the owner
 Same command as the previous entry, on a snapshot that adds only this change to it: zero type errors in 1,226 files; formatting and lint passed; 2,136 tests passed in 321 files with none skipped; 113 pages built and validated; 630 browser tests passed. The checked tree also held the lesson's review, committed on its own after it with only the commit's hash filled in.
 
 Every figure and every scene step was captured at 390 px in the light theme, and figures and several steps at 1280 px and in the dark theme, with Playwright scripts of our own instead of `pnpm shots`. A keyboard and screen-reader pass on a real device was not done.
+
+## Lesson draft: http-caching — 2026-12-28
+
+Freshness, validation, keys and `Vary`, and caches in a row.
+
+The cache is a small Node.js program in the lab. `caching.txt` is compared on every native check, and was the same in 30 of 30 repeats beside busy loops. A first recording showed that the cache answered a POST from its store, which was fixed.
+
+The lab's 17 tests compare the recorded hits, 304s and new versions with the model. The model agrees with a second implementation in Python on 39,811 distinct random cases. `pnpm lab` fails 8 of 8 cases before an attempt.
+
+RFC 9111 and 9211, the MDN guide and the page on CDNs were opened. No real browser or CDN was tried.
+
+Same command as the previous entry, on a snapshot that adds only this change to it: zero type errors in 1,240 files; formatting and lint passed; 2,153 tests passed in 324 files with none skipped; 114 pages built and validated; 636 browser tests passed. The checked tree also held the lesson's review and the audit of Chapter 7, committed on their own after it with only the commit's hash filled in.
+
+Every figure and every scene step was captured at 390 px in the light theme, and figures and several steps at 1280 px and in the dark theme, with Playwright scripts of our own instead of `pnpm shots`. A keyboard and screen-reader pass on a real device was not done.

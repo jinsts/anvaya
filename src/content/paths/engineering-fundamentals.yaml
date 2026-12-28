@@ -270,8 +270,7 @@ sections:
       - computer-networking/load-balancing
       - computer-networking/health-and-draining
       - computer-networking/connection-pools
-    planned:
-      - 'HTTP caching and CDNs: Freshness at the edge'
+      - computer-networking/http-caching
   - id: net-troubleshooting
     title: Troubleshooting
     subject: computer-networking

@@ -270,6 +270,14 @@ export const ARTIFACTS: Artifact[] = [
     uses: ['nft', 'tcpdump'],
     file: 'connection-pools/pools.txt',
   },
+  // http-caching: a small cache between curl and an origin.
+  {
+    kind: 'netns',
+    script: 'http-caching/caching.sh',
+    files: ['http-caching/origin.mjs', 'http-caching/cache.mjs'],
+    uses: ['curl'],
+    file: 'http-caching/caching.txt',
+  },
 ];
 
 export const MEASUREMENTS: Measurement[] = [
