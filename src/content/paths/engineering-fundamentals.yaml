@@ -261,8 +261,7 @@ sections:
       - computer-networking/dns-resolution
       - computer-networking/http1
       - computer-networking/http2
-    planned:
-      - 'QUIC and HTTP/3: Streams without transport head-of-line blocking'
+      - computer-networking/quic-http3
   - id: net-proxies
     title: Proxies, edge and connection performance
     subject: computer-networking

@@ -1,0 +1,284 @@
+---
+title: 'QUIC and HTTP/3: Streams without transport head-of-line blocking'
+shortTitle: 'QUIC and HTTP/3'
+summary: 'See why a lost packet stops only its own stream in QUIC, how a request leaves after one round trip or none, and how a download survives when a phone changes its network.'
+subject: computer-networking
+path: engineering-fundamentals
+difficulty: advanced
+estimatedMinutes: 25
+learningObjectives:
+  - Show which streams have to wait for a lost packet with HTTP/2, and which with HTTP/3
+  - Count the round trips to the first byte with TCP and TLS, with QUIC, and with 0-RTT
+  - Explain how a connection ID keeps a connection alive when the client's address changes
+prerequisites:
+  - computer-networking/http2
+  - computer-networking/tls-handshake
+tags: [networking]
+skills: []
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: What does HTTP/3 improve over HTTP/2, and what stays the same?
+    answer: >-
+      Methods, statuses and fields stay the same. Below them, QUIC replaces TCP and TLS. QUIC knows the streams, so a lost packet delays only the streams that had data
+      in it. Setting up a connection takes one round trip instead of two, because the handshakes for transport and encryption are one. And a connection survives a change
+      of address. The gain is largest on networks with loss, long round trips or frequent changes.
+    followUps:
+      - Is there any kind of blocking left within one stream?
+  - prompt: Why was QUIC built on UDP and not as a new protocol directly on IP?
+    answer: >-
+      Many devices on the way, such as NAT gateways and firewalls, only pass what they know, and that is TCP and UDP. A protocol with a new number would be dropped in many
+      networks. UDP adds little more than ports and a checksum, so QUIC can bring its own order, repeats and congestion control. It also runs in the program instead of the kernel,
+      so it can change with an update of the browser. Still, some networks block UDP, so clients need a way back to TCP.
+  - prompt: A packet is lost on an HTTP/3 connection. Who has to wait?
+    answer: >-
+      Only the streams that had data in that packet. Their later data are held back until the repeat arrives. All other streams go on. If a packet
+      carried pieces of two streams, both wait, so it matters how the sender fills packets. The loss still counts for the whole connection in congestion control, so the sender may slow
+      down for everybody.
+    followUps:
+      - Does the repeat have the same packet number?
+  - prompt: How can a QUIC connection survive the change from Wi-Fi to a mobile network?
+    answer: >-
+      Its packets carry a connection ID, and the server finds the connection by that and not by the client's address. When a packet comes from a new address, the server first checks that
+      the client can really receive there, by sending a random value that has to come back. Otherwise an attacker could direct a download at somebody else. The client also changes to
+      another ID, so that observers cannot link the two networks.
+    followUps:
+      - What does this mean for a load balancer in front of several servers?
+  - prompt: What is 0-RTT, and when would you turn it off?
+    answer: >-
+      A client that has been there before can send its first request together with the start of the handshake. That saves a round trip. But an attacker can record these
+      packets and send them again, and the server may act on them twice. So only requests that are safe to repeat belong there, such as a simple `GET`. If I cannot be sure what a request
+      triggers, I turn it off, or let the application answer `425 Too Early`.
+  - prompt: You turn on HTTP/3 for your site. How does a browser learn about it, and what if it does not work?
+    answer: >-
+      The first visit usually goes over TCP. The answer has a field `Alt-Svc` that names HTTP/3 and a UDP port, and the browser tries it. If UDP is blocked on
+      the way, no QUIC connection comes about, and the browser stays with TCP. So I keep HTTP/2 running, open the UDP port in the firewall, and measure both versions
+      separately.
+sources:
+  - label: 'RFC 9000, section 2 — Streams, and how data are put in order'
+    url: 'https://www.rfc-editor.org/rfc/rfc9000.html#section-2'
+  - label: 'RFC 9000, section 13.3 — Lost information travels in new packets'
+    url: 'https://www.rfc-editor.org/rfc/rfc9000.html#section-13.3'
+  - label: 'RFC 9000, sections 5.1 and 9 — Connection IDs and migration'
+    url: 'https://www.rfc-editor.org/rfc/rfc9000.html#section-9'
+  - label: 'RFC 9001, section 9.2 — Replay attacks with 0-RTT'
+    url: 'https://www.rfc-editor.org/rfc/rfc9001.html#section-9.2'
+  - label: 'RFC 9002, section 7 — Congestion control'
+    url: 'https://www.rfc-editor.org/rfc/rfc9002.html#section-7'
+  - label: 'RFC 9114, section 3.1 — Finding an HTTP/3 server, and falling back to TCP'
+    url: 'https://www.rfc-editor.org/rfc/rfc9114.html#section-3.1'
+  - label: 'RFC 9204, section 1 — Why HTTP/3 compresses fields in another way'
+    url: 'https://www.rfc-editor.org/rfc/rfc9204.html#section-1'
+  - label: 'RFC 9308, section 2 — UDP as a base, and networks that block it'
+    url: 'https://www.rfc-editor.org/rfc/rfc9308.html#section-2'
+  - label: 'MDN — Evolution of HTTP, with HTTP/3 over QUIC'
+    url: 'https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Evolution_of_HTTP'
+---
+
+import LossImpact from '../../../components/diagrams/LossImpact.astro';
+import SetupTrips from '../../../components/diagrams/SetupTrips.astro';
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/computer-networking/quic-http3/scene';
+import modelSource from '../../../../labs/computer-networking/quic-http3/model.ts?raw';
+import exampleSource from '../../../../labs/computer-networking/quic-http3/example.ts?raw';
+import lanesSource from '../../../../labs/computer-networking/quic-http3/lanes.ts?raw';
+import pathSource from '../../../../labs/computer-networking/quic-http3/path.ts?raw';
+
+## A download that leaves the house
+
+You start a large download at home and walk to the bus. The phone loses the Wi-Fi and takes the mobile network. With HTTP/2, the connection
+is dead, and the download has to start a new one. With HTTP/3, it just goes on. Meanwhile a packet gets lost here and there, and the other files
+on the page do not even notice.
+
+Think of a motorway with a single toll booth. If one car has no change, all lanes behind it stand still. QUIC gives each lane its own booth.
+A stuck car stops only its lane. The analogy stops at the way to the booths: some networks do not let QUIC's traffic through at all, and
+then everybody has to take the old road.
+
+[HTTP/2](/learn/computer-networking/http2/) put many streams on one TCP connection, but a lost packet still stopped all of them. **QUIC** is a new
+transport protocol that takes the place of TCP. **HTTP/3** is HTTP over QUIC.
+
+## The transport knows the streams
+
+A TCP segment says: these are bytes 5,000 to 6,000 of the connection. A QUIC packet says: here is a piece of **stream 4, from position 3**. Every stream
+has positions of its own. So the receiver knows what is missing, and also **who** is missing it.
+
+This is our model of a receiver. Two files travel on two streams, and packet 2 is lost. Its text comes again in packet 5. Below that
+is the same text in one row, as TCP sees it:
+
+<CodeExample
+  title="What the program gets, and with which packet"
+  code={exampleSource}
+  verified
+  output={
+    'two streams\npacket 1: 0 "sun"\npacket 3: 0 "set"\npacket 5: 4 "teapot"\none row\npacket 1: 0 "sun"\npacket 5: 0 "teasetpot"'
+  }
+/>
+
+With two streams, `set` can be used with packet 3. In one row, it has to wait for packet 5, although it belongs to another file.
+
+The lost text did not come in "packet 2 again". A packet number is never used twice. The sender puts the lost data into a new packet, so an acknowledgement always says
+clearly which of the two attempts has arrived. TCP [cannot always tell](/learn/computer-networking/tcp-reliability/).
+
+## The same loss, two outcomes
+
+Three photos of three packets each travel in turns, as on the last page. The first packet of photo B is lost. This is what TCP makes of it:
+
+<LossImpact show="tcp" id="loss-tcp" />
+
+**Predict:** now the same packets are lost and repeated with QUIC. When can each photo be used completely?
+
+<details>
+<summary>Check after predicting</summary>
+
+<LossImpact show="quic" id="loss-quic" />
+
+Photo A is complete in slot 6 and photo C in slot 8, as if nothing had happened. Only photo B has to wait until slot 13. Within one stream, the order still counts.
+
+</details>
+
+### Pitfall: "a loss affects one stream only"
+
+That is true for the order, with two limits:
+
+- A packet can carry pieces of several streams. If it is lost, **all of them** wait.
+- The connection has one [congestion window](/learn/computer-networking/tcp-congestion-control/). A loss makes it smaller, and then all
+  streams share less.
+
+Independent streams also had a price. The [table of header fields](/learn/computer-networking/http2/) in HTTP/2 needs all frames in one order, and QUIC has no such order any more. So HTTP/3 got a table of its own kind, called **QPACK**.
+
+And if a page needs one file before it can show anything, it does not help much that the others are complete.
+
+## One handshake instead of two
+
+With TCP, the client first [opens the connection](/learn/computer-networking/tcp-connections/) and then agrees on keys with
+[TLS](/learn/computer-networking/tls-handshake/). These are two round trips before the request can leave. QUIC has TLS 1.3 built in. Its first packet opens the connection
+and starts the key exchange at the same time:
+
+<SetupTrips />
+
+On a path with 100 ms per round trip, the first byte comes after 300, 200 or 100 ms.
+
+The last row is **0-RTT**. A client that has been there before still has a key from the last visit, and sends the request at once. The price is the same as with [early
+data in TLS](/learn/computer-networking/tls-handshake/): somebody can record these packets and send them again. So only
+requests that may safely happen twice belong there.
+
+There is no unencrypted QUIC. Even most of what TCP shows openly, such as acknowledgements, is encrypted here. This makes it harder to find
+faults from outside, because a capture shows little more than addresses, sizes and times.
+
+## A connection with a name of its own
+
+A server finds a TCP connection by four numbers: the addresses and ports of both sides. A QUIC packet carries a **connection ID** instead, which the
+receiver had chosen itself.
+
+**Predict** at each question what the server finds.
+
+<ScenePlayer scene={scene} />
+
+The address changes more often than you may think. A [NAT gateway](/learn/computer-networking/connection-tracking/) can give a quiet UDP flow another port. QUIC survives this too.
+
+The random value is not just a formality. Without it, an attacker could ask for a large file and pretend to be at the address of a victim. The server
+would then flood the victim.
+
+## Why on top of UDP?
+
+[UDP](/learn/computer-networking/dns-resolution/) adds ports, a length and a checksum to IP, and nothing else: no order, no repeats, no connection. QUIC does all
+that itself, in the program and not in the kernel.
+
+A completely new protocol next to TCP and UDP would have been cleaner. But NAT gateways and firewalls everywhere would have had to learn it first. They know UDP.
+
+Even so, some networks block UDP: 3 to 5 percent of them in two studies of 2016 that RFC 9308 cites. So HTTP/3 always needs a way back:
+
+- The first visit usually goes over TCP. The answer says in a field that HTTP/3 is available: `Alt-Svc: h3=":443"`.
+- The browser then tries QUIC. If nothing comes back, it stays with HTTP/2.
+
+If you turn on HTTP/3, open UDP port 443 in the firewall, and keep HTTP/2.
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample title="Putting streams in order" code={modelSource} />
+
+<CodeExample title="The same loss over TCP and QUIC" code={lanesSource} />
+
+<CodeExample title="Finding a connection, counting trips" code={pathSource} />
+
+</details>
+
+The tests check the output above exactly. They also give the packets to the receiver in all 120 orders, and get both files every time. For every packet that could be lost,
+the times of the figure agree with the receiver.
+
+Nothing on this page was recorded, because the tools of this course do not speak QUIC. The models follow RFC 9000. They leave out windows, acknowledgements, encryption and
+the congestion window.
+
+## Practice
+
+<LabCard
+  title="01 / Put streams in order"
+  command="pnpm lab computer-networking/quic-http3"
+>
+  Implement `solve(packets, lost)` in `starter.ts`, following
+  `labs/computer-networking/quic-http3/README.md`: return what the program gets,
+  and with which packet. The hidden cases include packets with two streams,
+  repeats that are cut differently, and an end that comes too early. Before
+  running the tests, predict: stream 8 gets `rst` at position 2, and then
+  `first` at position 0. Is that allowed?
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+Yes. `first` covers positions 0 to 4, and its last three letters are `rst`, which is what positions 2 to 4 hold already. The program gets `first` with the second packet. With `fixed` it would
+be an error: position 2 cannot hold both `r` and `x`.
+
+</details>
+
+<LabCard title="02 / Fill the packets">
+  On paper: a server has two small files for the browser, a style sheet and a
+  script. The page can show nothing before it has both. It can send four packets
+  that each carry half of both files, or two packets for each file. One of the
+  four packets is lost. When does it make a difference for the streams, and when
+  for the user?
+</LabCard>
+
+<details>
+<summary>Check after deciding</summary>
+
+With mixed packets, a loss stops both files. With separate packets, it stops one, and the other is complete. For the streams that is a clear gain.
+
+But the user sees nothing until both are there. So for this page, both ways take equally long. Independent streams help where each file is useful by itself, such as
+photos.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="quic-who-waits"
+  question="An HTTP/3 connection carries five downloads. One packet with data of downloads 2 and 3 is lost. Which downloads have to wait for the repeat?"
+  options={[
+    {
+      label: 'All five, because they share one connection',
+      explanation:
+        'That would be so with TCP, which keeps one order for all bytes. QUIC keeps an order for each stream.',
+    },
+    {
+      label: 'Downloads 2 and 3',
+      correct: true,
+      explanation:
+        'Both have a gap now. The other three have no missing data and go on, though perhaps more slowly, because the congestion window shrinks.',
+    },
+    {
+      label: 'None, because UDP does not wait for anything',
+      explanation:
+        'UDP does not, but QUIC on top of it delivers every stream complete and in order.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- QUIC replaces TCP and TLS below HTTP/3. Its packets say which stream a piece belongs to.
+- A lost packet stops only the streams that had data in it. The congestion window is still shared.
+- Transport and encryption share one handshake, so the request leaves after one round trip. With 0-RTT it leaves at once, but can be replayed.
+- A connection ID lets a connection survive a new address, after a check that the client is really there.
+- QUIC runs over UDP because the network lets that through. Not everywhere, so keep HTTP/2 as a way back.

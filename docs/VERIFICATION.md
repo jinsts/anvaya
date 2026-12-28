@@ -9395,3 +9395,15 @@ RFC 9113 and 7541, the chapter of _High Performance Browser Networking_ and the 
 Same command as the previous entry, on a snapshot that adds only this change to it: zero type errors in 1,172 files; formatting and lint passed; 2,067 tests passed in 309 files with none skipped; 109 pages built and validated; 606 browser tests passed. The checked tree also held the lesson's review, committed on its own after it with only the commit's hash filled in.
 
 Every figure and every scene step was captured at 390 px in the light theme, and figures and several steps at 1280 px and in the dark theme, with Playwright scripts of our own instead of `pnpm shots`. A keyboard and screen-reader pass on a real device was not done.
+
+## Lesson draft: quic-http3 — 2026-12-28
+
+Streams without a common order, setup in one round trip, and connection IDs. As the owner had decided, nothing was recorded: the tools here do not speak QUIC, and the page says so.
+
+The lab's 16 tests cover the receiver, the comparison with TCP and the change of address. The receiver agrees with a second implementation in Python on 38,544 distinct random cases. `pnpm lab` fails 8 of 8 cases before an attempt.
+
+RFC 9000, 9001, 9002, 9114, 9204 and 9308 and the MDN page were opened; none has been replaced.
+
+Same command as the previous entry, on a snapshot that adds only this change to it: zero type errors in 1,185 files; formatting and lint passed; 2,083 tests passed in 312 files with none skipped; 110 pages built and validated; 612 browser tests passed. The checked tree also held the lesson's review and the audit of Chapter 6, committed on their own after it with only the commit's hash filled in.
+
+Every figure and every scene step was captured at 390 px in the light theme, and figures and several steps at 1280 px and in the dark theme, with Playwright scripts of our own instead of `pnpm shots`. A keyboard and screen-reader pass on a real device was not done.
