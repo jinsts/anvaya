@@ -78,6 +78,8 @@ import HandshakeCosts from '../../../components/diagrams/HandshakeCosts.astro';
 import HandshakeLadder from '../../../components/diagrams/HandshakeLadder.astro';
 import OnTheWay from '../../../components/diagrams/OnTheWay.astro';
 import OrderTwice from '../../../components/diagrams/OrderTwice.astro';
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/computer-networking/tls-handshake/scene';
 import modelSource from '../../../../labs/computer-networking/tls-handshake/model.ts?raw';
 import exampleSource from '../../../../labs/computer-networking/tls-handshake/example.ts?raw';
 import scriptSource from '../../../../labs/computer-networking/tls-handshake/handshakes.sh?raw';
@@ -112,12 +114,10 @@ For the secret, each side makes a new key pair and sends the public half, its **
 share**. From its own private half and the other side's public half, each computes the
 same secret. Someone who has seen only the public halves cannot do that. Why this
 works belongs to cryptography, which gets a lesson of its own. Here we need only what it
-achieves: after one message in each direction, both can encrypt.
+achieves: after one message in each direction, both can encrypt. Here is a first visit.
+**Predict** at each message: what does the client know now that it did not know before?
 
-<HandshakeLadder
-  handshake="FULL"
-  caption="A first visit. The messages and their order come from the tested model and match a recorded handshake with OpenSSL. Messages that stand together are sent together."
-/>
+<ScenePlayer scene={scene} />
 
 The client does not ask first which method the server prefers. It guesses and sends a key share
 right away. So the server can answer with everything it has in one flight, and the
@@ -199,7 +199,7 @@ the client had sent no key share. The server then answers with a `HelloRetryRequ
 
 <HandshakeLadder
   handshake="RETRY"
-  caption="A first visit with a retry, from the tested model, in the order of the recorded handshake. The second ClientHello carries the key share that the server asked for."
+  caption="A first visit with a retry, from the tested model, in the order of the recorded handshake. Messages that stand together are sent together. The second ClientHello carries the key share that the server asked for."
 />
 
 A client could avoid this by sending a key share for every method. But key shares cost
