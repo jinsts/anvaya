@@ -1,0 +1,230 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  HANDSHAKES,
+  keysFor,
+} from '../../../labs/computer-networking/tls-handshake/example';
+import { parse } from '../../../labs/computer-networking/tls-handshake/model';
+// One handshake in flights: what each side sends before it has to wait.
+interface Props {
+  handshake: keyof typeof HANDSHAKES;
+  caption: string;
+}
+const { handshake, caption } = Astro.props;
+const NAMES: Record<string, string> = {
+  pre_shared_key: 'ticket',
+  early_data: 'early data',
+};
+const messages = HANDSHAKES[handshake];
+const early = messages.includes('client data');
+// Without early data, the request follows the client's Finished.
+const all = early ? messages : [...messages, 'client data'];
+const flights: {
+  from: string;
+  messages: { name: string; notes: string[]; hidden: boolean }[];
+}[] = [];
+for (const message of all) {
+  const { from, type, extensions } = parse(message);
+  if (flights.at(-1)?.from !== from) flights.push({ from, messages: [] });
+  const share = /^(Client|Server)Hello$/.test(type) ? ['key share'] : [];
+  flights.at(-1)!.messages.push({
+    name: type === 'data' ? 'the request' : type,
+    notes: [...share, ...extensions.map((e) => NAMES[e]!)],
+    hidden: keysFor(message) !== 'none',
+  });
+}
+let trips = 0;
+const rows = flights.map((flight) => ({
+  ...flight,
+  // The client has waited one more round trip once a server's flight is there.
+  trip: flight.from === 'server' ? ++trips : 0,
+}));
+---
+
+<DiagramFrame caption={caption}>
+  <div class="ladder">
+    <div class="row heads" aria-hidden="true">
+      <span class="client">client</span>
+      <span></span>
+      <span class="server">server</span>
+    </div>
+    <ol>
+      {rows.map((row) => (
+        <li class="row">
+          <div class:list={['flight', row.from]}>
+            <span class="hidden">The {row.from} sends:</span>
+            <ul>
+              {row.messages.map((message) => (
+                <li class:list={{ sealed: message.hidden }}>
+                  <span>
+                    <Fragment
+                      set:html={message.name.replace(
+                        /([a-z])([A-Z])/g,
+                        '$1<wbr>$2',
+                      )}
+                    />
+                    {message.hidden && <span class="hidden">, encrypted</span>}
+                  </span>
+                  {message.notes.length > 0 && (
+                    <small>{message.notes.join(', ')}</small>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <span class:list={['wire', `from-${row.from}`]}>
+            {row.trip > 0 && (
+              <span class="trip">
+                {row.trip} round {row.trip === 1 ? 'trip' : 'trips'}
+              </span>
+            )}
+          </span>
+        </li>
+      ))}
+    </ol>
+  </div>
+  <ul class="key" aria-label="Key">
+    <li>
+      <span class="swatch" aria-hidden="true"></span>readable on the way
+    </li>
+    <li>
+      <span class="swatch sealed" aria-hidden="true"></span>encrypted
+    </li>
+  </ul>
+</DiagramFrame>
+<style>
+  .ladder {
+    max-width: 36rem;
+    margin-inline: auto;
+    font-size: var(--text-sm);
+  }
+  .row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 6.5rem minmax(0, 1fr);
+  }
+  .heads {
+    font-weight: 700;
+    text-align: center;
+  }
+  ol,
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  ol li,
+  ol li + li,
+  ul li,
+  ul li + li {
+    margin: 0;
+    padding: 0;
+  }
+  .flight {
+    grid-row: 1;
+    grid-column: 1;
+    margin-block: var(--space-2);
+  }
+  .flight.server {
+    grid-column: 3;
+  }
+  .flight li,
+  .flight li + li {
+    margin-block-end: var(--space-1);
+    padding: var(--space-1) var(--space-2);
+    border: 1px dashed var(--text);
+    overflow-wrap: anywhere;
+    text-align: center;
+  }
+  .flight li.sealed,
+  .flight li + li.sealed {
+    border: 1px solid var(--accent);
+    background: var(--accent-soft);
+    font-weight: 600;
+  }
+  small {
+    display: block;
+    color: var(--muted);
+    font-size: var(--text-xs);
+    font-weight: 400;
+  }
+  .wire {
+    position: relative;
+    display: flex;
+    grid-row: 1;
+    grid-column: 2;
+    align-items: center;
+    justify-content: center;
+    border-inline: 2px solid var(--border-strong);
+  }
+  .wire::before {
+    position: absolute;
+    inset-inline: 0;
+    inset-block-start: 50%;
+    border-block-end: 2px solid var(--text);
+    content: '';
+  }
+  .wire::after {
+    position: absolute;
+    inset-block-start: calc(50% + 1px - 0.35rem);
+    border-block: 0.35rem solid transparent;
+    content: '';
+  }
+  .from-client::after {
+    inset-inline-end: 0;
+    border-inline-start: 0.6rem solid var(--text);
+  }
+  .from-server::after {
+    inset-inline-start: 0;
+    border-inline-end: 0.6rem solid var(--text);
+  }
+  .trip {
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: calc(50% + 0.35rem);
+    color: var(--muted);
+    font-size: var(--text-xs);
+    text-align: center;
+  }
+  .key {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2) var(--space-4);
+    margin: var(--space-3) 0 0;
+    font-size: var(--text-sm);
+  }
+  .swatch {
+    width: 1rem;
+    height: 1rem;
+    border: 1px dashed var(--text);
+  }
+  .swatch.sealed {
+    border: 1px solid var(--accent);
+    background: var(--accent-soft);
+  }
+  .key li,
+  .key li + li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  @media (max-width: 40rem) {
+    .row {
+      grid-template-columns: minmax(0, 1fr) 3.75rem minmax(0, 1fr);
+    }
+    .flight li,
+    .flight li + li {
+      padding-inline: var(--space-1);
+      font-size: var(--text-xs);
+    }
+  }
+  .hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+</style>

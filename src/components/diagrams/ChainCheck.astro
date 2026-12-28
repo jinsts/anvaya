@@ -1,0 +1,163 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  CASES,
+  ROOT,
+  check,
+} from '../../../labs/computer-networking/certificate-validation/example';
+import { build } from '../../../labs/computer-networking/certificate-validation/model';
+// One path of certificates, from the server's to a trusted one, with a verdict.
+interface Props {
+  of: keyof typeof CASES;
+  caption: string;
+}
+const { of, caption } = Astro.props;
+const one = CASES[of];
+const { path, trusted } = build(one.sent, [ROOT]);
+const result = check(one);
+const failed = 'error' in result ? result : undefined;
+const WORDS = {
+  untrusted: 'no certificate of its issuer',
+  not_a_ca: 'may not sign for others',
+  wrong_name: `does not name ${one.name}`,
+  not_yet_valid: `not valid yet on ${one.today}`,
+  expired: `expired before ${one.today}`,
+};
+const cards = path.map((c, i) => ({
+  ...c,
+  role:
+    c === ROOT
+      ? 'already on the client'
+      : i === 0
+        ? 'the server’s own'
+        : 'sent by the server',
+  problem: failed?.at === i ? WORDS[failed.error] : undefined,
+}));
+---
+
+<DiagramFrame caption={caption}>
+  <p class="verdict">
+    The client asks for <code>{one.name}</code> on{' '}
+    <span class="day">{one.today}:</span>{' '}
+    <strong>{failed ? 'refused' : 'accepted'}</strong>
+  </p>
+  <ol>
+    {cards.map((card, i) => (
+      <li>
+        {i > 0 && <span class="signed">signed by ↓</span>}
+        <div
+          class:list={[
+            'card',
+            { bad: card.problem, own: card === cards.at(-1) && trusted },
+          ]}
+        >
+          <div class="top">
+            <strong>{card.subject}</strong>
+            <small>{card.role}</small>
+          </div>
+          <dl>
+            {card.names && (
+              <div>
+                <dt>names</dt>
+                <dd>{card.names.join(', ')}</dd>
+              </div>
+            )}
+            <div>
+              <dt>may sign for others</dt>
+              <dd>{card.ca ? 'yes' : 'no'}</dd>
+            </div>
+            <div>
+              <dt>valid</dt>
+              <dd>
+                {card.from} to {card.to}
+              </dd>
+            </div>
+          </dl>
+          {card.problem && <p class="problem">✗ {card.problem}</p>}
+        </div>
+      </li>
+    ))}
+    {!trusted && (
+      <li>
+        <span class="signed">signed by ↓</span>
+        <div class="card gap">{path.at(-1)!.issuer}: not found</div>
+      </li>
+    )}
+  </ol>
+</DiagramFrame>
+<style>
+  .verdict {
+    margin: 0 0 var(--space-3);
+    font-size: var(--text-sm);
+    text-align: center;
+  }
+  .day {
+    white-space: nowrap;
+  }
+  ol {
+    max-width: 27rem;
+    margin: 0 auto;
+    padding: 0;
+    list-style: none;
+    font-size: var(--text-sm);
+  }
+  ol li,
+  ol li + li {
+    margin: 0;
+    padding: 0;
+  }
+  .signed {
+    display: block;
+    padding-block: var(--space-1);
+    color: var(--muted);
+    font-size: var(--text-xs);
+    text-align: center;
+  }
+  .card {
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--diagram-cell);
+  }
+  .own {
+    border: 2px solid var(--accent);
+    background: var(--accent-soft);
+  }
+  .bad {
+    border: 2px solid var(--error);
+  }
+  .gap {
+    border: 1px dashed var(--text);
+    background: none;
+    text-align: center;
+  }
+  .top {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 var(--space-3);
+  }
+  small {
+    color: var(--muted);
+    font-size: var(--text-xs);
+  }
+  dl {
+    margin: var(--space-1) 0 0;
+    font-size: var(--text-xs);
+  }
+  dl div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-2);
+  }
+  dt {
+    color: var(--muted);
+  }
+  dd {
+    margin: 0;
+  }
+  .problem {
+    margin: var(--space-1) 0 0;
+    font-weight: 700;
+  }
+</style>

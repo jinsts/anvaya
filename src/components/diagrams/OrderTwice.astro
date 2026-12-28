@@ -1,0 +1,114 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import recorded from '../../../labs/computer-networking/tls-handshake/handshakes.txt?raw';
+import { said } from '../../../labs/computer-networking/tls-handshake/recording';
+// One order in early data, copied on the way and sent again to two servers.
+const servers = [
+  { port: '4433', name: 'accepts a ticket again' },
+  { port: '4434', name: 'accepts each ticket once' },
+].map(({ port, name }) => ({
+  name,
+  orders: Number(
+    said(recorded, `order sent again to ${port}`, 'orders received'),
+  ),
+}));
+const Y = [44, 136];
+---
+
+<DiagramFrame caption="Recorded with two servers. The relay copied the client's first records and sent the same bytes once more on a connection of its own, without being able to read them.">
+  <svg
+    viewBox="0 0 330 168"
+    role="img"
+    aria-labelledby="twice-title twice-desc"
+  >
+    <title id="twice-title">An order that is sent again</title>
+    <desc id="twice-desc">
+      {servers
+        .map(
+          (s) =>
+            `A client sends one order in early data, and a relay sends the copy. The server that ${s.name} receives ${s.orders} ${s.orders === 1 ? 'order' : 'orders'}.`,
+        )
+        .join(' ')}
+    </desc>
+    {servers.map((server, i) => (
+      <>
+        <text x="165" y={Y[i]! - 28} class="name">
+          The server {server.name}
+        </text>
+        <rect x="1" y={Y[i]! - 16} width="58" height="38" class="box" />
+        <text x="30" y={Y[i]! + 7} class="middle">
+          client
+        </text>
+        <rect x="124" y={Y[i]! - 16} width="58" height="38" class="box" />
+        <text x="153" y={Y[i]! + 7} class="middle">
+          relay
+        </text>
+        <rect
+          x="247"
+          y={Y[i]! - 16}
+          width="82"
+          height="38"
+          class="box server"
+        />
+        <text x="288" y={Y[i]! + 7} class="middle strong">
+          {server.orders} {server.orders === 1 ? 'order' : 'orders'}
+        </text>
+        <path d={`M59 ${Y[i]! - 6}H118`} class="line" />
+        <path d={`M182 ${Y[i]! - 6}H241`} class="line" />
+        <path
+          d={`M118 ${Y[i]! - 10}l6 4l-6 4zM241 ${Y[i]! - 10}l6 4l-6 4z`}
+          class="head"
+        />
+        <path d={`M182 ${Y[i]! + 12}H241`} class="line copy" />
+        <path d={`M241 ${Y[i]! + 8}l6 4l-6 4z`} class="head" />
+        <text x="214" y={Y[i]! + 26} class="small">
+          copy
+        </text>
+      </>
+    ))}
+  </svg>
+</DiagramFrame>
+<style>
+  svg {
+    display: block;
+    width: 100%;
+    max-width: 30rem;
+    margin-inline: auto;
+  }
+  text {
+    fill: var(--text);
+    font-size: var(--text-xs);
+  }
+  .name {
+    font-weight: 700;
+    text-anchor: middle;
+  }
+  .middle,
+  .small {
+    text-anchor: middle;
+  }
+  .small {
+    fill: var(--muted);
+  }
+  .strong {
+    font-weight: 700;
+  }
+  .box {
+    fill: var(--diagram-cell);
+    stroke: var(--border-strong);
+  }
+  .server {
+    fill: var(--accent-soft);
+    stroke: var(--accent);
+  }
+  .line {
+    stroke: var(--text);
+    stroke-width: 1.5;
+  }
+  .copy {
+    stroke-dasharray: 4 3;
+  }
+  .head {
+    fill: var(--text);
+  }
+</style>

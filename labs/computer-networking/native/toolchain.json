@@ -26,5 +26,8 @@
     "version": "(Ubuntu 15.2.0-16ubuntu1) 15.2.0",
     "target": "x86_64-linux-gnu",
     "binutils": "GNU objdump (GNU Binutils for Ubuntu) 2.46"
+  },
+  "openssl": {
+    "version": "OpenSSL 3.5.5 27 Jan 2026 (Library: OpenSSL 3.5.5 27 Jan 2026)"
   }
 }

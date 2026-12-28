@@ -8401,6 +8401,132 @@ recordings, run on their own, differ in the same four files on this branch
 before the merge (`learning.txt`, `nat.txt`, `window.txt` and `cuts.txt`). No
 recording was changed.
 
+## TLS 1.3 handshake and resumption: lesson — 2026-12-27
+
+**Scope.** New draft `computer-networking/tls-handshake`, the first page of the Secure
+connections chapter: what each message proves, what a listener can read, the retry after a
+wrong key share, tickets, and early data with its replay. In the same change the latency
+lesson was corrected: it said that a resumed TLS 1.3 session needs no round trip, which
+is true only for early data.
+
+**Evidence.** One recording, compared on every native check. `handshakes.txt` holds
+connections of OpenSSL 3.5.5 with itself, as the client sees them and as a relay without
+keys sees them: a first visit, a server that accepts only P-256, TLS 1.2, a resumed
+session and early data. The relay also changes one bit of a ClientHello, which ends the
+handshake with "decryption failed or bad record mac", and sends a client's first records a second
+time: a server that accepts tickets again received two orders, and one that accepts
+each ticket once received one. The recording was identical in 192 of 192 repeats, twelve at a time
+beside ten busy loops, and in 72 of 72 after the relay's way of closing was changed, and the
+final script in 96 of 96.
+
+**Models and tests.** 21 lab tests: the model accepts the recorded order of all TLS 1.3
+handshakes, and each hidden case and practice answer is checked. A second program in Python, written
+from the figures of the RFC as a list of valid handshakes, agreed on about 20,000 random transcripts.
+`pnpm lab computer-networking/tls-handshake` failed 8 of 8 against the starter.
+
+**Sources.** RFC 9846, RFC 8470, RFC 9849 and High Performance Browser Networking, chapter 4,
+were opened. The proposal names RFC 8446, which RFC 9846 replaced in July 2026, so the lesson
+cites the new one. No problem fits.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (945 files); formatting and lint passed; 1,758
+tests in 207 files passed; 105 pages built and validated; 428 browser tests
+passed. `pnpm subject:report computer-networking/tls-handshake`: 30 minutes, 3
+objectives, 5 interview questions, 6 sources, 3 predictions all gated, 4 figure
+components from labs, used six times, 1 verified output asserted, 8 lab cases,
+no problem, no flags.
+
+**First-run failures.** The relay first took the second ClientHello for encrypted. Tickets
+were refused as long as the client was killed instead of ending its connection. 30 of 19,844 transcripts
+differed between the two programs, all with a second ClientHello that offered other
+extensions than the first; the task now says that it offers the same. Waiting for a line in the
+server's output never ended, because the server does not always print it, so the script now waits for its sockets. In the first full
+gate one browser test failed in both projects, because its list of the sidebar's chapters lacked the new one.
+
+**Visual review.** Every figure at 1280 and 390 px in both themes with the answers
+open. Review found that some encrypted messages had the border of readable ones and that the server's
+records stood on the client's side, both from a style rule that was too weak. It also led to
+a break inside "EncryptedExtensions" and a key that stays together at 390 px, and to more
+space above the second server of the replay.
+
+**Limits and owner review.** The model checks the order of messages, not keys or signatures.
+How key shares give a common secret is left to the planned cryptography lesson. The round trips of
+TLS 1.2 are counted in the recording; that resuming saves one there is cited. The replay needed
+`-no_anti_replay`, because OpenSSL accepts each ticket once by default; that several servers
+often do not share their tickets is general experience. The sentences on Encrypted Client Hello and on
+quantum computers are one line each and not demonstrated.
+
+## TLS 1.3 handshake and resumption: lesson audit — 2026-12-27
+
+**Scope.** `docs/reviews/computer-networking-audit-2026-12-27-tls-handshake.md` scores the lesson against every ID: P0 0, P1 0, one P2 fixed, P3 3. The section on the retry had no figure; it now shows the retried handshake with the lesson's own ladder, captured at 1280 and 390 px in both themes.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (945 files); formatting and lint passed; 1,758
+tests in 207 files passed; 105 pages built and validated; 428 browser tests
+passed.
+
+## Certificates: chains and validation: lesson — 2026-12-27
+
+**Scope.** New draft `computer-networking/certificate-validation`, the last page of the Secure
+connections chapter: the path from a server's certificate to a trusted one, the checks on it,
+names, revocation, pinning and client certificates. The handshake lesson links to it.
+
+**Evidence.** One recording, compared on every native check. `chains.txt` holds 13 connections of
+OpenSSL 3.5.5 with itself: a complete chain, a missing intermediate, an unrelated certificate, a
+different root of the same name, three names, a date after the end, a certificate signed by one that
+may not sign, a certificate without a name list, a revoked one with and without the list, and a
+server that asks for a client certificate. Each names what the client said, at which certificate, and the
+alert that the server read. It was identical in 144 of 144 repeats, twelve at a time beside ten busy loops.
+
+**Models and tests.** 21 lab tests compare the model with eight of the recorded connections, name what the
+model leaves out, and check the cross-signed certificate of the second card. The model was also
+compared with `openssl verify` on real certificates: the path, or the error and its position, agreed for
+3,000 of 3,000 random sets of certificates. `pnpm lab computer-networking/certificate-validation` failed 8 of 8
+against the starter.
+
+**Sources.** RFC 5280 sections 3.2, 3.3, 4.2.1.9, 4.2.2.1 and 6.1, RFC 9525 sections 6 and 7, and
+RFC 9846 section 4.5 were opened. No problem fits.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (955 files); formatting and lint passed; 1,779
+tests in 209 files passed; 106 pages built and validated; 432 browser tests
+passed. `pnpm subject:report computer-networking/certificate-validation`: 25
+minutes, 3 objectives, 5 interview questions, 5 sources, 2 predictions both
+gated, 2 figure components from labs, used four times, 1 verified output
+asserted, 8 lab cases, no problem, no flags.
+
+**First-run failures.** Two servers sent their own certificate twice, and messages that a server had printed for one
+client were counted for the next. The script wrote to a file that the repeat test also uses, so
+all repeats differed until it was renamed.
+
+**Visual review.** Every figure at 1280 and 390 px in both themes with the answers
+open. Review turned the "signed by" arrows, which had pointed at the wrong certificate, and
+made the table of connections fit at 390 px, where its last column was cut off.
+
+**Limits and owner review.** The keys of the model are names; it leaves out revocation, path length and
+name constraints. It checks the root's dates as OpenSSL does. These statements are general
+experience: that some clients fetch or remember intermediates while many background programs do
+not, that minimal images often come without roots, that roots are kept offline, and the
+advice on pinning. The Java message in the opening story is quoted from memory and was not recorded.
+
+## Certificates: chains and validation: lesson audit — 2026-12-27
+
+**Scope.** `docs/reviews/computer-networking-audit-2026-12-27-certificate-validation.md` scores the lesson against every ID: P0 0, P1 0, P2 0, P3 3. No lesson or lab changed.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (955 files); formatting and lint passed; 1,779
+tests in 209 files passed; 106 pages built and validated; 432 browser tests
+passed.
+
+## Computer Networking: Chapter 5 audit — 2026-12-27
+
+**Scope.** `docs/reviews/computer-networking-chapter-5-audit-2026-12-27.md` scores the Secure connections chapter against every ID: P0 0, P1 0, P2 0, P3 4. No lesson or lab changed. The findings: revocation and client certificates have no figure, only OpenSSL was recorded, no server refuses early data, and the overview has no experiment on certificates.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (955 files); formatting and lint passed; 1,779
+tests in 209 files passed; 106 pages built and validated; 432 browser tests
+passed.
+
 ## Prototype a step player on the condition variables lesson — 2026-12-24
 
 The owner asked for a prototype of a shared step-through player on one

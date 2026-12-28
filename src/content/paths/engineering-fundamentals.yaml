@@ -250,10 +250,9 @@ sections:
   - id: net-secure
     title: Secure connections
     subject: computer-networking
-    # tls-handshake, certificate-validation
-    planned:
-      - 'TLS 1.3: The handshake and resumption'
-      - 'Certificates: Chains and validation'
+    lessons:
+      - computer-networking/tls-handshake
+      - computer-networking/certificate-validation
   - id: net-web
     title: Naming and the web
     subject: computer-networking
