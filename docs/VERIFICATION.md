@@ -9491,3 +9491,11 @@ pcap-filter(7), ss(8), RFC 9293 and RFC 9499, which replaces RFC 8499, were open
 Same command as the previous entry, on a snapshot that adds only this change to it: zero type errors in 1,270 files; formatting and lint passed; 2,194 tests passed in 330 files with none skipped; 116 pages built and validated; 648 browser tests passed. The checked tree also held the lesson's review and the audit of Chapter 8, committed on their own after it with only the commit's hash filled in.
 
 Every figure and every scene step was captured at 390 px in the light theme, and figures and several steps at 1280 px and in the dark theme, with Playwright scripts of our own instead of `pnpm shots`. Review changed the marks and the table of the page: a long table cell broke words on phones, and long capture lines were cut off. A keyboard and screen-reader pass on a real device was not done.
+
+## New hidden cases for TCP connections — 2026-12-28
+
+The audit of the subject compared the inputs of all hidden cases with every exported value of each lab. In `tcp-connections`, cases 1 and 4 were the page's own handshake and refusal (P5). They were replaced. The prompt before the scene now stands directly before it (L6), which removes the report's flag.
+
+The model gave the expected states, and each step was then checked by hand against the README's rules. The lab's 25 tests pass, and `pnpm lab` fails 8 of 8 cases before an attempt.
+
+Same command as the previous entry, on a snapshot that adds only this change to it: zero type errors in 1,270 files; formatting and lint passed; 2,194 tests passed in 330 files with none skipped; 116 pages built and validated; 648 browser tests passed.

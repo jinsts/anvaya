@@ -164,12 +164,11 @@ follows one connection, so its LISTEN turns into SYN-RECEIVED.
 A **FIN** means "I have no more data to send". It says nothing about the other
 direction, so each end closes its own, and each FIN is acknowledged.
 
+The scene shows the close. It starts with the recording's last four packets and then loses one, which the recording does not. Answer this before you step through it.
+
 **Predict:** the client closes first, and the server's program waits a little
 before it closes too. During that pause, which direction can still carry data,
 and what is each end waiting for?
-
-Answer before you step through the close. It starts with the recording's last
-four packets and then loses one, which the recording does not:
 
 <ScenePlayer scene={scene} />
 
@@ -347,12 +346,12 @@ where a real TCP first checks its sequence number.
 >
   Implement `solve(events)` in `starter.ts`, following
   `labs/computer-networking/tcp-connections/README.md`: return both states after
-  every event. The hidden cases include crossing FINs, a port without a
-  listener, aborts and a client that gives up while connecting. Before running
-  the tests, predict this one: on an open connection the client closes, the
-  server receives the FIN and then **aborts** instead of closing, and the client
-  receives everything on its way. Which states does it pass through, and does it
-  enter TIME-WAIT?
+  every event. The hidden cases include crossing FINs, a server that listens too
+  late or not at all, aborts and a client that gives up while connecting. Before
+  running the tests, predict this one: on an open connection the client closes,
+  the server receives the FIN and then **aborts** instead of closing, and the
+  client receives everything on its way. Which states does it pass through, and
+  does it enter TIME-WAIT?
 </LabCard>
 
 <details>
