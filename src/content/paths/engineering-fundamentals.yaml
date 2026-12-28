@@ -274,11 +274,10 @@ sections:
   - id: net-troubleshooting
     title: Troubleshooting
     subject: computer-networking
-    # network-diagnosis
+    # packet-captures, network-diagnosis
     lessons:
       - computer-networking/packet-captures
-    planned:
-      - Diagnosing timeouts, resets and slow requests
+      - computer-networking/network-diagnosis
   - id: databases-storage-systems
     title: Databases & Storage Systems
     subject: databases-storage-systems

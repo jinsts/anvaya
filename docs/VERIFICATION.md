@@ -9477,3 +9477,17 @@ pcap-filter(7), tcpdump(1) and two sections of the Wireshark guide were opened.
 Same command as the previous entry, on a snapshot that adds only this change to it: zero type errors in 1,256 files; formatting and lint passed; 2,174 tests passed in 327 files with none skipped; 115 pages built and validated; 642 browser tests passed. The checked tree also held the lesson's review, committed on its own after it with only the commit's hash filled in.
 
 Every figure and every scene step was captured at 390 px in the light theme, and figures and several steps at 1280 px and in the dark theme, with Playwright scripts of our own instead of `pnpm shots`. A keyboard and screen-reader pass on a real device was not done.
+
+## Lesson draft: network-diagnosis — 2026-12-28
+
+The capstone of the subject: a wrong name, dropped packets, a wrong certificate, an idle limit on a firewall, and a receiver that does not read. It also puts a sender's three limits side by side, as the outline planned.
+
+`failures.txt` is compared on every native check, and was the same in 24 of 24 repeats beside busy loops, and again in 9 of 9. The network's script now waits for as many listeners as a recording needs; the recording of the page before was checked again and is unchanged. In a first try the idle limit did not fail, because Node's keep-alive probe met the firewall first; the probe is now later than the pause.
+
+The lab's 20 tests give the recorded failures to the model. The model agrees with a second implementation in Python, which reads the README's table as data, on 17,143 and 17,061 distinct random cases from two runs. `pnpm lab` fails 8 of 8 cases before an attempt. The report raises L3, because the approved outline gives this page no analogy.
+
+pcap-filter(7), ss(8), RFC 9293 and RFC 9499, which replaces RFC 8499, were opened. For the owner: how long firewalls usually remember a silent connection rests on experience.
+
+Same command as the previous entry, on a snapshot that adds only this change to it: zero type errors in 1,270 files; formatting and lint passed; 2,194 tests passed in 330 files with none skipped; 116 pages built and validated; 648 browser tests passed. The checked tree also held the lesson's review and the audit of Chapter 8, committed on their own after it with only the commit's hash filled in.
+
+Every figure and every scene step was captured at 390 px in the light theme, and figures and several steps at 1280 px and in the dark theme, with Playwright scripts of our own instead of `pnpm shots`. Review changed the marks and the table of the page: a long table cell broke words on phones, and long capture lines were cut off. A keyboard and screen-reader pass on a real device was not done.

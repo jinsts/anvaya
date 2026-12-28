@@ -22,4 +22,4 @@ openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes \
   -keyout key.pem -out cert.pem -days 1 -subj '/CN=shop.test' \
   -addext 'subjectAltName=DNS:shop.test' 2>/dev/null
 in_peer server node server.mjs &
-until [ "$(in_peer server ss -Hltn | wc -l)" -ge 4 ]; do sleep 0.05; done
+until [ "$(in_peer server ss -Hltn | wc -l)" -ge "${LISTENERS:-4}" ]; do sleep 0.05; done

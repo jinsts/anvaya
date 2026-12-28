@@ -291,6 +291,19 @@ export const ARTIFACTS: Artifact[] = [
     uses: ['curl', 'nft', 'openssl', 'tcpdump'],
     file: 'packet-captures/capture.txt',
   },
+  // network-diagnosis: five requests that fail for five reasons.
+  {
+    kind: 'netns',
+    script: 'network-diagnosis/failures.sh',
+    files: [
+      'network-diagnosis/keep.mjs',
+      'network-diagnosis/server.mjs',
+      'network-diagnosis/upload.mjs',
+      'packet-captures/network.sh',
+    ],
+    uses: ['curl', 'dig', 'nft', 'openssl', 'tcpdump'],
+    file: 'network-diagnosis/failures.txt',
+  },
 ];
 
 export const MEASUREMENTS: Measurement[] = [
