@@ -9303,3 +9303,13 @@ Same command as the previous entry, on a snapshot that adds only this change to
 it: zero type errors in 1,120 files; formatting and lint passed; 1,986 tests
 passed in 295 files with none skipped; 106 pages built and validated; 578
 browser tests passed.
+
+## Scene for message framing — 2026-12-28
+
+`socket-framing` got an animated scene of three messages that arrive in three reads with other borders. It replaces the figure `FrameSteps`, which showed the same reads and was used only here.
+
+`scene.test.ts` checks the scene's values, which come from the lesson's tested model.
+
+Same command as the previous entry, on a snapshot that adds only this change to it: zero type errors in 1,121 files; formatting and lint passed; 1,988 tests passed in 296 files with none skipped; 106 pages built and validated; 580 browser tests passed.
+
+The scene was captured at 390 and 1280 px in both themes: every step at 390 px in the light theme, and at least one in each other combination.

@@ -79,9 +79,10 @@ sources:
 ---
 
 import ForgottenRest from '../../../components/diagrams/ForgottenRest.astro';
-import FrameSteps from '../../../components/diagrams/FrameSteps.astro';
 import SplitWrite from '../../../components/diagrams/SplitWrite.astro';
 import StreamCuts from '../../../components/diagrams/StreamCuts.astro';
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/computer-networking/socket-framing/scene';
 import {
   MODES,
   median,
@@ -170,22 +171,17 @@ there are two common ways:
 
 Our service, `relay`, uses a length of 4 bytes with the most significant byte
 first, and then the message. Its reader keeps the bytes that do not
-form a whole message yet, and adds each new chunk to them:
+form a whole message yet, and adds each new chunk to them. **Predict** at each
+read: which messages can it hand over, and how many bytes does it keep?
 
-<FrameSteps
-  messages={['tea', 'no milk', 'thanks']}
-  reads={[6, 10, 4]}
-  caption="Computed with the tested reader. Numbers are bytes of a length; the reads are illustrative."
-/>
+<ScenePlayer scene={scene} />
 
-Follow the second read. It completes “tea”, and the loop goes on with what is
-left: a length of 7, but only 5 bytes of that message. So the reader keeps all 9
-bytes and waits. Two details make it correct for every cut:
+Two details make it correct for every cut:
 
 1. **It loops.** One read can complete several messages. A reader that takes out only
    one leaves the others lying there until more bytes happen to arrive.
 2. **It treats the length like any other data.** The 4 bytes of a length can be cut
-   too, as in the third read.
+   too, as in the third read of the scene.
 
 ### Pitfall: a length is a claim
 
@@ -333,7 +329,7 @@ shared runner.
 <CodeExample title="relay.ts, the service that uses it" code={relaySource} />
 
 <CodeExample
-  title="The reads of the second figure"
+  title="Three longer messages, with awkward reads"
   code={exampleSource}
   verified
   output={
