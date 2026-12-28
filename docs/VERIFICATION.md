@@ -9238,3 +9238,21 @@ The scene was captured at 390 and 1280 px in both themes: every step at 390 px i
 the light theme, and at least one in each other combination. Labels that ran over their
 pills led to the change in the entry above. These captures came from a small
 Playwright script instead of `pnpm shots`, because a scene has many states.
+
+## Scene for TCP reliability — 2026-12-28
+
+`tcp-reliability` got an animated scene of two lost segments, one with later
+segments behind it and one without. It replaces the static ladder
+(`LossLadder.astro`, removed; no other page used it) and the prose around it.
+
+The scene's segments, acknowledgements and times come from the lesson's tested
+model, and `scene.test.ts` checks them.
+
+Each step of `pnpm verify` was run with the toolchain environment, including
+Docker and the network tools, on a snapshot that adds only this change to the entry
+above: zero type errors in 1,117 files; formatting and lint passed; 1,982 tests
+passed in 293 files with none skipped; 106 pages built and validated; 574
+browser tests passed.
+
+The scene was captured at 390 and 1280 px in both themes: every step at 390 px in
+the light theme, and at least one in each other combination.

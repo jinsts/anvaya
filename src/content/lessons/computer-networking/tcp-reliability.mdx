@@ -78,8 +78,9 @@ sources:
     url: 'https://docs.kernel.org/networking/ip-sysctl.html'
 ---
 
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/computer-networking/tcp-reliability/scene';
 import BackoffBars from '../../../components/diagrams/BackoffBars.astro';
-import LossLadder from '../../../components/diagrams/LossLadder.astro';
 import TimeoutChart from '../../../components/diagrams/TimeoutChart.astro';
 import modelSource from '../../../../labs/computer-networking/tcp-reliability/model.ts?raw';
 import exampleSource from '../../../../labs/computer-networking/tcp-reliability/example.ts?raw';
@@ -111,21 +112,19 @@ the number of its first byte. An acknowledgement carries the number of the next
 byte the receiver needs, and so confirms everything before it: it is
 **cumulative**. If one ACK is lost, the next one covers for it.
 
-Six segments of 1,000 bytes set out here, and the third is lost. Look at what
-the server can say about segments 4, 5 and 6:
+Six segments of 1,000 bytes set out here, and one of them is lost. In the first
+half it is the third, and in the second half the last.
 
-<LossLadder
-  lose={[3]}
-  title="A loss in the middle"
-  caption="Time runs downwards, to scale. An illustrative path with a round trip of 100 ms and a segment every 20 ms, computed with the tested model."
-/>
+**Predict** before you step: what can the server say about segments that arrive
+after a gap, and how does the client learn of each loss?
 
-The server keeps segments 4 to 6 but has a gap before them, so each time it
-repeats "I need byte 2001". RFC 5681 asks receivers to send such a **duplicate
-ACK** at once. The sender could be wrong to repeat after the first one, because
-a segment may only have been overtaken on the way. After **three** duplicates it
-stops waiting and sends the segment again: a **fast retransmit**. One ACK then
-jumps over everything that was waiting, to 6001.
+<ScenePlayer scene={scene} />
+
+The server keeps what arrives after a gap and repeats the byte it needs. RFC 5681
+asks receivers to send such a **duplicate ACK** at once. The sender could be
+wrong to repeat after the first one, because a segment may only have been
+overtaken on the way. After **three** duplicates it stops waiting: a **fast
+retransmit**.
 
 We dropped the third of ten segments in a real transfer. Linux's server sent
 `ack 2001` once for new data and then seven more times, once for each later
@@ -140,24 +139,10 @@ segments that arrive reveal an earlier one that did not.
 
 ## When nothing follows
 
-**Predict:** the same six segments, but this time the **sixth** is lost. Which
-ACKs does the server send, and how does the sender find out?
-
-<details>
-<summary>Check after predicting</summary>
-
-<LossLadder
-  lose={[6]}
-  title="A loss at the end"
-  caption="The same path and scale, with a timeout of 300 ms. Computed with the tested model."
-/>
-
-Every ACK is new, and none is a duplicate. The server does not know that a sixth
-segment exists, so it has nothing to complain about. The sender only notices that
-the ACK for its last segment does not come. It waits for a timer: the
-**retransmission timeout**, or RTO.
-
-</details>
+The scene's second loss drew no complaint. Every ACK was new, because the server
+did not know that a sixth segment existed. The sender only notices that the ACK
+for its last segment does not come. It waits for a timer: the **retransmission
+timeout**, or RTO.
 
 In our recording, the segment lost in the middle was repeated after 0.0 seconds,
 rounded to a tenth, and the last segment after 0.2. Requests and responses that
@@ -290,7 +275,8 @@ The tests check this output exactly and compare the model with the recording: th
 same segments and ACK numbers in the same order for a loss in the middle and at
 the end, the four timeouts the kernel reported, and the second a lost SYN costs.
 They check the transfer for every combination of lost first copies among six
-segments, and that two later segments are too few for a fast retransmit. The
+segments, that two later segments are too few for a fast retransmit, and that the
+scene shows the model's moments. The
 model acknowledges every segment at once, has no windows, SACK, RACK or tail
 loss probe, and loses only the first copy of a segment. If several are lost, it
 waits for each in turn, where a real sender repeats more as ACKs return.
