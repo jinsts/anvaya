@@ -9124,8 +9124,8 @@ loops on four CPUs, the old program differed in 4 of 5,242 runs and the new one
 in 0 of 11,813. Built with the machine's own GCC, the old program differed in 5
 of 5,424 runs under the same load (the captured output differs only in its last
 line, `after T exits: Threads 2`) and in 4 of 3,000 idle runs, so load is not
-required; beside four and 16 busy loops no run differed. A copy that waits for a count never
-reached exits with status 2 after 5.6 seconds.
+required; beside four and 16 busy loops no run differed. A copy that waits for a
+count never reached exits with status 2 after 5.6 seconds.
 
 **Command and results:** the steps of `pnpm verify`, run separately with every
 tool variable set, the machine's own OpenJDK 21.0.13.1 and a local Docker
