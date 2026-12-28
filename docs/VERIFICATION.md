@@ -9201,3 +9201,17 @@ with the toolchain environment, including Docker and the network tools: zero
 type errors in 1,114 files; formatting and lint passed; 1,975 tests passed in
 291 files with none skipped; 106 pages built and validated; 570 browser tests
 passed. No recording was changed.
+
+## Scene labels: room for capitals — 2026-12-28
+
+`textWidth` in `src/components/scene/layout.ts` now counts capitals as wider
+than small letters. Labels such as `SYN-ACK` had run over the edge of their
+pill. It only sets the size of pills and of the picture around them.
+
+Each step of `pnpm verify` was run with the toolchain environment, including
+Docker and the network tools, on a snapshot with only this change: zero type
+errors in 1,114 files; formatting and lint passed; 1,975 tests passed in 291
+files with none skipped; 106 pages built and validated; 570 browser tests
+passed. An earlier run on the same day had three failures in the Java lessons:
+the JDK that had been unpacked for it was incomplete (`lib/jvm.cfg`). From then
+on, `ANVAYA_JAVA_HOME` points at this machine's own OpenJDK 21.0.13.1.
