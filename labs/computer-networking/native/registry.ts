@@ -230,6 +230,14 @@ export const ARTIFACTS: Artifact[] = [
     uses: ['curl', 'openssl'],
     file: 'http1/http.txt',
   },
+  // http2: one connection for several requests, and the frames on it.
+  {
+    kind: 'netns',
+    script: 'http2/http2.sh',
+    files: ['http2/frames.mjs', 'http2/server.mjs'],
+    uses: ['curl', 'openssl'],
+    file: 'http2/http2.txt',
+  },
 ];
 
 export const MEASUREMENTS: Measurement[] = [

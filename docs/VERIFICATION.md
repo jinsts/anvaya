@@ -9381,3 +9381,17 @@ RFC 8470, 9110 and 9112, the MDN page and the chapter of _High Performance Brows
 Same command as the previous entry, on a snapshot that adds only this change to it: zero type errors in 1,158 files; formatting and lint passed; 2,048 tests passed in 306 files with none skipped; 108 pages built and validated; 600 browser tests passed. The checked tree also held the lesson's review, committed on its own after it with only the commit's hash filled in.
 
 Every figure and every scene step was captured at 390 px in the light theme, and figures and several steps at 1280 px and in the dark theme, with Playwright scripts of our own instead of `pnpm shots`. A keyboard and screen-reader pass on a real device was not done.
+
+## Lesson draft: http2 — 2026-12-28
+
+Frames and streams, header compression by tables, and head-of-line blocking that moves from HTTP into TCP.
+
+`http2.txt` is compared on every native check. A `date` field that changed it was removed, and it was then the same in 90 of 90 repeats beside busy loops.
+
+The lab's 19 tests send the recorded frames through the model. It agrees with Node's own HTTP/2 client on 12,000 random sequences, about 4,300 of them distinct. Node drops some late frames silently, which the comparison allows for. `pnpm lab` fails 8 of 8 cases before an attempt.
+
+RFC 9113 and 7541, the chapter of _High Performance Browser Networking_ and the MDN page were opened. The effect of loss is computed and not measured, because the kernel here has no netem.
+
+Same command as the previous entry, on a snapshot that adds only this change to it: zero type errors in 1,172 files; formatting and lint passed; 2,067 tests passed in 309 files with none skipped; 109 pages built and validated; 606 browser tests passed. The checked tree also held the lesson's review, committed on its own after it with only the commit's hash filled in.
+
+Every figure and every scene step was captured at 390 px in the light theme, and figures and several steps at 1280 px and in the dark theme, with Playwright scripts of our own instead of `pnpm shots`. A keyboard and screen-reader pass on a real device was not done.

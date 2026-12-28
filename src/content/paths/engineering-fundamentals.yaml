@@ -260,8 +260,8 @@ sections:
     lessons:
       - computer-networking/dns-resolution
       - computer-networking/http1
+      - computer-networking/http2
     planned:
-      - 'HTTP/2: Streams and multiplexing'
       - 'QUIC and HTTP/3: Streams without transport head-of-line blocking'
   - id: net-proxies
     title: Proxies, edge and connection performance

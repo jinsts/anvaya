@@ -1,0 +1,315 @@
+---
+title: 'HTTP/2: Streams and multiplexing'
+shortTitle: 'HTTP/2'
+summary: 'Follow the frames of several answers through one connection, see why a slow answer no longer holds up the others, and why a single lost packet still does.'
+subject: computer-networking
+path: engineering-fundamentals
+difficulty: intermediate
+estimatedMinutes: 25
+learningObjectives:
+  - Put the frames of several answers together again, also when a stream is cancelled or given up
+  - Explain why one lost packet stops every stream of a connection
+  - Compare one HTTP/2 connection with several HTTP/1.1 connections for the same page
+prerequisites:
+  - computer-networking/http1
+  - computer-networking/tcp-reliability
+tags: [networking]
+skills: []
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: What problem of HTTP/1.1 does HTTP/2 solve, and how?
+    answer: >-
+      In HTTP/1.1, a connection carries one answer at a time, so a slow one holds up all behind it. HTTP/2 cuts every message into frames, and
+      each frame carries the number of its stream. Frames of different streams can follow each other in any order, and the receiver sorts them by number. So one connection serves many
+      requests at once. The meaning of methods, statuses and fields stays the same, and that is why an application rarely has to change.
+    followUps:
+      - What is still blocked, although HTTP/2 has streams?
+  - prompt: Does HTTP/2 remove head-of-line blocking?
+    answer: >-
+      Only the kind in HTTP. All streams share one TCP connection, and TCP delivers its bytes strictly in order. If a packet is lost, everything
+      behind it waits in the kernel until the repeat arrives, whichever stream it belongs to. With six HTTP/1.1 connections, the same loss would stop only one of them.
+      On clean networks this hardly matters. On lossy ones it is the main reason for HTTP/3.
+    followUps:
+      - Can the application see the bytes that are waiting behind the gap?
+  - prompt: How do client and server agree to use HTTP/2?
+    answer: >-
+      In the TLS handshake. The client lists the protocols it speaks, for example `h2` and `http/1.1`, and the server picks one. This is called ALPN, and
+      it costs no extra round trip. If one side does not know HTTP/2, they use HTTP/1.1. Without TLS, the client has to know beforehand that the server speaks HTTP/2, which is common
+      between services inside one network.
+  - prompt: Your service calls another one over a single HTTP/2 connection. What can go wrong?
+    answer: >-
+      Everything depends on this one connection. A lost packet delays all calls on it, and if it breaks, all of them fail together. The other side also limits
+      the number of open streams, so further calls queue in the client, where nobody may be measuring. And a balancer that distributes connections sends every
+      call to the same backend. So I would measure the time in the queue, and allow a few connections under high load.
+    followUps:
+      - How would you notice that calls are waiting for a free stream?
+  - prompt: What happened to server push?
+    answer: >-
+      It let a server send files that the client had not asked for yet, to save a round trip. But the server has to guess what the client needs, and it does not know what is in the
+      client's cache. A wrong guess takes bandwidth from answers that matter. Most browsers have removed it. Today a server gives hints instead, such as `preload`, and the client decides.
+  - prompt: Why does it help to compress header fields, and why not simply with gzip?
+    answer: >-
+      Requests to one site repeat almost the same fields every time, and cookies can make them large. HTTP/2 keeps a table on both sides and sends a short number for a field that is
+      already in it. General compression mixes secrets with text that an attacker can choose, and then the size of the result tells something about the secret. The CRIME
+      attack used that. HPACK makes that much harder, because a guess has to match a whole value to get shorter.
+sources:
+  - label: 'RFC 9113, section 5.1 — The states of a stream'
+    url: 'https://www.rfc-editor.org/rfc/rfc9113.html#section-5.1'
+  - label: 'RFC 9113, section 4.1 — The format of a frame'
+    url: 'https://www.rfc-editor.org/rfc/rfc9113.html#section-4.1'
+  - label: 'RFC 9113, section 5.2 — Flow control for streams'
+    url: 'https://www.rfc-editor.org/rfc/rfc9113.html#section-5.2'
+  - label: 'RFC 9113, section 8.4 — Server push, and why it is hard to use'
+    url: 'https://www.rfc-editor.org/rfc/rfc9113.html#section-8.4'
+  - label: 'RFC 7541, section 7.1 — What an attacker can learn from compressed fields'
+    url: 'https://www.rfc-editor.org/rfc/rfc7541.html#section-7.1'
+  - label: 'High Performance Browser Networking — HTTP/2, with multiplexing, packet loss and header compression'
+    url: 'https://hpbn.co/http2/'
+  - label: 'MDN — HTTP/2, with the removal of server push'
+    url: 'https://developer.mozilla.org/en-US/docs/Glossary/HTTP_2'
+---
+
+import FrameLanes from '../../../components/diagrams/FrameLanes.astro';
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/computer-networking/http2/scene';
+import { section } from '../../../../labs/computer-networking/http2/recording';
+import modelSource from '../../../../labs/computer-networking/http2/model.ts?raw';
+import lanesSource from '../../../../labs/computer-networking/http2/lanes.ts?raw';
+import exampleSource from '../../../../labs/computer-networking/http2/example.ts?raw';
+import scriptSource from '../../../../labs/computer-networking/http2/http2.sh?raw';
+import serverSource from '../../../../labs/computer-networking/http2/server.mjs?raw';
+import framesSource from '../../../../labs/computer-networking/http2/frames.mjs?raw';
+import recorded from '../../../../labs/computer-networking/http2/http2.txt?raw';
+
+export const part = (name) => section(recorded, name).join('\n');
+
+## The same page with one connection
+
+The shop from the [last page](/learn/computer-networking/http1/) needed six connections, so that the photos did not have to wait for the slow
+list of offers. Now the shop turns on HTTP/2. The browser opens **one** connection, and the photos still come before the offers. How can one connection do
+the work of six?
+
+Think of a family that shares one phone line with the grandparents. In HTTP/1.1, each child talks until it is done. In HTTP/2, they take turns,
+sentence by sentence, and each one begins with a name: "Mia: …", "Tom: …". On the other end, everybody can follow several stories
+at once. The analogy stops at noise on the line: people would miss one sentence and go on. Here, the whole line
+goes silent until the missing sentence has been repeated.
+
+## Frames with a number
+
+HTTP/2 keeps methods, statuses and fields. It changes how they travel. Three words matter:
+
+- A **stream** is one request with its answer. It has a number. The client uses 1, 3, 5 and so on.
+- A **frame** is a small piece of a stream. Nine bytes in front of it give its length, its type and its stream.
+- A `HEADERS` frame carries the fields, and `DATA` frames carry the body. The last frame has a flag that says **end**.
+
+We asked a Node.js server for four files at once, on one connection. `/offers` takes 400 ms and is stream 1. The three photos are
+streams 3, 5 and 7. These are the answer's frames in the order in which they arrived:
+
+<CodeExample
+  title="Stream, type, length: every frame of four answers"
+  language="text"
+  code={part('the frames of four answers')}
+/>
+
+The pieces of the photos take turns. The offers were asked for first and came last, and nobody had to wait for them. The number in front is all that
+the client needs to sort the pieces.
+
+The server decides whose turn it is. Ours sends one piece of every photo in each round.
+
+## One connection, two orders
+
+This is the page in a small model. HTTP/1.1 has to send the answers in the order of the requests, and the offers were first:
+
+<FrameLanes lanes={['order']} id="lanes-order" />
+
+**Predict:** with HTTP/2, the server sends whatever is ready, in turns. When are the photos complete, and when is everything?
+
+<details>
+<summary>Check after predicting</summary>
+
+<FrameLanes lanes={['turn']} id="lanes-turn" />
+
+The photos use the time in which the offers are not ready. Photo 1 is complete after 7 slots instead of 15, and all four files after 13 instead of 21.
+No packet became smaller or faster. The connection is just never idle.
+
+</details>
+
+## Fields that are sent once
+
+Look at the lengths of the `HEADERS` frames above: 28 bytes for the first answer, 3 for each of the others. They have the same fields.
+
+Both sides keep a table of the fields that they have seen on this connection. If a field is in it, a short number is enough. This is
+called **HPACK**. It helps requests most of all, because a browser sends the same cookies and the same description of itself each time. It is one more reason to
+stay on one connection: a new one starts with an empty table.
+
+## How both sides agree
+
+A server may not know HTTP/2. So the client asks during the [TLS handshake](/learn/computer-networking/tls-handshake/), which costs no
+extra round trip. This part of the handshake is called **ALPN**:
+
+<CodeExample
+  title="What curl says about the handshake"
+  language="text"
+  code={part('what both sides agree on')}
+/>
+
+`h2` is HTTP/2. Then we let `curl` load three photos at the same time, once with each version. The server counted the connections. HTTP/1.1
+needed three. For HTTP/2, one was enough:
+
+<CodeExample
+  title="Three files at once with HTTP/2, as the server saw them"
+  language="text"
+  code={part('three files at once with HTTP/2')}
+/>
+
+## One lost packet stops everybody
+
+Streams exist only in HTTP/2. TCP below knows nothing about them. It sees one row of bytes, and [hands them over in order](/learn/computer-networking/tcp-reliability/).
+
+**Predict** at each question what the browser can use.
+
+<ScenePlayer scene={scene} />
+
+The [head-of-line blocking](/learn/computer-networking/http1/) in HTTP is gone, but the one in TCP is still there. With one connection for each
+photo, the same loss would have stopped photo B alone.
+
+So is one connection a mistake? Usually not. It needs one handshake, and it has one congestion window that grows with all the traffic instead of
+six small ones. On a clean line, losses are rare. On a poor mobile network, HTTP/2 can be slower than six connections. The next page shows
+what HTTP/3 does about it.
+
+## Cancelling a stream
+
+A user scrolls on, and the browser does not need photo 2 any more. In HTTP/1.1 it could only close the connection. In HTTP/2 it sends a `RST_STREAM` frame for this
+stream, and all others go on.
+
+But the server learns of it later. Until then, more pieces of photo 2 may be on their way. Here is this case in our model. The
+client cancels stream 5, and two more bytes arrive for it:
+
+<CodeExample
+  title="Three requests, one of them cancelled"
+  code={exampleSource}
+  verified
+  output={
+    '1 /offers: complete, 200 "tea -10%"\n3 /photo1: complete, 200 "sunset"\n5 /photo2: cancelled, 200 "sna"'
+  }
+/>
+
+The client drops the late piece. That is no error. A `DATA` frame **after the end** of a stream is one, because the server itself had said that nothing more would come.
+
+### Pitfall: streams are not free
+
+"One connection for everything" has limits that are easy to miss:
+
+- The other side sets how many streams may be open at once. A request above that waits **in the client**, and no server log shows the wait.
+- Each stream has its own [receive window](/learn/computer-networking/tcp-flow-control/), and so has the whole connection. A slow reader of
+  one large answer should stop only that answer. But if its unread data fill the connection's window, all streams stop.
+- If the connection breaks, all requests on it break together.
+
+If calls between services are slow while the server says they are fast, look at the queue in the client first.
+
+### What about server push?
+
+HTTP/2 also let a server send files that nobody had asked for yet. It is hard to guess right, and a wrong guess slows down what matters.
+Most browsers have removed it. Do not plan with it.
+
+<details>
+<summary>Inspect the recording and the programs that made it</summary>
+
+`http2.sh` runs `curl` 8.18 and a small client of our own against Node.js 24, all on one Linux machine. `frames.mjs` writes its frames byte by byte, and
+prints those that come back. The order of the photos is a choice of `server.mjs`; another server may send them one after the other. It leaves out the
+`date` field, which changes every second and would then have to be sent again.
+
+<CodeExample title="http2.sh" language="bash" code={scriptSource} />
+
+<CodeExample title="server.mjs" language="js" code={serverSource} />
+
+<CodeExample title="frames.mjs" language="js" code={framesSource} />
+
+<CodeExample title="Recorded output" language="text" code={recorded} />
+
+</details>
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample title="Sorting frames into answers" code={modelSource} />
+
+<CodeExample title="Packets in slots, and the loss of one" code={lanesSource} />
+
+</details>
+
+The tests check the output above exactly. They also give the recorded frames to the model, and get four complete answers of the right length. The model
+knows nothing of windows, priorities or the table of fields. The slots are not measured times.
+
+## Practice
+
+<LabCard
+  title="01 / Sort the frames"
+  command="pnpm lab computer-networking/http2"
+>
+  Implement `solve(frames)` in `starter.ts`, following
+  `labs/computer-networking/http2/README.md`: return every request with its
+  status, its body and its state. The hidden cases include answers in turns,
+  streams that are given up, and frames that must be refused. Before running the
+  tests, predict: the client cancels a request before anything has arrived, and
+  then the status `200` comes in. What is `status` in your result?
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+`null`. The frame had been on its way before the server heard of the cancellation. It is ignored like everything else from the server on this stream, so the entry stays as it was.
+
+</details>
+
+<LabCard title="02 / Lose another packet">
+  On paper: in the scene, nine packets leave in slots 0 to 8, as A1 B1 C1 A2 B2
+  C2 A3 B3 C3, and a repair takes 6 slots. This time the last packet, C3, is
+  lost. When is each photo complete? Then say why this loss would take even
+  longer to repair in real TCP.
+</LabCard>
+
+<details>
+<summary>Check after deciding</summary>
+
+Photo A is complete in slot 6 and photo B in slot 7. Nothing in front of them is missing. Only photo C has to wait, until slot 14. So it matters what stands
+**behind** the gap.
+
+In real TCP, nothing follows C3. So there are no duplicate acknowledgements that would tell the sender of the loss, and it has to wait for a [timer](/learn/computer-networking/tcp-reliability/).
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="http2-loss"
+  question="A page loads 40 small images over one HTTP/2 connection. A packet with a piece of image 7 is lost. What does the browser notice?"
+  options={[
+    {
+      label: 'Only image 7 is late, because each image has its own stream',
+      explanation:
+        'Streams are known to HTTP/2, but not to TCP. TCP holds back all bytes behind the gap.',
+    },
+    {
+      label:
+        'All images with bytes behind the gap are late, until the packet has been repeated',
+      correct: true,
+      explanation:
+        'TCP delivers in order. The other images may have arrived long ago, but the kernel does not hand them over before the gap is closed.',
+    },
+    {
+      label: 'All 40 images have to be requested again',
+      explanation:
+        'TCP repeats the lost packet by itself. HTTP/2 does not even learn of the loss.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- HTTP/2 cuts messages into frames, and every frame carries the number of its stream. So many answers can share one connection.
+- A slow answer no longer holds up the others. The server sends what is ready.
+- Repeated header fields shrink to a few bytes, and ALPN chooses the version inside the TLS handshake.
+- TCP still delivers in order. One lost packet stops all streams behind it.
+- A client can cancel one stream. Late frames for it are normal, but frames after an end are an error.
