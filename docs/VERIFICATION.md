@@ -9291,3 +9291,15 @@ browser tests passed.
 
 The scene was captured at 390 and 1280 px in both themes: every step at 390 px in
 the light theme, and at least one in each other combination.
+
+## More time for the browser tests in CI — 2026-12-28
+
+The CI job on this branch was cancelled when it reached its limit of 15 minutes. No test had
+failed: the browser tests visit every lesson, and on main the job already needed 13.5
+minutes. The limit in `quality.yml` is now 30 minutes. Splitting the browser tests
+over several jobs would be an alternative.
+
+Same command as the previous entry, on a snapshot that adds only this change to
+it: zero type errors in 1,120 files; formatting and lint passed; 1,986 tests
+passed in 295 files with none skipped; 106 pages built and validated; 578
+browser tests passed.
