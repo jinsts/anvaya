@@ -9215,3 +9215,26 @@ files with none skipped; 106 pages built and validated; 570 browser tests
 passed. An earlier run on the same day had three failures in the Java lessons:
 the JDK that had been unpacked for it was incomplete (`lib/jvm.cfg`). From then
 on, `ANVAYA_JAVA_HOME` points at this machine's own OpenJDK 21.0.13.1.
+
+## Scene for TCP connections — 2026-12-28
+
+`tcp-connections` got an animated scene. It replaces two static ladders, the
+life of a connection and the lost final acknowledgement, and the prose that
+only described them.
+
+The scene takes its segments and states from the lesson's tested model, and
+`scene.test.ts` checks that. The scene is now the first interactive element on the page.
+The keyboard test of the lesson's explorer waited for the first one, so two of
+572 browser tests failed in the first run. The test now waits for the element that holds
+the explorer; what it checks is unchanged.
+
+Each step of `pnpm verify` was run with the toolchain environment, including
+Docker and the network tools, on a snapshot with only this change: zero type
+errors in 1,116 files; formatting and lint passed; 1,979 tests passed in 292
+files with none skipped; 106 pages built and validated; 572 browser tests
+passed.
+
+The scene was captured at 390 and 1280 px in both themes: every step at 390 px in
+the light theme, and at least one in each other combination. Labels that ran over their
+pills led to the change in the entry above. These captures came from a small
+Playwright script instead of `pnpm shots`, because a scene has many states.

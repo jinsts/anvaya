@@ -12,10 +12,8 @@ test('the connection explorer opens and refuses by keyboard', async ({
   });
   await explorer.scrollIntoViewIfNeeded();
   // Astro visible hydration has completed when the island drops `ssr`.
-  await expect(page.locator('astro-island').first()).not.toHaveAttribute(
-    'ssr',
-    '',
-  );
+  const island = page.locator('astro-island').filter({ has: explorer });
+  await expect(island).not.toHaveAttribute('ssr', '');
   const status = explorer.getByRole('status');
   const press = async (name: string) => {
     await explorer.getByRole('button', { name, exact: true }).focus();
