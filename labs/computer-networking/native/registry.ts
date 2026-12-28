@@ -257,6 +257,19 @@ export const ARTIFACTS: Artifact[] = [
     uses: ['curl'],
     file: 'health-and-draining/deploy.txt',
   },
+  // connection-pools: a pool that keeps a connection longer than the server.
+  {
+    kind: 'netns',
+    script: 'connection-pools/pools.sh',
+    files: [
+      'connection-pools/idle.mjs',
+      'connection-pools/pool.mjs',
+      'socket-framing/model.ts',
+      'socket-framing/relay.ts',
+    ],
+    uses: ['nft', 'tcpdump'],
+    file: 'connection-pools/pools.txt',
+  },
 ];
 
 export const MEASUREMENTS: Measurement[] = [

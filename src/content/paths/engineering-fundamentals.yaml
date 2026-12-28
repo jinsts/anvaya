@@ -269,8 +269,8 @@ sections:
     lessons:
       - computer-networking/load-balancing
       - computer-networking/health-and-draining
+      - computer-networking/connection-pools
     planned:
-      - 'Connection pools and timeouts: Keep-alive mismatches'
       - 'HTTP caching and CDNs: Freshness at the edge'
   - id: net-troubleshooting
     title: Troubleshooting

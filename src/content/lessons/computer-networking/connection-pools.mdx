@@ -1,0 +1,288 @@
+---
+title: 'Connection pools and timeouts: Keep-alive mismatches'
+shortTitle: 'Connection pools'
+summary: 'Find out why a request can fail with ECONNRESET although client and server both do everything right, how to set two timeouts so that it cannot happen, and how large a pool of connections has to be.'
+subject: computer-networking
+path: engineering-fundamentals
+difficulty: intermediate
+estimatedMinutes: 25
+learningObjectives:
+  - Predict from two idle limits and the round trip time when a request meets a reset
+  - Set the limits along a chain of clients, proxies and servers so that the race cannot happen
+  - Estimate the size of a pool from the rate and the time of the requests
+prerequisites:
+  - computer-networking/socket-timeouts
+  - computer-networking/load-balancing
+tags: [networking]
+skills: []
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: Your service sees a few ECONNRESET errors a day when it calls another one, mostly at night. What do you suspect?
+    answer: >-
+      At night there are quiet times, so connections in the pool become idle. If the other side closes idle ones first, a request can go out while the FIN is still on its way, and it is answered with a
+      reset. I would compare the idle limit of our pool with the limit of the next hop, which may be a load balancer and not the service itself. Then I would set ours clearly lower. A capture that shows
+      a FIN and a request crossing would prove it.
+    followUps:
+      - Why does it hardly happen during the day?
+      - The other side is behind a load balancer. Whose limit counts?
+  - prompt: May the client simply send the request again after a reset?
+    answer: >-
+      Only if it does no harm to carry it out twice. The reset does not say whether the server has seen the request. For GET, PUT and DELETE, HTTP defines that a repetition has the same effect. For a POST that
+      creates an order, I would not repeat blindly, but give the order a key that the server can recognise. The specification even forbids proxies to repeat such requests by themselves.
+  - prompt: How large would you make a connection pool?
+    answer: >-
+      The number of busy connections is on average the rate times the duration. With 200 requests per second of 50 ms each, ten are busy. I would allow for peaks, for example twice as many, and then look at how long requests wait for a connection.
+      The other limit is the server: all instances of the service together must not open more than it can take. If the pool is always full, the cause is often that the requests have become slower, and a larger pool would only move the queue.
+    followUps:
+      - Twenty instances share a database that allows 100 connections. What now?
+  - prompt: Why are pools useful at all, if they bring such problems?
+    answer: >-
+      A new connection costs a round trip for TCP and at least one more for TLS, and it starts with a small congestion window. Over a long distance, this can take longer than the request. A pool pays this once. It also limits
+      how many requests hit the server at the same time. Without it, every call would leave a closed connection behind, which occupies a port for a while.
+  - prompt: What is the difference between HTTP keep-alive and TCP keepalive?
+    answer: >-
+      HTTP keep-alive means that a connection stays open after an answer, so that the next request can use it. TCP keepalive sends small probes on a connection that is silent, to find out whether the other side still exists, and to keep a
+      NAT or a firewall from forgetting it. The probes do not count as requests. So a server that closes idle HTTP connections does so in spite of them.
+sources:
+  - label: 'RFC 9112, sections 9.3 and 9.5 — Persistent connections, and closing one that is idle'
+    url: 'https://www.rfc-editor.org/rfc/rfc9112.html#section-9.5'
+  - label: 'RFC 9110, section 9.2.2 — Which requests may be repeated'
+    url: 'https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2.2'
+  - label: 'MDN — Connection management in HTTP/1.x'
+    url: 'https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Connection_management_in_HTTP_1.x'
+  - label: 'Node.js — server.keepAliveTimeoutBuffer'
+    url: 'https://nodejs.org/api/http.html#serverkeepalivetimeoutbuffer'
+---
+
+import PoolLanes from '../../../components/diagrams/PoolLanes.astro';
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/computer-networking/connection-pools/scene';
+import { lines } from '../../../../labs/computer-networking/connection-pools/recording';
+import modelSource from '../../../../labs/computer-networking/connection-pools/model.ts?raw';
+import exampleSource from '../../../../labs/computer-networking/connection-pools/example.ts?raw';
+import scriptSource from '../../../../labs/computer-networking/connection-pools/pools.sh?raw';
+import poolSource from '../../../../labs/computer-networking/connection-pools/pool.mjs?raw';
+import idleSource from '../../../../labs/computer-networking/connection-pools/idle.mjs?raw';
+import recorded from '../../../../labs/computer-networking/connection-pools/pools.txt?raw';
+
+## An error that likes the quiet
+
+The shop calls its payment service thousands of times a day without trouble. But now and then, a call fails at once with
+`ECONNRESET`. The payment service has nothing in its logs. And it happens almost only when little is going on.
+
+Think of taxis at a rank. A passenger gets in at once, without calling one first. But a driver who has waited too long goes home. Most of the time that is no
+problem: the passenger sees an empty place and calls a new taxi. The analogy stops at the moment of leaving. A passenger sees the taxi drive off. A client learns of it only
+later, when the news has [arrived](/learn/computer-networking/latency-and-bandwidth/).
+
+## Why connections wait
+
+A new connection costs a round trip, and [with TLS](/learn/computer-networking/tls-handshake/) at least one more. So a client does not close it after the answer. It puts it into a **pool** and
+uses it for the next request. In HTTP this is called **keep-alive**.
+
+Neither side keeps an idle connection forever, because each one costs memory. Both have an **idle limit**. And nobody makes sure that the two limits
+fit together.
+
+## What the other side does not know yet
+
+Our server closes a connection after 5 seconds without a request. The client would keep it for a minute. **Predict** at each question what the other side knows.
+
+<ScenePlayer scene={scene} />
+
+The dangerous time is short. It begins one trip before the server closes, and ends when the FIN reaches the client. So it lasts exactly **one round trip**: 80 ms here, once in every quiet time.
+
+That explains the pattern. During the day, no connection is idle for 5 seconds. If it is quiet for a minute, the client has long known that the connection is closed. Only a request that comes at the wrong moment is hit.
+
+## The same with real programs
+
+[`relay`](/learn/computer-networking/socket-framing/) got a limit of 1 second. Our small pool would keep a connection for 5.
+
+<CodeExample
+  title="Two messages with a pause of 500 ms, and then of 1500 ms"
+  language="text"
+  code={`${lines(recorded, '500 ms quiet')}\n\n${lines(recorded, '1500 ms quiet')}`}
+/>
+
+After the longer pause, the pool had already got the FIN and opened a new connection. Nobody noticed anything.
+
+On one machine, the trip takes a few microseconds. To see the race, we let a firewall rule hold back the server's FIN, as if it were still on a long way.
+
+**Predict:** what does the client see now, and which packets are on the wire?
+
+<details>
+<summary>Check after predicting</summary>
+
+<CodeExample
+  title="The FIN is still on its way"
+  language="text"
+  code={`${lines(recorded, '1500 ms quiet, and the FIN is still on its way')}\n\n${lines(recorded, 'the packets of that connection')}`}
+/>
+
+The second message went out on the old connection, and the server's kernel answered with a reset. The capture does not show the FIN, because the rule dropped it before.
+
+</details>
+
+## The rule: the client gives up first
+
+The error can happen only if the **server** closes an idle connection. So the side that sends requests should have the **shorter** limit. If it closes first, no request
+can be on the way, because it is the one that sends them.
+
+The difference has to be larger than a round trip, plus some room for clocks that run late. In practice, take a few seconds.
+
+In a chain, this holds for every pair of neighbours:
+
+<div
+  class="table-scroll"
+  tabIndex={0}
+  role="region"
+  aria-label="Idle limits along a chain"
+>
+
+| From → to          | The sender's limit     | The receiver's limit |
+| ------------------ | ---------------------- | -------------------- |
+| browser → balancer | not under your control | 60 s                 |
+| balancer → backend | 60 s                   | 65 s                 |
+| backend → payments | 4 s                    | 5 s                  |
+
+</div>
+
+Look at the middle line. Many servers have a short limit by default. For Node.js it is 5 seconds. Behind a balancer that keeps connections for a minute, the backend is then the one that closes first. The result is
+a [502](/learn/computer-networking/health-and-draining/) now and then, and it points at the wrong side.
+
+A server can also **say** its limit in the field `Keep-Alive: timeout=5`. Since version 24.6, Node.js then waits one more second than it says. So a client that obeys closes first.
+
+### Pitfall: sending it again
+
+Could the client not simply repeat the request? The reset does not say whether the server has worked on it. It is safe only for
+[idempotent](/learn/computer-networking/http1/) requests, which may be carried out twice, such as GET. Many libraries repeat those by themselves. That is why
+the error is often seen only for POST.
+
+## How large should the pool be?
+
+A pool has a second number, its **size**. If all connections are busy, requests wait. In the next figure, a request comes every 10 ms and takes 50 ms.
+
+<PoolLanes size={2} id="pool-two" />
+
+**Predict:** how many connections are needed so that nobody waits?
+
+<details>
+<summary>Check after predicting</summary>
+
+<PoolLanes size={5} id="pool-five" />
+
+Five. When the sixth request comes, the first is just done.
+
+</details>
+
+The number of busy connections is, on average, the **rate times the duration**. This is Little's law. Here it is 100 requests per second times 0.05 seconds: 5.
+
+Real requests do not come so evenly, so you need some more. But a pool that is far too large is not harmless. Ten instances with 100 connections each may open a thousand
+to the same database. And if a pool is suddenly full, the requests have often become slower. Then the duration is the thing to look at.
+
+### Pitfall: a wait that looks like a slow server
+
+The time that a request waits for a connection counts for your user, but the server never sees it. If your client measures 500 ms and the server 50, look at the pool.
+
+<details>
+<summary>Inspect the recording and the programs that made it</summary>
+
+`pools.sh` runs `relay` with a limit and a pool of one connection, in Node.js 24 on one Linux machine. A rule of `nft` drops the FIN, and `tcpdump` sees
+only what is left.
+
+<CodeExample title="pools.sh" language="bash" code={scriptSource} />
+
+<CodeExample title="pool.mjs" language="js" code={poolSource} />
+
+<CodeExample title="idle.mjs" language="js" code={idleSource} />
+
+</details>
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample title="A pool and a server with a limit" code={modelSource} />
+
+<CodeExample
+  title="Three quiet times, and a pool for eight requests"
+  code={exampleSource}
+  verified
+  output={
+    '4900 ms quiet: used connection, answered. With a shorter limit: new connection, answered\n4980 ms quiet: used connection, reset. With a shorter limit: new connection, answered\n5000 ms quiet: new connection, answered. With a shorter limit: new connection, answered'
+  }
+/>
+
+</details>
+
+The tests check this output exactly, and they try every quiet time from 0 to 5.2 seconds: 80 of these milliseconds end in a reset. The model has no
+loss, and its trips always take the same time. TLS and the slow start of a new connection would make reuse even more useful.
+
+## Practice
+
+<LabCard
+  title="01 / Run a pool"
+  command="pnpm lab computer-networking/connection-pools"
+>
+  Implement `solve(pool, requests)` in `starter.ts`, following
+  `labs/computer-networking/connection-pools/README.md`: return for each request
+  when it goes out, on which kind of connection, and what comes of it. The
+  hidden cases include equal limits, a pool that is too small and requests that
+  may be repeated. Before running the tests, predict: client and server both
+  close after 5 seconds. Is that safe?
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+No. The server counts from the moment when it **sent** its answer, and the client from the moment when it got it. So the server's clock is always ahead by one trip. With equal limits,
+the dangerous time is as long as before.
+
+</details>
+
+<LabCard title="02 / Change a limit">
+  On paper: a balancer keeps idle connections to its backends for 60 seconds.
+  The backends close after 75 seconds. Someone lowers the backends to 30, "to
+  save memory". What will happen, how soon will you notice, and what would you
+  rather do about the memory?
+</LabCard>
+
+<details>
+<summary>Check after deciding</summary>
+
+Now the backends close first, so 502 errors appear. But only connections that were idle for almost exactly 30 seconds are hit. Under steady load, there may be none in a test, and some at night.
+
+If the memory matters, lower the balancer's limit first, for example to 25 seconds, and the backends' limit after that.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="pool-repeat"
+  question="A POST that creates an order ends with ECONNRESET on a connection from the pool. The pool's limit is longer than the server's. What do you know?"
+  options={[
+    {
+      label: 'The order was not created, because the server had closed',
+      explanation:
+        'That is likely, but a server that crashes while it works on the order looks the same to the client.',
+    },
+    {
+      label: 'The order may exist or not',
+      correct: true,
+      explanation:
+        'A reset only says that the connection is gone. To repeat safely, the request needs a key that the server can recognise.',
+    },
+    {
+      label: 'The network lost the request',
+      explanation:
+        'A lost packet would have been sent again. Somebody has answered here, with a reset.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- A pool saves the setup of a connection, but the other side may close it while it is idle.
+- If the server closes first, a request can cross with its FIN, and it meets a reset. The dangerous time lasts one round trip.
+- The side that sends requests needs the shorter limit, at every step of the chain.
+- After a reset, repeat only what may be done twice.
+- Busy connections are rate times duration. A full pool often means that the requests have become slower.

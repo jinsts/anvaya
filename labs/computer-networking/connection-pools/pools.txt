@@ -1,0 +1,23 @@
+# 500 ms quiet
+first: new connection, answered
+second: used connection, answered
+connections opened: 1
+# 1500 ms quiet
+first: new connection, answered
+second: new connection, answered
+connections opened: 2
+# 1500 ms quiet, and the FIN is still on its way
+first: new connection, answered
+second: used connection, ECONNRESET
+connections opened: 1
+# the packets of that connection
+client SYN
+server SYN
+client 7 bytes
+server 7 bytes
+client 7 bytes
+server RST
+# 1500 ms quiet, but the pool closes after 700 ms
+first: new connection, answered
+second: new connection, answered
+connections opened: 2
