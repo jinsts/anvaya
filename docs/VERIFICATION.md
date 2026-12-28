@@ -9142,3 +9142,14 @@ exiting while the Go runtime prints its last cycle; 70 direct runs did not
 repeat it. It is left for a separate change.
 
 **Limits:** the kernel here has no netem, so scripts that need it were skipped.
+
+## Merge `main` into the share.c fix — 2026-12-28
+
+`main` was merged after pull requests 46, 51 and 48. Only this file conflicted,
+and both sides' records are kept. Each step of `pnpm verify` was run: zero type
+errors in 1,114 files; formatting and lint passed; 106 pages built and
+validated; 570 browser tests passed; 1,957 unit and lab tests passed and 18
+were skipped, with the network tools unset. With them set, 44 of the native
+runner's 45 tests passed. `threads/share-output.txt` matched its recording. The
+failures are the same as in the previous merge's entry and come from this
+machine. No recording was changed.
