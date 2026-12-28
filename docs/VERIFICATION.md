@@ -9407,3 +9407,17 @@ RFC 9000, 9001, 9002, 9114, 9204 and 9308 and the MDN page were opened; none has
 Same command as the previous entry, on a snapshot that adds only this change to it: zero type errors in 1,185 files; formatting and lint passed; 2,083 tests passed in 312 files with none skipped; 110 pages built and validated; 612 browser tests passed. The checked tree also held the lesson's review and the audit of Chapter 6, committed on their own after it with only the commit's hash filled in.
 
 Every figure and every scene step was captured at 390 px in the light theme, and figures and several steps at 1280 px and in the dark theme, with Playwright scripts of our own instead of `pnpm shots`. A keyboard and screen-reader pass on a real device was not done.
+
+## Lesson draft: load-balancing — 2026-12-28
+
+The first lesson of Chapter 7: layers 4 and 7, three ways to choose, and what the backend still learns about the client. The chapter's title was added to the list in `catalog.spec.ts`.
+
+The balancer is a small Node.js program in the lab. `balancer.txt` is compared on every native check, and was the same in 75 of 75 repeats beside busy loops.
+
+The lab's 17 tests compare every recorded choice with the model. The model agrees with a second implementation in Python on 38,721 distinct random cases. One hidden case had a wrong expected value at first; working it by hand showed that the model was right. `pnpm lab` fails 8 of 8 cases before an attempt.
+
+RFC 9110 and 7239, the System Design Primer and the chapter of _A Systems Approach_ were opened. For the owner: what products add to requests rests on experience.
+
+Same command as the previous entry, on a snapshot that adds only this change to it: zero type errors in 1,198 files; formatting and lint passed; 2,100 tests passed in 315 files with none skipped; 111 pages built and validated; 618 browser tests passed. The checked tree also held the lesson's review, committed on its own after it with only the commit's hash filled in.
+
+Every figure and every scene step was captured at 390 px in the light theme, and figures and several steps at 1280 px and in the dark theme, with Playwright scripts of our own instead of `pnpm shots`. A keyboard and screen-reader pass on a real device was not done.

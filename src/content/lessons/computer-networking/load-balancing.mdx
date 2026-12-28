@@ -1,0 +1,291 @@
+---
+title: 'Reverse proxies: L4 and L7 load balancing'
+shortTitle: 'Load balancing'
+summary: 'Find out why one backend can get nearly all the work although the balancer is perfectly fair, what a balancer sees on layer 4 and on layer 7, and when taking turns is a bad idea.'
+subject: computer-networking
+path: engineering-fundamentals
+difficulty: intermediate
+estimatedMinutes: 25
+learningObjectives:
+  - Predict which backend gets each request, for a balancer on layer 4 and on layer 7
+  - Compare round robin and least busy for requests that take different times
+  - Say where TLS ends in both designs, and how a backend learns the client's address
+prerequisites:
+  - computer-networking/http1
+  - computer-networking/connection-tracking
+tags: [networking]
+skills: []
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: What is the difference between a layer 4 and a layer 7 load balancer?
+    answer: >-
+      A layer 4 balancer sees addresses and ports. It chooses a backend once for each connection and then passes on the bytes, whatever they are. A layer 7 balancer
+      speaks HTTP: it ends the client's connection, reads each request, and chooses for every one. So it can use the path, repeat a request or add fields.
+      It needs more computing for that, and it must be able to decrypt the traffic. Layer 4 is simpler and works for any protocol.
+    followUps:
+      - Which one would you put in front of a database?
+  - prompt: After a deploy, one of ten backends gets most of the gRPC traffic. Why, and what do you do?
+    answer: >-
+      gRPC uses HTTP/2, so a client sends all its calls over one long-lived connection. A layer 4 balancer has chosen a backend for it once, and all calls go there. Backends that
+      started later get nothing, because no new connections come. I would balance on layer 7, so that every call is a choice, or let the clients open
+      connections to several backends themselves. Closing connections after some time also helps, but only slowly.
+    followUps:
+      - How would you prove this from the balancer's metrics?
+  - prompt: When is "least busy" better than round robin, and when can it do harm?
+    answer: >-
+      Round robin assumes that all requests cost the same. If a few take much longer, it keeps sending work to a backend that is still occupied. Least busy looks at what is running, and
+      avoids that. It has a trap: a backend that fails at once always has nothing running. So it looks idle and attracts all requests. That is why it needs
+      health checks that also watch the errors.
+  - prompt: Where should TLS end?
+    answer: >-
+      A layer 7 balancer has to decrypt, so TLS ends there. The certificate is in one place, and the backends save the work. The part behind it is then unencrypted unless the balancer opens a second TLS connection to the backend,
+      which I would do if I do not fully control that network. A layer 4 balancer can pass the encrypted bytes through. Then every backend needs the
+      certificate, but the balancer never sees the content.
+  - prompt: Your backend logs the same client address for every request. What has happened, and what do you have to watch for when you fix it?
+    answer: >-
+      The backend sees the balancer's address, because the balancer opened that connection. On layer 7, the balancer can write the real address into a field such as `Forwarded` or `X-Forwarded-For`.
+      But a client can send this field too, with anything in it. So the balancer has to replace what came from outside, and the backend should believe the field only if the request came from the balancer. Otherwise
+      rate limits and access rules can be fooled.
+  - prompt: What happens if the load balancer itself fails?
+    answer: >-
+      Then everything behind it cannot be reached, however many backends there are. So there are at least two. In one design the second takes over the address when the first one is silent. In the other, both work, and
+      DNS or the network spreads the clients over them. In both cases the open connections are lost, and clients have to connect again, so they need to handle that well.
+sources:
+  - label: 'RFC 9110, section 3.7 — Proxies, gateways and tunnels'
+    url: 'https://www.rfc-editor.org/rfc/rfc9110.html#section-3.7'
+  - label: 'RFC 7239, sections 1 and 8.1 — The Forwarded field, and why it can be wrong'
+    url: 'https://www.rfc-editor.org/rfc/rfc7239.html#section-8.1'
+  - label: 'The System Design Primer — Load balancer, layer 4 and layer 7'
+    url: 'https://github.com/donnemartin/system-design-primer#load-balancer'
+  - label: 'Computer Networks: A Systems Approach — Policies for choosing a server, with consistent hashing'
+    url: 'https://book.systemsapproach.org/applications/overlays.html#content-distribution-networks'
+---
+
+import BackendTimeline from '../../../components/diagrams/BackendTimeline.astro';
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/computer-networking/load-balancing/scene';
+import { lines } from '../../../../labs/computer-networking/load-balancing/recording';
+import modelSource from '../../../../labs/computer-networking/load-balancing/model.ts?raw';
+import exampleSource from '../../../../labs/computer-networking/load-balancing/example.ts?raw';
+import scriptSource from '../../../../labs/computer-networking/load-balancing/balancer.sh?raw';
+import balancerSource from '../../../../labs/computer-networking/load-balancing/balancer.mjs?raw';
+import backendSource from '../../../../labs/computer-networking/load-balancing/backend.mjs?raw';
+import recorded from '../../../../labs/computer-networking/load-balancing/balancer.txt?raw';
+
+export const part = (name) => lines(recorded, name);
+
+## Three backends, and one does all the work
+
+The shop has grown. Three copies of the program, the **backends**, now share the work, and a **load balancer** in front of them sends the first
+client to A, the second to B, the third to C, and so on. That is fair. And yet A is at its limit, while B and C are bored.
+
+Think of a restaurant. At the door, someone leads each party to a waiter in turn. If one party orders all evening and the others only want a
+coffee, one waiter runs and two stand around. The alternative is to hand out every single order in turn. The analogy stops at a waiter who
+faints: here all backends are healthy. What a balancer does when one is not is the subject of the next page.
+
+## What the balancer can see
+
+A balancer is a **reverse proxy**: clients talk to it as if it were the server. The question is how much it understands of what it passes on. The
+numbers come from the [layers](/learn/computer-networking/layers-and-encapsulation/) of the network.
+
+- On **layer 4**, it sees addresses, ports and connections. It chooses a backend when a connection opens, and then copies bytes in both
+  directions.
+- On **layer 7**, it speaks HTTP. It ends the client's connection, reads every request, and passes it on over a connection of its own.
+
+**Predict** at each question where the request goes.
+
+<ScenePlayer scene={scene} />
+
+The first balancer was fair, but to **connections**. And one connection can carry very different amounts of work.
+
+We asked for six files with one `curl` command, so on [one connection](/learn/computer-networking/http1/). A small balancer of our own stood in
+front of three backends. The letter is the backend that answered:
+
+<CodeExample
+  title="Layer 4, then layer 7: one connection, six requests"
+  language="text"
+  code={`${part('layer 4: one connection, six requests')}\n\n${part('layer 7: one connection, six requests')}`}
+/>
+
+With layer 4, all six went to `a`. This matters most with [HTTP/2](/learn/computer-networking/http2/), because there a client uses a single connection for everything, often for hours. gRPC
+runs on HTTP/2.
+
+### Pitfall: the new backend gets nothing
+
+Suppose A, B and C are overloaded, and you start a fourth backend. With layer 4, the old connections stay where they are. The new
+backend gets only new connections, and if the clients never open any, it stays idle. You see it if you compare **requests** for each backend, and not connections.
+
+Three ways out: balance on layer 7, let clients spread their calls over several connections, or let the servers close connections after some
+time, so that clients open new ones.
+
+## In turns, or to the least busy?
+
+Taking turns is called **round robin**. It treats every request as equal. In the next figure, the first one is a report that takes long, and the
+others are quick:
+
+<BackendTimeline how="turns" id="turns" />
+
+Requests 3 and 6 were sent to a backend that was still busy with the report.
+
+**Predict:** now the balancer counts the requests that are still running on each backend, and takes the one with the fewest. Who gets
+requests 3 to 6?
+
+<details>
+<summary>Check after predicting</summary>
+
+<BackendTimeline how="least" id="least" />
+
+B and C share them, and nobody waits. The balancer did not know that the report would take long. It only saw that it was still running.
+
+Our small balancer did the same with real requests. While a report ran for 600 ms on `a`, it sent six quick ones to `b c a b c a` in turns, and to `b c b c b c`
+when it counted.
+
+</details>
+
+Backends of different size can get a **weight**: with weight 2, a backend gets twice as much.
+
+Sometimes a request should go to a **certain** backend, for example to the one that has the user's session or a cached file. A cookie can say which. Or the balancer
+computes the backend from the address of the file. If it does that with **consistent hashing**, most files keep their place when a backend is added. But such rules
+make the load uneven again. It is easier if every backend can answer every request.
+
+## Who is the client?
+
+Look at the recorded lines again. `curl` came from `127.0.0.9`, but every backend saw `127.0.0.1`. That is the balancer, because it opened the connection to the backend.
+
+On layer 7, the balancer added a field with the real address, `Forwarded: for=127.0.0.9`. Many products use the older `X-Forwarded-For` for that.
+
+### Pitfall: a field that anybody can write
+
+A client can send this field itself, and claim any address. So the balancer must replace what comes from outside, as ours does. And a backend should believe the
+field only if it can be reached through the balancer alone.
+
+## Where does TLS end?
+
+A layer 7 balancer has to read the requests, so it needs the [certificate](/learn/computer-networking/certificate-validation/) and its key. The encrypted connection ends there.
+This is called **TLS termination**. It is convenient: one place for the certificate, and less work for the backends. But from there on, the balancer has to encrypt again if the network
+behind it is not safe.
+
+A layer 4 balancer can pass the encrypted bytes on without reading them. Then each backend needs the certificate.
+
+<div
+  class="table-scroll"
+  tabIndex={0}
+  role="region"
+  aria-label="Layer 4 and layer 7"
+>
+
+|                  | Layer 4                  | Layer 7                     |
+| ---------------- | ------------------------ | --------------------------- |
+| chooses for each | connection               | request                     |
+| can use          | addresses and ports      | path, fields, cookies       |
+| understands      | any protocol over TCP    | HTTP only                   |
+| TLS              | can pass through         | ends here                   |
+| client's address | not visible in our setup | can be passed on in a field |
+
+</div>
+
+<details>
+<summary>Inspect the recording and the programs that made it</summary>
+
+`balancer.sh` runs `curl` 8.18, a balancer of about 60 lines and three backends in Node.js 24 on one Linux machine. Real balancers do much more. Some
+work on layer 4 inside the kernel and keep the client's address in the packets.
+
+<CodeExample title="balancer.sh" language="bash" code={scriptSource} />
+
+<CodeExample title="balancer.mjs" language="js" code={balancerSource} />
+
+<CodeExample title="backend.mjs" language="js" code={backendSource} />
+
+<CodeExample title="Recorded output" language="text" code={recorded} />
+
+</details>
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample title="Choosing a backend" code={modelSource} />
+
+<CodeExample
+  title="Nine requests, and a report among quick ones"
+  code={exampleSource}
+  verified
+  output={'layer 4: a 7, b 1, c 1\nlayer 7: a 3, b 3, c 3'}
+/>
+
+</details>
+
+The tests check this output exactly, and compare every recorded choice of the real balancer with the model. The model
+knows no failures. In the figures, a backend does one thing at a time, while a real one does many and becomes slower.
+
+## Practice
+
+<LabCard
+  title="01 / Choose the backend"
+  command="pnpm lab computer-networking/load-balancing"
+>
+  Implement `solve(balancer, events)` in `starter.ts`, following
+  `labs/computer-networking/load-balancing/README.md`: return the backend of
+  every request, for both layers and both ways to choose. The hidden cases
+  include weights, sessions and connections that close. Before running the
+  tests, predict: on layer 4 with "least busy", backend `a` has one connection
+  with a hundred running requests, and `b` has two connections that do nothing.
+  Where does a new connection go?
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+To `a`. On layer 4, the balancer counts connections, and `a` has fewer. It cannot see the hundred requests. "Least busy" is only as good as what the
+balancer can count.
+
+</details>
+
+<LabCard title="02 / The idle backend that is not idle">
+  On paper: three backends, layer 7, least busy. Backend C has a broken database
+  password. It answers every request with 500 after one millisecond, while A and
+  B need 50 ms for a good answer. What share of the requests goes to C? What
+  would round robin do, and what is missing here?
+</LabCard>
+
+<details>
+<summary>Check after deciding</summary>
+
+Nearly all, when there is some load. C is almost never busy, so it looks like the best choice every time. Round robin would send it a third.
+
+What is missing is a look at the **answers**. A balancer has to take a backend out if it returns errors. That is the health check of the next page.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="balancing-new-backend"
+  question="Twenty services call yours over gRPC, each on one connection that stays open. A layer 4 balancer spreads them over four backends. You add four more. What happens to the load?"
+  options={[
+    {
+      label: 'It halves on the old backends at once',
+      explanation:
+        'For that, connections would have to move. A layer 4 balancer chooses only when one opens.',
+    },
+    {
+      label: 'Nothing, until connections are opened anew',
+      correct: true,
+      explanation:
+        'All twenty connections stay with the old backends. A restart of the clients, a limit on the age of connections, or layer 7 would change that.',
+    },
+    {
+      label: 'The new backends get all requests, because they are least busy',
+      explanation:
+        'Even a balancer that counts would do so only for new connections, and none come.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- A layer 4 balancer chooses for each connection, and a layer 7 balancer for each request.
+- With few long-lived connections, as in HTTP/2 and gRPC, layer 4 can be fair to connections and still load one backend with everything.
+- Round robin ignores how long requests take. Least busy counts what is running, but is attracted by a backend that fails fast.
+- Behind a balancer, the client's address is the balancer's. A field can carry the real one, if nobody else can write it.
+- Layer 7 needs the certificate. Layer 4 can leave TLS to the backends.

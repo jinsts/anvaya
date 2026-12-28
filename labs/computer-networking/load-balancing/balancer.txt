@@ -1,0 +1,34 @@
+# layer 4: one connection, six requests
+a /1 (from 127.0.0.1)
+a /2 (from 127.0.0.1)
+a /3 (from 127.0.0.1)
+a /4 (from 127.0.0.1)
+a /5 (from 127.0.0.1)
+a /6 (from 127.0.0.1)
+# layer 4: three more connections
+b /7 (from 127.0.0.1)
+c /8 (from 127.0.0.1)
+a /9 (from 127.0.0.1)
+# layer 7: one connection, six requests
+a /1 (from 127.0.0.1,for=127.0.0.9)
+b /2 (from 127.0.0.1,for=127.0.0.9)
+c /3 (from 127.0.0.1,for=127.0.0.9)
+a /4 (from 127.0.0.1,for=127.0.0.9)
+b /5 (from 127.0.0.1,for=127.0.0.9)
+c /6 (from 127.0.0.1,for=127.0.0.9)
+# in turns, while a report runs
+b /1
+c /2
+a /3
+b /4
+c /5
+a /6
+a /report
+# least busy, while a report runs
+b /1
+c /2
+b /3
+c /4
+b /5
+c /6
+a /report

@@ -313,6 +313,7 @@ test('a subject with several chapters is grouped on path, subject and lesson pag
     'Sockets',
     'Secure connections',
     'Naming and the web',
+    'Proxies, edge and connection performance',
   ]);
 });
 

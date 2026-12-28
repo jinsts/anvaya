@@ -266,8 +266,9 @@ sections:
     title: Proxies, edge and connection performance
     subject: computer-networking
     # load-balancing, health-and-draining, connection-pools, http-caching
+    lessons:
+      - computer-networking/load-balancing
     planned:
-      - 'Reverse proxies: L4 and L7 load balancing'
       - 'Health checks and draining: Taking a backend out gently'
       - 'Connection pools and timeouts: Keep-alive mismatches'
       - 'HTTP caching and CDNs: Freshness at the edge'

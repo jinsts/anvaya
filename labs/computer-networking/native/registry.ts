@@ -238,6 +238,14 @@ export const ARTIFACTS: Artifact[] = [
     uses: ['curl', 'openssl'],
     file: 'http2/http2.txt',
   },
+  // load-balancing: a small balancer on layer 4 and 7 in front of three backends.
+  {
+    kind: 'netns',
+    script: 'load-balancing/balancer.sh',
+    files: ['load-balancing/backend.mjs', 'load-balancing/balancer.mjs'],
+    uses: ['curl'],
+    file: 'load-balancing/balancer.txt',
+  },
 ];
 
 export const MEASUREMENTS: Measurement[] = [
