@@ -5,8 +5,7 @@
 //
 //   node labs/computer-networking/native/registry.ts
 //
-// with ANVAYA_UNSHARE, ANVAYA_IPROUTE2 and ANVAYA_TCPDUMP set (and ANVAYA_DIG
-// once a lesson uses dig); anything that needs a missing tool is skipped.
+// with the variables that README.md lists; anything that needs a missing tool is skipped.
 // Every script runs in a network namespace of its own and never touches the
 // host's interfaces or the internet.
 import { dirname, join, resolve } from 'node:path';
@@ -206,6 +205,21 @@ export const ARTIFACTS: Artifact[] = [
     script: 'certificate-validation/chains.sh',
     uses: ['openssl'],
     file: 'certificate-validation/chains.txt',
+  },
+  // dns-resolution: referrals from the root down, a resolver's cache, a change
+  // that clients see late, and a question over UDP and TCP.
+  {
+    kind: 'netns',
+    script: 'dns-resolution/dns.sh',
+    files: [
+      'dns-resolution/authority.ts',
+      'dns-resolution/model.ts',
+      'dns-resolution/resolver.ts',
+      'dns-resolution/wire.ts',
+      'dns-resolution/zones.mjs',
+    ],
+    uses: ['dig', 'tcpdump'],
+    file: 'dns-resolution/dns.txt',
   },
 ];
 

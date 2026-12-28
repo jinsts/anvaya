@@ -1,0 +1,349 @@
+---
+title: 'DNS: Recursive resolution, caching and TTLs'
+shortTitle: 'DNS'
+summary: 'Follow the question for an address from the root of all names down to the server that knows it, and work out from the TTLs who still uses an old address after a change.'
+subject: computer-networking
+path: engineering-fundamentals
+difficulty: intermediate
+estimatedMinutes: 30
+learningObjectives:
+  - Trace a name through referrals and aliases, and say which servers a resolver has to ask
+  - Work out from the TTLs what a resolver answers at a given time, including "no such name"
+  - Plan a change of an address so that few clients see the old one, and explain who may still use it afterwards
+prerequisites:
+  - computer-networking/layers-and-encapsulation
+  - computer-networking/tcp-connections
+tags: [networking]
+skills: []
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: What happens when a client looks up a name that nobody has asked for yet?
+    answer: >-
+      The client asks its resolver, for example the one of its network or cloud. The resolver asks a root server,
+      which does not know the address but names the servers of the top-level domain. Those name the servers of the
+      domain, and these have the record. The resolver keeps the address and also both referrals, each for its TTL. So the
+      next question usually needs no other server, or only the last one.
+    followUps:
+      - How does the resolver know where the root servers are?
+  - prompt: You have changed the address of a service. Why do some clients still go to the old one?
+    answer: >-
+      Resolvers keep the old record until its TTL has run out, and each one fetched it at a different
+      time. So clients change over gradually, at most one TTL after the change. Then there are caches behind the resolver:
+      operating systems, browsers and runtimes such as Java have their own. And a program with an open connection does not ask
+      at all. So I would keep the old address working and watch its traffic until it stops.
+    followUps:
+      - When would you lower the TTL, and why not on the day of the change?
+  - prompt: How do you choose a TTL?
+    answer: >-
+      It is a trade-off between speed of change and load. With 30 seconds a failover takes effect quickly, but
+      resolvers ask more often, more clients wait for a lookup, and an outage of the DNS servers is felt
+      after half a minute. With a day it is the other way round. I would use minutes for names that
+      may move, and hours for records that hardly ever change. Before a planned change I would lower it, at
+      least one old TTL in advance.
+  - prompt: Can you balance load with DNS?
+    answer: >-
+      Roughly. A name can have several addresses, and a server can give different answers to different resolvers, for example the
+      nearest region. But one answer is shared by everybody behind that resolver, who may be one person or a
+      whole company, and clients keep it for the TTL. DNS also does not see whether a server is overloaded. So it suits
+      the choice of a region, and a load balancer behind that address spreads the requests.
+    followUps:
+      - What happens to clients when one of three addresses stops answering?
+  - prompt: Why does DNS normally use UDP, and when does it use TCP?
+    answer: >-
+      A question and its answer fit into one packet each. With UDP that is one round trip, and the server keeps nothing
+      about the client. With TCP there would be a handshake first. The price is that a lost packet is the client's problem: it must ask
+      again after a timeout. If an answer is too large, the server sets a bit that says so, and the client
+      repeats the question over TCP. So a firewall must let port 53 through for both.
+sources:
+  - label: 'RFC 1034, section 5.3.3 — The resolver’s algorithm'
+    url: 'https://www.rfc-editor.org/rfc/rfc1034.html#section-5.3.3'
+  - label: 'RFC 1034, section 3.6.2 — Aliases and canonical names'
+    url: 'https://www.rfc-editor.org/rfc/rfc1034.html#section-3.6.2'
+  - label: 'RFC 1035, section 4.2 — Messages over UDP and TCP'
+    url: 'https://www.rfc-editor.org/rfc/rfc1035.html#section-4.2'
+  - label: 'RFC 768 — User Datagram Protocol'
+    url: 'https://www.rfc-editor.org/rfc/rfc768.html'
+  - label: 'RFC 6891, section 6.2.3 — A larger UDP answer by agreement'
+    url: 'https://www.rfc-editor.org/rfc/rfc6891.html#section-6.2.3'
+  - label: 'RFC 2308, section 5 — Caching negative answers'
+    url: 'https://www.rfc-editor.org/rfc/rfc2308.html#section-5'
+  - label: 'RFC 7766, section 5 — Every implementation supports UDP and TCP'
+    url: 'https://www.rfc-editor.org/rfc/rfc7766.html#section-5'
+  - label: 'RFC 8767, section 4 — The current definition of the TTL, and stale answers'
+    url: 'https://www.rfc-editor.org/rfc/rfc8767.html#section-4'
+  - label: 'Computer Networks: A Systems Approach, section 9.3 — Name service'
+    url: 'https://book.systemsapproach.org/applications/infrastructure.html'
+  - label: 'Java SE 21, InetAddress — Its own cache for names'
+    url: 'https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/net/InetAddress.html'
+---
+
+import AddressChange from '../../../components/diagrams/AddressChange.astro';
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/computer-networking/dns-resolution/scene';
+import modelSource from '../../../../labs/computer-networking/dns-resolution/model.ts?raw';
+import exampleSource from '../../../../labs/computer-networking/dns-resolution/example.ts?raw';
+import scriptSource from '../../../../labs/computer-networking/dns-resolution/dns.sh?raw';
+import authoritySource from '../../../../labs/computer-networking/dns-resolution/authority.ts?raw';
+import resolverSource from '../../../../labs/computer-networking/dns-resolution/resolver.ts?raw';
+import recorded from '../../../../labs/computer-networking/dns-resolution/dns.txt?raw';
+
+## The old address lives on
+
+The machine behind `shop.test` breaks down. The team starts another one and changes the address of the name.
+On their own laptops everything works again at once. But half of the customers still see an error, and only
+minutes later the last complaints stop. Nobody has touched anything in between.
+
+Think of a large office building. You ask at the entrance for a person, and are sent to the third
+floor. There they send you to room 312. You write both down with the date, so that next time you can go
+straight there. The analogy stops at an empty room: you would notice it and ask again. A resolver goes on giving out the
+old room number until the date in its notes has passed.
+
+In the chapter on [TLS](/learn/computer-networking/certificate-validation/) the client already knew where to
+connect. Here we look at how it finds out.
+
+## Nobody knows all names
+
+A name such as `www.shop.test` is read from right to left. `test` is a part of all names,
+`shop.test` is a part of `test`, and `www` is a name in there. At each of these dots, the responsibility can be handed over to
+somebody else. A part that is managed as a whole is a **zone**. (`.test` is reserved for tests. On the
+internet, `com` or `org` would be in its place.)
+
+The servers that have the data of a zone are its **authoritative** servers. Above all zones is the
+**root**. It knows only the zones directly below it, such as `test`, and which servers are responsible for them.
+
+Your program does not walk through all that. It asks a **recursive resolver**, for example that of the company or the
+provider. The resolver does the walking, and remembers what it has learned.
+
+**Predict** at each step: whom does the resolver ask next, and what does it keep?
+
+<ScenePlayer scene={scene} />
+
+An answer that names other servers instead of the address is a **referral**. It is an `NS` record: "this zone has its own
+server, ask that one". We asked three servers with `dig`, and these are the answers of the root's server at `10.0.0.1` and of
+`test` at `10.0.0.2`:
+
+<CodeExample
+  title="Referrals, from the recording below"
+  language="text"
+  code={recorded.slice(0, recorded.indexOf('# ask 10.0.0.3')).trim()}
+/>
+
+Each line is a **record**: a name, a number of seconds, the class `IN` for internet, a type and a value. Along with the name of the
+next server comes its address. Without it, the resolver would have to look for `ns.shop.test` first, and for that it would need the
+server of `shop.test`.
+
+A `CNAME` record says that a name is only another name, an **alias**. The resolver then goes on
+with the other name, wherever that is. This is how `www.shop.test` can point to
+a server of a content delivery network that the shop does not manage.
+
+## How long a note is good
+
+The number in a record is its **time to live** (TTL). It says for how many seconds a resolver
+may use the record before it has to ask again. The resolver counts down. In the recording, the first client gets
+`shop.test` with 300 seconds, and the next one with less. No other server is asked for the second answer.
+
+The authoritative server does not know who has a copy, and it cannot call them back. So a change
+reaches each resolver when **its** copy has run out.
+
+**Predict:** three resolvers first fetched the address after 10, 95 and 195 seconds, with a TTL of 300.
+At 200 seconds the address changes. When does each of them give out the new one? And with a TTL of 30?
+
+<details>
+<summary>Check after predicting</summary>
+
+<AddressChange />
+
+With 300 seconds, A changes over at 310 seconds, B at 395 and C at 495. C had fetched the old address just before the
+change, so it is wrong for almost a whole TTL. With 30 seconds, all of them have the new address within 30 seconds.
+
+</details>
+
+So for a planned move, lower the TTL first. Then **wait for as long as the old TTL was**, because some copies
+still carry it. After that, change the address, and later raise the TTL again. After the failure in our story it was too
+late for that.
+
+### Pitfall: the TTL is not the end of it
+
+Even after one TTL, some clients may still go to the old address:
+
+- Programs and operating systems have caches of their own. Java, for example, keeps addresses for a time that is a
+  setting of the runtime. It does not look at the TTL for that.
+- Many programs ask once and then keep their connection, or a pool of them. While it is open, no name
+  is looked up.
+- A resolver that cannot reach the authoritative servers may use an expired record for a while. An old answer is often
+  better than none.
+
+So leave the old address working, if you can, and look at its traffic before you switch it off.
+
+## "No such name" is kept, too
+
+A colleague opens `new.shop.test` before you have created it. The answer is `NXDOMAIN`: there is no such
+name. You create it ten seconds later, and it works for you. For your colleague it does not.
+
+**Predict:** why? And does it help to set a short TTL on the new record?
+
+<details>
+<summary>Check after predicting</summary>
+
+The resolver has kept the **negative** answer. There is no record whose TTL could count. So the zone itself has a value
+for that, which the server sends along in the zone's `SOA` record. The new record's TTL does not matter, because nobody
+asks for the record yet. In the recording, the name was added, but the resolver still said `NXDOMAIN` until the 5 seconds
+of the zone had passed.
+
+</details>
+
+So create a name first and announce it afterwards. Do not confuse `NXDOMAIN` with an empty answer that says `NOERROR`. Then the name
+exists, but not with the type that was asked for, for example no IPv6 address. And `SERVFAIL` says nothing about the name: the resolver
+could not find an answer.
+
+## One packet each way
+
+DNS usually does without a connection. The question goes out in a single **UDP** datagram, and so does the
+answer:
+
+<CodeExample
+  title="A question and its answer, captured with tcpdump"
+  language="text"
+  code={recorded
+    .split('\n')
+    .filter((line) => line.startsWith('IP'))
+    .join('\n')}
+/>
+
+UDP adds little to an [IP packet](/learn/computer-networking/layers-and-encapsulation/): the two ports, a length and a
+checksum. There is no handshake, so the answer is there after **one** round trip. There is also no acknowledgement, no
+order and no repetition. What a [TCP connection](/learn/computer-networking/tcp-reliability/) takes care of is now the
+program's job, or it is left out:
+
+- **Loss.** We let the server ignore one question. `dig` waited for its timeout, one second here, and asked again. A slow lookup with a
+  delay of whole seconds is often a lost packet.
+- **Mix-ups.** Each question carries a random number, and the answer repeats it. It says which question is meant, and makes it harder
+  to slip in a false answer.
+- **Size.** Without an agreement on more (it is called EDNS), an answer over UDP may have 512 bytes. For a name with 40 addresses this
+  is not enough. Our server then answers only "truncated", and `dig` asks again over **TCP**.
+
+That is why a firewall that allows port 53 only for UDP causes a strange error: most names work, and a few with
+large answers do not.
+
+UDP fits when one packet is enough, or when a late packet is useless anyway, as in a phone call. We meet it again
+in the last page of this chapter, where a whole transport protocol is built on top of it.
+
+<details>
+<summary>Inspect the recording and the programs that made it</summary>
+
+`dns.sh` starts an authoritative server for each of the three zones and a resolver, all on one Linux machine and each with an address
+of its own. `dig` 9.20 asks them. The resolver runs the model below on real sockets. A real one
+does much more: it asks several servers for each zone, checks signatures (DNSSEC) and protects itself against false
+answers. `wire.ts` and `zones.mjs`, with the message format and the zones, are in the lab folder.
+
+<CodeExample title="dns.sh" language="bash" code={scriptSource} />
+
+<CodeExample title="authority.ts" code={authoritySource} />
+
+<CodeExample title="resolver.ts" code={resolverSource} />
+
+<CodeExample title="Recorded output" language="text" code={recorded} />
+
+</details>
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample title="Authoritative servers and a resolver" code={modelSource} />
+
+<CodeExample
+  title="Six questions to one resolver"
+  code={exampleSource}
+  verified
+  output={
+    '0 s shop.test: 192.0.2.10, ttl 300, asked . then test then shop.test\n100 s shop.test: 192.0.2.10, ttl 200, from the cache\n120 s www.shop.test: 192.0.2.10, ttl 300, asked shop.test\n130 s cart.shop.test: NXDOMAIN, ttl 60, asked shop.test\n150 s cart.shop.test: NXDOMAIN, ttl 40, from the cache\n450 s shop.test: 192.0.2.10, ttl 300, asked shop.test'
+  }
+/>
+
+</details>
+
+The tests check this output exactly, and compare the model's referrals and answers with those that `dig` received. They
+also check that a change is visible everywhere within one TTL. The model has one server for each zone, which always answers, and knows
+only addresses. When a record arrives again, the new copy counts, as at 120 seconds. Some resolvers go on with the
+older one.
+
+## Practice
+
+<LabCard
+  title="01 / Resolve and remember"
+  command="pnpm lab computer-networking/dns-resolution"
+>
+  Implement `solve(zones, queries)` in `starter.ts`, following
+  `labs/computer-networking/dns-resolution/README.md`: return each answer, how
+  long it may be kept and which servers were asked. The hidden cases include
+  aliases into other zones, names that do not exist, and entries that expire.
+  Before running the tests, predict: a referral has a TTL of 60 and the address
+  behind it one of 600. The name is asked for at 0 and at 300 seconds. Which
+  servers are asked the second time?
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+None. The address itself is still valid, so nobody needs to know which server it came from. The expired
+referral matters only for another name in that zone, or after 600 seconds.
+
+</details>
+
+<LabCard title="02 / Move a service">
+  On paper: `pay.test` has a TTL of 6 hours and moves to a new address on Friday
+  at 10:00. The old machine can run until Friday at 12:00. Write down what you
+  change and when, so that no resolver gives out the old address after 10:05.
+  What can still go wrong, and how would you notice?
+</LabCard>
+
+<details>
+<summary>Check after deciding</summary>
+
+By 04:00 on Friday at the latest, lower the TTL to 5 minutes or less, with the old address. The copies with 6 hours
+have then run out by 10:00. At 10:00 change the address. By 10:05, all resolvers that respect the TTL have the new
+one. When everything is quiet, raise the TTL again.
+
+Clients with their own cache or an open connection may go on using the old address. You see them in the traffic
+of the old machine. If there is still some shortly before 12:00, find out who it is. Restarting those programs helps, and
+the old machine could also pass connections on to the new one.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="dns-resolution-restart"
+  question="A service talks to db.shop.test, whose TTL is 60 seconds. The address changes. An hour later, dig on the service’s machine shows the new address, but the service still uses the old one. What is the most likely reason?"
+  options={[
+    {
+      label: 'The resolver still has the old record in its cache',
+      explanation:
+        'Then dig would show the old address too, because it asks the same resolver. And 60 seconds have long passed.',
+    },
+    {
+      label:
+        'The service looked up the name once and keeps its connection or its own copy of the address',
+      correct: true,
+      explanation:
+        'The TTL binds resolvers. A program with an open connection does not ask again, and some keep an address for as long as they run. It has to reconnect or limit the age of its connections.',
+    },
+    {
+      label: 'The authoritative server has not yet spread the change',
+      explanation:
+        'It does not spread anything. Resolvers come and ask when their copies have run out, and dig shows that this has happened.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- A resolver starts at the root and follows referrals down to the server that has the zone. It keeps referrals
+  and answers for as long as their TTLs say.
+- After a change, each resolver gives out the old address until its own copy has run out, for one TTL at most.
+- Lower the TTL one old TTL before a planned change. Programs with their own caches and open connections
+  may still lag behind.
+- "No such name" is cached too, for a time that the zone sets.
+- DNS uses one UDP packet each way. A lost one is asked for again by the program, and an answer that is too
+  large comes over TCP.

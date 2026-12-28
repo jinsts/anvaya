@@ -10,6 +10,7 @@ const VARIABLES = {
   iproute2: 'ANVAYA_IPROUTE2',
   tcpdump: 'ANVAYA_TCPDUMP',
   openssl: 'ANVAYA_OPENSSL',
+  dig: 'ANVAYA_DIG',
 } as const;
 const anyTool = Object.values(VARIABLES).some((name) => process.env[name]);
 

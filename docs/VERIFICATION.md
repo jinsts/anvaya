@@ -9353,3 +9353,17 @@ The scene was captured at 390 and 1280 px in both themes: every step at 390 px i
 Same command as the previous entry, on a snapshot that adds only this change to it: zero type errors in 1,128 files; formatting and lint passed; 2,003 tests passed in 300 files with none skipped; 106 pages built and validated; 588 browser tests passed.
 
 The scene was captured at 390 and 1280 px in both themes: every step at 390 px in the light theme, and at least one in each other combination.
+
+## Lesson draft: dns-resolution — 2026-12-28
+
+The first lesson of Chapter 6: referrals from the root to the zone, caching by TTL, negative answers, and UDP's essentials. The chapter's title was added to the list in `catalog.spec.ts`.
+
+`dns.txt` records `dig` against three authoritative servers and a resolver of our own in network namespaces. It is compared on every native check, and was the same in 24 of 24 repeats beside busy loops.
+
+The lab's 21 tests cover the model, the messages and the recording. The model agrees with a second implementation in Python on 20,000 random sets of zones and queries. `pnpm lab` fails 8 of 8 cases before an attempt.
+
+RFC 768, 1034, 1035, 2308, 6891, 7766 and 8767, the textbook section and the Java page were opened. For the owner: the sentence on resolvers that keep answers longer than allowed rests on RFC 8767 and general experience.
+
+Same command as the previous entry, on a snapshot that adds only this change to it: zero type errors in 1,143 files; formatting and lint passed; 2,025 tests passed in 303 files with none skipped; 107 pages built and validated; 594 browser tests passed. The checked tree also held the lesson's review, committed on its own after it with only the commit's hash filled in.
+
+Every figure and every scene step was captured at 390 px in the light theme, and figures and several steps at 1280 px and in the dark theme, with Playwright scripts of our own instead of `pnpm shots`. A keyboard and screen-reader pass on a real device was not done.

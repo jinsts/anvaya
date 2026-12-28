@@ -17,8 +17,9 @@ made with. Nothing here opens the host's interfaces or reaches the internet.
 | tcpdump 4.99.6                   | `sh scripts/setup-network-tools-ubuntu.sh /tmp/anvaya-net` | `ANVAYA_TCPDUMP=/tmp/anvaya-net/tcpdump`   |
 | `ip` and `ss` from iproute2 6.19 | The same script                                            | `ANVAYA_IPROUTE2=/tmp/anvaya-net/iproute2` |
 | openssl 3.5.5                    | The same script                                            | `ANVAYA_OPENSSL=/tmp/anvaya-net/openssl`   |
+| dig 9.20                         | The same script                                            | `ANVAYA_DIG=/tmp/anvaya-net/dig`           |
 
-The runner also knows dig, nft, `tc`, curl and arping, which the same setup
+The runner also knows nft, `tc`, curl and arping, which the same setup
 script extracts; a lesson that declares one adds its variable here and to
 `native.test.ts`. A script's PATH holds only `ip`, `ss`, Node.js, the text
 utilities listed in `scripts/native.ts` and the tools its registry entry

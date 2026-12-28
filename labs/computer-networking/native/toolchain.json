@@ -29,5 +29,8 @@
   },
   "openssl": {
     "version": "OpenSSL 3.5.5 27 Jan 2026 (Library: OpenSSL 3.5.5 27 Jan 2026)"
+  },
+  "dig": {
+    "version": "DiG 9.20.24-1ubuntu0.5-Ubuntu"
   }
 }

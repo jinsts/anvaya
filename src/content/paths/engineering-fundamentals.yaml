@@ -257,8 +257,9 @@ sections:
     title: Naming and the web
     subject: computer-networking
     # dns-resolution, http1, http2, quic-http3
+    lessons:
+      - computer-networking/dns-resolution
     planned:
-      - 'DNS: Recursive resolution, caching and TTLs'
       - 'HTTP semantics and HTTP/1.1: Requests on a connection'
       - 'HTTP/2: Streams and multiplexing'
       - 'QUIC and HTTP/3: Streams without transport head-of-line blocking'
