@@ -9108,6 +9108,52 @@ With them set, 44 of the native runner's 45 tests passed. The failures are the
 same as in the previous merge, in the same files, and come from this machine.
 No recording was changed and no screenshots were reviewed.
 
+## share.c: wait for the joined thread to leave the count — 2026-12-27
+
+**Scope:** `threads/share.c` read `Threads` once, right after `pthread_join`,
+and a gate run on 2026-12-25 found `share-output.txt` changed. The program now
+reads the count until it is 1, every millisecond for up to 5,000 tries, and
+exits with status 2 and a message if it never is. The printed text and the
+recorded artifact are unchanged; the lesson shows the new source.
+
+**Evidence:** `pthread_join` can return before the exiting thread leaves the
+count. In a separate probe on an idle machine, 294 of 50,000 joins still
+counted the thread, 38 of them with its `/proc/self/task` entry still present,
+and the longest wait was 0.17 ms. Built with GCC 15.2 and run beside two busy
+loops on four CPUs, the old program differed in 4 of 5,242 runs and the new one
+in 0 of 11,813. Built with the machine's own GCC, the old program differed in 5
+of 5,424 runs under the same load (the captured output differs only in its last
+line, `after T exits: Threads 2`) and in 4 of 3,000 idle runs, so load is not
+required; beside four and 16 busy loops no run differed. A copy that waits for a
+count never reached exits with status 2 after 5.6 seconds.
+
+**Command and results:** the steps of `pnpm verify`, run separately with every
+tool variable set, the machine's own OpenJDK 21.0.13.1 and a local Docker
+daemon: zero type errors, warnings or hints (834 files); formatting and lint
+passed; 1,575 tests in 190 files passed; 97 pages built and validated; 394
+browser tests passed. `pnpm format:check` and `pnpm lint` were run again after
+this entry.
+
+**First-run failures:** the first `pnpm test` failed in the operating-systems
+registry, in code this change does not touch: a `go-gc/alloc.go` trace line
+ended after `gc `, which its parser rejects. The registry alone and a full
+rerun of `pnpm test` passed. The likely cause, not confirmed, is the program
+exiting while the Go runtime prints its last cycle; 70 direct runs did not
+repeat it. It is left for a separate change.
+
+**Limits:** the kernel here has no netem, so scripts that need it were skipped.
+
+## Merge `main` into the share.c fix — 2026-12-28
+
+`main` was merged after pull requests 46, 51 and 48. Only this file conflicted,
+and both sides' records are kept. Each step of `pnpm verify` was run: zero type
+errors in 1,114 files; formatting and lint passed; 106 pages built and
+validated; 570 browser tests passed; 1,957 unit and lab tests passed and 18
+were skipped, with the network tools unset. With them set, 44 of the native
+runner's 45 tests passed. `threads/share-output.txt` matched its recording. The
+failures are the same as in the previous merge's entry and come from this
+machine. No recording was changed.
+
 ## go-gc: the last trace line is no longer cut short — 2026-12-28
 
 `pnpm test` failed once on 2026-12-27 with `unexpected gctrace line: gc `.
@@ -9146,3 +9192,12 @@ lesson's only visible change is the longer `alloc.go` listing.
 For the owner: waiting through `GOMAXPROCS` relies on the runtime's
 implementation, not on documented behavior. If a later Go version changes it,
 the parser fails with an error instead of recording a wrong count.
+
+## Merge `main` into the go-gc trace fix — 2026-12-28
+
+`main` was merged after pull request 52. Only this file conflicted, and both
+sides' records are kept. Each step of `pnpm verify` was run on the merged tree
+with the toolchain environment, including Docker and the network tools: zero
+type errors in 1,114 files; formatting and lint passed; 1,975 tests passed in
+291 files with none skipped; 106 pages built and validated; 570 browser tests
+passed. No recording was changed.
