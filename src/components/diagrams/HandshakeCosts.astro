@@ -1,0 +1,106 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  EARLY,
+  FULL,
+  RESUMED,
+  RETRY,
+} from '../../../labs/computer-networking/tls-handshake/example';
+import { solve } from '../../../labs/computer-networking/tls-handshake/model';
+import recorded from '../../../labs/computer-networking/tls-handshake/handshakes.txt?raw';
+import { messages } from '../../../labs/computer-networking/tls-handshake/recording';
+// Round trips from the first SYN to the first byte of the answer.
+const waited = (list: string[]) => {
+  const result = solve(list);
+  if ('alert' in result) throw new Error(result.alert);
+  return result.roundTrips;
+};
+// In the recording, the client waits for every flight of the server.
+const older = messages(recorded, 'tls12').filter(
+  ({ from }, i, all) => from === 'server' && all[i - 1]?.from === 'client',
+).length;
+const rows = [
+  { name: 'TLS 1.2, first visit', tls: older },
+  { name: 'first visit', tls: waited(FULL) },
+  { name: 'first visit, wrong key share', tls: waited(RETRY) },
+  { name: 'with a ticket', tls: waited(RESUMED) },
+  { name: 'with early data', tls: waited(EARLY) },
+].map((row) => ({
+  ...row,
+  parts: [
+    { kind: 'tcp', trips: 1 },
+    { kind: 'tls', trips: row.tls },
+    { kind: 'request', trips: 1 },
+  ].filter((part) => part.trips > 0),
+  total: row.tls + 2,
+}));
+const most = Math.max(...rows.map((row) => row.total));
+---
+
+<DiagramFrame caption="Round trips until the answer's first byte arrives: one for TCP, those of TLS, and one for the request and its answer. The numbers for TLS 1.3 come from the tested model, and the one for TLS 1.2 from the recording. The server's own time is left out.">
+  <ol>
+    {rows.map((row) => (
+      <li>
+        <span class="name">{row.name}</span>
+        <span class="bar" style={`--most: ${most}`}>
+          {row.parts.map((part) => (
+            <span
+              class:list={['part', part.kind]}
+              style={`--trips: ${part.trips}`}
+            >
+              {part.kind === 'request' ? 'request' : part.kind.toUpperCase()}
+              {part.trips > 1 && ` ${part.trips}`}
+            </span>
+          ))}
+        </span>
+        <strong>{row.total}</strong>
+      </li>
+    ))}
+  </ol>
+</DiagramFrame>
+<style>
+  ol {
+    max-width: 38rem;
+    margin: 0 auto;
+    padding: 0;
+    list-style: none;
+    font-size: var(--text-sm);
+  }
+  ol li,
+  ol li + li {
+    display: grid;
+    grid-template-columns: 13rem minmax(0, 1fr) 1.5rem;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0 0 var(--space-2);
+  }
+  .bar {
+    display: flex;
+  }
+  .part {
+    flex: 0 0 calc(100% * var(--trips) / var(--most));
+    padding-block: var(--space-1);
+    border: 1px solid var(--border-strong);
+    background: var(--diagram-cell);
+    font-size: var(--text-xs);
+    text-align: center;
+  }
+  .tls {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    font-weight: 700;
+  }
+  strong {
+    text-align: end;
+  }
+  @media (max-width: 40rem) {
+    ol li,
+    ol li + li {
+      grid-template-columns: minmax(0, 1fr) 1.5rem;
+      row-gap: 0;
+    }
+    .name {
+      grid-column: 1 / -1;
+    }
+  }
+</style>

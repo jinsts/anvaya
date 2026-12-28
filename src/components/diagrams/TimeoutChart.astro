@@ -1,0 +1,128 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  MIN_RTO,
+  TRIPS,
+  solve,
+} from '../../../labs/computer-networking/tcp-reliability/model';
+// The timeout after each round trip, from the tested RFC 6298 model.
+const after = solve(TRIPS, MIN_RTO.linux);
+const MAX = 320;
+const W = 340;
+const H = 210;
+const LEFT = 30;
+const BOTTOM = 186;
+const x = (i: number) => LEFT + ((W - LEFT - 6) * (i + 0.5)) / TRIPS.length;
+const y = (ms: number) => BOTTOM - ((BOTTOM - 8) * ms) / MAX;
+const line = (values: number[]) =>
+  values
+    .map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`)
+    .join('');
+const slow = TRIPS.indexOf(190);
+const at = (i: number) => after[i]!;
+---
+
+<DiagramFrame
+  caption={`Illustrative round trips, and the timeout the tested model computes after each, with Linux's minimum of ${MIN_RTO.linux} ms. The one slow round trip of ${TRIPS[slow]} ms moves the average from ${Math.round(at(slow - 1).srtt!)} to ${Math.round(at(slow).srtt!)} ms and the timeout from ${Math.round(at(slow - 1).rto)} to ${Math.round(at(slow).rto)} ms.`}
+>
+  <svg
+    viewBox={`0 0 ${W} ${H}`}
+    role="img"
+    aria-labelledby="timeout-title timeout-desc"
+  >
+    <title id="timeout-title">Round trips and the timeout</title>
+    <desc id="timeout-desc">
+      {TRIPS.map(
+        (trip, i) =>
+          `Trip ${i + 1}: ${trip} ms, average ${Math.round(at(i).srtt!)}, timeout ${Math.round(at(i).rto)}.`,
+      ).join(' ')}
+    </desc>
+    {[0, 100, 200, 300].map((ms) => (
+      <>
+        <line x1={LEFT} x2={W - 6} y1={y(ms)} y2={y(ms)} class="grid" />
+        <text x={LEFT - 5} y={y(ms) + 4} class="tick">
+          {ms}
+        </text>
+      </>
+    ))}
+    <path d={line(after.map((e) => e.rto))} class="rto"></path>
+    <path d={line(after.map((e) => e.srtt!))} class="average"></path>
+    {TRIPS.map((trip, i) => (
+      <circle cx={x(i)} cy={y(trip)} r="3" class="trip" />
+    ))}
+    <text x={(LEFT + W) / 2} y={H - 4} class="axis">
+      round trips, in order
+    </text>
+  </svg>
+  <ul class="key" aria-label="Key, in milliseconds">
+    <li class="k-rto">timeout</li>
+    <li class="k-average">average</li>
+    <li class="k-trip">measured round trip</li>
+  </ul>
+</DiagramFrame>
+<style>
+  svg {
+    display: block;
+    width: 100%;
+    max-width: 28rem;
+    margin-inline: auto;
+  }
+  text {
+    fill: var(--muted);
+    font-size: var(--text-xs);
+  }
+  .tick {
+    text-anchor: end;
+  }
+  .axis {
+    text-anchor: middle;
+  }
+  .grid {
+    stroke: var(--border);
+  }
+  path {
+    fill: none;
+    stroke-width: 2.5;
+  }
+  .rto {
+    stroke: var(--accent);
+  }
+  .average {
+    stroke: var(--tone-amber);
+    stroke-dasharray: 5 3;
+  }
+  .trip {
+    fill: var(--text);
+  }
+  .key {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-2) var(--space-4);
+    margin: var(--space-3) 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--text-sm);
+  }
+  .key li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+  }
+  .key li::before {
+    content: '';
+    width: 1.5rem;
+    border-top: 3px solid var(--accent);
+  }
+  .key .k-average::before {
+    border-top: 3px dashed var(--tone-amber);
+  }
+  .key .k-trip::before {
+    width: 0.5rem;
+    height: 0.5rem;
+    border: 0;
+    border-radius: var(--radius-full);
+    background: var(--text);
+  }
+</style>

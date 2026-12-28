@@ -1,16 +1,17 @@
 #!/bin/sh
 # Recreates the network tools that record Computer Networking's captures,
-# socket and route tables, DNS answers, NAT state and HTTP fetches, without
-# root access: tcpdump 4.99.6, ip, ss and tc from iproute2 6.19, dig 9.20,
-# nft 1.1.6, curl 8.18 and arping from iputils 20250605, from Ubuntu 26.04
-# packages, with the libraries they need beyond a base Ubuntu install,
+# socket and route tables, DNS answers, NAT state, HTTP fetches and TLS
+# handshakes, without root access: tcpdump 4.99.6, ip, ss and tc from iproute2
+# 6.19, dig 9.20, nft 1.1.6, curl 8.18, arping from iputils 20250605 and
+# openssl 3.5.5, from Ubuntu 26.04 packages, with the libraries they need beyond a base Ubuntu install,
 # extracted into a local folder, plus wrapper scripts. Usage, from anywhere:
 #
 #   sh scripts/setup-network-tools-ubuntu.sh /tmp/anvaya-net
 #   ANVAYA_UNSHARE=/usr/bin/unshare ANVAYA_TCPDUMP=/tmp/anvaya-net/tcpdump \
 #     ANVAYA_IPROUTE2=/tmp/anvaya-net/iproute2 ANVAYA_DIG=/tmp/anvaya-net/dig \
 #     ANVAYA_NFT=/tmp/anvaya-net/nft ANVAYA_CURL=/tmp/anvaya-net/curl \
-#     ANVAYA_ARPING=/tmp/anvaya-net/arping pnpm test
+#     ANVAYA_ARPING=/tmp/anvaya-net/arping \
+#     ANVAYA_OPENSSL=/tmp/anvaya-net/openssl pnpm test
 #
 # On another Ubuntu release, add ANVAYA_UBUNTU_SUITE=resolute
 # (scripts/ubuntu-packages.sh). nft also needs libedit2, used only by its
@@ -28,7 +29,7 @@ ubuntu_extract "$root" tcpdump libpcap0.8t64 libibverbs1 libnl-3-200 \
   libnl-route-3-200 iproute2 libbpf1 bind9-dnsutils bind9-libs libssl3t64 \
   libxml2-16 liburcu8t64 libmaxminddb0 liblmdb0 \
   nftables libnftables1 libnftnl11 libmnl0 libjansson4 libxtables12 \
-  iputils-arping libcap2 \
+  iputils-arping libcap2 openssl \
   curl libcurl4t64 libnghttp2-14 libssh2-1t64 librtmp1 libpsl5t64 libldap2 \
   libsasl2-2 libbrotli1 libidn2-0 libzstd1 libgssapi-krb5-2 libkrb5-3 \
   libk5crypto3 libkrb5support0 libhogweed6t64 libnettle8t64
@@ -51,6 +52,13 @@ wrap "$root/dig" bin/dig
 wrap "$root/nft" sbin/nft
 wrap "$root/curl" bin/curl
 wrap "$root/arping" bin/arping
+# openssl reads its own package's configuration, not this machine's.
+cat >"$root/openssl" <<WRAPPER
+#!/bin/sh
+OPENSSL_CONF=$root/root/etc/ssl/openssl.cnf \\
+  LD_LIBRARY_PATH=$lib exec $root/root/usr/bin/openssl "\$@"
+WRAPPER
+chmod +x "$root/openssl"
 # Each version line, or the loader's error naming a missing library.
 "$root/tcpdump" --version | head -n 1
 "$root/iproute2/ip" -V
@@ -60,3 +68,4 @@ wrap "$root/arping" bin/arping
 "$root/nft" --version
 "$root/curl" --version | head -n 1
 "$root/arping" -V | head -n 1
+"$root/openssl" version

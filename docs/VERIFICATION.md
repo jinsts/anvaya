@@ -7781,3 +7781,748 @@ checks of the Operating Systems and Computer Networking labs. The first of
 those stopped at `go build -race`, which needs a system C compiler; the second
 reported `ethernet-switching/learning.txt` and `connection-tracking/nat.txt`.
 No recording was changed.
+
+## Networking teaching homes: planning change — 2026-12-25
+
+**Scope.** `docs/proposals/computer-networking.md` records two decisions the
+owner approved on 2026-12-25, which the audits of Chapters 1 and 2 had left
+open. Slow start's home is the congestion control page, and the latency page
+keeps the count of round trips it costs. TCP keepalive's home is the connection
+tracking page. The duplication check has a row for each, and the entries of
+pages 12 and 15 say what they link instead of teaching. No path, planned title,
+subject or lesson changes.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (834 files); formatting and lint passed; 1,575
+tests in 190 files passed; 97 pages built and validated; 394 browser tests
+passed. `pnpm subject:report computer-networking` gives no flags, so no planned
+title is duplicated. `pnpm format:check` and `pnpm lint` were run again after
+this entry.
+
+## TCP connection lifecycle: lesson — 2026-12-25
+
+**Scope.** `tcp-connections`, planned on main, the first lesson of Chapter 3,
+with its lab, two figure components, one widget and one recording. The path
+moves the topic from planned to lessons. The latency and connection tracking
+lessons now link to it.
+
+**Evidence.** `lifecycle.sh` runs one client and one server in network
+namespaces. It records the seven packets of a connection that opens and closes,
+both ends' states from `ss` at each step, a handshake whose SYN-ACK is dropped,
+a refused and an aborted connection with the programs' errors, and three
+connections in a row from a client with one local port, closed first by the
+client and then by the server. The recording compared as `same` in five further
+runs.
+
+**Models and tests.** The model sends the recorded packets with the same
+sequence and acknowledgement numbers and passes through the recorded states. A
+search over every action in every situation of one connection finds exactly the
+changes of RFC 9293's Figure 5, read by hand into the test, and three more that
+its text and Figure 7 describe. Losing each segment in turn still ends in
+TIME-WAIT and CLOSED. A Python implementation written from the lab's README
+agreed on 4,000 of 4,000 random event orders. `pnpm lab
+computer-networking/tcp-connections` failed 8 of 8 against the starter. Card
+02's change was run in a scratch copy: only the comparison with Figure 5 failed,
+as the answer says.
+
+**Sources.** RFC 9293, RFC 4987, the kernel's IP sysctl page and ss(8) were
+opened. No problem fits.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (849 files); formatting and lint passed; 1,598
+tests in 193 files passed; 98 pages built and validated; 400 browser tests
+passed. `pnpm subject:report computer-networking/tcp-connections`: 30 minutes,
+3 objectives, 6 interview questions, 4 sources, 2 predictions both gated, 3
+figures from labs, 1 verified output asserted, 8 lab cases, no problem, no
+flags.
+
+**First-run failures.** The runner refused the script's `rm`, because this
+machine puts its own first on the path; the script no longer needs it. The first
+recording kept a random acknowledgement number of the refusal, so that part now
+records only the flags. The search over states replayed every history and took
+over 10 seconds; it now copies states and takes about one.
+
+**Visual review.** Every figure at 1280 and 390 px in both themes with the
+answers open, and the widget after four events. Review turned the segment labels
+along their wires, which had run through them, separated two labels that fell on
+one spot in the simultaneous close, and extended two arrows to their box.
+
+**Limits and owner review.** The analogy is two radio operators instead of the
+proposal's telephone call, which the connection tracking lesson uses. The
+recorded connection carries no data, unlike the proposed echo. The state diagram
+is static and the widget is an explorer. That a cleanly closed server could see
+an error without TIME-WAIT is computed, not recorded. The kernel's timestamps
+rule for reusing ports is cited, not tested.
+
+## TCP connection lifecycle: lesson audit — 2026-12-25
+
+**Scope.** `docs/reviews/computer-networking-audit-2026-12-25-tcp-connections.md`
+scores the lesson against every ID: P0 0, P1 0, P2 1, P3 2. The P2 is fixed in
+the same commit: the section on resets now draws an aborted connection, computed
+from the lesson's model. The two P3s are left for the owner.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (849 files); formatting and lint passed; 1,598
+tests in 193 files passed; 98 pages built and validated; 400 browser tests
+passed. `pnpm subject:report computer-networking/tcp-connections` gives no
+flags. The new figure was reviewed at 1280 and 390 px in both themes.
+
+## TCP reliability: lesson — 2026-12-25
+
+**Scope.** `tcp-reliability`, planned on main, the second lesson of Chapter 3,
+with its lab, three figure components and one recording. The path moves the
+topic from planned to lessons, and the connection tracking lesson links to it.
+
+**Evidence.** `loss.sh` runs one client and one server in network namespaces and
+drops chosen packets with nftables at the server, after the capture has seen
+them leave. It records the segments and ACK numbers of a transfer that loses
+its third of ten segments and of one that loses its last, a connection whose
+first SYN is lost, and the timeouts `ss` reported while nothing arrived. Times
+are rounded to a tenth of a second. The recording compared as `same` in
+five further runs.
+
+**Models and tests.** The transfer model sends the same segments and ACK numbers
+in the same order as the recording for both losses, and the timer gives the
+kernel's four timeouts and its one second for a SYN. The transfer is checked for
+every combination of lost first copies among six segments. A Python
+implementation, written from RFC 6298 and the model's description, agreed on
+2,000 of 2,000 random timer histories. For 1,500 random transfers it agreed on
+1,498; in the other two, two segments reached the receiver in the same instant,
+which the two programs order differently. `pnpm lab
+computer-networking/tcp-reliability` failed 8 of 8 against the starter. Card 02's
+change was run in a scratch copy, which gave the times in its answer.
+
+**Sources.** RFC 6298, RFC 5681, RFC 9293, RFC 2018, RFC 8985 and the kernel's IP
+sysctl page were opened. No problem fits.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (862 files); formatting and lint passed; 1,619
+tests in 195 files passed; 99 pages built and validated; 404 browser tests
+passed. `pnpm subject:report computer-networking/tcp-reliability`: 28 minutes,
+3 objectives, 5 interview questions, 6 sources, 2 predictions both gated, 3
+figures from labs, 1 verified output asserted, 8 lab cases, no problem, no
+flags.
+
+**First-run failures.** The script stopped at its first empty search under
+`set -e`, and its search for ACK numbers also matched the selective
+acknowledgement option; both were fixed before recording.
+
+**Visual review.** Every figure at 1280 and 390 px in both themes with the
+answers open. Review moved the "lost" label along its line, where it had covered
+other segments, fixed the size of the arrowheads, and brought the chart's text
+to the size of the other figures.
+
+**Limits and owner review.** The model has no windows, SACK, RACK or tail loss
+probe, and repeats several losses one at a time. That a delayed-ACK allowance
+explains why Linux waited 0.2 seconds for the lone last segment is an inference
+from RFC 8985, worded as probable. The hook's 2, 202 and 1,002 ms are
+illustrative; the recording shows the 0.2 and 1.0 seconds. The 924.6 seconds are
+cited from the kernel's documentation, not waited for.
+
+## TCP reliability: lesson audit — 2026-12-25
+
+**Scope.** `docs/reviews/computer-networking-audit-2026-12-25-tcp-reliability.md`
+scores the lesson at 84ea0c0 against the subject standard. P0 0, P1 0, P2 0, P3 3:
+selective acknowledgements and reordering are not drawn, and the reason for the
+0.2 seconds of a lone segment is inferred. No lesson changed.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (862 files); formatting and lint passed; 1,619
+tests in 195 files passed; 99 pages built and validated; 404 browser tests
+passed.
+
+## Flow control: lesson — 2026-12-25
+
+**Scope.** New draft `computer-networking/tcp-flow-control`: the receive window,
+the two rules by which it closes and opens, a sender that falls into step with a
+slow reader, a window of zero and its probes, what Recv-Q and Send-Q say, and
+window scaling. The bandwidth-delay product stays in the latency lesson, which
+now links here for scaling.
+
+**Evidence.** `window.sh` stalls a transfer of 80,000 bytes between two network
+namespaces and lets it go on, while `ss` and tcpdump watch. `window.txt` holds
+the queues at five moments, the announced windows and the probe that repairs a
+window update dropped by nftables. Six prototype runs at the same time gave
+identical output, and five registry comparisons gave `same`. Tests assert that
+the right edge never moves back, that the queues and the bytes read add up to
+80,000, that a read of 500 bytes opens nothing, and that a probe repairs the lost
+update.
+
+**Models and tests.** The receiver follows RFC 9293's rules for the window. A
+second implementation in Python agreed on 4,000 of 4,000 random histories (10,701
+events, of which 907 are refused). `pnpm lab
+computer-networking/tcp-flow-control` failed 8 of 8 against the starter. Card 02's
+change was run in a scratch copy: one window update with the rule and 1,000
+without it, and seven tests fail.
+
+**Sources.** RFC 9293, RFC 7323, the kernel's IP sysctl page, ss(8), netstat(8)
+and send(2) were opened. No problem fits.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (876 files); formatting and lint passed; 1,638
+tests in 197 files passed; 100 pages built and validated; 408 browser tests
+passed. `pnpm subject:report computer-networking/tcp-flow-control`: 25 minutes,
+3 objectives, 5 interview questions, 6 sources, 1 prediction, gated, 3 figures
+from labs, 1 verified output asserted, 8 lab cases, no problem, no flags.
+
+**First-run failures.** A signal meant for the server reached only its wrapper
+shell, so the script now asks the server to read over a second connection.
+Segments of 1,000 bytes filled the kernel's memory for packets before the
+window, so packets now carry up to 8,000 bytes. Delayed ACKs merged answers and
+are switched off for the route. One run stopped waiting too early and now waits
+for the closed window and the persist timer. The figure of the queues first had the
+name of the condition variables lesson's `QueueSteps` and replaced it. This was
+seen in the list of changed files before the gate finished; the original is
+restored, and the new figure is called `SocketQueues`.
+
+**Visual review.** Every figure at 1280 and 390 px in both themes with the
+answers open. Review moved a clipped number into its row's label, and changed the
+slow reader's round trip because the chart never showed the buffer full.
+
+**Limits and owner review.** Both ends run on one machine. That the announced
+shift of 7 follows from this machine's largest buffer of 4 MiB is inferred from
+the setting and the RFC, not from the kernel's source. The proposal asked for the
+bandwidth-delay product as an objective; it is linked instead, to keep one home.
+There is no interactive window explorer.
+
+## TCP reliability: a recording that does not depend on load — 2026-12-25
+
+**Scope.** `loss.sh` now runs on one processor and gives the kernel's timeouts to
+a tenth of a second. The recorded segments, ACK numbers and waits are the same
+as before, and only the last four lines of `loss.txt` have a new form. The lesson
+says so beside the script. The runner's list of utilities gains `taskset`, from
+the same package as `unshare`.
+
+**Why.** The full gate for the next change failed once, because `loss.txt` came
+out differently. This corrects the lesson's entry above: its five comparisons
+gave `same` on a machine with little else to do, which did not show that the
+recording holds under load. Repeated 40 times beside four busy loops, the old
+script differed 4 times. The captures showed two causes: segments sent within
+microseconds were received by two processors at once, so ACKs merged or changed
+places, and the timeout includes the measured round trip, which grew to 4 ms.
+Reading later, acknowledging at once and switching off the merging of selective
+ACKs did not help and were taken out again.
+
+**Evidence.** The new script gave identical output in 83 of 83 runs beside four
+busy loops and other recordings. With ten copies on one processor, the ACKs never
+changed, but Node saw 41 connections a tenth of a second late, in 34 of 140 runs. That load is artificial, but a machine
+as busy could still make this check differ. The chapter's other two recordings were tested
+in the same way: `window.txt` was identical in 34 of 34 runs, and
+`lifecycle.txt` had the same packets and states in 20 of 20.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (876 files); formatting and lint passed; 1,638
+tests in 197 files passed; 100 pages built and validated; 408 browser tests
+passed.
+
+## Flow control: lesson audit — 2026-12-25
+
+**Scope.** `docs/reviews/computer-networking-audit-2026-12-25-tcp-flow-control.md` scores the lesson against every ID: P0 0, P1 0, P2 0, P3 3. Window scaling has a table and no figure, the reason for the shift of 7 is inferred, and the blocked `write` is cited and not recorded. No lesson changed.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (876 files); formatting and lint passed; 1,638
+tests in 197 files passed; 100 pages built and validated; 408 browser tests
+passed.
+
+## Congestion control: lesson — 2026-12-25
+
+**Scope.** New draft `computer-networking/tcp-congestion-control`: slow start,
+congestion avoidance, a loss and a timeout, why a new or idle connection is
+slower, CUBIC on long paths, the queue as the price of loss-based control, and
+BBR. It is now the home of slow start: the latency lesson keeps its count of
+rounds and links here, and so does the flow control lesson.
+
+**Evidence.** `bottleneck.json` is a measurement with provenance (date, kernel,
+CPU, tools, command). A client sends through a router whose second link takes 10
+Mbit/s behind a queue of 60 or 600 kB (`tc` token bucket filter). Reno, CUBIC and
+BBR take turns, twice, for six seconds each, and `ss` reads the window, the round
+trip and the repeated segments every 50 ms. Nothing else ran on the machine
+during the recording. Tests assert the window before and after each loss, the
+time between losses within 15 percent of the model, equal throughput within 2
+percent, BBR's median round trip below a third of Reno's, more than 250 ms in the
+long queue without a loss, and the different starts of Reno and CUBIC.
+
+**Models and tests.** Reno follows RFC 5681 in whole segments per round trip, and
+CUBIC RFC 9438. A Python implementation that counts ACK by ACK agreed with Reno
+on 3,000 of 3,000 random histories. CUBIC's window after 5 seconds was
+computed separately from the RFC's formula. `pnpm lab
+computer-networking/tcp-congestion-control` failed 8 of 8 against the starter.
+Card 02's experiment is a test, compared with the RFC's formula.
+
+**Sources.** RFC 5681, RFC 9438, RFC 9406, A Systems Approach 6.3 and 6.4, High
+Performance Browser Networking chapter 1 and the kernel's IP sysctl page were
+opened. No problem fits.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (889 files); formatting and lint passed; 1,659
+tests in 199 files passed; 101 pages built and validated; 412 browser tests
+passed. `pnpm subject:report computer-networking/tcp-congestion-control`: 30
+minutes, 3 objectives, 5 interview questions, 7 sources, 2 predictions both
+gated, 3 figures from labs, 1 verified output asserted, 8 lab cases, no
+problem, no flags.
+
+**First-run failures.** The kernel does not let a network namespace choose the
+algorithm by the global setting, so it is set on the client's route. In the first
+recordings, a transfer went on after its program had ended and shared the link
+with the next one for up to a second. Two tests failed on it, and
+the samples showed acknowledged bytes going backwards. The client now resets its connection, the script
+waits until no connection is left, and the parser refuses such samples. Those
+recordings were discarded.
+
+**Visual review.** Every figure at 1280 and 390 px in both themes with the
+answers open. Review shortened a panel's name that wrapped at 390 px. The new
+recording also corrected the text: CUBIC leaves slow start before a loss.
+
+**Limits and owner review.** One machine, one transfer at a time, and almost no
+distance, so nearly the whole round trip is queueing. The recording does not test
+fairness, random losses or a long path; fairness and retransmissions of BBR are
+cited from A Systems Approach. Linux's CUBIC left slow start early in the
+recording; that its reason is the growing round trip is taken from what RFC 9438
+recommends, not from the kernel's source. The recovery on a long path is
+computed. The hook's 2 MB over 100 ms are illustrative, and the rounds come from
+the model.
+
+## Congestion control: lesson audit — 2026-12-25
+
+**Scope.** `docs/reviews/computer-networking-audit-2026-12-25-tcp-congestion-control.md` scores the lesson against every ID: P0 0, P1 0, P2 0, P3 3. How BBR finds its rate is not drawn, its fairness is cited and not measured, and random loss is only computed. No lesson changed.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (889 files); formatting and lint passed; 1,659
+tests in 199 files passed; 101 pages built and validated; 412 browser tests
+passed.
+
+## Networking Chapter 3: audit — 2026-12-25
+
+**Scope.** `docs/reviews/computer-networking-chapter-3-audit-2026-12-25.md` scores the chapter `net-transport` against every ID: P0 0, P1 0, P2 0, P3 5. No page puts the three limits of a transfer side by side, the planned `relay` program does not appear, the overview has no experiment from this chapter, two mechanisms are described and not drawn, and four statements about Linux are inferred, computed or cited. No lesson changed.
+
+**Command and results.** `pnpm subject:report
+computer-networking#net-transport`: four lessons, no planned topics, no flags.
+Full `pnpm verify` with every tool variable set: zero type errors, warnings or
+hints (889 files); formatting and lint passed; 1,659 tests in 199 files passed;
+101 pages built and validated; 412 browser tests passed.
+
+## Networking planning change: the three limits and `relay` — 2026-12-25
+
+**Scope.** `docs/proposals/computer-networking.md` records two points the owner
+approved after the Chapter 3 audit (F1 and F2). Page 28 will compare the
+retransmission timer, the receiver's window and the congestion window in one
+table, and the duplication check has a row for it. The `relay` service starts on
+page 13 instead of page 9, and pages 9 and 11 are described as they were drafted.
+No planned title changed, so the path is untouched, and no lesson changed.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (889 files); formatting and lint passed; 1,659
+tests in 199 files passed; 101 pages built and validated; 412 browser tests
+passed.
+
+## Socket framing: lesson — 2026-12-25
+
+**Scope.** New draft `computer-networking/socket-framing`, the first page of the
+Sockets chapter: a stream has no message boundaries, framing with a delimiter or
+a length, a limit on the length, writes that are only partly taken, and a message
+written in two parts. It introduces `relay.ts`, the small service that the next
+pages use.
+
+**Evidence.** `cuts.txt` is recorded in two network namespaces and compared on
+every native check: four messages of 25, 38, 22 and 46 bytes leave as segments
+of 25 and 106 bytes and are read as 64, 64 and 3; the same messages arrive whole
+as datagrams; and a socket with buffers of 64 KiB takes 85,312 of 1,000,000 bytes.
+Repeated 60 times beside four busy loops, its output was identical 60 times.
+`exchange.json` is a measurement with provenance: requests to `relay` with the
+length and the message in two writes (median 44.0 ms), in two writes with
+`TCP_NODELAY` (0.1 ms) and in one write (0.1 ms), 3 connections of 21 requests
+each, in turns. It was repeated once because other tests ran beside the first
+recording, which was discarded. Tests also run `relay` on loopback sockets with
+the stream cut in three ways.
+
+**Models and tests.** 26 lab tests. The reader is tried on every way to cut the
+lesson's stream into three, and a second reader in Python agreed on 3,000 of 3,000
+random streams, 356 of them refused. `pnpm lab computer-networking/socket-framing`
+failed 8 of 8 against the starter. Card 02's change was made in a copy of the lab:
+five tests failed, as its answer describes.
+
+**Sources.** tcp(7), socket(2), recv(2), send(2), write(2), udp(7), RFC 9293 sections
+3.7.4 and 3.8.6.3 and the Node.js `net` page were opened. No problem fits: the one
+that encodes a list of strings is for paying members only.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (906 files); formatting and lint passed; 1,685
+tests in 201 files passed; 102 pages built and validated; 416 browser tests
+passed. `pnpm subject:report computer-networking/socket-framing`: 26 minutes, 3
+objectives, 5 interview questions, 6 sources, 2 predictions both gated, 4
+figures from labs, 1 verified output asserted, 8 lab cases, no problem, no
+flags.
+
+**First-run failures.** The build refused the Node.js link, which now has the
+registered form, and the catalog test needed the new section. A comment in the
+lesson said that a test cuts every length; it did not, so the test was changed.
+One test of `relay` failed once when other tests ran beside it: it expected an answer
+before a refused length arrived, but both came in one read. The first full gate was
+stopped for this. The client now waits for the answer, and the lab's tests passed
+eight times in a row beside six busy loops.
+
+**Visual review.** Every figure at 1280 and 390 px in both themes with the answers
+open. Review fixed a clipped label in the two-write figure, lined up the three
+rows of the first figure, and added the figure of the misread length, because its
+section had none.
+
+**Limits and owner review.** The analogy is a strip of paper instead of the
+proposal's cups of water, because the flow control lesson already uses water. The
+times come from one virtual machine. That Linux acknowledges the first request of a
+connection without delay is what the recording shows, not a cited rule. The answer
+about 40 ms in the interview questions rests on this recording and RFC 9293, which
+only sets a maximum of 500 ms.
+
+## Socket framing: lesson audit — 2026-12-25
+
+**Scope.** `docs/reviews/computer-networking-audit-2026-12-25-socket-framing.md` scores the lesson against every ID: P0 0, P1 0, P2 0, P3 3. No lesson or lab changed.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (906 files); formatting and lint passed; 1,685
+tests in 201 files passed; 102 pages built and validated; 416 browser tests
+passed.
+
+## Backlog and port reuse: lesson — 2026-12-25
+
+**Scope.** New draft `computer-networking/socket-backlog`: the kernel completes
+handshakes and queues them for `accept`, what a full queue does to clients, how to
+read and size it, and what keeps a port in use after a restart. `relay.ts` takes a
+backlog as an optional argument now.
+
+**Evidence.** `backlog.txt` is recorded in network namespaces and compared on every
+native check: with a backlog of 2 and a stopped program, three clients are connected
+and two are not, two SYNs are counted as dropped, and those two clients connect 1
+second later; clients of a killed server get `ECONNRESET`; and a refused client's SYNs
+come after 0, 1, 2 and 3 seconds. Repeated 40 times beside four busy loops, its output was identical 40
+times. `bind.txt` is the output of a C program that tries 12
+combinations of what the old server left and which option is set. That Node and Go set
+`SO_REUSEADDR` by themselves was seen with strace, and that Python's plain socket does
+not with `getsockopt`.
+
+**Models and tests.** 19 lab tests. They compare the model with the recorded queue and
+check both practice answers. A second implementation in Python agreed on 2,000 of 2,000
+random cases. `pnpm lab computer-networking/socket-backlog` failed 8 of 8 against the
+starter.
+
+**Sources.** listen(2), accept(2), bind(2), socket(7), tcp(7) and the kernel's IP sysctl
+page were opened. No problem fits.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (918 files); formatting and lint passed; 1,704
+tests in 203 files passed; 103 pages built and validated; 420 browser tests
+passed. `pnpm subject:report computer-networking/socket-backlog`: 24 minutes, 3
+objectives, 5 interview questions, 4 sources, 2 predictions both gated, 3
+figures from labs, 1 verified output asserted, 8 lab cases, no problem, no
+flags.
+
+**First-run failures.** The first recording did not end, because the runner's closing
+signal does not reach a stopped program. The script now kills it itself.
+
+**Visual review.** Every figure at 1280 and 390 px in both themes with the answers
+open. Review rebuilt the port table, whose columns were cut off and then collided at
+390 px, made the timeline smaller on wide screens, and restored the dashed border of
+clients whose SYN was dropped.
+
+**Limits and owner review.** The analogy is a waiting room with a few chairs. The model
+repeats SYNs every second without end and leaves out unfinished handshakes. That the
+kernel spreads connections over `SO_REUSEPORT` sockets without regard to how busy they
+are is inferred from socket(7), not measured. SYN cookies and `tcp_migrate_req` are
+cited, not recorded.
+
+## Backlog and port reuse: lesson audit — 2026-12-25
+
+**Scope.** `docs/reviews/computer-networking-audit-2026-12-25-socket-backlog.md` scores the lesson against every ID: P0 0, P1 0, P2 0, P3 3. No lesson or lab changed.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (918 files); formatting and lint passed; 1,704
+tests in 203 files passed; 103 pages built and validated; 420 browser tests
+passed.
+
+## Closing and timing out: lesson — 2026-12-25
+
+**Scope.** New draft `computer-networking/socket-timeouts`, the last page of the Sockets
+chapter: `shutdown` and `close`, what a write to a closed connection returns, resets
+after unread data and how to close in stages, and who ends a wait. It says why a FIN
+does not prove that a message is complete, which the framing lesson's audit had asked
+for (its F3). The connection and reliability lessons link here where they mention resets and
+deadlines.
+
+**Evidence.** Two recordings, compared on every native check. `calls.txt` is the output
+of a C program that plays three scripts of calls on loopback sockets and prints what
+each returned, and then uploads 1,000 and 8,000,000 bytes to a server that answers
+early: only the large upload to a server that closes at once fails, with `ECONNRESET`,
+and its answer can still be read on Linux. `closing.txt` holds the captured packets of
+the same scripts, the socket of a client whose server hangs and then loses its cable
+(open, nothing to send, no timer), and a slow answer under an idle timeout and a
+deadline of 1,000 ms. Beside four busy loops, both were identical in 40 of 40 repeats.
+
+**Models and tests.** 25 lab tests compare the model with every recorded call and packet
+and check both practice answers. The model was also compared with the kernel: the
+results of 15,000 random scripts of up to ten calls, and the captured packets of 1,500
+more, all agreed. The hidden cases' results came from the kernel too.
+`pnpm lab computer-networking/socket-timeouts` failed 8 of 8 against the starter.
+
+**Sources.** shutdown(2), close(2), send(2), socket(7), the kernel's IP sysctl page, RFC 9293
+sections 3.6 and 3.6.1 and RFC 9112 section 9.6 were opened. No problem fits.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (932 files); formatting and lint passed; 1,729
+tests in 205 files passed; 104 pages built and validated; 424 browser tests
+passed. `pnpm subject:report computer-networking/socket-timeouts`: 27 minutes,
+3 objectives, 5 interview questions, 6 sources, 2 predictions both gated, 2
+figure components from labs, used four times, 1 verified output asserted, 8 lab
+cases, no problem, no flags.
+
+**First-run failures.** In the first comparison 25 of 5,000 scripts differed, because
+the test program let Nagle's algorithm hold back small writes and did not wait for
+their arrival. With `TCP_NODELAY` and a short wait after each call all agreed. The first
+capture was empty, because tcpdump was stopped before it had written its buffer. A
+paused Node.js socket had read ahead, so nothing was unread when it closed; the
+recorded script does not read any more.
+
+**Visual review.** Every figure at 1280 and 390 px in both themes with the answers
+open. Review narrowed the middle column of the ladders, so that calls no longer wrap at
+390 px, and enlarged the chart of the two limits.
+
+**Limits and owner review.** The analogy is two pen friends instead of the proposal's
+telephone call, because three other lessons use telephones. The model describes Linux and
+delivers at once. That many client libraries stop at a failed write, and that many
+"timeouts" mean silence only, is general experience and not cited. The 131 seconds of a
+connection attempt come from the kernel's documentation and were not timed. Passing on the
+time that is left is taught in prose only.
+
+## Closing and timing out: correction — 2026-12-25
+
+**Scope.** Corrects the entry above. It said that both recordings were identical in 40 of 40
+repeats under load. That was measured, but it was too weak a test: the next full gate
+failed, because `calls.txt` said `EPIPE` instead of `ECONNRESET` for the large upload to a
+server that closes.
+
+**Cause.** If everything that has arrived is read when the server closes, a FIN goes out
+first and the RST only when more data arrives. The client then gets `EPIPE`, as the lab's model
+says. With eight copies beside eight busy loops this happened in 85 of 1,200 runs. The
+lesson had named only `ECONNRESET`, which was incomplete.
+
+**Change.** The program waits until more of the request has arrived before it closes, so
+that it always closes with unread data. The lesson names both outcomes, and a new test
+derives both from the model. The recorded output did not change.
+
+**Evidence.** The corrected program gave the same output in 1,200 of 1,200 runs under the
+same load. `closing.txt` and `backlog.txt` were each identical in 32 of 32 repeats with twice
+the earlier load, and `bind.txt` in 400 of 400.
+
+**Unexplained.** After the machine had restarted, the first run of the networking registry
+reported one of its 14 recordings as changed, and the command did not keep its name. Seven later
+runs, six of them with an empty disk cache and three of those beside four busy loops,
+reported all 14 as the same. Which recording it was is not known.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (932 files); formatting and lint passed; 1,730
+tests in 205 files passed; 104 pages built and validated; 424 browser tests
+passed.
+
+## Closing and timing out: lesson audit — 2026-12-25
+
+**Scope.** `docs/reviews/computer-networking-audit-2026-12-25-socket-timeouts.md` scores the lesson against every ID: P0 0, P1 0, P2 0, P3 3. No lesson or lab changed.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (932 files); formatting and lint passed; 1,730
+tests in 205 files passed; 104 pages built and validated; 424 browser tests
+passed.
+
+## Computer Networking: Chapter 4 audit — 2026-12-25
+
+**Scope.** `docs/reviews/computer-networking-chapter-4-audit-2026-12-25.md` scores the Sockets chapter against every ID: P0 0, P1 0, P2 0, P3 4. No lesson or lab changed. The findings: the overview does not name sockets among its mechanisms, no task asks for code on real sockets, three ideas are described and not drawn, and four statements are cited or general experience.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (932 files); formatting and lint passed; 1,730
+tests in 205 files passed; 104 pages built and validated; 424 browser tests
+passed.
+
+## Computer Networking overview: mechanisms and experiments of Chapters 1 to 4 — 2026-12-27
+
+**Scope.** A subject change that settles four P3 findings on C7 in
+`src/content/subjects/computer-networking.yaml`: F4 of the Chapter 1 audit, F3 of the
+Chapter 2 audit, F3 of the Chapter 3 audit and F1 of the Chapter 4 audit. No lesson, path or
+source changed.
+
+**Change.** `overview.mechanisms` now names learning switches and broadcast domains, the
+bandwidth-delay product, prefixes and subnets, the TTL, stateful filtering, message framing,
+the accept queue and closing. `overview.experiments` gains a capture on both sides of a NAT
+router and a dropped last segment.
+
+**Evidence.** Each mechanism was matched with the lesson that teaches it, and both experiments
+with a recording: `connection-tracking/nat.txt` (its inside and outside captures and tracked
+connections) and `tcp-reliability/loss.txt` (the repeat of the last segment after 0.2 s).
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (932 files); formatting and lint passed; 1,730
+tests in 205 files passed; 104 pages built and validated; 424 browser tests
+passed.
+
+## Native runner: openssl for TLS recordings — 2026-12-27
+
+**Scope.** The platform change that the owner approved with the Computer Networking
+proposal, to be made before Chapter 5. `scripts/native.ts` knows `openssl` (`ANVAYA_OPENSSL`),
+the setup script extracts 3.5.5 from Ubuntu 26.04 with a wrapper that reads its own
+configuration, and ADR 0010, the native lab's README and `docs/playbooks/verify-change.md`
+describe it. No lesson or recording changed.
+
+**Models and tests.** With stand-in tools: `openssl` is reported absent when its variable is
+unset, is identified by its version line, runs when declared, refuses by name when not, and a
+script that needs it is skipped with the reason when its library does not load. With the
+real tool: a script issues a certificate that is valid for one fixed day, serves it, and
+records `TLSv1.3` and the error for a self-signed certificate; a second run compares as `same`.
+
+**Command and results.** Full `pnpm verify` with every tool variable set, now
+with `ANVAYA_OPENSSL`: zero type errors, warnings or hints (932 files);
+formatting and lint passed; 1,732 tests in 205 files passed; 104 pages built
+and validated; 424 browser tests passed. The setup script was run in full to a
+new folder.
+
+**Limits and owner review.** The recording was made only in the agent's container. The owner's
+machine needs the setup script again before the TLS recordings run there.
+
+## Merge the page-faults branch into Networking Chapters 3 and 4 — 2026-12-27
+
+This brings in `main` and pull request 46, so that the open pull requests
+merge in order without conflicts. Only this file conflicted, and both sides'
+records are kept. Each step of `pnpm verify` was run: zero type errors in 932
+files; formatting and lint passed; 104 pages built and validated; 424 browser
+tests passed; 1,719 unit and lab tests passed and 17 were skipped. The network
+tools were left unset for that test run. The native runner's own tests were
+then run with them: 44 of 45 passed, openssl's included.
+
+The failures come from this machine. The remaining runner test reads
+`/proc/net/nf_conntrack`, which this kernel forbids in an unprivileged
+namespace; it fails on `main` too. So does the Operating Systems drift check:
+strace pads three traces differently for longer process ids. The network
+recordings, run on their own, differ in the same four files on this branch
+before the merge (`learning.txt`, `nat.txt`, `window.txt` and `cuts.txt`). No
+recording was changed.
+
+## TLS 1.3 handshake and resumption: lesson — 2026-12-27
+
+**Scope.** New draft `computer-networking/tls-handshake`, the first page of the Secure
+connections chapter: what each message proves, what a listener can read, the retry after a
+wrong key share, tickets, and early data with its replay. In the same change the latency
+lesson was corrected: it said that a resumed TLS 1.3 session needs no round trip, which
+is true only for early data.
+
+**Evidence.** One recording, compared on every native check. `handshakes.txt` holds
+connections of OpenSSL 3.5.5 with itself, as the client sees them and as a relay without
+keys sees them: a first visit, a server that accepts only P-256, TLS 1.2, a resumed
+session and early data. The relay also changes one bit of a ClientHello, which ends the
+handshake with "decryption failed or bad record mac", and sends a client's first records a second
+time: a server that accepts tickets again received two orders, and one that accepts
+each ticket once received one. The recording was identical in 192 of 192 repeats, twelve at a time
+beside ten busy loops, and in 72 of 72 after the relay's way of closing was changed, and the
+final script in 96 of 96.
+
+**Models and tests.** 21 lab tests: the model accepts the recorded order of all TLS 1.3
+handshakes, and each hidden case and practice answer is checked. A second program in Python, written
+from the figures of the RFC as a list of valid handshakes, agreed on about 20,000 random transcripts.
+`pnpm lab computer-networking/tls-handshake` failed 8 of 8 against the starter.
+
+**Sources.** RFC 9846, RFC 8470, RFC 9849 and High Performance Browser Networking, chapter 4,
+were opened. The proposal names RFC 8446, which RFC 9846 replaced in July 2026, so the lesson
+cites the new one. No problem fits.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (945 files); formatting and lint passed; 1,758
+tests in 207 files passed; 105 pages built and validated; 428 browser tests
+passed. `pnpm subject:report computer-networking/tls-handshake`: 30 minutes, 3
+objectives, 5 interview questions, 6 sources, 3 predictions all gated, 4 figure
+components from labs, used six times, 1 verified output asserted, 8 lab cases,
+no problem, no flags.
+
+**First-run failures.** The relay first took the second ClientHello for encrypted. Tickets
+were refused as long as the client was killed instead of ending its connection. 30 of 19,844 transcripts
+differed between the two programs, all with a second ClientHello that offered other
+extensions than the first; the task now says that it offers the same. Waiting for a line in the
+server's output never ended, because the server does not always print it, so the script now waits for its sockets. In the first full
+gate one browser test failed in both projects, because its list of the sidebar's chapters lacked the new one.
+
+**Visual review.** Every figure at 1280 and 390 px in both themes with the answers
+open. Review found that some encrypted messages had the border of readable ones and that the server's
+records stood on the client's side, both from a style rule that was too weak. It also led to
+a break inside "EncryptedExtensions" and a key that stays together at 390 px, and to more
+space above the second server of the replay.
+
+**Limits and owner review.** The model checks the order of messages, not keys or signatures.
+How key shares give a common secret is left to the planned cryptography lesson. The round trips of
+TLS 1.2 are counted in the recording; that resuming saves one there is cited. The replay needed
+`-no_anti_replay`, because OpenSSL accepts each ticket once by default; that several servers
+often do not share their tickets is general experience. The sentences on Encrypted Client Hello and on
+quantum computers are one line each and not demonstrated.
+
+## TLS 1.3 handshake and resumption: lesson audit — 2026-12-27
+
+**Scope.** `docs/reviews/computer-networking-audit-2026-12-27-tls-handshake.md` scores the lesson against every ID: P0 0, P1 0, one P2 fixed, P3 3. The section on the retry had no figure; it now shows the retried handshake with the lesson's own ladder, captured at 1280 and 390 px in both themes.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (945 files); formatting and lint passed; 1,758
+tests in 207 files passed; 105 pages built and validated; 428 browser tests
+passed.
+
+## Certificates: chains and validation: lesson — 2026-12-27
+
+**Scope.** New draft `computer-networking/certificate-validation`, the last page of the Secure
+connections chapter: the path from a server's certificate to a trusted one, the checks on it,
+names, revocation, pinning and client certificates. The handshake lesson links to it.
+
+**Evidence.** One recording, compared on every native check. `chains.txt` holds 13 connections of
+OpenSSL 3.5.5 with itself: a complete chain, a missing intermediate, an unrelated certificate, a
+different root of the same name, three names, a date after the end, a certificate signed by one that
+may not sign, a certificate without a name list, a revoked one with and without the list, and a
+server that asks for a client certificate. Each names what the client said, at which certificate, and the
+alert that the server read. It was identical in 144 of 144 repeats, twelve at a time beside ten busy loops.
+
+**Models and tests.** 21 lab tests compare the model with eight of the recorded connections, name what the
+model leaves out, and check the cross-signed certificate of the second card. The model was also
+compared with `openssl verify` on real certificates: the path, or the error and its position, agreed for
+3,000 of 3,000 random sets of certificates. `pnpm lab computer-networking/certificate-validation` failed 8 of 8
+against the starter.
+
+**Sources.** RFC 5280 sections 3.2, 3.3, 4.2.1.9, 4.2.2.1 and 6.1, RFC 9525 sections 6 and 7, and
+RFC 9846 section 4.5 were opened. No problem fits.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (955 files); formatting and lint passed; 1,779
+tests in 209 files passed; 106 pages built and validated; 432 browser tests
+passed. `pnpm subject:report computer-networking/certificate-validation`: 25
+minutes, 3 objectives, 5 interview questions, 5 sources, 2 predictions both
+gated, 2 figure components from labs, used four times, 1 verified output
+asserted, 8 lab cases, no problem, no flags.
+
+**First-run failures.** Two servers sent their own certificate twice, and messages that a server had printed for one
+client were counted for the next. The script wrote to a file that the repeat test also uses, so
+all repeats differed until it was renamed.
+
+**Visual review.** Every figure at 1280 and 390 px in both themes with the answers
+open. Review turned the "signed by" arrows, which had pointed at the wrong certificate, and
+made the table of connections fit at 390 px, where its last column was cut off.
+
+**Limits and owner review.** The keys of the model are names; it leaves out revocation, path length and
+name constraints. It checks the root's dates as OpenSSL does. These statements are general
+experience: that some clients fetch or remember intermediates while many background programs do
+not, that minimal images often come without roots, that roots are kept offline, and the
+advice on pinning. The Java message in the opening story is quoted from memory and was not recorded.
+
+## Certificates: chains and validation: lesson audit — 2026-12-27
+
+**Scope.** `docs/reviews/computer-networking-audit-2026-12-27-certificate-validation.md` scores the lesson against every ID: P0 0, P1 0, P2 0, P3 3. No lesson or lab changed.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (955 files); formatting and lint passed; 1,779
+tests in 209 files passed; 106 pages built and validated; 432 browser tests
+passed.
+
+## Computer Networking: Chapter 5 audit — 2026-12-27
+
+**Scope.** `docs/reviews/computer-networking-chapter-5-audit-2026-12-27.md` scores the Secure connections chapter against every ID: P0 0, P1 0, P2 0, P3 4. No lesson or lab changed. The findings: revocation and client certificates have no figure, only OpenSSL was recorded, no server refuses early data, and the overview has no experiment on certificates.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (955 files); formatting and lint passed; 1,779
+tests in 209 files passed; 106 pages built and validated; 432 browser tests
+passed.

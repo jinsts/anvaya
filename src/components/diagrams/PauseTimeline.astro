@@ -1,0 +1,176 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  dropped,
+  solve,
+} from '../../../labs/computer-networking/socket-backlog/model';
+import { PAUSE } from '../../../labs/computer-networking/socket-backlog/example';
+// The clients of the lesson's example on one time axis, from the tested model.
+const outcomes = solve(PAUSE);
+const resumes = PAUSE.accepts[0]!;
+const end = 2500;
+const LEFT = 58;
+const WIDTH = 268;
+const ROW = 32;
+const TOP = 26;
+const x = (ms: number) => LEFT + (ms / end) * WIDTH;
+const rows = outcomes.map((outcome, i) => ({
+  name: `client ${i + 1}`,
+  y: TOP + ROW * i + ROW / 2,
+  first: PAUSE.arrivals[i]!,
+  drops: dropped(PAUSE, i),
+  connected: outcome.connected!,
+  accepted: outcome.accepted!,
+}));
+const bottom = TOP + ROW * rows.length;
+const told = rows
+  .map(
+    (r) =>
+      `${r.name}: first SYN at ${r.first} ms${r.drops.length ? `, dropped at ${r.drops.join(' and ')} ms` : ''}, connected at ${r.connected} ms, accepted at ${r.accepted} ms.`,
+  )
+  .join(' ');
+---
+
+<DiagramFrame
+  caption={`Computed with the tested model: a backlog of ${PAUSE.backlog}, and a program that pauses for ${resumes} ms and then accepts one connection every 100 ms. Arrivals and pause are illustrative.`}
+>
+  <svg
+    viewBox={`0 0 340 ${bottom + 22}`}
+    role="img"
+    aria-labelledby="pause-title pause-desc"
+  >
+    <title id="pause-title">Five clients during a pause</title>
+    <desc id="pause-desc">{told}</desc>
+    <rect
+      x={x(0)}
+      y={TOP - 4}
+      width={x(resumes) - x(0)}
+      height={bottom - TOP + 4}
+      class="pause"
+    />
+    <text x={(x(0) + x(resumes)) / 2} y="14" class="middle">
+      program paused
+    </text>
+    {[0, 500, 1000, 1500, 2000, 2500].map((ms) => (
+      <>
+        <line x1={x(ms)} x2={x(ms)} y1={bottom} y2={bottom + 4} class="tick" />
+        <text x={x(ms)} y={bottom + 16} class="middle small">
+          {ms / 1000}
+          {ms === end ? ' s' : ''}
+        </text>
+      </>
+    ))}
+    <line x1={x(0)} x2={x(end)} y1={bottom} y2={bottom} class="tick" />
+    {rows.map((r) => (
+      <>
+        <text x="0" y={r.y + 4}>
+          {r.name}
+        </text>
+        {r.drops.length > 0 && (
+          <line
+            x1={x(r.first)}
+            x2={x(r.connected)}
+            y1={r.y}
+            y2={r.y}
+            class="trying"
+          />
+        )}
+        {r.accepted > r.connected && (
+          <rect
+            x={x(r.connected)}
+            y={r.y - 6}
+            width={x(r.accepted) - x(r.connected)}
+            height="12"
+            class="queued"
+          />
+        )}
+        {r.drops.map((ms) => (
+          <path d={`M${x(ms) - 5} ${r.y - 5}l10 10m0-10l-10 10`} class="drop" />
+        ))}
+        <circle cx={x(r.accepted)} cy={r.y} r="5" class="accepted" />
+      </>
+    ))}
+  </svg>
+  <ul aria-label="Key">
+    <li>
+      <svg viewBox="0 0 24 12" aria-hidden="true">
+        <path d="M7 1l10 10m0-10l-10 10" class="drop" />
+      </svg>
+      SYN dropped
+    </li>
+    <li>
+      <svg viewBox="0 0 24 12" aria-hidden="true">
+        <rect width="24" height="12" class="queued" />
+      </svg>
+      connected, in the queue
+    </li>
+    <li>
+      <svg viewBox="0 0 24 12" aria-hidden="true">
+        <circle cx="12" cy="6" r="5" class="accepted" />
+      </svg>
+      accepted
+    </li>
+  </ul>
+</DiagramFrame>
+<style>
+  svg {
+    display: block;
+    width: 100%;
+    max-width: 28rem;
+    margin-inline: auto;
+  }
+  text {
+    fill: var(--text);
+    font-size: var(--text-xs);
+  }
+  .middle {
+    text-anchor: middle;
+  }
+  .small {
+    fill: var(--muted);
+  }
+  .pause {
+    fill: var(--subtle);
+  }
+  .tick {
+    stroke: var(--border-strong);
+  }
+  .trying {
+    stroke: var(--text);
+    stroke-dasharray: 3 4;
+  }
+  .queued {
+    fill: var(--accent);
+  }
+  .drop {
+    fill: none;
+    stroke: var(--text);
+    stroke-width: 2.5;
+  }
+  .accepted {
+    fill: var(--surface);
+    stroke: var(--text);
+    stroke-width: 2.5;
+  }
+  ul {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-2) var(--space-4);
+    margin: var(--space-3) 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--text-sm);
+  }
+  ul li,
+  ul li + li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+  }
+  ul svg {
+    width: 1.5rem;
+    margin: 0;
+  }
+</style>

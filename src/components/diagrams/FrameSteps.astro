@@ -1,0 +1,157 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  FrameReader,
+  HEADER,
+  cut,
+  frame,
+} from '../../../labs/computer-networking/socket-framing/model';
+// The bytes a reader holds after each read, and the messages they complete.
+interface Props {
+  messages: string[];
+  reads: number[];
+  caption: string;
+}
+const { messages, reads, caption } = Astro.props;
+const text = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
+const frames = messages.map((m) => frame(new TextEncoder().encode(m)));
+const stream = new Uint8Array(frames.flatMap((f) => [...f]));
+// What each byte of the stream is for.
+const cells = frames.flatMap((f) =>
+  [...f].map((byte, i) => ({
+    length: i < HEADER,
+    shows:
+      i < HEADER ? String(byte) : byte === 32 ? '␣' : String.fromCharCode(byte),
+  })),
+);
+const reader = new FrameReader(100);
+let seen = 0;
+let start = 0;
+const steps = cut(stream, reads).map((chunk) => {
+  const before = seen;
+  const from = start;
+  const done = reader.push(chunk).map(text);
+  seen += chunk.length;
+  start = seen - reader.held.length;
+  return {
+    size: chunk.length,
+    done,
+    held: reader.held.length,
+    cells: cells.slice(from, seen).map((cell, i) => ({
+      ...cell,
+      fresh: from + i >= before,
+      kept: from + i >= start,
+    })),
+  };
+});
+---
+
+<DiagramFrame caption={caption}>
+  <ol aria-label="The reader's bytes after each read">
+    {steps.map((step) => (
+      <li>
+        <p>
+          <strong>read {step.size} bytes</strong>
+          <span>
+            {step.done.length === 0
+              ? 'no message yet'
+              : `message ${step.done.map((m) => `“${m}”`).join(', ')}`}
+            {`, holds ${step.held}`}
+          </span>
+        </p>
+        <span class="cells" aria-hidden="true">
+          {step.cells.map((cell) => (
+            <span
+              class:list={[
+                'cell',
+                cell.length && 'length',
+                cell.fresh && 'fresh',
+                cell.kept && 'kept',
+              ]}
+            >
+              {cell.shows}
+            </span>
+          ))}
+        </span>
+      </li>
+    ))}
+  </ol>
+  <ul aria-label="Key">
+    <li>
+      <span class="cell length kept">0</span> byte of a length
+    </li>
+    <li>
+      <span class="cell kept">a</span> byte of a message
+    </li>
+    <li>
+      <span class="cell kept fresh">a</span> new in this read
+    </li>
+    <li>
+      <span class="cell">a</span> handed over, no longer held
+    </li>
+  </ul>
+</DiagramFrame>
+<style>
+  ol,
+  ul,
+  p {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--text-sm);
+  }
+  ol {
+    display: grid;
+    gap: var(--space-4);
+  }
+  li {
+    margin: 0;
+  }
+  p {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 var(--space-3);
+  }
+  .cells {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    margin-top: var(--space-1);
+  }
+  .cell {
+    display: inline-grid;
+    place-items: center;
+    width: 1.5rem;
+    height: 1.75rem;
+    border: 1px dashed var(--border-strong);
+    border-bottom: 1px dashed var(--border-strong);
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+  }
+  .cell.kept {
+    border-style: solid;
+    color: var(--text);
+  }
+  .cell.length {
+    background: var(--accent-soft);
+  }
+  .cell.fresh {
+    border-bottom: 4px solid var(--accent);
+  }
+  ul {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-2) var(--space-4);
+    margin-top: var(--space-4);
+  }
+  ul li,
+  ul li + li {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+</style>

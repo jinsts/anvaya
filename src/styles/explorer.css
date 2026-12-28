@@ -1780,3 +1780,33 @@
   font-family: var(--font-mono);
   font-size: var(--text-sm);
 }
+/* TCP connection explorer. */
+.connection-explorer .tcp-ends {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: var(--space-3);
+  margin: var(--space-3) 0;
+}
+.connection-explorer .tcp-end {
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+}
+.connection-explorer .tcp-state {
+  color: var(--accent);
+  font-family: var(--font-mono);
+}
+.connection-explorer .tcp-arriving {
+  margin: var(--space-1) 0 var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.connection-explorer .tcp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: start;
+  gap: var(--space-2);
+  min-height: 6rem;
+}

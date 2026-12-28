@@ -1,0 +1,410 @@
+---
+title: 'Flow control: The receive window'
+shortTitle: 'Flow control'
+summary: 'Watch a program that stops reading bring a sender on another machine to a halt, through the window its kernel announces, and learn to see in two queue sizes which side of a slow transfer is the slow one.'
+subject: computer-networking
+path: engineering-fundamentals
+difficulty: intermediate
+estimatedMinutes: 25
+learningObjectives:
+  - Trace the receive window while data arrives and a program reads it, including when it stays closed after a small read
+  - Explain how a stalled transfer starts again when the message that reopens the window is lost
+  - Decide from the queue sizes at both ends whether the receiving program limits a transfer
+prerequisites:
+  - computer-networking/tcp-reliability
+  - computer-networking/latency-and-bandwidth
+tags: [networking, tcp]
+skills: []
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: What is the difference between flow control and congestion control?
+    answer: >-
+      Flow control protects the receiver, and congestion control protects the
+      network between the two. For flow control, the receiver states a number,
+      its free buffer space, in every segment. Nobody announces how much the
+      network can take, so for congestion control the sender keeps an estimate
+      of its own. It may have in flight only as much as the smaller of the two
+      allows.
+    followUps:
+      - How would you find out which of the two limits a transfer?
+  - prompt: What happens to a sender when the receiving program stops reading?
+    answer: >-
+      At first nothing, because the receiver's kernel keeps the data. Each ACK
+      announces a smaller window, until it is zero and the sender must stop.
+      Then the sender's own buffer fills, and a blocking `write` waits. So a
+      slow consumer on one machine stops the producer on another. The connection
+      stays open for as long as the receiver answers the sender's probes.
+    followUps:
+      - What should the producer do if it must not wait?
+  - prompt: The receiver has announced a window of zero, and then its program reads everything. What if the segment that announces the new window is lost?
+    answer: >-
+      That segment is a bare ACK, and ACKs are not acknowledged, so the receiver
+      does not know that it was lost. It waits for data while the sender waits
+      for a window. The sender's probes prevent this deadlock: while the window is
+      zero, it asks again at growing intervals. The answer to the next probe
+      carries the current window, and the transfer goes on.
+  - prompt: A transfer between two data centers is slow. How do you find out whether the receiver is the reason?
+    answer: >-
+      I would look at both ends with `ss`. If the receiver's Recv-Q stays large,
+      its program does not read fast enough, and the window it announces is
+      small. If Recv-Q is near zero while the sender's Send-Q is full, the data is
+      waiting for the network or for the sender's congestion window. If both are near
+      zero, the sending program does not produce enough. A long path also needs
+      a receive buffer of at least the bandwidth-delay product, even with a fast
+      reader.
+  - prompt: Why does a receiver not announce every byte that becomes free?
+    answer: >-
+      Because the sender would use it. A program that reads one byte at a time
+      would cause segments that carry one byte behind 40 bytes of headers. This
+      is called silly window syndrome. So the receiver keeps quiet until it can
+      offer a full segment or half its buffer, and the sender likewise waits
+      before it sends a small piece.
+sources:
+  - label: 'RFC 9293 — Transmission Control Protocol, section 3.8.6: managing the window'
+    url: 'https://www.rfc-editor.org/rfc/rfc9293'
+  - label: 'RFC 7323 — TCP Extensions for High Performance, section 2: window scale'
+    url: 'https://www.rfc-editor.org/rfc/rfc7323'
+  - label: 'Linux kernel — IP sysctl: receive buffers and automatic tuning'
+    url: 'https://docs.kernel.org/networking/ip-sysctl.html'
+  - label: 'ss(8) — listing sockets, and the persist timer'
+    url: 'https://man7.org/linux/man-pages/man8/ss.8.html'
+  - label: 'netstat(8) — what Recv-Q and Send-Q count'
+    url: 'https://man7.org/linux/man-pages/man8/netstat.8.html'
+  - label: 'send(2) — what happens when the send buffer is full'
+    url: 'https://man7.org/linux/man-pages/man2/send.2.html'
+---
+
+import SocketQueues from '../../../components/diagrams/SocketQueues.astro';
+import ReceiveBuffer from '../../../components/diagrams/ReceiveBuffer.astro';
+import SlowReader from '../../../components/diagrams/SlowReader.astro';
+import {
+  shiftFor,
+  MAX_FIELD,
+} from '../../../../labs/computer-networking/tcp-flow-control/model';
+import modelSource from '../../../../labs/computer-networking/tcp-flow-control/model.ts?raw';
+import exampleSource from '../../../../labs/computer-networking/tcp-flow-control/example.ts?raw';
+import scriptSource from '../../../../labs/computer-networking/tcp-flow-control/window.sh?raw';
+import clientSource from '../../../../labs/computer-networking/tcp-flow-control/client.mjs?raw';
+import serverSource from '../../../../labs/computer-networking/tcp-flow-control/server.mjs?raw';
+import recordedSource from '../../../../labs/computer-networking/tcp-flow-control/window.txt?raw';
+
+## A slow program stops a fast one
+
+A service sends its log lines over TCP to a collector on another machine. One
+day the collector's disk is slow, and soon the **service** hangs. Its thread is
+stuck in a `write` to the socket. The network is fast, no packet is lost, and
+nobody told the service to wait.
+
+Think of filling a sink from a tap while somebody else controls the drain. If
+the drain is slower than the tap, the sink fills up, and you have to turn the tap
+down to the pace of the drain. The analogy stops at the pipe between tap and
+sink: you see the water level at once, but a sender hears of it half a round
+trip later, when more data is already on its way. So a receiver cannot just
+call "stop" when it is full. It has to say in advance how much it will still
+take.
+
+The [previous lesson](/learn/computer-networking/tcp-reliability/) repaired
+losses. Here nothing is lost at first, and the sender still has to wait.
+
+## A promise in every ACK
+
+Data that arrives waits in the receiver's kernel, in the **receive buffer**,
+until the program reads it. Every segment the receiver sends back has a
+**window** field: how many bytes, counted from its acknowledgement number, it is
+ready to accept. The sender may not go past that point.
+
+Here is a buffer of 4,000 bytes with segments of 1,000:
+
+<ReceiveBuffer
+  buffer={4000}
+  segment={1000}
+  events={[
+    { receive: 1000 },
+    { receive: 1000 },
+    { receive: 1000 },
+    { receive: 1000 },
+    { read: 600 },
+    { read: 600 },
+    { receive: 1000 },
+  ]}
+  caption="Computed with the tested model of RFC 9293's rules for the receiver."
+/>
+
+Two rules are at work:
+
+1. **The window is a promise.** It shrinks by what arrives, and never by more.
+   Acknowledgement number plus window, the **right edge**, does not move back.
+   So data that is already on its way always finds room.
+2. **It opens in worthwhile steps.** After the first read, 600 bytes are free,
+   but the window stays at 0. The receiver waits until it can offer another
+   full segment, or half the buffer if that is less. Otherwise a program that
+   reads in tiny pieces would make the sender send tiny segments, each with 40
+   bytes of headers. RFC 9293 calls that **silly window syndrome**.
+
+## The sender falls into step
+
+Now let a sender that could fill the link meet a program that reads at a quarter
+of that pace:
+
+<SlowReader />
+
+At first the segments leave as fast as the link takes them, and the buffer
+absorbs the difference. Then it is full, and one segment can leave for each one
+that is read. Nobody computed the program's speed or sent it to the other side.
+It follows from the windows. The buffer only decides how long a burst it can
+take in, not the pace in the long run.
+
+The wait travels further. When the sender's own **send buffer** is full too, a
+blocking `write` waits, and a non-blocking one fails and reports that it would
+have to. That is where the service in the first paragraph hangs. This
+**backpressure** is useful, because it keeps the memory use limited. But a
+program that must not wait needs a plan: a deadline, or a queue with a limit
+that drops log lines.
+
+## A window of zero
+
+We recorded such a stall. A client writes 80,000 bytes, and the server's program
+does not read. `ss` shows two queues for each socket. On an established
+connection, **Send-Q** counts bytes that were written and not yet acknowledged,
+and **Recv-Q** bytes that arrived and were not yet read:
+
+<SocketQueues
+  from={0}
+  to={1}
+  caption="Recorded with ss on Linux, in bytes. The three parts always add up to the 80,000 bytes written."
+/>
+
+The server's kernel took 63,040 bytes and then announced a window of 0. The
+small read of 500 bytes changed its queue and not its window, as rule 2 says.
+The client's Send-Q is stuck, and `ss -o` shows a timer called **persist**.
+
+**Predict:** now the server's program reads everything, and its kernel announces
+a large window. A firewall drops that one segment. What does each side wait for,
+and what gets the transfer going again?
+
+<details>
+<summary>Check after predicting</summary>
+
+<SocketQueues
+  from={2}
+  to={4}
+  caption="The same recording, continued. The firewall dropped the window update, and later packets passed."
+/>
+
+The server waits for data. It has announced its window and will not say so again,
+because a segment without data is never acknowledged and so has no timer. The
+client waits for a window. That would be a deadlock, and the persist timer is
+there to prevent it. While the window is 0, the sender regularly sends a
+**window probe**, a segment that forces the receiver to answer with its
+current window. The next probe got the answer, and the rest was sent.
+
+The probes follow each other at growing intervals, like the retransmissions of
+the previous lesson. One difference matters: as long as the receiver answers
+them, the sender must keep the connection open. A stalled reader can hold it for a
+long time.
+
+</details>
+
+### Pitfall: a full queue is not a slow network
+
+A transfer is slow and Send-Q is large. That alone does not say why. Look at
+the other end too:
+
+- **Recv-Q stays large there:** the receiving program does not keep up. A faster
+  link or larger buffers will not help for long.
+- **Recv-Q is close to 0:** the program reads everything that arrives. The data
+  is waiting for the network, or for the sender's own limit on what it puts into
+  the network, which is the subject of the
+  [next lesson](/learn/computer-networking/tcp-congestion-control/).
+- **Send-Q is close to 0 as well:** the sending program does not write enough.
+
+## Windows for long paths
+
+A window also limits a fast reader. The sender can have at most one window in
+flight per round trip, so the buffer has to be at least the
+[bandwidth-delay product](/learn/computer-networking/latency-and-bandwidth/) of
+the path. That lesson's example of 1 Gbps over 100 ms needs 12.5 MB.
+
+But the window field in the TCP header has 16 bits, so its largest value is
+65,535. **Window scaling** solves this without changing the header: in its SYN,
+each side says by how many bits its later window fields are shifted to the
+right. The other side shifts them back.
+
+<div
+  className="table-scroll"
+  tabIndex={0}
+  role="region"
+  aria-label="Window scale for several buffers"
+>
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">Receive buffer in bytes</th>
+        <th scope="col">Shift</th>
+        <th scope="col">Field when empty</th>
+        <th scope="col">One step of the field</th>
+      </tr>
+    </thead>
+    <tbody>
+      {[MAX_FIELD, 2 ** 20, 12_500_000, MAX_FIELD * 2 ** 14].map((buffer) => (
+        <tr>
+          <th scope="row">{buffer.toLocaleString('en')}</th>
+          <td>{shiftFor(buffer)}</td>
+          <td>
+            {Math.floor(buffer / 2 ** shiftFor(buffer)).toLocaleString('en')}
+          </td>
+          <td>{(2 ** shiftFor(buffer)).toLocaleString('en')} bytes</td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</div>
+
+Both sides have to offer the option, and only in a SYN. This has two
+consequences in practice:
+
+- The shift is chosen before the first byte of data, for the largest buffer the
+  connection may ever get. Our server's buffer was limited to 64 KiB, and it still
+  announced a shift of 7, which fits this machine's largest allowed buffer of 4
+  MiB.
+- A capture that starts later does not contain the shift. A window of 375 in it
+  may well mean 48,000 bytes.
+
+On Linux you rarely set a buffer yourself. The kernel starts small and enlarges
+it while the program keeps up, to the third value of `tcp_rmem`. Setting
+`SO_RCVBUF` turns this off for that socket, so a well-meant fixed value can make
+a long path slower.
+
+<details>
+<summary>Inspect the recording and the scripts that made it</summary>
+
+The client is one network namespace and the server another, on one Linux
+machine. The server's largest buffer is set to 64 KiB, and packets carry up to
+8,000 bytes, so that few of them tell the story. Linux counts the memory that
+packets occupy, not just their bytes, which is why the first window is 48,000
+and why the kernel accepts 63,040 in the end. `peer`, `in_peer` and the capture
+functions come from the shared runner.
+
+<CodeExample title="window.sh" language="bash" code={scriptSource} />
+
+<CodeExample title="client.mjs" language="js" code={clientSource} />
+
+<CodeExample title="server.mjs" language="js" code={serverSource} />
+
+<CodeExample title="Recorded output" language="text" code={recordedSource} />
+
+</details>
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample
+  title="Receive window and a sender that obeys it"
+  code={modelSource}
+/>
+
+<CodeExample
+  title="The buffer of the first figure, and a last read"
+  code={exampleSource}
+  verified
+  output={
+    'held 1000, window 3000\nheld 2000, window 2000\nheld 3000, window 1000\nheld 4000, window 0\nheld 3400, window 0\nheld 2800, window 1200\nheld 3800, window 200\nheld 0, window 4000'
+  }
+/>
+
+</details>
+
+The tests check this output exactly. In the recording, they check that the right
+edge never moves back, that the queues and the bytes read add up to 80,000 at
+every step, that the small read opens nothing, and that the lost update is
+repaired by a probe. In the model they try every order of six receives and reads
+and check both rules. The slow reader's sender must end at the program's pace.
+The model loses at most one window update, ignores congestion control and
+delayed ACKs, and counts only the bytes of data.
+
+## Practice
+
+<LabCard
+  title="01 / Announce a window"
+  command="pnpm lab computer-networking/tcp-flow-control"
+>
+  Implement `solve(buffer, segment, events)` in `starter.ts`, following
+  `labs/computer-networking/tcp-flow-control/README.md`: return what is held,
+  the window and the header field after each event. The hidden cases include a
+  window that closes, small reads that add up, a buffer smaller than two
+  segments, scaling, and a sender that breaks the promise. Before running the
+  tests, predict: a buffer of 10,000 bytes is full, and a segment holds 1,460.
+  The program reads 1,000, then 400, then 100 bytes. What is the window after
+  each read?
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+0, 0 and 1,500. After the second read 1,400 bytes are free, less than a segment.
+The third read passes the threshold, and then the window covers everything that is
+free, not just one segment.
+
+</details>
+
+<LabCard
+  title="02 / Announce every crumb"
+  command="pnpm exec vitest run labs/computer-networking/tcp-flow-control/"
+>
+  Remove rule 2 from `ReceiveWindow`, so that any free byte is announced. Take
+  the full buffer of 4,000 bytes and a program that reads 1,000 times one byte.
+  Before you run it, predict how many window updates are sent with the rule and
+  without it, and how many bytes of headers it costs to use them if the sender
+  answers each with a segment. Which tests fail?
+</LabCard>
+
+<details>
+<summary>Check after testing</summary>
+
+One update with the rule, when 1,000 bytes are free, and 1,000 without it. If the
+sender answers each with one byte, that is 1,000 segments with 40 bytes of
+headers each, so 40,000 bytes to deliver 1,000, and the updates themselves come
+on top. The hidden cases with small reads fail, and so do the comparison with
+the recorded small read, the printed output and card 01's answer. The tests of
+rule 1 still pass: the promise is kept, only in crumbs.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="tcp-flow-control-who-is-slow"
+  question="A backup runs at a tenth of the link's speed. On the sender, Send-Q stays at 3 MB. On the receiver, Recv-Q is 0 every time you look. What do you conclude?"
+  options={[
+    {
+      label: 'The receiving program is too slow, so the window is closed',
+      explanation:
+        'Then its data would be waiting in Recv-Q. An empty queue means that the program reads everything as it arrives.',
+    },
+    {
+      label:
+        'The receiving program keeps up. Something between the two programs is the limit, for example a window smaller than the path needs, or losses',
+      correct: true,
+      explanation:
+        'The sender has data ready and the receiver is waiting for it. Next, compare the window with the bandwidth-delay product and look at the retransmissions.',
+    },
+    {
+      label: 'The sending program does not produce data fast enough',
+      explanation:
+        'Then Send-Q would be close to 0. Here 3 MB are written and not yet acknowledged.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- Every ACK announces a window: how many more bytes the receiver has room for.
+  The promise is never taken back.
+- When the program reads slowly, the window closes, the sender's buffer fills,
+  and `write` blocks. The sender ends up at the reader's pace.
+- A receiver opens its window in steps of a segment or half its buffer.
+- While the window is zero, the sender probes it, so a lost window update cannot
+  stall the connection for good.
+- Compare Send-Q and Recv-Q at both ends to find the slow side. On a long path,
+  the window has to reach the bandwidth-delay product, and that needs scaling.

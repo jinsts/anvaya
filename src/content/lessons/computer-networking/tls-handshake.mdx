@@ -1,0 +1,411 @@
+---
+title: 'TLS 1.3: The handshake and resumption'
+shortTitle: 'The TLS 1.3 handshake'
+summary: 'Follow one TLS 1.3 handshake message by message, find out which of them proves who the server is, count the round trips of a first and a second visit, and see why a request sent as early data can reach a shop twice.'
+subject: computer-networking
+path: engineering-fundamentals
+difficulty: advanced
+estimatedMinutes: 30
+learningObjectives:
+  - Put the messages of a TLS 1.3 handshake in order and say what each of them proves
+  - Count the round trips of a full, a retried and a resumed handshake, with and without early data
+  - Explain why early data can be replayed, and decide which requests may be sent that way
+prerequisites:
+  - computer-networking/tcp-connections
+  - computer-networking/latency-and-bandwidth
+tags: [networking, latency]
+skills: []
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: What happens in a TLS 1.3 handshake?
+    answer: >-
+      The client sends a ClientHello with the versions and ciphers it supports and a key share. The
+      server answers with its own key share, and from then on both have a common secret and encrypt.
+      In the same flight, the server sends its certificate, a signature over the whole
+      conversation, and a Finished message that confirms the keys. The client checks these, sends its own Finished
+      and can add its request at once. That makes one round trip, after the one for TCP.
+    followUps:
+      - What changes if the client's key share is of a kind that the server does not support?
+  - prompt: Everyone can download a server's certificate. Why does it still prove who the server is?
+    answer: >-
+      Alone it proves nothing. It only says which public key belongs to which name, signed by an
+      authority that the client trusts. The proof is the next message, CertificateVerify: a
+      signature with the matching private key over all the messages so far. Those contain fresh
+      random values and key shares, so a signature from another connection does not fit.
+    followUps:
+      - What does an attacker need in order to pass as the server?
+  - prompt: What did TLS 1.3 improve over TLS 1.2?
+    answer: >-
+      A full handshake takes one round trip instead of two, because the client sends a key share with its
+      first message instead of waiting for the server's choice. Everything after the ServerHello is encrypted,
+      including the certificate. Public-key exchanges without forward secrecy were removed, so a private key that is
+      stolen later does not open recorded connections. The price of the
+      guess is a second round trip if the server does not support that kind of key share.
+  - prompt: Does session resumption make a TLS 1.3 connection faster?
+    answer: >-
+      Not by round trips. A resumed handshake takes one, just like a full one. It saves the certificate and
+      the signature, so fewer bytes and less computing. Only early data saves the
+      round trip, because the request travels with the first message. That comes at a price:
+      it can be replayed, and it has weaker protection if the ticket's key is stolen.
+    followUps:
+      - And how is this in TLS 1.2?
+  - prompt: Would you turn on 0-RTT for an API?
+    answer: >-
+      Only for requests that may safely arrive twice, such as reading a product page. Someone on the way can copy the
+      client's first records and send them again, and the keys do not prevent
+      that. The server can accept each ticket only once, but with several servers this needs shared state. HTTP therefore
+      forbids unsafe methods in early data, and a server can answer 425 to get the request
+      again after the handshake. If most connections are reused anyway, I would leave it off.
+    followUps:
+      - Your load balancer ends TLS. How does the service behind it know that a request was early?
+sources:
+  - label: 'RFC 9846, section 2 — TLS 1.3: overview, retry, resumption and 0-RTT (it replaced RFC 8446 in 2026)'
+    url: 'https://www.rfc-editor.org/rfc/rfc9846.html#section-2'
+  - label: 'RFC 9846, section 4.5 — Certificate, CertificateVerify and Finished'
+    url: 'https://www.rfc-editor.org/rfc/rfc9846.html#section-4.5'
+  - label: 'RFC 9846, section 8 — 0-RTT and anti-replay'
+    url: 'https://www.rfc-editor.org/rfc/rfc9846.html#section-8'
+  - label: 'RFC 8470 — Using early data in HTTP: safe methods and 425 (Too Early)'
+    url: 'https://www.rfc-editor.org/rfc/rfc8470.html'
+  - label: 'RFC 9849 — TLS Encrypted Client Hello'
+    url: 'https://www.rfc-editor.org/rfc/rfc9849.html'
+  - label: 'High Performance Browser Networking, chapter 4 — the older handshake with two round trips, SNI and resumption'
+    url: 'https://hpbn.co/transport-layer-security-tls/'
+---
+
+import HandshakeCosts from '../../../components/diagrams/HandshakeCosts.astro';
+import HandshakeLadder from '../../../components/diagrams/HandshakeLadder.astro';
+import OnTheWay from '../../../components/diagrams/OnTheWay.astro';
+import OrderTwice from '../../../components/diagrams/OrderTwice.astro';
+import modelSource from '../../../../labs/computer-networking/tls-handshake/model.ts?raw';
+import exampleSource from '../../../../labs/computer-networking/tls-handshake/example.ts?raw';
+import scriptSource from '../../../../labs/computer-networking/tls-handshake/handshakes.sh?raw';
+import tapSource from '../../../../labs/computer-networking/tls-handshake/tap.mjs?raw';
+import recorded from '../../../../labs/computer-networking/tls-handshake/handshakes.txt?raw';
+
+## One order, delivered twice
+
+A shop has customers far away from its server, and every new connection costs them
+time. Someone finds a setting called "early data" that saves a
+[round trip](/learn/computer-networking/latency-and-bandwidth/), and turns it on. A
+few days later a customer complains: one click, two identical orders. Everything was
+encrypted, no password was stolen, and the shop's app sent the order once.
+
+To see how that is possible, you have to know what a TLS connection promises,
+and at which moment.
+
+Think of two business partners who meet for the first time. Each puts one half of a code word on
+the table. One of them shows an ID card, and at the end both repeat what was
+agreed, so that nobody has misheard. All that fits into one short meeting. The analogy stops at
+the next table: whoever overhears both halves there knows the code word. In
+TLS, a listener who hears everything does not.
+
+## One round trip
+
+A TLS handshake starts when the
+[TCP connection](/learn/computer-networking/tcp-connections/) is open. It has to
+achieve two things: both sides need a **common secret** that nobody else knows, and the client
+has to be sure **who** is on the other side.
+
+For the secret, each side makes a new key pair and sends the public half, its **key
+share**. From its own private half and the other side's public half, each computes the
+same secret. Someone who has seen only the public halves cannot do that. Why this
+works belongs to cryptography, which gets a lesson of its own. Here we need only what it
+achieves: after one message in each direction, both can encrypt.
+
+<HandshakeLadder
+  handshake="FULL"
+  caption="A first visit. The messages and their order come from the tested model and match a recorded handshake with OpenSSL. Messages that stand together are sent together."
+/>
+
+The client does not ask first which method the server prefers. It guesses and sends a key share
+right away. So the server can answer with everything it has in one flight, and the
+client's request leaves after **one round trip**.
+
+If both sides make new key pairs for each connection and forget them afterwards, the
+recording of a connection stays secret even if the server's long-term key is
+stolen a year later. This is called **forward secrecy**. The certificate's key signs, but it
+encrypts nothing.
+
+## What each message proves
+
+With the secret alone, the client only knows that it talks to **someone** in private. That could be an
+attacker. Three messages of the server change this:
+
+<div
+  className="table-scroll"
+  tabIndex={0}
+  role="region"
+  aria-label="What the server's messages prove"
+>
+
+| Message             | What it is                                                           | What the client knows afterwards                        |
+| ------------------- | -------------------------------------------------------------------- | ------------------------------------------------------- |
+| `Certificate`       | a public key and a name, signed by an authority                      | which key belongs to `shop.test`, but not who sent it   |
+| `CertificateVerify` | a signature with the matching private key, over all messages so far  | the owner of that key is here, in **this** handshake    |
+| `Finished`          | a check value over all messages so far, made with the handshake keys | both have the same keys and have seen the same messages |
+
+</div>
+
+Whether the client may trust the authority is a question of its own, and the topic of
+[the next page](/learn/computer-networking/certificate-validation/).
+
+**Predict:** an attacker downloads the certificate of `shop.test`, which is
+public, and sends it in a handshake of their own. They have a valid key share. At which message
+do they fail? And could they reuse a `CertificateVerify` that they have seen elsewhere?
+
+<details>
+<summary>Check after predicting</summary>
+
+They fail at `CertificateVerify`, because they do not have the private key. An old
+signature does not help either. It covers the messages of **its** handshake, with the
+random value and the key share of another client.
+
+</details>
+
+The client's `Finished` works the same way in the other direction. It does not say **who** the
+client is. If a server wants to know that too, it sends a `CertificateRequest`, and the
+client answers with a certificate and a signature. This is called mutual
+TLS.
+
+What happens if someone changes a message on the way? We put a relay between client and
+server that turned **one bit** in the `ClientHello`. The client gave up with
+"decryption failed or bad record mac". The keys are computed from the secret and from
+the messages. The two sides had seen different messages, so they had different keys.
+
+## What a listener can read
+
+The relay prints every record that it passes on. It has no keys, so it sees what anybody on the
+way sees:
+
+<OnTheWay />
+
+In TLS 1.2, encryption starts only after the handshake's key exchange, and the certificate
+is readable. TLS 1.3 encrypts everything after the `ServerHello`. From there on, the
+relay sees only how long the records are and when they pass.
+
+One thing is readable in both: the **name** of the server. Many sites can share one
+address, and the server has to know which certificate to send before there are
+any keys. So the client writes the name into its first message, in an extension called **SNI**
+(server name indication). A newer extension, Encrypted Client Hello, hides it.
+
+## When the guess is wrong
+
+The client's guess can fail. One of our servers accepts only the older curve P-256, for which
+the client had sent no key share. The server then answers with a `HelloRetryRequest`:
+"send me a key share of this kind". The client starts again, and the handshake takes
+**two round trips**:
+
+<HandshakeLadder
+  handshake="RETRY"
+  caption="A first visit with a retry, from the tested model, in the order of the recorded handshake. The second ClientHello carries the key share that the server asked for."
+/>
+
+A client could avoid this by sending a key share for every method. But key shares cost
+space. OpenSSL's first message was 1,546 bytes long, because its default method
+`X25519MLKEM768` adds a second key exchange, meant to withstand quantum computers. That
+no longer fits into one [segment](/learn/computer-networking/layers-and-encapsulation/)
+of 1,460 bytes. The second `ClientHello`, with only a small share for P-256, had
+359 bytes.
+
+### Pitfall: a slow first connection only for some clients
+
+If new connections to one server take a round trip longer than to others, compare the methods
+that clients send with those that the server supports. `openssl s_client -msg` shows two
+`ClientHello` messages in such a case. It prints the retry as a `ServerHello`, because it
+has the same format.
+
+## The second visit
+
+After the handshake, the server sends the client **tickets**. A ticket stands for a
+secret that both derive from this connection. On its next visit, the client sends
+the ticket along in its `ClientHello`, in an extension named `pre_shared_key`. If the server
+accepts it, the session is **resumed**.
+
+**Predict:** which messages of the server are no longer needed? And how many round trips
+does a ticket save?
+
+<details>
+<summary>Check after predicting</summary>
+
+<HandshakeLadder
+  handshake="RESUMED"
+  caption="A second visit with a ticket, from the tested model, in the order of the recorded handshake. The server sends no certificate."
+/>
+
+`Certificate` and `CertificateVerify` are gone. Only someone who knows the ticket's secret can
+compute the right `Finished`, and that is the server that proved its name last
+time. This saves bytes and a signature, but **no round trip**. Both sides still send
+new key shares, so that this connection has forward secrecy too.
+
+</details>
+
+In TLS 1.2, resuming did save one of the two round trips. That is where the rule "resumption
+saves a round trip" comes from.
+
+## Early data
+
+With a ticket, the client already has a secret before it sends anything. It can encrypt its request
+with it and send it **together** with the `ClientHello`. This is **early data**, or **0-RTT**:
+
+<HandshakeLadder
+  handshake="EARLY"
+  caption="A second visit with early data, from the tested model, in the order of the recorded handshake. The request leaves without waiting. EndOfEarlyData says that everything after it uses the new keys."
+/>
+
+<HandshakeCosts />
+
+The request no longer waits for the server's answer. This is exactly what it lacks: nothing in it
+depends on **this** connection. In every other handshake, the server's fresh key share and random value
+are part of the keys. A copy of old records does not fit a new connection. Early data is
+encrypted with the ticket's secret alone. So it has no forward secrecy of its own either: whoever steals that
+secret later can read it.
+
+**Predict:** our relay stores the first records of a client that sends
+`POST /orders` as early data. Then it opens a connection of its own and sends the same
+bytes again. It cannot read them. How many orders does the server see?
+
+<details>
+<summary>Check after predicting</summary>
+
+<OrderTwice />
+
+The relay cannot finish its handshake, and it cannot read the answer. But by then the
+order has already arrived. A server that accepts each ticket only once notices the copy, falls
+back to a full handshake and ignores the early data.
+
+</details>
+
+Accepting each ticket once is easy for one server. Behind one name there are often many, and
+they would have to share the list of used tickets for every connection. So the decision
+belongs to the application as well:
+
+- A client may send only requests that are **safe** to repeat. HTTP forbids early data for unsafe
+  methods such as `POST`.
+- A server that does not want to take the risk answers `425 Too Early`. The
+  client then sends the request again after the handshake.
+- A TLS library must not turn on early data by itself. If nobody has asked for it,
+  it is off.
+
+In the shop, both mistakes came together: a client that sent orders as early data, and
+servers that did not compare their tickets.
+
+<details>
+<summary>Inspect the recording and the programs that made it</summary>
+
+`handshakes.sh` starts servers and clients of OpenSSL 3.5.5 on one Linux machine, with a
+certificate from a test authority. The client's option `-msg` prints the messages that it sends and
+receives. `tap.mjs` is the relay.
+
+<CodeExample title="handshakes.sh" language="bash" code={scriptSource} />
+
+<CodeExample title="tap.mjs" language="js" code={tapSource} />
+
+<CodeExample title="Recorded output" language="text" code={recorded} />
+
+</details>
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample title="The order of messages" code={modelSource} />
+
+<CodeExample
+  title="Four visits and a mistake"
+  code={exampleSource}
+  verified
+  output={
+    'first visit: certificate, 1 round trips\nwrong group: certificate, 2 round trips\nwith a ticket: ticket, 1 round trips\nwith early data: ticket, 0 round trips\nno CertificateVerify: unexpected_message at 4'
+  }
+/>
+
+</details>
+
+The tests check this output exactly, and compare the order of messages with all four recorded
+TLS 1.3 handshakes. The model checks only the order. It does not compute keys or
+signatures, and it leaves out handshakes with a ticket but without new key shares, which TLS
+also allows and which give up forward secrecy.
+
+## Practice
+
+<LabCard
+  title="01 / Check a handshake"
+  command="pnpm lab computer-networking/tls-handshake"
+>
+  Implement `solve(messages)` in `starter.ts`, following
+  `labs/computer-networking/tls-handshake/README.md`: say how the server proved
+  who it is and how many round trips the client waited, or which message is
+  wrong. The hidden cases include retries, refused tickets and a missing
+  `Finished`. Before running the tests, predict: the server accepts a ticket and
+  then sends its certificate as well, to be safe. May it?
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+No. The ticket has already settled how the server proves who it is, so the next message must be
+its `Finished`. A client that let the certificate pass would accept a handshake that no
+correct server produces.
+
+</details>
+
+<LabCard title="02 / Which requests may go early?">
+  On paper, decide for each request whether a client may send it as early data,
+  and what a copy could do: `GET /products/7`; `POST /orders`; `GET
+  /newsletter/stop?id=81`; `DELETE /cart/items/3`; and `POST /search` with a
+  long query in the body.
+</LabCard>
+
+<details>
+<summary>Check after deciding</summary>
+
+- `GET /products/7`: yes. Reading twice changes nothing.
+- `POST /orders`: no. A copy may place a second order.
+- `GET /newsletter/stop?id=81`: the method is safe by definition, so clients will send it early. This one
+  changes something, so the mistake is in the design. A copy that arrives after the customer has
+  subscribed again would end the subscription.
+- `DELETE /cart/items/3`: no. Twice is as good as once, but a **late** copy may
+  delete an item that was added again. So "idempotent" is not enough.
+- `POST /search`: it would do no harm, but the client cannot know that. `POST` is an unsafe
+  method, so it must not go early.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="tls-handshake-ticket"
+  question="A mobile app opens a new TLS 1.3 connection for each request, with a round-trip time of 200 ms. The team turns on session tickets, without early data. How does the time to the first byte change?"
+  options={[
+    {
+      label: 'It falls by about 200 ms, because the handshake is skipped',
+      explanation:
+        'The handshake is shorter in bytes, not in round trips. The client still waits for the server’s first flight before it sends its request.',
+    },
+    {
+      label:
+        'Hardly at all: the certificate and its signature are saved, but not the round trip',
+      correct: true,
+      explanation:
+        'TCP, TLS and the request still take one round trip each. Reusing the connection would save two of the three.',
+    },
+    {
+      label: 'It rises, because the server has to look up the ticket first',
+      explanation:
+        'A look-up takes far less than a round trip, and the server saves the signature in return.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- One flight in each direction is enough: key shares give both a common secret, and everything after
+  the `ServerHello` is encrypted.
+- The certificate names a key. `CertificateVerify` proves that its owner is here, now.
+  `Finished` proves that both saw the same messages.
+- A first visit takes one round trip, and two if the server needs another kind of key share. TLS 1.2
+  always needed two.
+- A ticket replaces the certificate, but saves no round trip. Only early data does.
+- Early data can be copied and sent again. Use it only for requests that may arrive twice, and
+  late.

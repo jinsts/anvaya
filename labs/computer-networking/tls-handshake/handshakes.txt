@@ -1,0 +1,122 @@
+# full
+New, TLSv1.3
+key shares: X25519MLKEM768
+client ClientHello 1546 bytes
+server ServerHello 1210 bytes
+server EncryptedExtensions
+server Certificate
+server CertificateVerify
+server Finished
+client Finished
+server NewSessionTicket
+server NewSessionTicket
+# full, on the way
+client ClientHello
+server ServerHello
+server encrypted
+server encrypted
+server encrypted
+server encrypted
+client encrypted
+server encrypted
+server encrypted
+name asked for: readable
+certificate: not seen
+# retry
+New, TLSv1.3
+client ClientHello 1546 bytes
+server ServerHello 88 bytes
+client ClientHello 359 bytes
+server ServerHello 155 bytes
+server EncryptedExtensions
+server Certificate
+server CertificateVerify
+server Finished
+client Finished
+server NewSessionTicket
+server NewSessionTicket
+# retry, on the way
+client ClientHello
+server ServerHello
+client ClientHello
+server ServerHello
+server encrypted
+server encrypted
+server encrypted
+server encrypted
+client encrypted
+server encrypted
+server encrypted
+name asked for: readable
+certificate: not seen
+# tls12
+New, TLSv1.2
+client ClientHello 1546 bytes
+server ServerHello 65 bytes
+server Certificate
+server ServerKeyExchange
+server ServerHelloDone
+client ClientKeyExchange
+client Finished
+server NewSessionTicket
+server Finished
+# tls12, on the way
+client ClientHello
+server ServerHello
+server Certificate
+server ServerKeyExchange
+server ServerHelloDone
+client ClientKeyExchange
+client encrypted
+server NewSessionTicket
+server encrypted
+name asked for: readable
+certificate: readable
+# resumed
+Reused, TLSv1.3
+key shares: X25519MLKEM768
+client ClientHello 1641 bytes
+server ServerHello 1216 bytes
+server EncryptedExtensions
+server Finished
+client Finished
+server NewSessionTicket
+# resumed, on the way
+client ClientHello
+server ServerHello
+server encrypted
+server encrypted
+client encrypted
+server encrypted
+name asked for: readable
+certificate: not seen
+# early
+Reused, TLSv1.3
+key shares: X25519MLKEM768
+client ClientHello 1645 bytes
+server ServerHello 1216 bytes
+server EncryptedExtensions
+server Finished
+client EndOfEarlyData
+client Finished
+server NewSessionTicket
+# early, on the way
+client ClientHello
+client encrypted
+server ServerHello
+server encrypted
+server encrypted
+client encrypted
+client encrypted
+server encrypted
+name asked for: readable
+certificate: not seen
+# one bit changed on the way
+SSL routines:tls_get_more_records:decryption failed or bad record mac
+SSL routines::record layer failure
+# order sent again to 4433
+sent again: 3 records of the client
+orders received: 2
+# order sent again to 4434
+sent again: 3 records of the client
+orders received: 1
