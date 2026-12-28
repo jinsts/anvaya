@@ -9274,3 +9274,20 @@ browser tests passed.
 
 The scene was captured at 390 and 1280 px in both themes: every step at 390 px in
 the light theme, and at least one in each other combination.
+
+## Scene for TCP congestion control — 2026-12-28
+
+`tcp-congestion-control` got an animated scene of a window that doubles in slow start, grows
+by one segment per round trip after that, and is cut after a loss. It replaces the prose
+that told the same steps. An unused constant left the lab's model.
+
+The scene's windows come from the lesson's tested model, and `scene.test.ts`
+checks them.
+
+Same command as the previous entry, on a snapshot that adds only this change to
+it: zero type errors in 1,120 files; formatting and lint passed; 1,986 tests
+passed in 295 files with none skipped; 106 pages built and validated; 578
+browser tests passed.
+
+The scene was captured at 390 and 1280 px in both themes: every step at 390 px in
+the light theme, and at least one in each other combination.
