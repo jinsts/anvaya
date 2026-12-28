@@ -9093,3 +9093,17 @@ unit and lab tests passed and 17 were skipped, with the network tools unset.
 With them set, 44 of the native runner's 45 tests passed. The failures are the
 ones in the previous merge's entry, in the same files, and come from this
 machine. No recording was changed and no screenshots were reviewed.
+
+## Merge the secure connections chapter into the animated scenes — 2026-12-28
+
+This brings in `main` after pull requests 46 and 51, with the TLS handshake and
+certificate validation lessons. Only this file conflicted, and both sides'
+records are kept. Those two lessons have no scenes yet. The latency lesson's
+corrected sentence on resumed TLS sessions agrees with its scenes.
+
+Each step of `pnpm verify` was run: zero type errors in 1,114 files; formatting
+and lint passed; 106 pages built and validated; 570 browser tests passed; 1,957
+unit and lab tests passed and 18 were skipped, with the network tools unset.
+With them set, 44 of the native runner's 45 tests passed. The failures are the
+same as in the previous merge, in the same files, and come from this machine.
+No recording was changed and no screenshots were reviewed.
