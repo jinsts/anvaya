@@ -1,0 +1,61 @@
+# one request
+> GET /logo HTTP/1.1
+> Host: shop.test
+> User-Agent: curl/8.18.0
+> Accept: */*
+> 
+< HTTP/1.1 200 OK
+< Content-Type: text/plain
+< Connection: keep-alive
+< Keep-Alive: timeout=5
+< Content-Length: 5
+< 
+logo
+# a body in chunks
+HTTP/1.1 200 OK\r\n
+Connection: keep-alive\r\n
+Keep-Alive: timeout=5\r\n
+Transfer-Encoding: chunked\r\n
+\r\n
+5\r\n
+cups=\r\n
+2\r\n
+12\r\n
+0\r\n
+\r\n
+# one command for three files
+connection 3: GET /a
+connection 3: GET /b
+connection 3: GET /c
+# three commands
+connection 4: GET /a
+connection 5: GET /b
+connection 6: GET /c
+# a fast request behind a slow one
+connection 7: GET /slow
+connection 7: GET /fast
+ready: /fast
+ready: /slow
+# the answers to both
+HTTP/1.1 200 OK\r\n
+slow
+HTTP/1.1 200 OK\r\n
+fast
+# two lengths for one body
+HTTP/1.1 400 Bad Request\r\n
+# one command to POST an order
+Connection died, retrying a fresh connect (retry count: 1)
+connection 9: POST /orders
+connection 10: POST /orders
+orders: 1 2
+# one command to PUT an order
+Connection died, retrying a fresh connect (retry count: 1)
+connection 12: PUT /orders/7
+connection 13: PUT /orders/7
+orders: 1 2 7
+# in early data
+Server accepted 160 bytes of TLS early data
+200
+425
+# without early data
+200

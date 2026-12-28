@@ -259,8 +259,8 @@ sections:
     # dns-resolution, http1, http2, quic-http3
     lessons:
       - computer-networking/dns-resolution
+      - computer-networking/http1
     planned:
-      - 'HTTP semantics and HTTP/1.1: Requests on a connection'
       - 'HTTP/2: Streams and multiplexing'
       - 'QUIC and HTTP/3: Streams without transport head-of-line blocking'
   - id: net-proxies

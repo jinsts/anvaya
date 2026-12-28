@@ -9367,3 +9367,17 @@ RFC 768, 1034, 1035, 2308, 6891, 7766 and 8767, the textbook section and the Jav
 Same command as the previous entry, on a snapshot that adds only this change to it: zero type errors in 1,143 files; formatting and lint passed; 2,025 tests passed in 303 files with none skipped; 107 pages built and validated; 594 browser tests passed. The checked tree also held the lesson's review, committed on its own after it with only the commit's hash filled in.
 
 Every figure and every scene step was captured at 390 px in the light theme, and figures and several steps at 1280 px and in the dark theme, with Playwright scripts of our own instead of `pnpm shots`. A keyboard and screen-reader pass on a real device was not done.
+
+## Lesson draft: http1 — 2026-12-28
+
+Message borders, methods and their promises, keep-alive, and the order of answers. The page also records a server that answers `425 Too Early` and the client's second request, finding F3 of the Chapter 5 audit.
+
+`http.txt` is compared on every native check. After two races in the lab's own programs were fixed, it was the same in 120 of 120 repeats beside busy loops. The waterfalls are computed, and say so.
+
+The lab's 22 tests cover the parser, the timing and the recording. The parser was compared with Node's own on 40,000 random byte streams. They differ only where the comparison expects it: the lesson's parser refuses a second Host and an empty line before a request, has no fixed list of methods, and reads a whole head before it refuses one. `pnpm lab` fails 8 of 8 cases before an attempt.
+
+RFC 8470, 9110 and 9112, the MDN page and the chapter of _High Performance Browser Networking_ were opened. For the owner: the advice to wait longer before each retry has no source here.
+
+Same command as the previous entry, on a snapshot that adds only this change to it: zero type errors in 1,158 files; formatting and lint passed; 2,048 tests passed in 306 files with none skipped; 108 pages built and validated; 600 browser tests passed. The checked tree also held the lesson's review, committed on its own after it with only the commit's hash filled in.
+
+Every figure and every scene step was captured at 390 px in the light theme, and figures and several steps at 1280 px and in the dark theme, with Playwright scripts of our own instead of `pnpm shots`. A keyboard and screen-reader pass on a real device was not done.

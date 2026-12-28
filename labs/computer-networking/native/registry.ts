@@ -221,6 +221,15 @@ export const ARTIFACTS: Artifact[] = [
     uses: ['dig', 'tcpdump'],
     file: 'dns-resolution/dns.txt',
   },
+  // http1: messages as bytes, connections that are kept, an order that curl
+  // sends twice, and a server that refuses early data.
+  {
+    kind: 'netns',
+    script: 'http1/http.sh',
+    files: ['http1/early.mjs', 'http1/raw.mjs', 'http1/server.mjs'],
+    uses: ['curl', 'openssl'],
+    file: 'http1/http.txt',
+  },
 ];
 
 export const MEASUREMENTS: Measurement[] = [
