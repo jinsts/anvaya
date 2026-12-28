@@ -9107,3 +9107,42 @@ unit and lab tests passed and 18 were skipped, with the network tools unset.
 With them set, 44 of the native runner's 45 tests passed. The failures are the
 same as in the previous merge, in the same files, and come from this machine.
 No recording was changed and no screenshots were reviewed.
+
+## go-gc: the last trace line is no longer cut short — 2026-12-28
+
+`pnpm test` failed once on 2026-12-27 with `unexpected gctrace line: gc `.
+`alloc.go` read its cycle count while a last cycle was still marking. That
+cycle ended afterwards, and main returned while the runtime was writing its
+trace line, which takes many small writes. The program now lets a running
+cycle finish, by changing `GOMAXPROCS`, which waits for it and starts none,
+and then turns the collector off before reading the count. The parser still
+rejects malformed lines, and now also a count that differs from the number of
+lines.
+
+Evidence, with go1.26.8 in the cloud container (4 vCPUs): the old program did
+not fail in 190 plain runs, 87 idle and 103 beside six busy loops. It did when
+its stopping point varied across a cycle and strace held each write to standard
+output for 0.1 to 1 ms, as a busy machine might: 9 of 681 runs ended in a cut
+line, one of them exactly `gc `, each numbered one above the program's count
+with exit status 0. One more run had a whole line that the count missed. The
+new program had neither in 344 such runs, nor in 257 plain runs under the three
+settings, 93 idle and 164 beside six busy loops. The runtime's source
+(`mgc.go`, `mgcpacer.go`, `debug.go`) agrees. A first fix that only turned the
+collector off was dropped: it made the running cycle print a goal of
+8532210231536 MB.
+
+No recording was changed. The allocation loop is the same, the committed files
+hold as many lines as counted cycles (24, 12 and 30), and the new program's
+idle runs gave 23–24, 12 and 30–31 cycles against the old one's 23–24, 12 and
+29–32. The recordings came from the earlier version of the program, before
+this wait was added.
+
+Each step of `pnpm verify` was run with the toolchain environment, including
+Docker and the network tools: zero type errors in 1,114 files; formatting and
+lint passed; 1,975 tests passed in 291 files with none skipped; 106 pages built
+and validated; 570 browser tests passed. No screenshots were reviewed; the
+lesson's only visible change is the longer `alloc.go` listing.
+
+For the owner: waiting through `GOMAXPROCS` relies on the runtime's
+implementation, not on documented behavior. If a later Go version changes it,
+the parser fails with an error instead of recording a wrong count.
