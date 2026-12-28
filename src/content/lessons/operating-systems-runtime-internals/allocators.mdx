@@ -71,10 +71,11 @@ sources:
     url: https://man7.org/linux/man-pages/man2/brk.2.html
 ---
 
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/operating-systems-runtime-internals/allocators/scene';
 import HeapCalls from '../../../components/diagrams/HeapCalls.astro';
 import HeapRss from '../../../components/diagrams/HeapRss.astro';
 import SizeClasses from '../../../components/diagrams/SizeClasses.astro';
-import HeapStepper from '../../../components/interactive/HeapStepper';
 
 import heapSource from '../../../../labs/operating-systems-runtime-internals/allocators/heap.c?raw';
 import model from '../../../../labs/operating-systems-runtime-internals/allocators/heap.ts?raw';
@@ -121,14 +122,14 @@ pages of their own.
 Rounding up trades space for speed: a 65-byte request takes a 128-byte block,
 but finding a block of the right class is a pop from a list, with no search.
 
-Step through ten calls. Before you start, predict how many bytes the
+Step through eleven calls. Before you start, predict how many bytes the
 allocator still holds once the program has freed everything except one 60-byte
 block.
 
-<HeapStepper client:visible />
+<ScenePlayer scene={scene} />
 
 <details>
-<summary>Check after stepping: the same calls without JavaScript</summary>
+<summary>Check after stepping: every call and what is held</summary>
 
 <HeapCalls />
 

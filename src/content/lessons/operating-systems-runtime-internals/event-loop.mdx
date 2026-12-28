@@ -54,6 +54,8 @@ sources:
     url: https://nodejs.org/api/cli.html
 ---
 
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/operating-systems-runtime-internals/event-loop/scene';
 import LoopPhases from '../../../components/diagrams/LoopPhases.astro';
 import LoopRuns from '../../../components/diagrams/LoopRuns.astro';
 import PoolWaves from '../../../components/diagrams/PoolWaves.astro';
@@ -97,11 +99,13 @@ shows.
 ## Timeout or immediate?
 
 A `readFile` callback sets a timeout of 0 and an immediate; separately, the
-main module sets the same two. Predict before opening: which runs first in
+main module sets the same two. Predict before stepping: which runs first in
 each case, and is the answer fixed?
 
+<ScenePlayer scene={scene} />
+
 <details>
-<summary>Check after predicting: the model's runs, and Node's</summary>
+<summary>Check after stepping: the model's runs, and Node's</summary>
 
 <LoopRuns />
 

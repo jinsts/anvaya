@@ -77,6 +77,8 @@ sources:
     url: https://gcc.gnu.org/onlinedocs/gcc-15.2.0/gcc/Optimize-Options.html#index-O2
 ---
 
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { sumScene } from '../../../../labs/computer-architecture-execution/reading-assembly/scene';
 import AnnotatedListing from '../../../components/diagrams/AnnotatedListing.astro';
 import ControlFlowGraph from '../../../components/diagrams/ControlFlowGraph.astro';
 import AssemblyStepper from '../../../components/interactive/AssemblyStepper';
@@ -179,28 +181,15 @@ block above is a loop.
 
 Both versions test `i < count` at the bottom of the loop, so each iteration
 needs only one branch. -O0 reaches the test with an unconditional `jmp` the
-first time; -O2 checks `count ≤ 0` once before entering. Before you step,
-predict how many times `jne` jumps back for four values.
+first time; -O2 checks `count ≤ 0` once before entering. Before you step
+through the -O2 loop, predict how many times `jne` jumps back for four values.
+
+<ScenePlayer scene={sumScene(sumO2)} />
+
+Now drive the listings yourself, with every register in view. Try -O0 on the
+same array, and predict each jump.
 
 <AssemblyStepper client:visible listings={{ sumO0, sumO2, scaleO2 }} />
-
-<details>
-<summary>Check after stepping: the same trace without JavaScript</summary>
-
-The same -O2 loop, for `values = {3, 5, 7, 9}` at 0x5000:
-
-<div className="table-scroll" tabIndex={0} role="region" aria-label="The -O2 loop, iteration by iteration">
-
-| Iteration | `addl (%rdi), %eax` | rdi after `addq $4` | `cmpq %rdx, %rdi` | `jne .L3`     |
-| --------- | ------------------- | ------------------- | ----------------- | ------------- |
-| 1         | eax = 3             | 0x5004              | 0x5004 ≠ 0x5010   | jumps         |
-| 2         | eax = 8             | 0x5008              | 0x5008 ≠ 0x5010   | jumps         |
-| 3         | eax = 15            | 0x500c              | 0x500c ≠ 0x5010   | jumps         |
-| 4         | eax = 24            | 0x5010              | equal, ZF = 1     | falls through |
-
-</div>
-
-</details>
 
 For this input -O2 executes 23 instructions and -O0 executes 58: -O0 loads `i`
 and `total` from the stack and stores them back on every iteration. That is a

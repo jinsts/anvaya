@@ -156,6 +156,16 @@ describe('inspectLessonSource', () => {
     expect(lesson.predictsWithoutGate).toBe(0);
   });
 
+  it('counts an animated scene as the gate after a prompt', () => {
+    const body = goodBody.replace(
+      '<details>\n<summary>Check after predicting',
+      '<ScenePlayer scene={scene} />\n\n<details>\n<summary>Check after predicting',
+    );
+    const lesson = inspectLessonSource(frontmatter(25) + body);
+    expect(lesson.predictPrompts).toBe(1);
+    expect(lesson.predictsWithoutGate).toBe(0);
+  });
+
   it('reads attributes that contain > and ignores verified={false}', () => {
     const body = goodBody
       .replace(

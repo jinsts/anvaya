@@ -50,9 +50,10 @@ sources:
     url: https://diveintosystems.org/book/C11-MemHierarchy/caching.html
 ---
 
-import CacheSlots from '../../../components/diagrams/CacheSlots.astro';
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/computer-architecture-execution/memory-hierarchy-and-caches/scene';
+import { traversalScene } from '../../../../labs/computer-architecture-execution/memory-hierarchy-and-caches/traversalScene';
 import MemoryLevels from '../../../components/diagrams/MemoryLevels.astro';
-import TraversalLines from '../../../components/diagrams/TraversalLines.astro';
 
 import source from '../../../../labs/computer-architecture-execution/memory-hierarchy-and-caches/example.ts?raw';
 
@@ -101,7 +102,7 @@ lower in a hierarchy diagram.
 
 ## A cache moves lines, not individual variables
 
-<CacheSlots />
+<ScenePlayer scene={scene} />
 
 A **cache line** is the transfer and bookkeeping unit for this model. With
 16-byte lines, addresses 0 through 15 belong to memory block 0, addresses 16
@@ -118,9 +119,9 @@ the only possible slot. Blocks 0 and 2 both map to slot 0. The simulator stores
 the full block identifier in that slot rather than splitting out a hardware tag;
 checking it gives the same hit decision for this model.
 
-The figure shows a cold cache. First use is a compulsory miss; the final access
-is a conflict miss because block 2 displaced block 0 from their only permitted
-slot. A capacity miss instead reflects a working set too large even without
+The first use of a block is a compulsory miss. The scene's final access is a
+conflict miss: block 2 had displaced block 0 from their only permitted slot. A
+capacity miss instead reflects a working set too large even without
 those mapping conflicts. Giving each set several ways removes many such
 conflicts; the [cache organization lesson](/learn/computer-architecture-execution/cache-organization/)
 traces sets, ways and replacement.
@@ -134,14 +135,14 @@ locality. The **working set** is the data actively needed over a relevant period
 not necessarily the entire allocated data structure.
 
 A row-major matrix stores neighboring columns of a row next to one another.
-Predict before opening the figure: in a 4 × 8 matrix of four-byte values with
+Predict before you step: in a 4 × 8 matrix of four-byte values with
 16-byte lines, how many different lines do the first eight reads touch when you
 walk it row by row, and how many column by column?
 
+<ScenePlayer scene={traversalScene} />
+
 <details>
 <summary>Check after predicting: the two walks</summary>
-
-<TraversalLines />
 
 Walking rows uses all of each line it fetches, so the first eight reads stay
 within two lines. Walking columns with a large stride uses one element per line

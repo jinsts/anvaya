@@ -67,6 +67,8 @@ sources:
     url: https://man7.org/linux/man-pages/man3/pthread_setaffinity_np.3.html
 ---
 
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/operating-systems-runtime-internals/race-conditions/scene';
 import BookingOutcomes from '../../../components/diagrams/BookingOutcomes.astro';
 import BookingRecorded from '../../../components/diagrams/BookingRecorded.astro';
 import CriticalSection from '../../../components/diagrams/CriticalSection.astro';
@@ -139,6 +141,11 @@ correct sale. With the lock, the second worker cannot read until the first has
 released it, so only two schedules remain, and both sell the seat once.
 
 </details>
+
+Here is one of the bad schedules step by step, then the same bad moment with
+the lock:
+
+<ScenePlayer scene={scene} />
 
 The model counts possible orders, not likely ones. A real scheduler runs a
 thread for many steps at a time, so the interleavings that split a short

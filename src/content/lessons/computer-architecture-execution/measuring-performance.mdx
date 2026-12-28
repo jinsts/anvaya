@@ -62,6 +62,8 @@ sources:
     url: https://docs.kernel.org/admin-guide/perf-security.html
 ---
 
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { timingScene } from '../../../../labs/computer-architecture-execution/measuring-performance/scene';
 import MeasureWorkflow from '../../../components/diagrams/MeasureWorkflow.astro';
 import RooflineChart from '../../../components/diagrams/RooflineChart.astro';
 import TimingDistribution from '../../../components/diagrams/TimingDistribution.astro';
@@ -99,9 +101,10 @@ run it reads a 64 MiB buffer to push the array out of the caches; the runs in
 between find the array just read. Every sum is checked against the expected
 total.
 
-Predict before looking at the runs: the cold runs start with the array evicted.
-Will every cold run be slower than every warm run, or will the two ranges
-overlap?
+Predict before you step: the cold runs start with the array evicted. Will every
+cold run be slower than every warm run, or will the two ranges overlap?
+
+<ScenePlayer scene={timingScene(timingData)} />
 
 <details>
 <summary>Check after predicting</summary>

@@ -51,6 +51,8 @@ sources:
     url: https://go.dev/doc/articles/race_detector
 ---
 
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/operating-systems-runtime-internals/go-concurrency/scene';
 import HbLanes from '../../../components/diagrams/HbLanes.astro';
 import RaceRecorded from '../../../components/diagrams/RaceRecorded.astro';
 
@@ -110,11 +112,13 @@ so no race, whatever the channel's capacity.
 ## Swap the send and the receive
 
 Now `f` writes `a` and then receives from `c`, and `main` sends on `c` and
-then prints `a`. Predict before opening: is there a race with an unbuffered
+then prints `a`. Predict before stepping: is there a race with an unbuffered
 `c`? With capacity 1?
 
+<ScenePlayer scene={scene} />
+
 <details>
-<summary>Check after predicting: both capacities</summary>
+<summary>Check after stepping: both capacities, edge by edge</summary>
 
 <HbLanes which="recvFirst" cap={0} />
 

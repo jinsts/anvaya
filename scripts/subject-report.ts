@@ -143,7 +143,7 @@ export function inspectLessonSource(source: string): LessonSource {
 
   // A predict prompt is a paragraph outside lab cards that asks the learner to
   // predict. Its answer should be gated: the next block is a disclosure, a
-  // widget or a lab card rather than plain prose.
+  // widget, a scene or a lab card rather than plain prose.
   const blocks = withoutLabCards(beforePractice)
     .split(/\n\s*\n/)
     .map((b) => b.trim())
@@ -155,7 +155,7 @@ export function inspectLessonSource(source: string): LessonSource {
     if (!/\bpredict\b/i.test(flat(block))) return;
     predictPrompts++;
     const next = blocks[index + 1] ?? '';
-    if (!/^<(details|[A-Z]\w*[\s\S]*client:|LabCard)/.test(next))
+    if (!/^<(details|[A-Z]\w*[\s\S]*client:|LabCard|ScenePlayer)/.test(next))
       predictsWithoutGate++;
   });
 
@@ -559,7 +559,8 @@ export function buildReport(root: string, target: string): SubjectReport {
     );
   const lessons = lessonIds.filter(inScope).map((id) => {
     const file = join(root, 'src/content/lessons', `${id}.mdx`);
-    const lesson = inspectLessonSource(readFileSync(file, 'utf8'));
+    const source = readFileSync(file, 'utf8');
+    const lesson = inspectLessonSource(source);
     const attempt = lesson.labCards
       .map((c) => c.command.match(/^pnpm lab (\S+)$/)?.[1])
       .find(Boolean);
@@ -574,7 +575,10 @@ export function buildReport(root: string, target: string): SubjectReport {
       );
       const text = candidate ? readFileSync(candidate, 'utf8') : '';
       components[relative(root, candidate ?? base)] =
-        /from ['"][^'"]*\/labs\//.test(text);
+        /from ['"][^'"]*\/labs\//.test(text) ||
+        // A scene's data reaches the shared player as a prop from the lesson.
+        (/\/ScenePlayer\.astro$/.test(imported) &&
+          /^import \{[^}]*\} from '[^']*\/labs\//m.test(source));
     }
     const unresolvedCommands = lesson.labCards
       .map((c) => c.command)

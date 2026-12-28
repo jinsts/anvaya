@@ -6,11 +6,12 @@ properties are V1–V8 in the [standard](../SUBJECT_STANDARD.md).
 
 ## Choose the smallest tool
 
-| Need                                       | Use                                                            | Example                                                                                    |
-| ------------------------------------------ | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Static figure                              | `<DiagramFrame caption>` with inline SVG in an Astro component | —                                                                                          |
-| Select parts of a figure                   | Astro component with SVG and a small `<script>`                | `src/components/diagrams/IndexedMemory.astro`                                              |
-| Coupled state, step-by-step traces, inputs | React island that imports the lesson's tested lab model        | `CacheExplorer.tsx` + `labs/computer-architecture-execution/cache-organization/example.ts` |
+| Need                                         | Use                                                                                                    | Example                                                                                    |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| Static figure                                | `<DiagramFrame caption>` with inline SVG in an Astro component                                         | —                                                                                          |
+| A mechanism that moves or changes over steps | An animated scene: data from the lab, drawn by the shared `ScenePlayer` ([add-scene.md](add-scene.md)) | `labs/computer-architecture-execution/how-computers-execute-programs/scene.ts`             |
+| Select parts of a figure                     | Astro component with SVG and a small `<script>`                                                        | `src/components/diagrams/IndexedMemory.astro`                                              |
+| Coupled state, step-by-step traces, inputs   | React island that imports the lesson's tested lab model                                                | `CacheExplorer.tsx` + `labs/computer-architecture-execution/cache-organization/example.ts` |
 
 Keep large SVG in a component, not in MDX. Import lesson-specific components in
 the lesson file; hydrated islands need `client:visible`.

@@ -50,6 +50,8 @@ sources:
     url: https://docs.oracle.com/en/java/javase/21/docs/specs/man/java.html
 ---
 
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/operating-systems-runtime-internals/jvm-threads/scene';
 import CarrierLanes from '../../../components/diagrams/CarrierLanes.astro';
 import ThreadsRecorded from '../../../components/diagrams/ThreadsRecorded.astro';
 
@@ -91,7 +93,17 @@ JEP 444's advice: revise `synchronized` blocks "that run frequently and guard
 potentially long I/O operations to use java.util.concurrent.locks.ReentrantLock
 instead".
 
+Predict before stepping: with two carriers and four virtual threads that
+block, how much does pinning cost?
+
+<ScenePlayer scene={scene} />
+
+<details>
+<summary>Check after stepping: the same two runs in numbers</summary>
+
 <CarrierLanes />
+
+</details>
 
 ## Recorded: sleepers, pinning and a dump
 

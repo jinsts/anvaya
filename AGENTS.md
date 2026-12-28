@@ -42,6 +42,7 @@ changes; later decisions are recorded in `docs/adr/` and override it.
 | Add a category, subject, path or curriculum | [docs/playbooks/add-subject-or-path.md](docs/playbooks/add-subject-or-path.md) |
 | Register a trusted source                   | [docs/playbooks/add-source.md](docs/playbooks/add-source.md)                   |
 | Build a diagram or interactive widget       | [docs/playbooks/add-interactive.md](docs/playbooks/add-interactive.md)         |
+| Animate a mechanism step by step            | [docs/playbooks/add-scene.md](docs/playbooks/add-scene.md)                     |
 | Review content before promotion             | [docs/playbooks/review-content.md](docs/playbooks/review-content.md)           |
 | Look up fields, components and lab layout   | [docs/AUTHORING_GUIDE.md](docs/AUTHORING_GUIDE.md)                             |
 | Change UI, styles or tokens                 | [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md)                                 |

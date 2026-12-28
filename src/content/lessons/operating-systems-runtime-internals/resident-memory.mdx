@@ -68,9 +68,10 @@ sources:
     url: https://man7.org/linux/man-pages/man2/posix_fadvise.2.html
 ---
 
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/operating-systems-runtime-internals/resident-memory/scene';
 import PageCache from '../../../components/diagrams/PageCache.astro';
 import RssPss from '../../../components/diagrams/RssPss.astro';
-import SharedPages from '../../../components/diagrams/SharedPages.astro';
 
 import rssSource from '../../../../labs/operating-systems-runtime-internals/resident-memory/rss.c?raw';
 import model from '../../../../labs/operating-systems-runtime-internals/resident-memory/rss.ts?raw';
@@ -112,7 +113,7 @@ these: it counts address space, including memory reserved and never touched,
 which the [page-faults lesson](/learn/operating-systems-runtime-internals/page-faults/)
 showed can exceed the machine's RAM.
 
-<SharedPages />
+<ScenePlayer scene={scene} />
 
 The launcher and the workers share two code pages and three library pages;
 each has its own heap pages. A shared page is 4 KiB in every RSS but 4/3 KiB in

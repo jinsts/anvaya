@@ -32,6 +32,8 @@ export const UDP_HEADER = 8;
 export const PREAMBLE = 8;
 export const CRC = 4;
 export const MIN_ETHERNET_DATA = 46;
+/** The lesson's example tunnel: stands for whatever a real one adds. */
+export const TUNNEL_HEADERS = 80;
 
 /** The headers on the lesson's data segments: Ethernet, IPv4, TCP with timestamps. */
 export const LESSON_HEADERS: Headers = {

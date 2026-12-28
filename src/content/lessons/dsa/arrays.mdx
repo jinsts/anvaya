@@ -67,6 +67,9 @@ sources:
     url: 'https://opendatastructures.org/ods-java/2_1_ArrayStack_Fast_Stack_O.html'
 ---
 
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/dsa/arrays/scene';
+import { scene as growthScene } from '../../../../labs/dsa/arrays/growthScene';
 import ArrayExplorer from '../../../components/interactive/ArrayExplorer';
 import GrowthCopies from '../../../components/diagrams/GrowthCopies.astro';
 import IndexedMemory from '../../../components/diagrams/IndexedMemory.astro';
@@ -127,27 +130,17 @@ referenced objects need not sit next to one another.
 
 ## Explore the work behind an operation
 
-Start with `[12, 24, 36, 48]`. **Predict what must move to insert `30` at index `2`.**
-Prepare the operation, then use **Next step**. The initial capacity is full, so
-this example deliberately includes both growth and shifting.
+Start with `[12, 24, 36, 48]` in a buffer that is already full. **Predict what
+must move to insert `30` at index `2`.** The scene does it one step at a time,
+growth included, and then removes `36`.
+
+<ScenePlayer scene={scene} />
+
+The insertion shifts a suffix and, here, also copies the old buffer. The two
+jobs have different costs. Now choose the operations yourself: prepare one,
+predict its work, then use **Next step**.
 
 <ArrayExplorer client:visible />
-
-<details>
-<summary>Check after predicting: the insertion step by step</summary>
-
-1. Four occupied cells fill capacity 4. Allocate capacity 8 and copy the four
-   values.
-2. Shift `48` from index 3 to 4, then `36` from index 2 to 3. Moving right to
-   left keeps the unread values safe.
-3. Write `30` into index 2. The logical array is `[12, 24, 30, 36, 48]`: length
-   5, capacity 8. The other three cells are unused.
-
-Reading index 2 does one indexed access. This middle insertion shifts a suffix
-and, here, also copies the old buffer: four copies and two shifts. The two jobs
-have different costs.
-
-</details>
 
 Try these variations before reading on:
 
@@ -184,12 +177,22 @@ from one cell, it stays below 2m. Adding the m writes still gives O(m) total
 work, so the cost per append, spread over that whole sequence, is O(1). This
 bound assumes allocating and initializing k cells costs O(k).
 
+**Predict:** if a full buffer grew by just one cell instead, how would the copies
+add up over eight appends?
+
+<ScenePlayer scene={growthScene} />
+
+<details>
+<summary>Check after predicting: copies over more appends</summary>
+
 <GrowthCopies />
 
 The chart counts only copies. Doubling copies 1, then 2, then 4, then 8 values,
 so each resize pays for about as many appends as came before it. Growing by one
 cell copies every value on every append after the first, which sums to
 m(m − 1)/2: quadratic.
+
+</details>
 
 That is a bound over a sequence, not a probability or a guarantee for the next
 append. A particular append that resizes still takes O(n) time and temporarily
@@ -240,7 +243,7 @@ indexed reads and writes are constant time.
 The tests check this output exactly, every operation's index bounds and its
 refusals before mutation, the explorer's frame-by-frame trace of insertion and
 removal, `insertWithGrowth` against that trace for every length, index and
-capacity the explorer can show, the figure's addresses, and both growth
+capacity the explorer can show, the memory figure's addresses, and both growth
 policies: doubling from one cell stays below two copies per append, and
 growing by one copies m(m − 1)/2 values.
 

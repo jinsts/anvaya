@@ -54,6 +54,8 @@ sources:
     url: https://man7.org/linux/man-pages/man5/proc_stat.5.html
 ---
 
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/operating-systems-runtime-internals/use-method/scene';
 import UseChecklist from '../../../components/diagrams/UseChecklist.astro';
 import UseRecorded from '../../../components/diagrams/UseRecorded.astro';
 
@@ -100,11 +102,13 @@ Here is `serve`'s host, resource by resource:
 ## Which resource first?
 
 Walk the checklist in order, judging each interval, not the average. Predict
-before opening: which resources have a problem, and which does the checklist
+before stepping: which resources have a problem, and which does the checklist
 flag first?
 
+<ScenePlayer scene={scene} />
+
 <details>
-<summary>Check after predicting: the verdicts</summary>
+<summary>Check after stepping: the verdicts</summary>
 
 <UseChecklist verdicts />
 

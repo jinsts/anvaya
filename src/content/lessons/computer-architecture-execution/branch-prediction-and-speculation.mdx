@@ -69,10 +69,13 @@ sources:
     url: https://gcc.gnu.org/onlinedocs/gcc-15.2.0/gcc/Optimize-Options.html#index-ftree-loop-vectorize
 ---
 
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/computer-architecture-execution/branch-prediction/scene';
+import { orderScene } from '../../../../labs/computer-architecture-execution/branch-prediction/orderScene';
+import { spectreScene } from '../../../../labs/computer-architecture-execution/branch-prediction/spectreScene';
 import PredictorStates from '../../../components/diagrams/PredictorStates.astro';
 import ReorderBuffer from '../../../components/diagrams/ReorderBuffer.astro';
 import SortedRandom from '../../../components/diagrams/SortedRandom.astro';
-import SpectreSteps from '../../../components/diagrams/SpectreSteps.astro';
 import PredictorExplorer from '../../../components/interactive/PredictorExplorer';
 
 import model from '../../../../labs/computer-architecture-execution/branch-prediction/predictor.ts?raw';
@@ -102,12 +105,14 @@ The simplest dynamic predictor remembers each branch's last outcome. A **two-bit
 saturating counter** adds hysteresis: it steps toward each outcome and stops at
 its ends, so one surprise only weakens a strong prediction.
 
-<PredictorStates />
+<ScenePlayer scene={scene} />
 
 For a loop branch that is taken five times and then exits, the counter
 mispredicts once per exit; repeating the last outcome mispredicts twice, at the
 exit and again on re-entry. An alternating pattern defeats both: real processors
 add predictors that use the history of recent outcomes.
+
+<PredictorStates />
 
 Before stepping, look at the predictor's state and the pattern so far, and say
 whether the next guess will be right.
@@ -172,7 +177,7 @@ the back busy: instead of stalling behind an instruction that waits, such as a
 load that misses the cache, the core executes later instructions whose operands
 are ready.
 
-<ReorderBuffer />
+<ScenePlayer scene={orderScene} />
 
 Instructions enter a **reorder buffer** in program order and may execute out of
 order, but each result becomes architectural, visible in registers or memory,
@@ -180,7 +185,9 @@ only when the instruction **commits**, and commits happen in program order. If a
 branch was mispredicted or an older instruction faults, every younger
 instruction is discarded before it commits. The program therefore sees the
 same results as sequential execution, with exceptions reported at the right
-instruction.
+instruction. The whole run, cycle by cycle:
+
+<ReorderBuffer />
 
 ## Speculation leaves traces
 
@@ -190,7 +197,7 @@ an attacker can mistrain a predictor so that code speculatively reads data it
 should not, encodes it in which cache line it touches, and then recovers it by
 timing reads.
 
-<SpectreSteps />
+<ScenePlayer scene={spectreScene} />
 
 The defenses work on different steps: speculation barriers such as `lfence` on
 sensitive branches stop the speculative read, masking an index so an

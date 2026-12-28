@@ -73,9 +73,11 @@ sources:
     url: 'https://tc39.es/ecma262/multipage/indexed-collections.html#sec-array.prototype.pop'
 ---
 
-import BracketTrace from '../../../components/diagrams/BracketTrace.astro';
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/dsa/stacks/scene';
+import { scene as shrinkScene } from '../../../../labs/dsa/stacks/shrinkScene';
+import { scene as bracketScene } from '../../../../labs/dsa/stacks/bracketScene';
 import ResizePolicies from '../../../components/diagrams/ResizePolicies.astro';
-import StackBuffer from '../../../components/diagrams/StackBuffer.astro';
 import modelSource from '../../../../labs/dsa/stacks/model.ts?raw';
 import exampleSource from '../../../../labs/dsa/stacks/example.ts?raw';
 
@@ -103,25 +105,15 @@ An array-backed stack keeps its values in a **buffer**, bottom first, with a
 writes at index `size` and adds one to the size. Pop reads index `size − 1`,
 clears that cell and subtracts one.
 
-<StackBuffer stage="fill" />
-
 Each operation touches one cell at the end. Nothing shifts, so the cost the
 arrays lesson paid to insert at the front never arises: a stack never inserts
 anywhere but the top.
 
-**Predict:** from this stack, pop once and then push 48. What does the pop
-return, which cell does 48 go into, and does 24 move?
+**Predict:** push 12, 24 and 36, pop once, then push 48. What does the pop
+return, which cell does 48 go into, and does 24 move? The scene then pushes two
+more values, one more than the buffer holds.
 
-<details>
-<summary>Check after predicting</summary>
-
-<StackBuffer stage="reuse" />
-
-The pop returns 36, the most recent push, clears cell 2 and leaves a size of
-two. The push then writes 48 into the same cell. 12 and 24 never move: every
-operation works at the top.
-
-</details>
+<ScenePlayer scene={scene} />
 
 Clearing the popped cell matters in languages with a garbage collector. A buffer
 that still referred to a popped object would keep it alive, a leak that the
@@ -130,10 +122,8 @@ the buffer holds only the stack's values.
 
 ## Grow when full
 
-<StackBuffer stage="grow" />
-
-Pushing 60 fills the buffer. Pushing 72 finds it full, so it first doubles the
-capacity and copies the four values, then writes. This is the arrays lesson's
+A push that finds the buffer full first doubles the capacity and copies the
+values, then writes. This is the arrays lesson's
 doubling growth, with its argument: the copies over a sequence of pushes sum to
 at most twice the number of pushes, so a push is **amortized O(1)**, although
 the push that resizes copies every value.
@@ -149,8 +139,10 @@ pushed, and alternate eight operations: push 72, pop, push 84, pop, and so on.
 If the buffer halves whenever a pop leaves it half full, how many values does
 each operation copy?
 
+<ScenePlayer scene={shrinkScene} />
+
 <details>
-<summary>Check after predicting</summary>
+<summary>Check after predicting: every operation counted</summary>
 
 <ResizePolicies />
 
@@ -214,29 +206,17 @@ closer that meets a different opener on top is a **mismatch**, a closer that
 meets an empty stack is **unopened**, and openers left at the end are
 **unclosed**.
 
-Here is the check on a function call with nested arguments:
+**Predict:** `f(a[i], {k: [1, 2]})` is a function call with nested arguments, and
+`sum(x[i)]` has two openers and two closers. Are both balanced? If not, at which
+index does the check stop?
 
-<BracketTrace text="balanced" />
+<ScenePlayer scene={bracketScene} />
 
-Eight bracket characters each cause one push or one pop. The stack is three
-deep at `[1, 2]`, inside the braces inside the call, and empty at the end, so
-the brackets balance. The check is O(n) time for n characters and uses space for
-the deepest nesting, O(n) in the worst case when every character opens.
+The check is O(n) time for n characters and uses space for the deepest nesting,
+O(n) in the worst case when every character opens.
 
-**Predict:** check `sum(x[i)]` the same way. At which index does the check
-stop, and which kind of error is it?
-
-<details>
-<summary>Check after predicting</summary>
-
-<BracketTrace text="mismatch" />
-
-`(` and `[` are pushed. At index 7, `)` arrives while `[` is on top, so it is a
-mismatch. Counting open brackets would accept this string, two opens and two
-closes, because a count forgets which bracket is open and in what order. The
-stack remembers both.
-
-</details>
+Counting open brackets would accept the second string, because a count forgets
+which bracket is open and in what order. The stack remembers both.
 
 Function calls nest the same way. Each call pushes a frame and each return pops
 the most recent one, as [Call frames](/learn/computer-architecture-execution/call-frames/)
@@ -274,7 +254,7 @@ own stack refuses instead: popping or peeking an empty stack throws a
 
 </details>
 
-The tests check this output exactly, every buffer the figures show, the copies
+The tests check this output exactly, every buffer the scenes and the table show, the copies
 under both shrink rules, that halving at half full copies the whole stack on
 every boundary operation for 4, 16 and 64 values, that a stack started from
 one cell is left exactly half full by every resize and never holds four or

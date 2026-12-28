@@ -75,10 +75,12 @@ sources:
     url: 'https://man7.org/linux/man-pages/man8/traceroute.8.html'
 ---
 
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene as hopScene } from '../../../../labs/computer-networking/longest-prefix-routing/hopScene';
+import { scene as metricScene } from '../../../../labs/computer-networking/longest-prefix-routing/metricScene';
+import { scene as probeScene } from '../../../../labs/computer-networking/longest-prefix-routing/probeScene';
+import { scene as routeScene } from '../../../../labs/computer-networking/longest-prefix-routing/scene';
 import ClientRoutes from '../../../components/diagrams/ClientRoutes.astro';
-import HopByHop from '../../../components/diagrams/HopByHop.astro';
-import ProbeReports from '../../../components/diagrams/ProbeReports.astro';
-import RouteChoices from '../../../components/diagrams/RouteChoices.astro';
 import RouteNest from '../../../components/diagrams/RouteNest.astro';
 import modelSource from '../../../../labs/computer-networking/longest-prefix-routing/model.ts?raw';
 import exampleSource from '../../../../labs/computer-networking/longest-prefix-routing/example.ts?raw';
@@ -128,18 +130,7 @@ whose prefix holds the destination. Of those, keep the ones with the
 `10.20.70.1`, `10.20.64.10` and `203.0.113.80`? And why did the VPN's route
 move the first service of the story but not the second?
 
-<details>
-<summary>Check after predicting</summary>
-
-<RouteChoices />
-
-Before the VPN, the default route was the only match for `10.20.5.9`, so it
-went to `10.0.0.254`. The VPN's /16 is longer than that. `10.20.70.1` is in
-the /16 too, but it already had a route for a /18, which is longer still. Of
-the other three, `10.20.64.10` keeps its /32, and two are outside
-`10.20.0.0/16`.
-
-</details>
+<ScenePlayer scene={routeScene} />
 
 ## Why the longest one
 
@@ -165,12 +156,15 @@ is no route: with the default route removed, the lookup fails at once with
 ### Pitfall: a better metric does not beat a longer prefix
 
 To get `10.20.5.9` back without leaving the VPN, it is tempting to lower the
-metric of the office's route, or to raise the VPN's. Neither helps. The
-metric is compared only between routes of the same prefix, and the VPN's /16
-is longer than the default's /0 whatever the numbers say. What works is a
-longer prefix: a route for `10.20.5.9/32` through `10.0.0.254`, or a VPN that
-announces less than the whole /16. To see which route is used, ask instead of
-reading the table: `ip route get 10.20.5.9` prints the kernel's choice.
+metric of the office's route, or to raise the VPN's.
+
+**Predict:** does either help? If not, what would?
+
+<ScenePlayer scene={metricScene} />
+
+A VPN that announces less than the whole /16 would avoid the problem too. To
+see which route is used, ask instead of reading the table:
+`ip route get 10.20.5.9` prints the kernel's choice.
 
 ## Hop by hop
 
@@ -178,10 +172,11 @@ A next hop is only the first step. The host finds the router's MAC address as
 the [address resolution
 lesson](/learn/computer-networking/address-resolution/) showed, and puts the
 packet, still addressed to `203.0.113.80`, in a frame for it. The router then
-starts over: it looks the same destination up in **its own** table. No machine
-knows the whole path:
+starts over: it looks the same destination up in **its own** table.
 
-<HopByHop />
+**Predict:** how many tables are read before the packet reaches the server?
+
+<ScenePlayer scene={hopScene} />
 
 Each router also takes one from the packet's **TTL** (time to live), a number
 the sender sets. RFC 1812 requires a router to discard a packet whose TTL
@@ -198,19 +193,10 @@ and 3, to a port nobody listens on. Who answers each? Then it sends one with
 a TTL of 64 to `198.51.100.9`, which no machine here has. Router 1's default
 route points to router 2, and router 2's to router 1. What comes back?
 
-<details>
-<summary>Check after predicting</summary>
+<ScenePlayer scene={probeScene} />
 
-<ProbeReports />
-
-Router 1 and router 2 report the first two, and the third reaches the server,
-which has no program on that port. The last one goes back and forth between the
-two routers until its TTL runs out, after 64 routers in the model, and
-router 2 reports it. The same report, "time exceeded", means a short TTL in
-one case and a loop in the other. In `traceroute`, a loop shows as the same
-two routers alternating.
-
-</details>
+The same report, "time exceeded", means a short TTL in one case and a loop in
+the other. In `traceroute`, a loop shows as the same two routers alternating.
 
 RFC 4632 has a rule against such loops: a router that announces a wide block
 must discard packets for the parts of it that it has no longer prefix for,

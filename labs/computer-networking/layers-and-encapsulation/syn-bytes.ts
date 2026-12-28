@@ -127,3 +127,13 @@ export function parseOffload(stdout: string): {
     throw new Error(`expected 3,000 bytes each side: ${JSON.stringify(sides)}`);
   return { sender: sides.sender!, receiver: sides.receiver! };
 }
+
+/** The SYN of router.sh, as captured before and after the router. */
+export function parseRouter(stdout: string): {
+  before: SegmentHeaders;
+  after: SegmentHeaders;
+} {
+  const [before, after] = stdout.split('# after the router\n');
+  if (!after) throw new Error('expected a capture on each side of the router');
+  return { before: parseSegment(before!), after: parseSegment(after) };
+}

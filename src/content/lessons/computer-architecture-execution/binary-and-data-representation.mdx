@@ -66,6 +66,8 @@ sources:
     url: https://diveintosystems.org/book/C7-x86_64/preliminaries.html#_conditional_comparison_instructions
 ---
 
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/computer-architecture-execution/binary-and-data-representation/scene';
 import ByteExplorer from '../../../components/interactive/ByteExplorer';
 import CarryOverflowGrid from '../../../components/diagrams/CarryOverflowGrid.astro';
 import TwosComplementWheel from '../../../components/diagrams/TwosComplementWheel.astro';
@@ -116,7 +118,12 @@ crosses that reading's break.
 **Carry** reports that the unsigned sum needed one more bit. **Signed
 overflow** reports that the signed sum fell outside −2ʷ⁻¹ to 2ʷ⁻¹ − 1, which
 happens exactly when both operands have the same sign and the kept result has
-the other sign. Neither implies the other:
+the other sign. Neither implies the other. Step through two additions of 1 and
+predict which condition each raises:
+
+<ScenePlayer scene={scene} />
+
+All four combinations are possible:
 
 <CarryOverflowGrid />
 

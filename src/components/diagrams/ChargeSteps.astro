@@ -5,14 +5,10 @@ import {
   charge,
 } from '../../../labs/operating-systems-runtime-internals/memory-limits/charge';
 // The example's allocations one by one against memory.high and memory.max,
-// from the tested model; `upto` shows only the first steps.
-interface Props {
-  upto?: number;
-}
-const { upto } = Astro.props;
+// from the tested model.
 const { limits, steps } = EXAMPLE;
 const result = charge(limits, steps);
-const shown = result.steps.slice(0, upto ?? result.steps.length);
+const shown = result.steps;
 const scale = Math.max(limits.max, ...shown.map((s) => s.anon + s.file)) * 1.1;
 const pct = (x: number) => `${(x / scale) * 100}%`;
 const words = {
@@ -21,10 +17,7 @@ const words = {
   throttled: 'throttled over high',
   killed: 'OOM-killed',
 };
-const caption =
-  upto !== undefined
-    ? `A cgroup with memory.high ${limits.high} MiB and memory.max ${limits.max} MiB, from the tested model: it reads ${steps[0]!.mib} MiB of files into the page cache, then allocates anonymous memory. The first ${upto} steps; going over a limit reclaims cache first.`
-    : `All ${shown.length} steps, from the tested model: once no cache is left, going over high throttles the group and going over max kills it; a shell reports status ${result.status}. memory.events would count high ${result.events.high}, max ${result.events.max}, oom_kill ${result.events.oomKill}.`;
+const caption = `A group with memory.high ${limits.high} MiB and memory.max ${limits.max} MiB, all ${shown.length} steps, from the tested model: going over a limit drops cache first; once no cache is left, going over high throttles the group and going over max kills it; a shell reports status ${result.status}. memory.events would count high ${result.events.high}, max ${result.events.max}, oom_kill ${result.events.oomKill}.`;
 ---
 
 <DiagramFrame caption={caption}>

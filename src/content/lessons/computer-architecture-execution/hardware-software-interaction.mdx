@@ -55,6 +55,8 @@ sources:
     url: https://docs.kernel.org/core-api/dma-api-howto.html
 ---
 
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/computer-architecture-execution/hardware-software-interaction/scene';
 import UserKernelSequence from '../../../components/diagrams/UserKernelSequence.astro';
 
 import example from '../../../../labs/computer-architecture-execution/hardware-software-interaction/example.ts?raw';
@@ -119,6 +121,8 @@ The lab models a CPU using **instruction indices**, not byte addresses. Predict
 the index each event saves as its resume point when the current index is 12: a
 syscall at 12, a restartable fault at 12, and an interrupt that arrives while
 12 is the next instruction.
+
+<ScenePlayer scene={scene} />
 
 <details>
 <summary>Check after predicting</summary>

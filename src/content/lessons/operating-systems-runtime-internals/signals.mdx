@@ -66,6 +66,8 @@ sources:
     url: https://man7.org/linux/man-pages/man1/bash.1.html
 ---
 
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/operating-systems-runtime-internals/signals/scene';
 import SignalTable from '../../../components/diagrams/SignalTable.astro';
 import StopOutcomes from '../../../components/diagrams/StopOutcomes.astro';
 import StopRecorded from '../../../components/diagrams/StopRecorded.astro';
@@ -116,12 +118,14 @@ namespace."
 
 Suppose a stop command sends SIGTERM to the container's PID 1 and, if it is
 still running after a timeout, SIGKILL, the pattern the owner-run
-`docker-stop.sh` below checks on a real Docker. Predict before opening: what happens to an
+`docker-stop.sh` below checks on a real Docker. Predict before stepping: what happens to an
 ordinary process, to PID 1 with no handler, and to PID 1 that handles
 SIGTERM, and with what status does each end?
 
+<ScenePlayer scene={scene} />
+
 <details>
-<summary>Check after predicting: three processes, one stop</summary>
+<summary>Check after stepping: three processes, one stop</summary>
 
 <StopOutcomes />
 
