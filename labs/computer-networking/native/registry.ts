@@ -21,6 +21,7 @@ import {
   parseRouter,
   parseSegment,
 } from '../layers-and-encapsulation/syn-bytes.ts';
+import { parseTimed } from '../packet-captures/parse.ts';
 import { parseExchange } from '../socket-framing/recording.ts';
 import { parseBottleneck } from '../tcp-congestion-control/recording.ts';
 
@@ -278,6 +279,18 @@ export const ARTIFACTS: Artifact[] = [
     uses: ['curl'],
     file: 'http-caching/caching.txt',
   },
+  // packet-captures: five connections in one capture, at both ends.
+  {
+    kind: 'netns',
+    script: 'packet-captures/capture.sh',
+    files: [
+      'packet-captures/network.sh',
+      'packet-captures/order.mjs',
+      'packet-captures/server.mjs',
+    ],
+    uses: ['curl', 'nft', 'openssl', 'tcpdump'],
+    file: 'packet-captures/capture.txt',
+  },
 ];
 
 export const MEASUREMENTS: Measurement[] = [
@@ -351,6 +364,15 @@ export const MEASUREMENTS: Measurement[] = [
     file: 'socket-framing/exchange.json',
     args: { quick: ['1', '3'], full: ['3', '21'] },
     parse: (stdout: string) => parseExchange(stdout),
+  },
+  // packet-captures: one HTTPS request with its name lookup, packet by packet.
+  {
+    kind: 'netns',
+    script: 'packet-captures/request.sh',
+    files: ['packet-captures/network.sh', 'packet-captures/server.mjs'],
+    uses: ['curl', 'dig', 'openssl', 'tc', 'tcpdump'],
+    file: 'packet-captures/request.json',
+    parse: (stdout: string) => ({ packets: parseTimed(stdout) }),
   },
 ];
 

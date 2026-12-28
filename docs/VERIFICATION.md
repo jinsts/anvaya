@@ -9463,3 +9463,17 @@ RFC 9111 and 9211, the MDN guide and the page on CDNs were opened. No real brows
 Same command as the previous entry, on a snapshot that adds only this change to it: zero type errors in 1,240 files; formatting and lint passed; 2,153 tests passed in 324 files with none skipped; 114 pages built and validated; 636 browser tests passed. The checked tree also held the lesson's review and the audit of Chapter 7, committed on their own after it with only the commit's hash filled in.
 
 Every figure and every scene step was captured at 390 px in the light theme, and figures and several steps at 1280 px and in the dark theme, with Playwright scripts of our own instead of `pnpm shots`. A keyboard and screen-reader pass on a real device was not done.
+
+## Lesson draft: packet-captures — 2026-12-28
+
+The first lesson of Chapter 8: filters, one connection line by line, two captures of one moment, and the phases of an HTTPS request. The chapter's title was added to the list in `catalog.spec.ts`.
+
+`capture.txt` is compared on every native check. In a first version it differed in 8 of 30 repeats, because the reset at the end of the HTTPS request does not always come. The filter now leaves that request out, and 36 of 36 repeats were the same. `request.json` is a timed measurement on a machine with other work; the tests assert only wide limits.
+
+The lab's 21 tests read the recorded text. The model agrees with a second implementation in Python on 36,424 random captures from two runs. `pnpm lab` fails 8 of 8 cases before an attempt.
+
+pcap-filter(7), tcpdump(1) and two sections of the Wireshark guide were opened.
+
+Same command as the previous entry, on a snapshot that adds only this change to it: zero type errors in 1,256 files; formatting and lint passed; 2,174 tests passed in 327 files with none skipped; 115 pages built and validated; 642 browser tests passed. The checked tree also held the lesson's review, committed on its own after it with only the commit's hash filled in.
+
+Every figure and every scene step was captured at 390 px in the light theme, and figures and several steps at 1280 px and in the dark theme, with Playwright scripts of our own instead of `pnpm shots`. A keyboard and screen-reader pass on a real device was not done.

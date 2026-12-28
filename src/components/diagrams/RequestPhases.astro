@@ -1,0 +1,91 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import request from '../../../labs/computer-networking/packet-captures/request.json';
+import { phases } from '../../../labs/computer-networking/packet-captures/request';
+// Where the time of one recorded request went, found by its packets.
+const list = phases(request.packets);
+const LEFT = 62;
+const WIDTH = 196;
+const END = 300;
+const x = (at: number) => LEFT + (at / END) * WIDTH;
+const ms = (value: number) => (value < 1 ? value.toFixed(2) : value.toFixed(0));
+const ROW = 24;
+const bottom = 6 + list.length * ROW;
+const told = list
+  .map((p) => `${p.name}: ${ms(p.to - p.from)} ms, from ${ms(p.from)} ms`)
+  .join('. ');
+---
+
+<DiagramFrame caption="Recorded on one machine. The gap before the connection is the time in which our script started curl.">
+  <svg
+    viewBox={`0 0 270 ${bottom + 26}`}
+    role="img"
+    aria-labelledby="phases-title phases-desc"
+  >
+    <title id="phases-title">The phases of one HTTPS request</title>
+    <desc id="phases-desc">{told}.</desc>
+    {[0, 100, 200, 300].map((at) => (
+      <>
+        <line x1={x(at)} x2={x(at)} y1="2" y2={bottom} />
+        <text x={x(at)} y={bottom + 16} class="axis">
+          {at}
+        </text>
+      </>
+    ))}
+    {list.map((p, i) => {
+      const y = 6 + i * ROW;
+      const width = Math.max(1.5, x(p.to) - x(p.from));
+      const inside = width > 45;
+      return (
+        <>
+          <text x="0" y={y + 13}>
+            {p.name}
+          </text>
+          <rect
+            x={x(p.from)}
+            y={y}
+            width={width}
+            height="17"
+            class:list={[p.name === 'server' && 'long']}
+          />
+          <text
+            x={inside ? x(p.from) + width / 2 : x(p.to) + 4}
+            y={y + 13}
+            class:list={[inside && 'mid']}
+          >
+            {ms(p.to - p.from)} ms
+          </text>
+        </>
+      );
+    })}
+  </svg>
+</DiagramFrame>
+<style>
+  svg {
+    display: block;
+    width: 100%;
+    max-width: 36rem;
+    margin-inline: auto;
+  }
+  text {
+    fill: var(--text);
+    font-size: var(--text-xs);
+  }
+  .mid,
+  .axis {
+    text-anchor: middle;
+  }
+  .axis {
+    fill: var(--muted);
+  }
+  line {
+    stroke: var(--border);
+  }
+  rect {
+    fill: var(--tone-teal-soft);
+    stroke: var(--text);
+  }
+  .long {
+    fill: var(--tone-amber-soft);
+  }
+</style>
