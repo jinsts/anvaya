@@ -978,6 +978,11 @@ function gctraceRecords({
   const reported = /^cycles,(\d+)$/m.exec(stdout);
   if (!reported || !cycles.length)
     throw new Error('alloc.go printed no cycles');
+  // alloc.go lets its last cycle finish, so every counted cycle has its line.
+  if (cycles.length !== Number(reported[1]))
+    throw new Error(
+      `alloc.go counted ${reported[1]} cycles but traced ${cycles.length}`,
+    );
   return { reportedCycles: Number(reported[1]), cycles };
 }
 

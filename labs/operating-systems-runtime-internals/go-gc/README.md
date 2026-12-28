@@ -30,7 +30,11 @@ through its `go` kind three times with `GODEBUG=gctrace=1`: `GOGC=100`,
 gctrace line per cycle from standard error (heap at start, end and live, the
 goal, stacks and globals) and the program's own cycle count, and records them
 in `gogc100.json`, `gogc200.json` and `limit40.json` with the date, Go version,
-kernel, CPU and command. The runner removes any `GOGC`, `GOMEMLIMIT`,
+kernel, CPU and command. Before it reads its count, the program lets a cycle
+that is still running finish and then turns the collector off: otherwise main
+could return while the runtime was printing the last line and cut it short.
+The parser rejects a malformed line, or a count that differs from the number
+of lines. The runner removes any `GOGC`, `GOMEMLIMIT`,
 `GODEBUG` or `GOMAXPROCS` inherited from the shell.
 
 `escape.txt` is the compiler's escape-analysis report for `escape.go`
