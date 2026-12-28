@@ -70,8 +70,9 @@ sources:
 ---
 
 import AcceptQueue from '../../../components/diagrams/AcceptQueue.astro';
-import PauseTimeline from '../../../components/diagrams/PauseTimeline.astro';
 import PortReuse from '../../../components/diagrams/PortReuse.astro';
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/computer-networking/socket-backlog/scene';
 import modelSource from '../../../../labs/computer-networking/socket-backlog/model.ts?raw';
 import exampleSource from '../../../../labs/computer-networking/socket-backlog/example.ts?raw';
 import scriptSource from '../../../../labs/computer-networking/socket-backlog/backlog.sh?raw';
@@ -143,12 +144,14 @@ The client treats a dropped SYN like any [lost
 SYN](/learn/computer-networking/tcp-reliability/): it repeats it after a timeout. The
 first timeout is one second, and Linux sends the first repetitions one second
 apart. We saw them in a capture at 0, 1, 2 and 3 seconds. A client can only
-get in at one of these moments, even if the queue has had room for a long time:
+get in at one of these moments, even if the queue has had room for a long time.
 
-<PauseTimeline />
+Here is the pause from the beginning, with a client every 100 ms. **Predict:**
+when do clients 4 and 5 get in?
 
-Clients 4 and 5 come only 100 and 200 ms after client 3, but each needs two seconds to connect. The program was ready again after 1.5 seconds, but their next SYN
-was not due yet. Waits that lie close to whole seconds are the trace of this problem in
+<ScenePlayer scene={scene} />
+
+Waits that lie close to whole seconds are the trace of this problem in
 a latency chart.
 
 ## Is the backlog too small?
@@ -161,7 +164,7 @@ Two places show whether an accept queue overflows:
 - The kernel counts `ListenOverflows`. In our recording it went up by 2, once
   for each dropped SYN.
 
-With a backlog of 4 or more, the clients in the figure would all have been
+With a backlog of 4 or more, the clients in the scene would all have been
 connected at once, and answered soon after the pause. So a larger backlog helps
 against **bursts and short pauses**. Two things to know when raising it:
 
@@ -251,7 +254,7 @@ connection from the server's side, so that TIME-WAIT is there.
 <CodeExample title="A listening socket and its clients" code={modelSource} />
 
 <CodeExample
-  title="The clients of the second figure"
+  title="The clients of the scene"
   code={exampleSource}
   verified
   output={
