@@ -67,9 +67,10 @@ sources:
     url: 'https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/TreeMap.html'
 ---
 
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene as searchScene } from '../../../../labs/dsa/binary-search-trees/scene';
+import { scene as shapeScene } from '../../../../labs/dsa/binary-search-trees/shapeScene';
 import BstCost from '../../../components/diagrams/BstCost.astro';
-import BstSearch from '../../../components/diagrams/BstSearch.astro';
-import BstShapes from '../../../components/diagrams/BstShapes.astro';
 import ChildrenOnly from '../../../components/diagrams/ChildrenOnly.astro';
 import modelSource from '../../../../labs/dsa/binary-search-trees/model.ts?raw';
 import exampleSource from '../../../../labs/dsa/binary-search-trees/example.ts?raw';
@@ -110,26 +111,12 @@ To search for a key, start at the root. If the key equals the node's, stop. If
 it is smaller, everything that could match is in the left subtree, so go left;
 if larger, go right. Each comparison moves the search down one level, so a
 search compares at most one key per level. The lesson's tree holds seven keys,
-inserted in the order 50, 30, 70, 20, 40, 60, 80. A search for 40 compares
-three keys:
+inserted in the order 50, 30, 70, 20, 40, 60, 80.
 
-<BstSearch stage="hit" />
+**Predict:** search it for 40, then for 65. Which keys does each search
+compare, and where would 65 go if you inserted it?
 
-**Predict:** search the same tree for 65. Which keys does it compare, where
-does it stop, and where would 65 go if you inserted it?
-
-<details>
-<summary>Check after predicting</summary>
-
-<BstSearch stage="miss" />
-
-65 is larger than 50, so go right; smaller than 70, so go left; larger than
-60, so go right, where 60 has no child. The search compares 50, 70 and 60 and
-reports that 65 is missing. The place where it ran out is the only place 65
-can go without breaking the rule, so insertion attaches it there as a new
-leaf, at depth 3.
-
-</details>
+<ScenePlayer scene={searchScene} />
 
 ## Insert where the search ends
 
@@ -148,17 +135,10 @@ root forever, and every later key goes where its search runs out.
 60, 70, 80. What height do you get, and how many keys does a search for 80
 compare?
 
-<details>
-<summary>Check after predicting</summary>
+<ScenePlayer scene={shapeScene} />
 
-<BstShapes />
-
-Height 6, and a search for 80 compares all seven keys. Each key is larger than
-every key before it, so each goes right of the previous one: a chain, no
-better than a linked list. Building it costs 0 + 1 + … + 6 = 21 comparisons,
-against 10 in the lesson's order.
-
-</details>
+The chain has height 6, no better than a linked list. Building it costs
+0 + 1 + … + 6 = 21 comparisons, against 10 in the lesson's order.
 
 How bad is a typical order? The table inserts the keys 1 to n in three orders:
 middle first (the middle key, then the middles of each half), randomly, and in

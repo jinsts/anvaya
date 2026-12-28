@@ -5,12 +5,9 @@ import {
   loop,
   type Mode,
 } from '../../../labs/operating-systems-runtime-internals/epoll/readiness';
-// The lesson's two clients, tick by tick, under the given modes, from the
+// The lesson's two clients, tick by tick, in both modes, from the
 // tested readiness model: bytes arriving, reports and reads, bytes left.
-interface Props {
-  modes: Mode[];
-}
-const { modes } = Astro.props;
+const modes: Mode[] = ['level', 'edge'];
 const CHUNK = 1000;
 const fds = [...new Set(EXAMPLE.flatMap((t) => Object.keys(t)))].sort();
 const runs = modes.map((mode) => {

@@ -1,0 +1,39 @@
+# states
+before: client none, server none
+connected: client ESTAB, server ESTAB
+client closed: client FIN-WAIT-2, server CLOSE-WAIT
+server closed: client TIME-WAIT, server none
+time left: timewait,59sec
+# packets
+IP 10.0.0.1.E1 > 10.0.0.2.8080: Flags [S], seq 0, options [mss 1460], length 0
+IP 10.0.0.2.8080 > 10.0.0.1.E1: Flags [S.], seq 0, ack 1, options [mss 1460], length 0
+IP 10.0.0.1.E1 > 10.0.0.2.8080: Flags [.], ack 1, length 0
+IP 10.0.0.1.E1 > 10.0.0.2.8080: Flags [F.], seq 1, ack 1, length 0
+IP 10.0.0.2.8080 > 10.0.0.1.E1: Flags [.], ack 2, length 0
+IP 10.0.0.2.8080 > 10.0.0.1.E1: Flags [F.], seq 1, ack 2, length 0
+IP 10.0.0.1.E1 > 10.0.0.2.8080: Flags [.], ack 2, length 0
+# no answer
+SYN-ACK lost: client SYN-SENT, server SYN-RECV
+# refused
+client: ECONNREFUSED
+after: client none, server none
+IP 10.0.0.1.E2 > 10.0.0.2.9: Flags [S]
+IP 10.0.0.2.9 > 10.0.0.1.E2: Flags [R.]
+# aborted
+client: abort
+server: ECONNRESET
+after: client none, server none
+IP 10.0.0.1.E3 > 10.0.0.2.8081: Flags [S], seq 0, options [mss 1460], length 0
+IP 10.0.0.2.8081 > 10.0.0.1.E3: Flags [S.], seq 0, ack 1, options [mss 1460], length 0
+IP 10.0.0.1.E3 > 10.0.0.2.8081: Flags [.], ack 1, length 0
+IP 10.0.0.1.E3 > 10.0.0.2.8081: Flags [R.], seq 1, ack 1, length 0
+# one port, client: close
+client: close
+client: EADDRNOTAVAIL
+client: EADDRNOTAVAIL
+TIME-WAIT: client 1, server 0
+# one port, client: follow
+client: follow
+client: follow
+client: follow
+TIME-WAIT: client 0, server 1

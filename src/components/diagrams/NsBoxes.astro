@@ -5,26 +5,18 @@ import {
   view,
 } from '../../../labs/operating-systems-runtime-internals/namespaces/view';
 // The lesson's host and container as nested namespaces, from the tested
-// model; with `numbers`, each process's PID as the host and as the
-// container see it.
-interface Props {
-  numbers?: boolean;
-}
-const { numbers = false } = Astro.props;
+// model, with each process's PID as the host and as the container see it.
 const host = view(EXAMPLE, 'shell');
 const inner = view(EXAMPLE, 'worker');
 const inBox = new Set(inner.processes.map((p) => p.name));
 const label = (name: string) => {
-  if (!numbers) return name;
   const h = host.processes.find((p) => p.name === name)!.pid;
   const c = inner.processes.find((p) => p.name === name)?.pid;
   return c === undefined
     ? `${name}: PID ${h}`
     : `${name}: PID ${c} inside, ${h} on the host`;
 };
-const caption = numbers
-  ? 'The same host and container with every process’s PID as each namespace numbers it, from the tested model.'
-  : `A host and one container as nested namespaces, from the tested model: the container's processes live in a PID namespace inside the host's, with their own hostname (${inner.hostname}) and network interfaces (${inner.interfaces.join(', ')}). The host's hostname is ${host.hostname}; its interfaces are ${host.interfaces.join(', ')}.`;
+const caption = `The host and the container as nested namespaces, with every process’s PID as each one numbers it, from the tested model. The container has its own hostname (${inner.hostname}) and interfaces (${inner.interfaces.join(', ')}); the host’s are ${host.hostname} and ${host.interfaces.join(', ')}.`;
 ---
 
 <DiagramFrame caption={caption}>

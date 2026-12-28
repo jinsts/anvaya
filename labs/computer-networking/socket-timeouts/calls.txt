@@ -1,0 +1,26 @@
+# half-close
+client write 100: 100
+client shutdown: ok
+server read: 100
+server read: end
+server write 300: 300
+server close: ok
+client read: 300
+client read: end
+client close: ok
+# write after close
+server close: ok
+client write 100: 100
+client write 100: EPIPE
+client read: end
+# unread data
+client write 100: 100
+server write 9: 9
+server close: ok
+client write 100: ECONNRESET
+client read: 9
+client read: end
+# early answer
+1000 bytes, server closes: write succeeds, then read returns the 9 bytes of the answer
+8000000 bytes, server closes: write fails with ECONNRESET, then read returns the 9 bytes of the answer
+8000000 bytes, server drains: write succeeds, then read returns the 9 bytes of the answer

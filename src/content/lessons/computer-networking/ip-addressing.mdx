@@ -82,9 +82,12 @@ sources:
     url: 'https://www.rfc-editor.org/rfc/rfc6890'
 ---
 
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene as mismatchScene } from '../../../../labs/computer-networking/ip-addressing/mismatchScene';
+import { scene as maskScene } from '../../../../labs/computer-networking/ip-addressing/scene';
+import { scene as sizeScene } from '../../../../labs/computer-networking/ip-addressing/sizeScene';
 import BlockSizes from '../../../components/diagrams/BlockSizes.astro';
 import Ipv6Blocks from '../../../components/diagrams/Ipv6Blocks.astro';
-import LinkOrRouter from '../../../components/diagrams/LinkOrRouter.astro';
 import PrefixBits from '../../../components/diagrams/PrefixBits.astro';
 import SubnetSplit from '../../../components/diagrams/SubnetSplit.astro';
 import modelSource from '../../../../labs/computer-networking/ip-addressing/model.ts?raw';
@@ -156,29 +159,21 @@ packets between them.
 **Predict:** the host `10.20.40.7/18` sends packets to `10.20.63.10`,
 `10.20.64.10`, `10.20.0.1` and `10.21.40.7`. Which does it deliver itself?
 
-<details>
-<summary>Check after predicting</summary>
+<ScenePlayer scene={maskScene} />
 
-<LinkOrRouter />
-
-The two whose first 18 bits match its own. `10.20.0.1` is 40 away in the third
-number and still a neighbour; `10.20.64.10` is not. `10.21.40.7` differs in the
-second number, inside the prefix.
-
-</details>
+`10.20.0.1` is a neighbour too, although it is 40 away in the third number.
 
 ### Pitfall: two hosts, two prefix lengths
 
 The prefix length is not in the packet. Each host uses the one it was
 configured with, and nothing checks that two hosts agree. Suppose
 `10.20.40.7` was set up with `/16` by mistake, and `10.20.64.10` correctly with
-`/18`. For the model, the first sees a neighbour and the second sees a remote
-host:
+`/18`.
 
-- `10.20.40.7` sends an ARP request for `10.20.64.10` on its own link. The
-  other host is on a different one, so unless a router answers for it, nobody
-  does, and the packet is never sent.
-- `10.20.64.10` sends its packets to the router, which delivers them.
+**Predict:** `10.20.64.10` sends a request to `10.20.40.7`. Does it arrive, and
+does the answer come back?
+
+<ScenePlayer scene={mismatchScene} />
 
 So traffic works in one direction only: requests from `10.20.64.10` arrive,
 and the replies never leave. Compare the prefix lengths on both hosts before
@@ -207,15 +202,7 @@ they need, and give the rest to the prefix.
 `10.20.64.0/24`. What is the longest prefix that fits, how many such subnets
 does the block hold, and what is the host range of the third?
 
-<details>
-<summary>Check after predicting</summary>
-
-Five host bits give 32 addresses, too few; six give 64, of which 62 are for
-hosts. So the subnet is a /26, and the /24 holds four of them, starting at 0,
-64, 128 and 192. The third is `10.20.64.128/26`, whose hosts run from
-`10.20.64.129` to `10.20.64.190`, with `10.20.64.191` as its broadcast.
-
-</details>
+<ScenePlayer scene={sizeScene} />
 
 ## Private addresses
 

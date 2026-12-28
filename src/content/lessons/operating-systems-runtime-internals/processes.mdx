@@ -74,9 +74,10 @@ sources:
     url: https://man7.org/linux/man-pages/man7/pid_namespaces.7.html
 ---
 
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/operating-systems-runtime-internals/processes/scene';
 import ProcessEvents from '../../../components/diagrams/ProcessEvents.astro';
 import ProcessLifecycle from '../../../components/diagrams/ProcessLifecycle.astro';
-import ForkStepper from '../../../components/interactive/ForkStepper';
 
 import launcherSource from '../../../../labs/operating-systems-runtime-internals/processes/launcher.c?raw';
 import launcherOutput from '../../../../labs/operating-systems-runtime-internals/processes/launcher-output.txt?raw';
@@ -137,16 +138,16 @@ program that does not exist; P4 forks P5 and exits at once. Before you step,
 predict which processes will be zombies at some point, and which one init
 will adopt.
 
-<ForkStepper client:visible />
+<ScenePlayer scene={scene} />
 
 <details>
-<summary>Check after stepping: the same events without JavaScript</summary>
+<summary>Check after stepping: every event of the run</summary>
 
 <ProcessEvents />
 
 Every child that exits is a zombie until it is reaped: P2, P3 and P4 each
 show as a zombie between their exit and P1's wait. P5 outlives its parent:
-when P4 exits, init adopts P5 and reaps it when it exits. The stepper shows
+when P4 exits, init adopts P5 and reaps it when it exits. The scene shows
 one order of events; because each wait names the child it reaps, every order
 the scheduler could choose ends the same way.
 

@@ -138,6 +138,13 @@ const FAKES: Record<string, string> = {
     'if [ "$1" = -V ]; then echo "arping from iputils 99990101"; exit 0; fi',
     'echo "arping $*"',
   ),
+  'net/openssl': script(
+    'if [ "$1" = version ]; then',
+    '  if [ -n "$FAKE_OPENSSL_BROKEN" ]; then echo "openssl: error while loading shared libraries: libssl.so.3" >&2; exit 127; fi',
+    '  echo "OpenSSL 9.8 1 Jan 2099 (Library: OpenSSL 9.8 1 Jan 2099)"; exit 0',
+    'fi',
+    'echo "openssl $*"',
+  ),
   'net/tcpdump': script(
     'if [ "$1" = --version ]; then printf "tcpdump version 9.9\\nlibpcap version 9.9 (fake)\\n"; exit 0; fi',
     'read=; write=',
@@ -204,6 +211,7 @@ beforeAll(() => {
     ANVAYA_NFT: join(fakes, 'net/nft'),
     ANVAYA_CURL: join(fakes, 'net/curl'),
     ANVAYA_ARPING: join(fakes, 'net/arping'),
+    ANVAYA_OPENSSL: join(fakes, 'net/openssl'),
     JAVA_TOOL_OPTIONS: '-Dnoise=1',
   };
 });
@@ -326,6 +334,7 @@ describe('the shared native runner', () => {
       ['netem', 'absent', 'ANVAYA_IPROUTE2 is not set'],
       ['curl', 'absent', 'ANVAYA_CURL is not set'],
       ['arping', 'absent', 'ANVAYA_ARPING is not set'],
+      ['openssl', 'absent', 'ANVAYA_OPENSSL is not set'],
     ]);
   });
 
@@ -372,6 +381,9 @@ describe('the shared native runner', () => {
     });
     expect(tools.arping.identity).toEqual({
       version: 'arping from iputils 99990101',
+    });
+    expect(tools.openssl.identity).toEqual({
+      version: 'OpenSSL 9.8 1 Jan 2099 (Library: OpenSSL 9.8 1 Jan 2099)',
     });
   });
 
@@ -735,7 +747,9 @@ describe('the shared native runner', () => {
   });
 
   it('refuses every known tool a script did not declare', () => {
-    for (const command of ['tcpdump', 'dig', 'nft', 'tc', 'curl', 'arping']) {
+    for (const command of [
+      ...['tcpdump', 'dig', 'nft', 'tc', 'curl', 'arping', 'openssl'],
+    ]) {
       const registry = networkLab(`${command} --anything`);
       registry.artifacts = [
         { kind: 'netns', script: 'net.sh', file: 'net.txt' },
@@ -752,24 +766,38 @@ describe('the shared native runner', () => {
       'tc qdisc show',
       'curl http://shop.test/',
       'arping -A 10.0.0.1',
+      'openssl s_client -connect shop.test:443',
     );
     registry.artifacts = [
       {
         kind: 'netns',
         script: 'net.sh',
-        uses: ['nft', 'netem', 'curl', 'arping'],
+        uses: ['nft', 'netem', 'curl', 'arping', 'openssl'],
         file: 'net.txt',
       },
     ];
     runNative(registry, { record: true, env });
     expect(read('net.txt')).toBe(
-      'nft list ruleset\ntc qdisc show\ncurl http://shop.test/\narping -A 10.0.0.1\n',
+      'nft list ruleset\ntc qdisc show\ncurl http://shop.test/\narping -A 10.0.0.1\nopenssl s_client -connect shop.test:443\n',
     );
     // Without netem in the kernel, the script is skipped, not failed.
     const report = runNative(registry, { env: { ...env, FAKE_NO_NETEM: '1' } });
     expect(report.drift[0]).toMatchObject({ status: 'skipped' });
     expect(report.drift[0]!.reason).toContain(
       'netem is absent (this kernel cannot delay packets',
+    );
+  });
+
+  it('skips a script that needs openssl where its library does not load', () => {
+    const registry = networkLab('openssl s_client');
+    registry.artifacts = [
+      { kind: 'netns', script: 'net.sh', uses: ['openssl'], file: 'net.txt' },
+    ];
+    const broken = { ...env, FAKE_OPENSSL_BROKEN: '1' };
+    const report = runNative(registry, { env: broken });
+    expect(report.drift[0]).toMatchObject({ status: 'skipped' });
+    expect(report.drift[0]!.reason).toMatch(
+      /openssl is absent \(.*version failed: .*libssl\.so\.3/,
     );
   });
 
@@ -792,7 +820,7 @@ describe('the shared native runner', () => {
       [
         ...UTILITIES,
         ...['ip', 'ss', 'node', 'unshare', 'nsenter'],
-        ...['tcpdump', 'dig', 'nft', 'tc', 'curl', 'arping'],
+        ...['tcpdump', 'dig', 'nft', 'tc', 'curl', 'arping', 'openssl'],
       ]
         .map((name) => `bin/${name}`)
         .sort(),
@@ -1446,5 +1474,41 @@ describe.skipIf(
       expect(netem.reason).toBe(
         'this kernel cannot delay packets: Error: Specified qdisc kind is unknown.',
       );
+  }, 60_000);
+});
+
+describe.skipIf(
+  [...NETWORK, 'ANVAYA_OPENSSL'].some((name) => !process.env[name]),
+)('with real openssl in a namespace', () => {
+  it('issues a certificate with fixed dates and records a TLS 1.3 handshake', () => {
+    const registry = networkLab(
+      // A key and a certificate of its own, valid for one fixed day.
+      'openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes \\',
+      '  -keyout key.pem -out cert.pem -subj /CN=shop.test \\',
+      '  -not_before 20260101000000Z -not_after 20260102000000Z 2>/dev/null',
+      'openssl x509 -in cert.pem -noout -subject -enddate',
+      'openssl s_server -accept 443 -cert cert.pem -key key.pem -quiet &',
+      'until [ -n "$(ss -Hltn sport = :443)" ]; do sleep 0.05; done',
+      // The machine's own trusted certificates stay out of the result.
+      'echo | openssl s_client -connect 127.0.0.1:443 -no-CAfile -no-CApath \\',
+      '  -no-CAstore -attime 1767268800 -brief 2>&1 |',
+      '  grep -E "^(Protocol|Verification)"',
+    );
+    registry.artifacts = [
+      { kind: 'netns', script: 'net.sh', uses: ['openssl'], file: 'net.txt' },
+    ];
+    runNative(registry, { record: true });
+    expect(read('net.txt')).toBe(
+      [
+        'subject=CN=shop.test',
+        'notAfter=Jan  2 00:00:00 2026 GMT',
+        'Protocol version: TLSv1.3',
+        'Verification error: self-signed certificate',
+        '',
+      ].join('\n'),
+    );
+    expect(runNative(registry).drift).toEqual([
+      { file: 'net.txt', status: 'same' },
+    ]);
   }, 60_000);
 });

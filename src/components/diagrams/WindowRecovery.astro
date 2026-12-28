@@ -1,0 +1,103 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  LONG_PATH,
+  recovery,
+  shares,
+} from '../../../labs/computer-networking/tcp-congestion-control/model';
+// The window after one loss on a long fast path, from the tested models.
+const { most, rtt } = LONG_PATH;
+const SECONDS = 30;
+const W = 340;
+const LEFT = 42;
+const TOP = 12;
+const BOTTOM = 142;
+const x = (s: number) => LEFT + ((W - LEFT - 10) * s) / SECONDS;
+const y = (share: number) => BOTTOM - ((BOTTOM - TOP) * share) / 1.2;
+const lines = (['reno', 'cubic'] as const).map((algorithm) => ({
+  algorithm,
+  back: recovery(algorithm, most, rtt),
+  path: shares(algorithm, most, rtt, SECONDS, 0.5)
+    .map(
+      ({ at, share }, i) =>
+        `${i ? 'L' : 'M'}${x(at).toFixed(1)} ${y(share).toFixed(1)}`,
+    )
+    .join(''),
+}));
+const [reno, cubic] = lines as [(typeof lines)[0], (typeof lines)[0]];
+---
+
+<DiagramFrame
+  caption={`Computed with the tested models for a window of ${most.toLocaleString('en')} segments and a round trip of ${rtt * 1000} ms. CUBIC is back after ${Math.round(cubic.back.seconds)} seconds, Reno after ${reno.back.seconds}.`}
+>
+  <svg viewBox={`0 0 ${W} 178`} role="img" aria-labelledby="rec-title rec-desc">
+    <title id="rec-title">The window after one loss on a long path</title>
+    <desc id="rec-desc">
+      Reno falls to half and rises by a straight, almost flat line. CUBIC falls
+      to 70 percent, rises steeply, flattens near the old window, reaches it
+      after {Math.round(cubic.back.seconds)} seconds and then rises faster
+      again.
+    </desc>
+    {[0, 0.5, 1].map((share) => (
+      <>
+        <line x1={LEFT} x2={W - 10} y1={y(share)} y2={y(share)} class="grid" />
+        <text x={LEFT - 5} y={y(share) + 4} class="tick">
+          {share * 100}%
+        </text>
+      </>
+    ))}
+    {lines.map((l) => (
+      <path d={l.path} class={l.algorithm}></path>
+    ))}
+    <text x={x(18)} y={y(0.53) - 4} class="name">
+      Reno
+    </text>
+    <text x={x(9)} y={y(0.99) + 24} class="name">
+      CUBIC
+    </text>
+    {[0, 10, 20, 30].map((s) => (
+      <text x={x(s)} y="158" class:list={['time', s === 30 && 'tick']}>
+        {s} s
+      </text>
+    ))}
+    <text x={(LEFT + W) / 2} y="174" class="time">
+      after the loss
+    </text>
+  </svg>
+</DiagramFrame>
+<style>
+  svg {
+    display: block;
+    width: 100%;
+    max-width: 28rem;
+    margin-inline: auto;
+  }
+  text {
+    fill: var(--muted);
+    font-size: var(--text-xs);
+  }
+  .time {
+    text-anchor: middle;
+  }
+  .tick {
+    text-anchor: end;
+  }
+  .name {
+    fill: var(--text);
+    font-weight: 700;
+  }
+  .grid {
+    stroke: var(--border);
+  }
+  path {
+    fill: none;
+    stroke-width: 2.5;
+  }
+  .cubic {
+    stroke: var(--accent);
+  }
+  .reno {
+    stroke: var(--tone-amber);
+    stroke-dasharray: 6 4;
+  }
+</style>

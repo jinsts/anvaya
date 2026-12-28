@@ -1,0 +1,122 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import recorded from '../../../labs/computer-networking/socket-backlog/backlog.txt?raw';
+import { stopped } from '../../../labs/computer-networking/socket-backlog/recording';
+import { room } from '../../../labs/computer-networking/socket-backlog/model';
+// Where five clients are while the server's program is stopped, as recorded.
+const now = stopped(recorded);
+const clients = Array.from({ length: now.connected + now.trying }, (_, i) => ({
+  name: `client ${i + 1}`,
+  queued: i < now.connected,
+}));
+---
+
+<DiagramFrame
+  caption={`Recorded on Linux with a backlog of ${now.backlog}. For a listening socket, ss shows the length of the accept queue as Recv-Q (${now.queued}) and the backlog as Send-Q (${now.backlog}).`}
+>
+  <div class="flow">
+    <section>
+      <p>SYN dropped</p>
+      <ul>
+        {clients
+          .filter((c) => !c.queued)
+          .map((c) => (
+            <li class="out">
+              {c.name}
+              <small>SYN-SENT, tries again</small>
+            </li>
+          ))}
+      </ul>
+    </section>
+    <span class="arrow" aria-hidden="true"></span>
+    <section>
+      <p>
+        accept queue, {now.queued} of {room(now.backlog)}
+      </p>
+      <ul class="queue">
+        {clients
+          .filter((c) => c.queued)
+          .map((c) => (
+            <li>
+              {c.name}
+              <small>ESTABLISHED</small>
+            </li>
+          ))}
+      </ul>
+    </section>
+    <span class="arrow" aria-hidden="true"></span>
+    <section>
+      <p>program</p>
+      <ul>
+        <li class="stopped">
+          stopped
+          <small>does not call accept</small>
+        </li>
+      </ul>
+    </section>
+  </div>
+</DiagramFrame>
+<style>
+  .flow {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr auto 1fr;
+    align-items: center;
+    gap: var(--space-3);
+    font-size: var(--text-sm);
+  }
+  p {
+    margin: 0 0 var(--space-2);
+    font-weight: 700;
+    text-align: center;
+  }
+  ul {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: var(--space-2);
+    list-style: none;
+  }
+  ul li,
+  ul li + li {
+    margin: 0;
+    padding: var(--space-2);
+    border: 1px solid var(--border-strong);
+    background: var(--accent-soft);
+    text-align: center;
+  }
+  small {
+    display: block;
+    color: var(--muted);
+    font-size: var(--text-xs);
+  }
+  .queue {
+    border: 2px solid var(--text);
+  }
+  ul li.out,
+  ul li + li.out {
+    border-style: dashed;
+    background: none;
+  }
+  ul li.stopped {
+    background: var(--subtle);
+  }
+  .arrow {
+    width: 0;
+    height: 0;
+    border-block: 0.5rem solid transparent;
+    border-inline-start: 0.75rem solid var(--border-strong);
+  }
+  @media (max-width: 40rem) {
+    .flow {
+      grid-template-columns: 1fr;
+      justify-items: stretch;
+      gap: var(--space-2);
+    }
+    .arrow {
+      justify-self: center;
+      border-inline: 0.5rem solid transparent;
+      border-block: 0.75rem solid var(--border-strong);
+      border-block-end: 0;
+    }
+  }
+</style>

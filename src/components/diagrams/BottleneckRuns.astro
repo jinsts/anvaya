@@ -1,0 +1,135 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import recorded from '../../../labs/computer-networking/tcp-congestion-control/bottleneck.json';
+import {
+  samplesOf,
+  type Run,
+} from '../../../labs/computer-networking/tcp-congestion-control/recording';
+// Recorded transfers, one panel each with a common scale.
+interface Props {
+  metric: 'window' | 'rtt';
+  /** Algorithm, queue in bytes and heading of each panel. */
+  panels: { algorithm: string; queue: number; name: string }[];
+  /** Top of the scale and distance between its lines. */
+  most: number;
+  step: number;
+  caption: string;
+}
+const { metric, panels, most, step, caption } = Astro.props;
+const runs = recorded.runs as Run[];
+const W = 340;
+const LEFT = 34;
+const H = panels.length > 1 ? 74 : 110;
+const END = 6000;
+const x = (ms: number) => LEFT + ((W - LEFT - 8) * Math.min(ms, END)) / END;
+const y = (value: number) => H - 2 - ((H - 12) * value) / most;
+const drawn = panels.map((panel) => {
+  const run = runs.find(
+    (r) => r.algorithm === panel.algorithm && r.queue === panel.queue,
+  )!;
+  const samples = samplesOf(run).filter((s) => s.at <= END + 60);
+  const late = samples.filter((s) => s.at >= 1000).map((s) => s[metric]);
+  return {
+    ...panel,
+    range: `${Math.min(...late)} to ${Math.max(...late)}`,
+    path: samples
+      .map(
+        (s, i) =>
+          `${i ? 'L' : 'M'}${x(s.at).toFixed(1)} ${y(Math.min(most, s[metric])).toFixed(1)}`,
+      )
+      .join(''),
+  };
+});
+const lines = Array.from(
+  { length: Math.floor(most / step) + 1 },
+  (_, i) => i * step,
+);
+const unit = metric === 'window' ? 'segments' : 'ms';
+const what = metric === 'window' ? 'Congestion window' : 'Round trip';
+---
+
+<DiagramFrame caption={caption}>
+  <div class="panels">
+    {drawn.map((panel, i) => (
+      <div>
+        <p>
+          <strong>{panel.name}</strong>
+          <span>
+            {' '}
+            {what.toLowerCase()} in {unit}
+          </span>
+        </p>
+        <svg
+          viewBox={`0 0 ${W} ${H + 16}`}
+          role="img"
+          aria-label={`${panel.name}: ${what.toLowerCase()} over six seconds. After the first second it goes from ${panel.range} ${unit}.`}
+        >
+          {lines.map((value) => (
+            <>
+              <line
+                x1={LEFT}
+                x2={W - 8}
+                y1={y(value)}
+                y2={y(value)}
+                class="grid"
+              />
+              <text x={LEFT - 5} y={y(value) + 4} class="tick">
+                {value}
+              </text>
+            </>
+          ))}
+          <path d={panel.path}></path>
+          {i === drawn.length - 1 &&
+            [0, 2, 4, 6].map((s) => (
+              <text
+                x={x(s * 1000)}
+                y={H + 14}
+                class:list={['time', s === 6 && 'end']}
+              >
+                {s} s
+              </text>
+            ))}
+        </svg>
+      </div>
+    ))}
+  </div>
+</DiagramFrame>
+<style>
+  .panels {
+    display: grid;
+    gap: var(--space-3);
+    max-width: 32rem;
+    margin-inline: auto;
+  }
+  p {
+    margin: 0;
+    font-size: var(--text-sm);
+  }
+  p span {
+    color: var(--muted);
+  }
+  svg {
+    display: block;
+    width: 100%;
+  }
+  text {
+    fill: var(--muted);
+    font-size: var(--text-xs);
+  }
+  .tick,
+  .end {
+    text-anchor: end;
+  }
+  .time:not(.end) {
+    text-anchor: middle;
+  }
+  .grid {
+    stroke: var(--border);
+  }
+  path {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 2;
+    stroke-linejoin: round;
+  }
+</style>

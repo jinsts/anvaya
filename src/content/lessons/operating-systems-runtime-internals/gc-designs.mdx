@@ -55,7 +55,8 @@ sources:
     url: https://nodejs.org/api/cli.html
 ---
 
-import MarkStepper from '../../../components/interactive/MarkStepper';
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/operating-systems-runtime-internals/gc-designs/scene';
 import MarkSteps from '../../../components/diagrams/MarkSteps.astro';
 import MarkHeap from '../../../components/diagrams/MarkHeap.astro';
 import GcRecorded from '../../../components/diagrams/GcRecorded.astro';
@@ -104,13 +105,13 @@ C into A and clears it from B.
 
 <MarkHeap />
 
-Step through with the barrier off first. Before you start, predict: is C kept
-or freed?
+Step through it, first without and then with a write barrier. Before you start,
+predict: is C kept or freed?
 
-<MarkStepper client:visible />
+<ScenePlayer scene={scene} />
 
 <details>
-<summary>Check after stepping: both runs without JavaScript</summary>
+<summary>Check after stepping: every step of both runs</summary>
 
 <MarkSteps barrier={false} />
 

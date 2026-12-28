@@ -73,7 +73,10 @@ sources:
 import BridgeCapture from '../../../components/diagrams/BridgeCapture.astro';
 import StormGrowth from '../../../components/diagrams/StormGrowth.astro';
 import SwitchPorts from '../../../components/diagrams/SwitchPorts.astro';
-import SwitchTrace from '../../../components/diagrams/SwitchTrace.astro';
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/computer-networking/ethernet-switching/scene';
+import { scene as movedScene } from '../../../../labs/computer-networking/ethernet-switching/movedScene';
+import { scene as stormScene } from '../../../../labs/computer-networking/ethernet-switching/stormScene';
 import modelSource from '../../../../labs/computer-networking/ethernet-switching/model.ts?raw';
 import exampleSource from '../../../../labs/computer-networking/ethernet-switching/example.ts?raw';
 import learningScript from '../../../../labs/computer-networking/ethernet-switching/learning.sh?raw';
@@ -121,23 +124,10 @@ The worked example is a switch with four ports. A, B and C are on ports 1 to
 
 <SwitchPorts />
 
-**Predict:** the switch has just started, with an empty table. A sends to B,
-B answers A, C broadcasts, A sends to C, D sends to E and E answers D. Which
-ports does each frame leave by?
+**Predict:** the switch has just started, with an empty table. Which of the
+frames below must it flood, and which one does it send nowhere?
 
-<details>
-<summary>Check after predicting</summary>
-
-<SwitchTrace />
-
-The first frame is flooded: the switch learns A's port but has never seen B.
-B's answer goes only to port 1, because A's frame taught the switch where A
-is. C's broadcast goes everywhere but port 3. D's frame to E is flooded too,
-since nothing has come from E yet, and E's answer is filtered: D is behind
-port 4, the same port E's frame arrived on, so the second switch has already
-delivered it.
-
-</details>
+<ScenePlayer scene={scene} />
 
 ## A real bridge, recorded
 
@@ -175,21 +165,9 @@ sketch of the algorithm also updates the port to the most recent frame's
 arrival port.
 
 **Predict:** A unplugs from port 1 and plugs into the second switch, behind
-port 4. Before A sends anything, B sends to A. Where does the switch send B's
-frame, and what makes A reachable again?
+port 4. What makes it reachable again?
 
-<details>
-<summary>Check after predicting</summary>
-
-<SwitchTrace moved />
-
-B's frame goes to port 1, where A no longer is, and is lost. The switch has
-no way to notice: nothing has come from A since it moved. The first frame A
-sends teaches the switch port 4, and B's next frame arrives. A host that only
-listens stays unreachable until its entry ages out and frames to it are
-flooded again.
-
-</details>
+<ScenePlayer scene={movedScene} />
 
 ### Pitfall: reading the bridge's ageing time as seconds
 
@@ -208,14 +186,18 @@ Every switch floods broadcasts, so all the hosts a set of switches joins are
 in one **broadcast domain**: a broadcast from any of them reaches all of
 them. A router, which forwards IP packets rather than frames, ends it.
 _A Systems Approach_ notes that switches can end up in a loop, by accident or
-on purpose for redundancy, and that a loop makes frames cycle forever:
+on purpose for redundancy.
+
+<ScenePlayer scene={stormScene} />
+
+With more links it gets worse, because each switch sends on several copies of
+every one it receives:
 
 <StormGrowth />
 
-The Ethernet header has addresses and a type but no hop count, so nothing
-ends a copy. The book's answer is a distributed **spanning tree** algorithm:
-the switches agree on a subset of their links that reaches every switch with
-no cycle, and leave the other ports unused until a link fails. ip-link(8)
+Agreeing which links to leave unused is the job of a distributed **spanning
+tree** algorithm: the chosen links reach every switch with no cycle, and the
+others wait until one fails. ip-link(8)
 lists `stp_state`, which turns the protocol on or off for a Linux bridge; the
 recorded bridge reports `stp_state 0` and has no loop to break.
 

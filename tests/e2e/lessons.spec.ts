@@ -1,7 +1,7 @@
 // Per-lesson checks from docs/SUBJECT_STANDARD.md (L9, L11, V1, V3–V5), run
 // on every lesson in src/content/lessons, so a new lesson is covered without
 // editing a list. Widget-specific keyboard tests live in subject specs.
-import { readdirSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { expect, test } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
@@ -75,6 +75,48 @@ for (const id of lessons) {
     await page.keyboard.press('Space');
     await quiz.getByRole('button', { name: 'Check reasoning' }).click();
     await expect(quiz.getByRole('status')).toContainText('Exactly.');
+  });
+}
+
+// Every animated scene shares one player, so one test covers its keyboard use.
+const animated = lessons.filter((id) =>
+  readFileSync(join(root, `${id}.mdx`), 'utf8').includes('<ScenePlayer'),
+);
+for (const id of animated) {
+  test(`animated scene by keyboard: ${id}`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto(`/learn/${id}/`);
+    const region = page.getByRole('region', { name: /^Animated steps:/ });
+    const islands = page.locator('astro-island', { has: region });
+    const count = await islands.count();
+    expect(count).toBeGreaterThan(0);
+    for (let i = 0; i < count; i++) {
+      const scene = islands.nth(i).getByRole('region', {
+        name: /^Animated steps:/,
+      });
+      await scene.scrollIntoViewIfNeeded();
+      await expect(islands.nth(i)).not.toHaveAttribute('ssr', '');
+      const text = scene.getByRole('status').first();
+      const slider = scene.getByRole('slider', { name: 'Step' });
+      const last = Number(await slider.getAttribute('max'));
+      const next = scene.getByRole('button', { name: 'Next' });
+      await next.focus();
+      let before = await text.innerText();
+      for (let step = 1; step <= last; step++) {
+        await page.keyboard.press('Enter');
+        await expect(slider).toHaveValue(String(step));
+        // The status is announced on change, so every step must change it.
+        await expect(text).not.toHaveText(before);
+        before = await text.innerText();
+      }
+      await expect(next).toBeFocused();
+      await expect(next).toHaveAttribute('aria-disabled', 'true');
+      await slider.focus();
+      await page.keyboard.press('Home');
+      await expect(slider).toHaveValue('0');
+    }
+    expect(errors).toEqual([]);
   });
 }
 

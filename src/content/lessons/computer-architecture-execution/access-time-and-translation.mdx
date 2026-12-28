@@ -60,8 +60,9 @@ sources:
     url: https://pages.cs.wisc.edu/~remzi/OSTEP/vm-tlbs.pdf
 ---
 
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/computer-architecture-execution/access-time-and-translation/scene';
 import AccessTimeParts from '../../../components/diagrams/AccessTimeParts.astro';
-import TlbPasses from '../../../components/diagrams/TlbPasses.astro';
 
 import model from '../../../../labs/computer-architecture-execution/access-time-and-translation/accessTime.ts?raw';
 
@@ -146,15 +147,15 @@ work hard to overlap the lookup with the cache access, which this model does
 not show.
 
 A TLB holds few entries, so what it can translate without missing is its
-**reach**: entries × page size. Predict before opening the trace: a cold TLB
+**reach**: entries × page size. Predict before you step: a cold TLB
 with four entries and LRU replacement serves a loop that reads one address in
 each of three pages, then the same three pages again. Another loop does the
 same with five pages. Which accesses of each second pass hit?
 
-<details>
-<summary>Check after predicting: the TLB trace</summary>
+<ScenePlayer scene={scene} />
 
-<TlbPasses />
+<details>
+<summary>Check after predicting: why five pages never hit</summary>
 
 With three pages, the second pass hits every time: all three translations fit.
 With five, every access misses. Each new page evicts the least recently used

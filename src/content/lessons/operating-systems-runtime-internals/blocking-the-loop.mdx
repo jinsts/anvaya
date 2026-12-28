@@ -56,6 +56,8 @@ sources:
     url: https://v8.dev/blog/trash-talk
 ---
 
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/operating-systems-runtime-internals/blocking-the-loop/scene';
 import DelaySamples from '../../../components/diagrams/DelaySamples.astro';
 import DelayRecorded from '../../../components/diagrams/DelayRecorded.astro';
 
@@ -88,7 +90,12 @@ an idle loop reports about 10 ms, not 0. The tested model is that timer: due
 10 ms after its last sample, fired late if the loop is busy, and set again
 from when it fired.
 
-Over 400 ms of a loop that runs 30 ms of work every 100 ms:
+The scene gives such a timer an idle loop, then one 30 ms job. Predict what
+the sample after the job will say:
+
+<ScenePlayer scene={scene} />
+
+Over 400 ms of a loop that runs that job every 100 ms, the samples are:
 
 <DelaySamples />
 

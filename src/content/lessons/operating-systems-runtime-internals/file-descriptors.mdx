@@ -66,7 +66,8 @@ sources:
     url: https://man7.org/linux/man-pages/man5/proc_pid_fd.5.html
 ---
 
-import FdTables from '../../../components/diagrams/FdTables.astro';
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/operating-systems-runtime-internals/file-descriptors/scene';
 
 import fdsSource from '../../../../labs/operating-systems-runtime-internals/file-descriptors/fds.c?raw';
 import fdsOutput from '../../../../labs/operating-systems-runtime-internals/file-descriptors/fds-output.txt?raw';
@@ -107,17 +108,17 @@ parent's file descriptors", referring to the same descriptions (open(2),
 fork(2)). `exec` closes the descriptors marked close-on-exec and keeps the
 rest.
 
-<FdTables />
+The number on an amber cube below is the offset. Watch which descriptors share
+one, and answer each question before you go on:
+
+<ScenePlayer scene={scene} />
 
 ## Watch it on Linux
 
-`fds.c` takes those first three steps and then more: it reads 5 bytes through
-descriptor 3, lets a forked child read 3 bytes through its copy of
-descriptor 4, closes 3 and opens again, lists its descriptors before and after
-an `exec` of itself, and finally lowers its descriptor limit to 16 and opens
-until that fails. Predict before opening the output: after the 5-byte read,
-what offset do descriptors 3, 4 and 5 report, and after the child's read,
-what does the parent see through 3?
+`fds.c` takes the same steps as a real program, printing its descriptors and
+offsets as it goes. Then it does one thing more: it lowers its descriptor
+limit to 16 and opens the file until that fails. Predict before opening the
+output: how many more opens succeed, and what is the highest descriptor?
 
 <details>
 <summary>Check after predicting: fds.c's output</summary>

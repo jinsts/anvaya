@@ -7689,6 +7689,1425 @@ when the process holds the script's output open and when it does not. Full
 pages built and validated; 394 browser tests passed. `pnpm format:check` and
 `pnpm lint` were run again after this entry.
 
+## Subject standard: record owner decision S5 on P5 — 2026-12-24
+
+Scope: one sentence added to P5 in `docs/SUBJECT_STANDARD.md`, and a dated
+note on the 2026-11-28 Computer Architecture & Execution audit. The owner
+chose to keep P5 strict: a card that predicts a hidden case's input, or a
+reveal that gives its value, does not count as the lesson's one worked case.
+No lesson, lab or test changed; the 2026-11-28 A2 fixes already meet the
+rule. Checked with `pnpm format:check` and `pnpm lint`.
+
+For owner review: the new P5 wording.
+
+## Page faults: model fault-around — 2026-12-24
+
+The owner chose to settle Chapter 2 F3 of the promotion checklist by modelling
+fault-around. `faults.ts` now maps, on every file fault, each cached page of
+the faulting page's aligned window of `FAULT_AROUND` = 16 pages (64 KiB) that
+the process does not map yet, before deciding between a minor and a major
+fault. `faults.c` maps its 64-page file on a 64 KiB boundary inside a
+reserved region, and adds a `child-file` step: after the uncached file read,
+it forks and the child reads the same, now cached, pages through the
+inherited mapping. The lab's README and contracts describe fault-around, with
+two new hidden cases (12: four cached pages of one window cost a child one
+fault; 13: pages 15, 16 and 17 across two windows). The `FaultCounts` table
+gains the new row, and the lesson's prose explains fault-around, the new
+step's 4 faults, and why a mapping that starts mid-window takes 5. The lesson
+newly cites the kernel's Locking page (opened 2026-12-24), whose `map_pages`
+section says the file system maps the pages it can reach without blocking and
+skips the rest.
+
+Evidence: re-recorded `faults.json` through the shared runner
+(`--record-measurements --only page-faults/faults.json`) on 2026-12-24 at
+17:58 UTC in the cloud container (Linux 6.18.44-fc-v5705, KVM, 4 vCPUs, ext4),
+not on the owner's WSL2 machine. Every round: the eight earlier steps
+unchanged (64, 64, 64, 0, 0, 64 and 64 minor; 64 major for the file), and 4
+minor, 0 major for `child-file`, the model's count. A scratch program (not
+committed) mapped the same file at 0, 1, 8 and 15 pages past a 64 KiB
+boundary, twice each: the child took 4 faults when aligned and 5 otherwise,
+as five windows predict. The 64 KiB default is `fault_around_pages` in
+`mm/memory.c` at the v6.18 tag, read on GitHub; `do_fault_around` there
+aligns the window down to its size and clamps it to the mapping and the page
+table. That file is not a registered source and is not cited in the lesson.
+
+Model and tests: two new model tests (one fault per window for a child over
+20 cached pages, and `child-file` at 4 minor), and the recording test now
+expects 9 steps × 3 rounds. A separate Python implementation, which tracks
+each frame's holders and maps windows by integer division, agreed with all
+thirteen hidden cases and with the 4 faults for `child-file`.
+`pnpm lab operating-systems-runtime-internals/page-faults` fails all thirteen
+against the starter. `pnpm subject:report
+operating-systems-runtime-internals/page-faults`: no flags.
+
+`pnpm verify` with the native toolchain variables and Docker, on Node
+24.23.0: zero type errors and warnings; formatting and lint passed; 1,221
+tests in 161 files passed, none skipped; 82 pages built and validated; 336
+browser tests passed. The first run, before Docker was started, failed three
+Java tests: this container's extraction of the JDK had saved its `/etc`
+links as plain files, so the JVM could not read `jvm.cfg`. Relinking them in
+`/tmp/anvaya-jdk` fixed it; no repository file changed.
+
+Visual review: `pnpm shots` captured the copy-on-write figure at 1280 and 390
+px in both themes and the page at 390 px without JavaScript, with no
+overflow. A scratch script captured the fault-count table with its disclosure
+open at 1280 and 390 px in both themes: the new row fits, and the table
+scrolls in its labelled region on phones, as before.
+
+For the owner: the 64 KiB window comes from the kernel source, not a
+registered source; the recording backs it on this kernel only. The model
+assumes the file is mapped from a window boundary and ignores large folios.
+
+## Merge `main` into the page-faults branch — 2026-12-24
+
+`main` was merged into this branch twice, after the networking planning pull
+request and then the combined merge of five branches. Each time only this
+file conflicted, and `main`'s records are kept first. After the second merge,
+`pnpm verify` with the same variables plus the network ones (unshare, tcpdump,
+iproute2, dig) passed: zero type errors; format and lint passed; 1,311 tests
+in 167 files; 85 pages validated; 350 browser tests.
+
+## Merge `main` into the page-faults branch again — 2026-12-27
+
+`main` was merged after pull request 45. Only this file conflicted, and
+`main`'s records are kept first. Each step of `pnpm verify` was run: zero type
+errors in 834 files; formatting and lint passed; 97 pages built and validated;
+394 browser tests passed. Of the unit and lab tests, 1,568 passed.
+
+Three native checks failed on this machine, and fail in the same way on
+`main` without this branch: the test that reads `/proc/net/nf_conntrack`,
+which this kernel forbids inside an unprivileged namespace, and the drift
+checks of the Operating Systems and Computer Networking labs. The first of
+those stopped at `go build -race`, which needs a system C compiler; the second
+reported `ethernet-switching/learning.txt` and `connection-tracking/nat.txt`.
+No recording was changed.
+
+## Networking teaching homes: planning change — 2026-12-25
+
+**Scope.** `docs/proposals/computer-networking.md` records two decisions the
+owner approved on 2026-12-25, which the audits of Chapters 1 and 2 had left
+open. Slow start's home is the congestion control page, and the latency page
+keeps the count of round trips it costs. TCP keepalive's home is the connection
+tracking page. The duplication check has a row for each, and the entries of
+pages 12 and 15 say what they link instead of teaching. No path, planned title,
+subject or lesson changes.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (834 files); formatting and lint passed; 1,575
+tests in 190 files passed; 97 pages built and validated; 394 browser tests
+passed. `pnpm subject:report computer-networking` gives no flags, so no planned
+title is duplicated. `pnpm format:check` and `pnpm lint` were run again after
+this entry.
+
+## TCP connection lifecycle: lesson — 2026-12-25
+
+**Scope.** `tcp-connections`, planned on main, the first lesson of Chapter 3,
+with its lab, two figure components, one widget and one recording. The path
+moves the topic from planned to lessons. The latency and connection tracking
+lessons now link to it.
+
+**Evidence.** `lifecycle.sh` runs one client and one server in network
+namespaces. It records the seven packets of a connection that opens and closes,
+both ends' states from `ss` at each step, a handshake whose SYN-ACK is dropped,
+a refused and an aborted connection with the programs' errors, and three
+connections in a row from a client with one local port, closed first by the
+client and then by the server. The recording compared as `same` in five further
+runs.
+
+**Models and tests.** The model sends the recorded packets with the same
+sequence and acknowledgement numbers and passes through the recorded states. A
+search over every action in every situation of one connection finds exactly the
+changes of RFC 9293's Figure 5, read by hand into the test, and three more that
+its text and Figure 7 describe. Losing each segment in turn still ends in
+TIME-WAIT and CLOSED. A Python implementation written from the lab's README
+agreed on 4,000 of 4,000 random event orders. `pnpm lab
+computer-networking/tcp-connections` failed 8 of 8 against the starter. Card
+02's change was run in a scratch copy: only the comparison with Figure 5 failed,
+as the answer says.
+
+**Sources.** RFC 9293, RFC 4987, the kernel's IP sysctl page and ss(8) were
+opened. No problem fits.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (849 files); formatting and lint passed; 1,598
+tests in 193 files passed; 98 pages built and validated; 400 browser tests
+passed. `pnpm subject:report computer-networking/tcp-connections`: 30 minutes,
+3 objectives, 6 interview questions, 4 sources, 2 predictions both gated, 3
+figures from labs, 1 verified output asserted, 8 lab cases, no problem, no
+flags.
+
+**First-run failures.** The runner refused the script's `rm`, because this
+machine puts its own first on the path; the script no longer needs it. The first
+recording kept a random acknowledgement number of the refusal, so that part now
+records only the flags. The search over states replayed every history and took
+over 10 seconds; it now copies states and takes about one.
+
+**Visual review.** Every figure at 1280 and 390 px in both themes with the
+answers open, and the widget after four events. Review turned the segment labels
+along their wires, which had run through them, separated two labels that fell on
+one spot in the simultaneous close, and extended two arrows to their box.
+
+**Limits and owner review.** The analogy is two radio operators instead of the
+proposal's telephone call, which the connection tracking lesson uses. The
+recorded connection carries no data, unlike the proposed echo. The state diagram
+is static and the widget is an explorer. That a cleanly closed server could see
+an error without TIME-WAIT is computed, not recorded. The kernel's timestamps
+rule for reusing ports is cited, not tested.
+
+## TCP connection lifecycle: lesson audit — 2026-12-25
+
+**Scope.** `docs/reviews/computer-networking-audit-2026-12-25-tcp-connections.md`
+scores the lesson against every ID: P0 0, P1 0, P2 1, P3 2. The P2 is fixed in
+the same commit: the section on resets now draws an aborted connection, computed
+from the lesson's model. The two P3s are left for the owner.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (849 files); formatting and lint passed; 1,598
+tests in 193 files passed; 98 pages built and validated; 400 browser tests
+passed. `pnpm subject:report computer-networking/tcp-connections` gives no
+flags. The new figure was reviewed at 1280 and 390 px in both themes.
+
+## TCP reliability: lesson — 2026-12-25
+
+**Scope.** `tcp-reliability`, planned on main, the second lesson of Chapter 3,
+with its lab, three figure components and one recording. The path moves the
+topic from planned to lessons, and the connection tracking lesson links to it.
+
+**Evidence.** `loss.sh` runs one client and one server in network namespaces and
+drops chosen packets with nftables at the server, after the capture has seen
+them leave. It records the segments and ACK numbers of a transfer that loses
+its third of ten segments and of one that loses its last, a connection whose
+first SYN is lost, and the timeouts `ss` reported while nothing arrived. Times
+are rounded to a tenth of a second. The recording compared as `same` in
+five further runs.
+
+**Models and tests.** The transfer model sends the same segments and ACK numbers
+in the same order as the recording for both losses, and the timer gives the
+kernel's four timeouts and its one second for a SYN. The transfer is checked for
+every combination of lost first copies among six segments. A Python
+implementation, written from RFC 6298 and the model's description, agreed on
+2,000 of 2,000 random timer histories. For 1,500 random transfers it agreed on
+1,498; in the other two, two segments reached the receiver in the same instant,
+which the two programs order differently. `pnpm lab
+computer-networking/tcp-reliability` failed 8 of 8 against the starter. Card 02's
+change was run in a scratch copy, which gave the times in its answer.
+
+**Sources.** RFC 6298, RFC 5681, RFC 9293, RFC 2018, RFC 8985 and the kernel's IP
+sysctl page were opened. No problem fits.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (862 files); formatting and lint passed; 1,619
+tests in 195 files passed; 99 pages built and validated; 404 browser tests
+passed. `pnpm subject:report computer-networking/tcp-reliability`: 28 minutes,
+3 objectives, 5 interview questions, 6 sources, 2 predictions both gated, 3
+figures from labs, 1 verified output asserted, 8 lab cases, no problem, no
+flags.
+
+**First-run failures.** The script stopped at its first empty search under
+`set -e`, and its search for ACK numbers also matched the selective
+acknowledgement option; both were fixed before recording.
+
+**Visual review.** Every figure at 1280 and 390 px in both themes with the
+answers open. Review moved the "lost" label along its line, where it had covered
+other segments, fixed the size of the arrowheads, and brought the chart's text
+to the size of the other figures.
+
+**Limits and owner review.** The model has no windows, SACK, RACK or tail loss
+probe, and repeats several losses one at a time. That a delayed-ACK allowance
+explains why Linux waited 0.2 seconds for the lone last segment is an inference
+from RFC 8985, worded as probable. The hook's 2, 202 and 1,002 ms are
+illustrative; the recording shows the 0.2 and 1.0 seconds. The 924.6 seconds are
+cited from the kernel's documentation, not waited for.
+
+## TCP reliability: lesson audit — 2026-12-25
+
+**Scope.** `docs/reviews/computer-networking-audit-2026-12-25-tcp-reliability.md`
+scores the lesson at 84ea0c0 against the subject standard. P0 0, P1 0, P2 0, P3 3:
+selective acknowledgements and reordering are not drawn, and the reason for the
+0.2 seconds of a lone segment is inferred. No lesson changed.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (862 files); formatting and lint passed; 1,619
+tests in 195 files passed; 99 pages built and validated; 404 browser tests
+passed.
+
+## Flow control: lesson — 2026-12-25
+
+**Scope.** New draft `computer-networking/tcp-flow-control`: the receive window,
+the two rules by which it closes and opens, a sender that falls into step with a
+slow reader, a window of zero and its probes, what Recv-Q and Send-Q say, and
+window scaling. The bandwidth-delay product stays in the latency lesson, which
+now links here for scaling.
+
+**Evidence.** `window.sh` stalls a transfer of 80,000 bytes between two network
+namespaces and lets it go on, while `ss` and tcpdump watch. `window.txt` holds
+the queues at five moments, the announced windows and the probe that repairs a
+window update dropped by nftables. Six prototype runs at the same time gave
+identical output, and five registry comparisons gave `same`. Tests assert that
+the right edge never moves back, that the queues and the bytes read add up to
+80,000, that a read of 500 bytes opens nothing, and that a probe repairs the lost
+update.
+
+**Models and tests.** The receiver follows RFC 9293's rules for the window. A
+second implementation in Python agreed on 4,000 of 4,000 random histories (10,701
+events, of which 907 are refused). `pnpm lab
+computer-networking/tcp-flow-control` failed 8 of 8 against the starter. Card 02's
+change was run in a scratch copy: one window update with the rule and 1,000
+without it, and seven tests fail.
+
+**Sources.** RFC 9293, RFC 7323, the kernel's IP sysctl page, ss(8), netstat(8)
+and send(2) were opened. No problem fits.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (876 files); formatting and lint passed; 1,638
+tests in 197 files passed; 100 pages built and validated; 408 browser tests
+passed. `pnpm subject:report computer-networking/tcp-flow-control`: 25 minutes,
+3 objectives, 5 interview questions, 6 sources, 1 prediction, gated, 3 figures
+from labs, 1 verified output asserted, 8 lab cases, no problem, no flags.
+
+**First-run failures.** A signal meant for the server reached only its wrapper
+shell, so the script now asks the server to read over a second connection.
+Segments of 1,000 bytes filled the kernel's memory for packets before the
+window, so packets now carry up to 8,000 bytes. Delayed ACKs merged answers and
+are switched off for the route. One run stopped waiting too early and now waits
+for the closed window and the persist timer. The figure of the queues first had the
+name of the condition variables lesson's `QueueSteps` and replaced it. This was
+seen in the list of changed files before the gate finished; the original is
+restored, and the new figure is called `SocketQueues`.
+
+**Visual review.** Every figure at 1280 and 390 px in both themes with the
+answers open. Review moved a clipped number into its row's label, and changed the
+slow reader's round trip because the chart never showed the buffer full.
+
+**Limits and owner review.** Both ends run on one machine. That the announced
+shift of 7 follows from this machine's largest buffer of 4 MiB is inferred from
+the setting and the RFC, not from the kernel's source. The proposal asked for the
+bandwidth-delay product as an objective; it is linked instead, to keep one home.
+There is no interactive window explorer.
+
+## TCP reliability: a recording that does not depend on load — 2026-12-25
+
+**Scope.** `loss.sh` now runs on one processor and gives the kernel's timeouts to
+a tenth of a second. The recorded segments, ACK numbers and waits are the same
+as before, and only the last four lines of `loss.txt` have a new form. The lesson
+says so beside the script. The runner's list of utilities gains `taskset`, from
+the same package as `unshare`.
+
+**Why.** The full gate for the next change failed once, because `loss.txt` came
+out differently. This corrects the lesson's entry above: its five comparisons
+gave `same` on a machine with little else to do, which did not show that the
+recording holds under load. Repeated 40 times beside four busy loops, the old
+script differed 4 times. The captures showed two causes: segments sent within
+microseconds were received by two processors at once, so ACKs merged or changed
+places, and the timeout includes the measured round trip, which grew to 4 ms.
+Reading later, acknowledging at once and switching off the merging of selective
+ACKs did not help and were taken out again.
+
+**Evidence.** The new script gave identical output in 83 of 83 runs beside four
+busy loops and other recordings. With ten copies on one processor, the ACKs never
+changed, but Node saw 41 connections a tenth of a second late, in 34 of 140 runs. That load is artificial, but a machine
+as busy could still make this check differ. The chapter's other two recordings were tested
+in the same way: `window.txt` was identical in 34 of 34 runs, and
+`lifecycle.txt` had the same packets and states in 20 of 20.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (876 files); formatting and lint passed; 1,638
+tests in 197 files passed; 100 pages built and validated; 408 browser tests
+passed.
+
+## Flow control: lesson audit — 2026-12-25
+
+**Scope.** `docs/reviews/computer-networking-audit-2026-12-25-tcp-flow-control.md` scores the lesson against every ID: P0 0, P1 0, P2 0, P3 3. Window scaling has a table and no figure, the reason for the shift of 7 is inferred, and the blocked `write` is cited and not recorded. No lesson changed.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (876 files); formatting and lint passed; 1,638
+tests in 197 files passed; 100 pages built and validated; 408 browser tests
+passed.
+
+## Congestion control: lesson — 2026-12-25
+
+**Scope.** New draft `computer-networking/tcp-congestion-control`: slow start,
+congestion avoidance, a loss and a timeout, why a new or idle connection is
+slower, CUBIC on long paths, the queue as the price of loss-based control, and
+BBR. It is now the home of slow start: the latency lesson keeps its count of
+rounds and links here, and so does the flow control lesson.
+
+**Evidence.** `bottleneck.json` is a measurement with provenance (date, kernel,
+CPU, tools, command). A client sends through a router whose second link takes 10
+Mbit/s behind a queue of 60 or 600 kB (`tc` token bucket filter). Reno, CUBIC and
+BBR take turns, twice, for six seconds each, and `ss` reads the window, the round
+trip and the repeated segments every 50 ms. Nothing else ran on the machine
+during the recording. Tests assert the window before and after each loss, the
+time between losses within 15 percent of the model, equal throughput within 2
+percent, BBR's median round trip below a third of Reno's, more than 250 ms in the
+long queue without a loss, and the different starts of Reno and CUBIC.
+
+**Models and tests.** Reno follows RFC 5681 in whole segments per round trip, and
+CUBIC RFC 9438. A Python implementation that counts ACK by ACK agreed with Reno
+on 3,000 of 3,000 random histories. CUBIC's window after 5 seconds was
+computed separately from the RFC's formula. `pnpm lab
+computer-networking/tcp-congestion-control` failed 8 of 8 against the starter.
+Card 02's experiment is a test, compared with the RFC's formula.
+
+**Sources.** RFC 5681, RFC 9438, RFC 9406, A Systems Approach 6.3 and 6.4, High
+Performance Browser Networking chapter 1 and the kernel's IP sysctl page were
+opened. No problem fits.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (889 files); formatting and lint passed; 1,659
+tests in 199 files passed; 101 pages built and validated; 412 browser tests
+passed. `pnpm subject:report computer-networking/tcp-congestion-control`: 30
+minutes, 3 objectives, 5 interview questions, 7 sources, 2 predictions both
+gated, 3 figures from labs, 1 verified output asserted, 8 lab cases, no
+problem, no flags.
+
+**First-run failures.** The kernel does not let a network namespace choose the
+algorithm by the global setting, so it is set on the client's route. In the first
+recordings, a transfer went on after its program had ended and shared the link
+with the next one for up to a second. Two tests failed on it, and
+the samples showed acknowledged bytes going backwards. The client now resets its connection, the script
+waits until no connection is left, and the parser refuses such samples. Those
+recordings were discarded.
+
+**Visual review.** Every figure at 1280 and 390 px in both themes with the
+answers open. Review shortened a panel's name that wrapped at 390 px. The new
+recording also corrected the text: CUBIC leaves slow start before a loss.
+
+**Limits and owner review.** One machine, one transfer at a time, and almost no
+distance, so nearly the whole round trip is queueing. The recording does not test
+fairness, random losses or a long path; fairness and retransmissions of BBR are
+cited from A Systems Approach. Linux's CUBIC left slow start early in the
+recording; that its reason is the growing round trip is taken from what RFC 9438
+recommends, not from the kernel's source. The recovery on a long path is
+computed. The hook's 2 MB over 100 ms are illustrative, and the rounds come from
+the model.
+
+## Congestion control: lesson audit — 2026-12-25
+
+**Scope.** `docs/reviews/computer-networking-audit-2026-12-25-tcp-congestion-control.md` scores the lesson against every ID: P0 0, P1 0, P2 0, P3 3. How BBR finds its rate is not drawn, its fairness is cited and not measured, and random loss is only computed. No lesson changed.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (889 files); formatting and lint passed; 1,659
+tests in 199 files passed; 101 pages built and validated; 412 browser tests
+passed.
+
+## Networking Chapter 3: audit — 2026-12-25
+
+**Scope.** `docs/reviews/computer-networking-chapter-3-audit-2026-12-25.md` scores the chapter `net-transport` against every ID: P0 0, P1 0, P2 0, P3 5. No page puts the three limits of a transfer side by side, the planned `relay` program does not appear, the overview has no experiment from this chapter, two mechanisms are described and not drawn, and four statements about Linux are inferred, computed or cited. No lesson changed.
+
+**Command and results.** `pnpm subject:report
+computer-networking#net-transport`: four lessons, no planned topics, no flags.
+Full `pnpm verify` with every tool variable set: zero type errors, warnings or
+hints (889 files); formatting and lint passed; 1,659 tests in 199 files passed;
+101 pages built and validated; 412 browser tests passed.
+
+## Networking planning change: the three limits and `relay` — 2026-12-25
+
+**Scope.** `docs/proposals/computer-networking.md` records two points the owner
+approved after the Chapter 3 audit (F1 and F2). Page 28 will compare the
+retransmission timer, the receiver's window and the congestion window in one
+table, and the duplication check has a row for it. The `relay` service starts on
+page 13 instead of page 9, and pages 9 and 11 are described as they were drafted.
+No planned title changed, so the path is untouched, and no lesson changed.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (889 files); formatting and lint passed; 1,659
+tests in 199 files passed; 101 pages built and validated; 412 browser tests
+passed.
+
+## Socket framing: lesson — 2026-12-25
+
+**Scope.** New draft `computer-networking/socket-framing`, the first page of the
+Sockets chapter: a stream has no message boundaries, framing with a delimiter or
+a length, a limit on the length, writes that are only partly taken, and a message
+written in two parts. It introduces `relay.ts`, the small service that the next
+pages use.
+
+**Evidence.** `cuts.txt` is recorded in two network namespaces and compared on
+every native check: four messages of 25, 38, 22 and 46 bytes leave as segments
+of 25 and 106 bytes and are read as 64, 64 and 3; the same messages arrive whole
+as datagrams; and a socket with buffers of 64 KiB takes 85,312 of 1,000,000 bytes.
+Repeated 60 times beside four busy loops, its output was identical 60 times.
+`exchange.json` is a measurement with provenance: requests to `relay` with the
+length and the message in two writes (median 44.0 ms), in two writes with
+`TCP_NODELAY` (0.1 ms) and in one write (0.1 ms), 3 connections of 21 requests
+each, in turns. It was repeated once because other tests ran beside the first
+recording, which was discarded. Tests also run `relay` on loopback sockets with
+the stream cut in three ways.
+
+**Models and tests.** 26 lab tests. The reader is tried on every way to cut the
+lesson's stream into three, and a second reader in Python agreed on 3,000 of 3,000
+random streams, 356 of them refused. `pnpm lab computer-networking/socket-framing`
+failed 8 of 8 against the starter. Card 02's change was made in a copy of the lab:
+five tests failed, as its answer describes.
+
+**Sources.** tcp(7), socket(2), recv(2), send(2), write(2), udp(7), RFC 9293 sections
+3.7.4 and 3.8.6.3 and the Node.js `net` page were opened. No problem fits: the one
+that encodes a list of strings is for paying members only.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (906 files); formatting and lint passed; 1,685
+tests in 201 files passed; 102 pages built and validated; 416 browser tests
+passed. `pnpm subject:report computer-networking/socket-framing`: 26 minutes, 3
+objectives, 5 interview questions, 6 sources, 2 predictions both gated, 4
+figures from labs, 1 verified output asserted, 8 lab cases, no problem, no
+flags.
+
+**First-run failures.** The build refused the Node.js link, which now has the
+registered form, and the catalog test needed the new section. A comment in the
+lesson said that a test cuts every length; it did not, so the test was changed.
+One test of `relay` failed once when other tests ran beside it: it expected an answer
+before a refused length arrived, but both came in one read. The first full gate was
+stopped for this. The client now waits for the answer, and the lab's tests passed
+eight times in a row beside six busy loops.
+
+**Visual review.** Every figure at 1280 and 390 px in both themes with the answers
+open. Review fixed a clipped label in the two-write figure, lined up the three
+rows of the first figure, and added the figure of the misread length, because its
+section had none.
+
+**Limits and owner review.** The analogy is a strip of paper instead of the
+proposal's cups of water, because the flow control lesson already uses water. The
+times come from one virtual machine. That Linux acknowledges the first request of a
+connection without delay is what the recording shows, not a cited rule. The answer
+about 40 ms in the interview questions rests on this recording and RFC 9293, which
+only sets a maximum of 500 ms.
+
+## Socket framing: lesson audit — 2026-12-25
+
+**Scope.** `docs/reviews/computer-networking-audit-2026-12-25-socket-framing.md` scores the lesson against every ID: P0 0, P1 0, P2 0, P3 3. No lesson or lab changed.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (906 files); formatting and lint passed; 1,685
+tests in 201 files passed; 102 pages built and validated; 416 browser tests
+passed.
+
+## Backlog and port reuse: lesson — 2026-12-25
+
+**Scope.** New draft `computer-networking/socket-backlog`: the kernel completes
+handshakes and queues them for `accept`, what a full queue does to clients, how to
+read and size it, and what keeps a port in use after a restart. `relay.ts` takes a
+backlog as an optional argument now.
+
+**Evidence.** `backlog.txt` is recorded in network namespaces and compared on every
+native check: with a backlog of 2 and a stopped program, three clients are connected
+and two are not, two SYNs are counted as dropped, and those two clients connect 1
+second later; clients of a killed server get `ECONNRESET`; and a refused client's SYNs
+come after 0, 1, 2 and 3 seconds. Repeated 40 times beside four busy loops, its output was identical 40
+times. `bind.txt` is the output of a C program that tries 12
+combinations of what the old server left and which option is set. That Node and Go set
+`SO_REUSEADDR` by themselves was seen with strace, and that Python's plain socket does
+not with `getsockopt`.
+
+**Models and tests.** 19 lab tests. They compare the model with the recorded queue and
+check both practice answers. A second implementation in Python agreed on 2,000 of 2,000
+random cases. `pnpm lab computer-networking/socket-backlog` failed 8 of 8 against the
+starter.
+
+**Sources.** listen(2), accept(2), bind(2), socket(7), tcp(7) and the kernel's IP sysctl
+page were opened. No problem fits.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (918 files); formatting and lint passed; 1,704
+tests in 203 files passed; 103 pages built and validated; 420 browser tests
+passed. `pnpm subject:report computer-networking/socket-backlog`: 24 minutes, 3
+objectives, 5 interview questions, 4 sources, 2 predictions both gated, 3
+figures from labs, 1 verified output asserted, 8 lab cases, no problem, no
+flags.
+
+**First-run failures.** The first recording did not end, because the runner's closing
+signal does not reach a stopped program. The script now kills it itself.
+
+**Visual review.** Every figure at 1280 and 390 px in both themes with the answers
+open. Review rebuilt the port table, whose columns were cut off and then collided at
+390 px, made the timeline smaller on wide screens, and restored the dashed border of
+clients whose SYN was dropped.
+
+**Limits and owner review.** The analogy is a waiting room with a few chairs. The model
+repeats SYNs every second without end and leaves out unfinished handshakes. That the
+kernel spreads connections over `SO_REUSEPORT` sockets without regard to how busy they
+are is inferred from socket(7), not measured. SYN cookies and `tcp_migrate_req` are
+cited, not recorded.
+
+## Backlog and port reuse: lesson audit — 2026-12-25
+
+**Scope.** `docs/reviews/computer-networking-audit-2026-12-25-socket-backlog.md` scores the lesson against every ID: P0 0, P1 0, P2 0, P3 3. No lesson or lab changed.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (918 files); formatting and lint passed; 1,704
+tests in 203 files passed; 103 pages built and validated; 420 browser tests
+passed.
+
+## Closing and timing out: lesson — 2026-12-25
+
+**Scope.** New draft `computer-networking/socket-timeouts`, the last page of the Sockets
+chapter: `shutdown` and `close`, what a write to a closed connection returns, resets
+after unread data and how to close in stages, and who ends a wait. It says why a FIN
+does not prove that a message is complete, which the framing lesson's audit had asked
+for (its F3). The connection and reliability lessons link here where they mention resets and
+deadlines.
+
+**Evidence.** Two recordings, compared on every native check. `calls.txt` is the output
+of a C program that plays three scripts of calls on loopback sockets and prints what
+each returned, and then uploads 1,000 and 8,000,000 bytes to a server that answers
+early: only the large upload to a server that closes at once fails, with `ECONNRESET`,
+and its answer can still be read on Linux. `closing.txt` holds the captured packets of
+the same scripts, the socket of a client whose server hangs and then loses its cable
+(open, nothing to send, no timer), and a slow answer under an idle timeout and a
+deadline of 1,000 ms. Beside four busy loops, both were identical in 40 of 40 repeats.
+
+**Models and tests.** 25 lab tests compare the model with every recorded call and packet
+and check both practice answers. The model was also compared with the kernel: the
+results of 15,000 random scripts of up to ten calls, and the captured packets of 1,500
+more, all agreed. The hidden cases' results came from the kernel too.
+`pnpm lab computer-networking/socket-timeouts` failed 8 of 8 against the starter.
+
+**Sources.** shutdown(2), close(2), send(2), socket(7), the kernel's IP sysctl page, RFC 9293
+sections 3.6 and 3.6.1 and RFC 9112 section 9.6 were opened. No problem fits.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (932 files); formatting and lint passed; 1,729
+tests in 205 files passed; 104 pages built and validated; 424 browser tests
+passed. `pnpm subject:report computer-networking/socket-timeouts`: 27 minutes,
+3 objectives, 5 interview questions, 6 sources, 2 predictions both gated, 2
+figure components from labs, used four times, 1 verified output asserted, 8 lab
+cases, no problem, no flags.
+
+**First-run failures.** In the first comparison 25 of 5,000 scripts differed, because
+the test program let Nagle's algorithm hold back small writes and did not wait for
+their arrival. With `TCP_NODELAY` and a short wait after each call all agreed. The first
+capture was empty, because tcpdump was stopped before it had written its buffer. A
+paused Node.js socket had read ahead, so nothing was unread when it closed; the
+recorded script does not read any more.
+
+**Visual review.** Every figure at 1280 and 390 px in both themes with the answers
+open. Review narrowed the middle column of the ladders, so that calls no longer wrap at
+390 px, and enlarged the chart of the two limits.
+
+**Limits and owner review.** The analogy is two pen friends instead of the proposal's
+telephone call, because three other lessons use telephones. The model describes Linux and
+delivers at once. That many client libraries stop at a failed write, and that many
+"timeouts" mean silence only, is general experience and not cited. The 131 seconds of a
+connection attempt come from the kernel's documentation and were not timed. Passing on the
+time that is left is taught in prose only.
+
+## Closing and timing out: correction — 2026-12-25
+
+**Scope.** Corrects the entry above. It said that both recordings were identical in 40 of 40
+repeats under load. That was measured, but it was too weak a test: the next full gate
+failed, because `calls.txt` said `EPIPE` instead of `ECONNRESET` for the large upload to a
+server that closes.
+
+**Cause.** If everything that has arrived is read when the server closes, a FIN goes out
+first and the RST only when more data arrives. The client then gets `EPIPE`, as the lab's model
+says. With eight copies beside eight busy loops this happened in 85 of 1,200 runs. The
+lesson had named only `ECONNRESET`, which was incomplete.
+
+**Change.** The program waits until more of the request has arrived before it closes, so
+that it always closes with unread data. The lesson names both outcomes, and a new test
+derives both from the model. The recorded output did not change.
+
+**Evidence.** The corrected program gave the same output in 1,200 of 1,200 runs under the
+same load. `closing.txt` and `backlog.txt` were each identical in 32 of 32 repeats with twice
+the earlier load, and `bind.txt` in 400 of 400.
+
+**Unexplained.** After the machine had restarted, the first run of the networking registry
+reported one of its 14 recordings as changed, and the command did not keep its name. Seven later
+runs, six of them with an empty disk cache and three of those beside four busy loops,
+reported all 14 as the same. Which recording it was is not known.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (932 files); formatting and lint passed; 1,730
+tests in 205 files passed; 104 pages built and validated; 424 browser tests
+passed.
+
+## Closing and timing out: lesson audit — 2026-12-25
+
+**Scope.** `docs/reviews/computer-networking-audit-2026-12-25-socket-timeouts.md` scores the lesson against every ID: P0 0, P1 0, P2 0, P3 3. No lesson or lab changed.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (932 files); formatting and lint passed; 1,730
+tests in 205 files passed; 104 pages built and validated; 424 browser tests
+passed.
+
+## Computer Networking: Chapter 4 audit — 2026-12-25
+
+**Scope.** `docs/reviews/computer-networking-chapter-4-audit-2026-12-25.md` scores the Sockets chapter against every ID: P0 0, P1 0, P2 0, P3 4. No lesson or lab changed. The findings: the overview does not name sockets among its mechanisms, no task asks for code on real sockets, three ideas are described and not drawn, and four statements are cited or general experience.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (932 files); formatting and lint passed; 1,730
+tests in 205 files passed; 104 pages built and validated; 424 browser tests
+passed.
+
+## Computer Networking overview: mechanisms and experiments of Chapters 1 to 4 — 2026-12-27
+
+**Scope.** A subject change that settles four P3 findings on C7 in
+`src/content/subjects/computer-networking.yaml`: F4 of the Chapter 1 audit, F3 of the
+Chapter 2 audit, F3 of the Chapter 3 audit and F1 of the Chapter 4 audit. No lesson, path or
+source changed.
+
+**Change.** `overview.mechanisms` now names learning switches and broadcast domains, the
+bandwidth-delay product, prefixes and subnets, the TTL, stateful filtering, message framing,
+the accept queue and closing. `overview.experiments` gains a capture on both sides of a NAT
+router and a dropped last segment.
+
+**Evidence.** Each mechanism was matched with the lesson that teaches it, and both experiments
+with a recording: `connection-tracking/nat.txt` (its inside and outside captures and tracked
+connections) and `tcp-reliability/loss.txt` (the repeat of the last segment after 0.2 s).
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (932 files); formatting and lint passed; 1,730
+tests in 205 files passed; 104 pages built and validated; 424 browser tests
+passed.
+
+## Native runner: openssl for TLS recordings — 2026-12-27
+
+**Scope.** The platform change that the owner approved with the Computer Networking
+proposal, to be made before Chapter 5. `scripts/native.ts` knows `openssl` (`ANVAYA_OPENSSL`),
+the setup script extracts 3.5.5 from Ubuntu 26.04 with a wrapper that reads its own
+configuration, and ADR 0010, the native lab's README and `docs/playbooks/verify-change.md`
+describe it. No lesson or recording changed.
+
+**Models and tests.** With stand-in tools: `openssl` is reported absent when its variable is
+unset, is identified by its version line, runs when declared, refuses by name when not, and a
+script that needs it is skipped with the reason when its library does not load. With the
+real tool: a script issues a certificate that is valid for one fixed day, serves it, and
+records `TLSv1.3` and the error for a self-signed certificate; a second run compares as `same`.
+
+**Command and results.** Full `pnpm verify` with every tool variable set, now
+with `ANVAYA_OPENSSL`: zero type errors, warnings or hints (932 files);
+formatting and lint passed; 1,732 tests in 205 files passed; 104 pages built
+and validated; 424 browser tests passed. The setup script was run in full to a
+new folder.
+
+**Limits and owner review.** The recording was made only in the agent's container. The owner's
+machine needs the setup script again before the TLS recordings run there.
+
+## Merge the page-faults branch into Networking Chapters 3 and 4 — 2026-12-27
+
+This brings in `main` and pull request 46, so that the open pull requests
+merge in order without conflicts. Only this file conflicted, and both sides'
+records are kept. Each step of `pnpm verify` was run: zero type errors in 932
+files; formatting and lint passed; 104 pages built and validated; 424 browser
+tests passed; 1,719 unit and lab tests passed and 17 were skipped. The network
+tools were left unset for that test run. The native runner's own tests were
+then run with them: 44 of 45 passed, openssl's included.
+
+The failures come from this machine. The remaining runner test reads
+`/proc/net/nf_conntrack`, which this kernel forbids in an unprivileged
+namespace; it fails on `main` too. So does the Operating Systems drift check:
+strace pads three traces differently for longer process ids. The network
+recordings, run on their own, differ in the same four files on this branch
+before the merge (`learning.txt`, `nat.txt`, `window.txt` and `cuts.txt`). No
+recording was changed.
+
+## TLS 1.3 handshake and resumption: lesson — 2026-12-27
+
+**Scope.** New draft `computer-networking/tls-handshake`, the first page of the Secure
+connections chapter: what each message proves, what a listener can read, the retry after a
+wrong key share, tickets, and early data with its replay. In the same change the latency
+lesson was corrected: it said that a resumed TLS 1.3 session needs no round trip, which
+is true only for early data.
+
+**Evidence.** One recording, compared on every native check. `handshakes.txt` holds
+connections of OpenSSL 3.5.5 with itself, as the client sees them and as a relay without
+keys sees them: a first visit, a server that accepts only P-256, TLS 1.2, a resumed
+session and early data. The relay also changes one bit of a ClientHello, which ends the
+handshake with "decryption failed or bad record mac", and sends a client's first records a second
+time: a server that accepts tickets again received two orders, and one that accepts
+each ticket once received one. The recording was identical in 192 of 192 repeats, twelve at a time
+beside ten busy loops, and in 72 of 72 after the relay's way of closing was changed, and the
+final script in 96 of 96.
+
+**Models and tests.** 21 lab tests: the model accepts the recorded order of all TLS 1.3
+handshakes, and each hidden case and practice answer is checked. A second program in Python, written
+from the figures of the RFC as a list of valid handshakes, agreed on about 20,000 random transcripts.
+`pnpm lab computer-networking/tls-handshake` failed 8 of 8 against the starter.
+
+**Sources.** RFC 9846, RFC 8470, RFC 9849 and High Performance Browser Networking, chapter 4,
+were opened. The proposal names RFC 8446, which RFC 9846 replaced in July 2026, so the lesson
+cites the new one. No problem fits.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (945 files); formatting and lint passed; 1,758
+tests in 207 files passed; 105 pages built and validated; 428 browser tests
+passed. `pnpm subject:report computer-networking/tls-handshake`: 30 minutes, 3
+objectives, 5 interview questions, 6 sources, 3 predictions all gated, 4 figure
+components from labs, used six times, 1 verified output asserted, 8 lab cases,
+no problem, no flags.
+
+**First-run failures.** The relay first took the second ClientHello for encrypted. Tickets
+were refused as long as the client was killed instead of ending its connection. 30 of 19,844 transcripts
+differed between the two programs, all with a second ClientHello that offered other
+extensions than the first; the task now says that it offers the same. Waiting for a line in the
+server's output never ended, because the server does not always print it, so the script now waits for its sockets. In the first full
+gate one browser test failed in both projects, because its list of the sidebar's chapters lacked the new one.
+
+**Visual review.** Every figure at 1280 and 390 px in both themes with the answers
+open. Review found that some encrypted messages had the border of readable ones and that the server's
+records stood on the client's side, both from a style rule that was too weak. It also led to
+a break inside "EncryptedExtensions" and a key that stays together at 390 px, and to more
+space above the second server of the replay.
+
+**Limits and owner review.** The model checks the order of messages, not keys or signatures.
+How key shares give a common secret is left to the planned cryptography lesson. The round trips of
+TLS 1.2 are counted in the recording; that resuming saves one there is cited. The replay needed
+`-no_anti_replay`, because OpenSSL accepts each ticket once by default; that several servers
+often do not share their tickets is general experience. The sentences on Encrypted Client Hello and on
+quantum computers are one line each and not demonstrated.
+
+## TLS 1.3 handshake and resumption: lesson audit — 2026-12-27
+
+**Scope.** `docs/reviews/computer-networking-audit-2026-12-27-tls-handshake.md` scores the lesson against every ID: P0 0, P1 0, one P2 fixed, P3 3. The section on the retry had no figure; it now shows the retried handshake with the lesson's own ladder, captured at 1280 and 390 px in both themes.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (945 files); formatting and lint passed; 1,758
+tests in 207 files passed; 105 pages built and validated; 428 browser tests
+passed.
+
+## Certificates: chains and validation: lesson — 2026-12-27
+
+**Scope.** New draft `computer-networking/certificate-validation`, the last page of the Secure
+connections chapter: the path from a server's certificate to a trusted one, the checks on it,
+names, revocation, pinning and client certificates. The handshake lesson links to it.
+
+**Evidence.** One recording, compared on every native check. `chains.txt` holds 13 connections of
+OpenSSL 3.5.5 with itself: a complete chain, a missing intermediate, an unrelated certificate, a
+different root of the same name, three names, a date after the end, a certificate signed by one that
+may not sign, a certificate without a name list, a revoked one with and without the list, and a
+server that asks for a client certificate. Each names what the client said, at which certificate, and the
+alert that the server read. It was identical in 144 of 144 repeats, twelve at a time beside ten busy loops.
+
+**Models and tests.** 21 lab tests compare the model with eight of the recorded connections, name what the
+model leaves out, and check the cross-signed certificate of the second card. The model was also
+compared with `openssl verify` on real certificates: the path, or the error and its position, agreed for
+3,000 of 3,000 random sets of certificates. `pnpm lab computer-networking/certificate-validation` failed 8 of 8
+against the starter.
+
+**Sources.** RFC 5280 sections 3.2, 3.3, 4.2.1.9, 4.2.2.1 and 6.1, RFC 9525 sections 6 and 7, and
+RFC 9846 section 4.5 were opened. No problem fits.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (955 files); formatting and lint passed; 1,779
+tests in 209 files passed; 106 pages built and validated; 432 browser tests
+passed. `pnpm subject:report computer-networking/certificate-validation`: 25
+minutes, 3 objectives, 5 interview questions, 5 sources, 2 predictions both
+gated, 2 figure components from labs, used four times, 1 verified output
+asserted, 8 lab cases, no problem, no flags.
+
+**First-run failures.** Two servers sent their own certificate twice, and messages that a server had printed for one
+client were counted for the next. The script wrote to a file that the repeat test also uses, so
+all repeats differed until it was renamed.
+
+**Visual review.** Every figure at 1280 and 390 px in both themes with the answers
+open. Review turned the "signed by" arrows, which had pointed at the wrong certificate, and
+made the table of connections fit at 390 px, where its last column was cut off.
+
+**Limits and owner review.** The keys of the model are names; it leaves out revocation, path length and
+name constraints. It checks the root's dates as OpenSSL does. These statements are general
+experience: that some clients fetch or remember intermediates while many background programs do
+not, that minimal images often come without roots, that roots are kept offline, and the
+advice on pinning. The Java message in the opening story is quoted from memory and was not recorded.
+
+## Certificates: chains and validation: lesson audit — 2026-12-27
+
+**Scope.** `docs/reviews/computer-networking-audit-2026-12-27-certificate-validation.md` scores the lesson against every ID: P0 0, P1 0, P2 0, P3 3. No lesson or lab changed.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (955 files); formatting and lint passed; 1,779
+tests in 209 files passed; 106 pages built and validated; 432 browser tests
+passed.
+
+## Computer Networking: Chapter 5 audit — 2026-12-27
+
+**Scope.** `docs/reviews/computer-networking-chapter-5-audit-2026-12-27.md` scores the Secure connections chapter against every ID: P0 0, P1 0, P2 0, P3 4. No lesson or lab changed. The findings: revocation and client certificates have no figure, only OpenSSL was recorded, no server refuses early data, and the overview has no experiment on certificates.
+
+**Command and results.** Full `pnpm verify` with every tool variable set: zero
+type errors, warnings or hints (955 files); formatting and lint passed; 1,779
+tests in 209 files passed; 106 pages built and validated; 432 browser tests
+passed.
+
+## Prototype a step player on the condition variables lesson — 2026-12-24
+
+The owner asked for a prototype of a shared step-through player on one
+existing lesson. The queue stepper in
+`operating-systems-runtime-internals/condition-variables` now plays 22 steps
+instead of six events. An original isometric scene moves threads between the
+lock, the two condition variables and outside, beside the line of `buffer.c`
+the thread is on and one sentence. `StepPlayer.tsx` holds the reusable part:
+back, play, next, a scrubber and event buttons. Playback starts only on
+request, pauses before the event the learner predicts, and stops on any manual
+move. The other steppers are unchanged.
+
+`trace.ts` is the new model. It assumes a signalled thread takes the lock
+next, which the widget and the lesson say real condition variables do not
+promise. Its tests compare it with the existing `run` model after every event
+of the lesson's example and of 300 generated event orders (queue, blocked
+threads and completions), and check that at most one thread holds the lock.
+Component tests check that the picture, code line and text move together, that
+every step has a line in `buffer.c`, the prediction, and playback. The browser
+test drives the buttons and scrubber by keyboard. `pnpm lab` still fails all
+nine cases before an attempt. The list for readers without JavaScript now
+gives the same steps.
+
+The steps of `pnpm verify` were run separately, on Node 24.23.0 with the GCC,
+binutils, aarch64 GCC, strace and Go variables set: zero type errors, warnings
+or hints (669 files); formatting and lint passed; 1,219 tests in 162 files
+passed and 4 were skipped; 82 pages built and validated; 338 browser tests
+passed. No JDK 21 (the setup script could not install one here) or Docker
+daemon was available, so their checks were skipped. `pnpm subject:report` has
+no flags for the lesson. After this entry was written, `pnpm format:check` and
+`pnpm lint` were run again.
+
+The first type check failed on importing `buffer.c?raw` in the component; the
+lesson now passes the source in. The widget was captured at 1280 and 390 px in
+both themes at several steps. Review moved the lock and `not_empty` labels out
+from behind pieces, put the code beside the scene and removed list spacing
+from the code. With reduced motion, pieces change place without a transition.
+
+For owner review: whether this look should spread to other steppers, the
+2.6-second playback step, and the widget's height on phones (about 1,280 px).
+No screen reader was used.
+
+## Merge of main into the step-player branch — 2026-12-24
+
+`docs/VERIFICATION.md` was the only conflict; both sides' entries are kept.
+On the merged tree: type check passed (0 errors), lint and format passed,
+1,305 unit and lab tests passed with 8 skipped for tools missing here, the
+build validated 85 pages, and all browser tests passed.
+
+## Animated scenes: the shared framework — 2026-12-24
+
+Lessons can now show a mechanism as an animated scene. A scene is plain data
+that a lab computes from its tested model at build time; one island draws and
+plays it, and the static page lists every step for readers without
+JavaScript. ADR 0011 records the decision (Proposed) and
+`docs/playbooks/add-scene.md` the way to add one. There is no new dependency.
+
+`sceneProblems` checks each scene in its lab's test: unique ids, cells that
+exist, links to things on screen, short text that changes with every step, and
+questions with one listed answer. Component tests cover the controls,
+playback, predictions and the reduced-motion path. A new browser test drives
+every scene of every lesson by keyboard, on desktop and mobile. The existing
+widget tests waited for "the" island on a page; they now wait for the island
+that holds the widget under test, because a page can hold several.
+
+The steps of `pnpm verify` were run separately on the tree that also held the
+22 Computer Architecture & Execution lessons and the five of the first
+Operating Systems chapter recorded below, with the GCC, binutils, aarch64 GCC,
+strace and Go variables set: zero type errors, warnings or hints; lint and
+formatting passed; 1,369 unit and lab tests in 202 files passed and 8 were
+skipped for tools missing here (JDK 21, Docker); 85 pages built and
+validated; 398 browser tests passed. The lessons were then committed one by
+one; the single commits were not verified on their own.
+
+The first browser run had 38 failures. Most were the island waits above; two
+scenes repeated a step's text, which a screen reader would not announce, and
+`sceneProblems` now rejects that.
+
+For owner review: ADR 0011, the 2.8-second playback step, and the look. No
+screen reader was used.
+
+## Program execution: Follow the changing state: animated scene — 2026-12-24
+
+Three instructions pass the datapath stage by stage. It replaces the datapath stepper.
+The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Architecture and performance: Explain where the time goes: animated scene — 2026-12-24
+
+The serial part of a job stays while the parallel part shrinks with more cores.
+The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Binary representation: Give bits a meaning: animated scene — 2026-12-24
+
+One addition is worked out column by column and read as unsigned and signed.
+The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Floating point: Trade exactness for range: animated scene — 2026-12-24
+
+The same five values are added in two orders. It replaces the summation figure.
+The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Text encodings and layout: Put multi-byte data in bytes: animated scene — 2026-12-24
+
+Four bytes are stored and read in both byte orders. It replaces the byte-order figure.
+The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## CPU instructions: Connect bits, operands, and registers: animated scene — 2026-12-24
+
+Shifts and masks pack fields into a word and take them out.
+The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Reading assembly: Follow branches, loops and calls: animated scene — 2026-12-24
+
+The committed `-O2` loop runs beside its listing. The assembly explorer stays.
+The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Call frames: Follow the stack pointer through a call: animated scene — 2026-12-24
+
+Frames are pushed and popped at the committed stack offsets. It replaces the depth figure.
+The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Compilation: Connect source code to a running program: animated scene — 2026-12-24
+
+The linker fills in one call address from the committed listings. It replaces the relocation figure.
+The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Stack and heap: Separate calls from lifetimes: animated scene — 2026-12-24
+
+A buffer outlives the call that made it, and a stack address does not. It replaces the call-stack stepper.
+The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Memory hierarchy: Follow the missing cache line: animated scenes — 2026-12-24
+
+Two scenes: reads through a small cache, and one matrix walked by row and by column. They replace two figures.
+The scenes are computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Cache organization: Decide where each line can live: animated scenes — 2026-12-24
+
+Two scenes: the same reads in three organizations, and where a store goes under write-through and write-back.
+The scenes are computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Access time: Price a load through caches and translation: animated scene — 2026-12-24
+
+Page numbers enter and leave a small TLB. It replaces the passes figure; `accessTime.ts` gained `traceTlbSlots`, which its tests compare with the existing count.
+The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## DRAM, SSDs and disks: Price an access at every level: animated scenes — 2026-12-24
+
+Two scenes: one bank and its open row, and a flash block that must be copied before it is erased. They replace two figures. One sentence was added on the path from controller to bank.
+The scenes are computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Pipelining: Overlap instructions until a hazard stops you: animated scene — 2026-12-24
+
+Instructions share the five stages, with a bubble and a flush. The pipeline stepper stays.
+The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Branch prediction and speculation: Guess, run ahead, roll back: animated scenes — 2026-12-24
+
+Three scenes: a two-bit counter learns a loop, work continues past a cache miss, and a discarded read leaves a line in the cache. The last is conceptual and says so; it replaces the Spectre figure.
+The scenes are computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## SIMD: Do the same operation on many values at once: animated scenes — 2026-12-24
+
+Two scenes: four additions in one instruction, and a sum that changes when its order does. They replace two figures.
+The scenes are computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Multicore: Coherence, memory ordering and atomics: animated scenes — 2026-12-24
+
+Three scenes: a lost increment, a line that moves between two cores, and a flag seen before its data. They replace the lost-update figure; the MESI stepper stays.
+The scenes are computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Hardware and software: Cross the boundary deliberately: animated scene — 2026-12-24
+
+A system call, a fault and an interrupt enter the kernel and return.
+The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## I/O mechanisms: Follow a request to completion: animated scene — 2026-12-24
+
+Ownership of a buffer passes between CPU and device. The DMA stepper stays.
+The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Polling, interrupts and DMA: Separate moving the bytes from noticing them: animated scenes — 2026-12-24
+
+Two scenes: who carries the bytes under each scheme, and one interrupt for many completions. They replace the timeline.
+The scenes are computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Measuring performance: Benchmarks and hardware counters: animated scene — 2026-12-24
+
+Recorded timings are sorted into median and tail.
+The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## System calls: The kernel's front door: animated scene — 2026-12-24
+
+`getpid` goes through the kernel’s table and `clock_gettime` does not. The call numbers come from the committed header listing. It replaces the path figure.
+The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Processes: fork, exec and wait: animated scene — 2026-12-24
+
+The launcher forks, execs, waits and leaves an orphan. It replaces the fork stepper.
+The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Threads: What they share and what they don't: animated scene — 2026-12-24
+
+A thread shares memory and open files; a forked child gets copies. The values are those `share.c` recorded.
+The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Scheduling: Sharing a CPU fairly: animated scene — 2026-12-24
+
+Virtual runtime is shown as a race in which the last task runs next. The scheduler stepper stays.
+The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Context switches: What switching costs: animated scene — 2026-12-24
+
+Two tasks on one CPU pass a byte back and forth, with two switches. It replaces the round-trip figure.
+The scene is computed from the lesson’s tested model, and a lab test checks the result against it. Captured at 1,280 and 390 px, in light and dark, and reviewed. The checks are in the “Animated scenes: the shared framework” entry above.
+
+## Animated scenes: memory and concurrency chapters — 2026-12-24
+
+The checks for the nine lessons below, run once on all of them together before they were committed one by one:
+
+- `pnpm check`: 0 errors, 0 warnings. `pnpm lint` and `pnpm format:check`: pass.
+- `pnpm vitest run`: 208 files, 1,378 passed, 8 skipped.
+- `pnpm build`: 85 static pages validated.
+- `pnpm exec playwright test`: 410 passed in 3.0 minutes, desktop and mobile. The keyboard test steps through every scene.
+
+Not checked: a screen reader, and each commit on its own.
+
+## Page tables: Translating an address: animated scene — 2026-12-24
+
+An address is walked through four tables. It replaces the page-walk stepper.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: memory and concurrency chapters” entry above.
+
+## Page faults, copy-on-write and overcommit: animated scene — 2026-12-24
+
+First use, fork, copy-on-write and a mapped file, fault by fault. It replaces the copy-on-write figure.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: memory and concurrency chapters” entry above.
+
+## Resident memory and the page cache: animated scene — 2026-12-24
+
+Shared and private pages under RSS and PSS. It replaces the shared-pages figure.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: memory and concurrency chapters” entry above.
+
+## Allocators: Why freed memory stays: animated scene — 2026-12-24
+
+A heap is split, freed and merged. It replaces the allocator stepper. The text said ten calls where the model makes eleven; corrected.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: memory and concurrency chapters” entry above.
+
+## Race conditions and critical sections: animated scene — 2026-12-24
+
+One bad schedule of the booking program, and the same with a lock. The interleaving explorer stays.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: memory and concurrency chapters” entry above.
+
+## Mutexes, futexes and contention: animated scene — 2026-12-24
+
+Three threads take, wait for and hand over a lock.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: memory and concurrency chapters” entry above.
+
+## Condition variables and bounded queues: animated scenes — 2026-12-24
+
+Two scenes: a bounded queue beside its code, and a wakeup that finds the queue empty. They replace the queue player, the queue stepper and the wakeup figure.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: memory and concurrency chapters” entry above.
+
+## Semaphores and reader–writer locks: animated scenes — 2026-12-24
+
+Two scenes: a pool of permits, and readers beside a writer. They replace the pool figure.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: memory and concurrency chapters” entry above.
+
+## Deadlock and lock ordering: animated scene — 2026-12-24
+
+Two transfers block each other, then take their locks in one order. The figure of the wait-for graph now shows only the four workers.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: memory and concurrency chapters” entry above.
+
+## Animated scenes: I/O, event loop, container and diagnosis chapters — 2026-12-24
+
+The checks for the fourteen lessons below, run once on all of them together before they were committed one by one:
+
+- `pnpm check`: 0 errors, 0 warnings. `pnpm lint` and `pnpm format:check`: pass.
+- `pnpm vitest run`: 222 files, 1,394 passed, 8 skipped.
+- `pnpm build`: 85 static pages validated.
+- `pnpm exec playwright test`: 438 passed in 2.9 minutes, desktop and mobile. The keyboard test steps through every scene.
+
+Not checked: a screen reader, and each commit on its own.
+
+## File descriptors and the open-file table: animated scene — 2026-12-24
+
+Two processes, their descriptor tables and one shared open file. It replaces the table figure.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: I/O, event loop, container and diagnosis chapters” entry above.
+
+## Blocking, non-blocking and readiness with epoll: animated scene — 2026-12-24
+
+A ready list under level and edge triggering. The tick figure now always shows both.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: I/O, event loop, container and diagnosis chapters” entry above.
+
+## Completion-based I/O with io_uring: animated scene — 2026-12-24
+
+Requests and results travel through two rings.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: I/O, event loop, container and diagnosis chapters” entry above.
+
+## Durability: What fsync promises: animated scene — 2026-12-24
+
+A save that survives a crash, step by step, with what a crash leaves behind.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: I/O, event loop, container and diagnosis chapters” entry above.
+
+## The libuv event loop and its thread pool: animated scene — 2026-12-24
+
+Callbacks move through the phases of the loop.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: I/O, event loop, container and diagnosis chapters” entry above.
+
+## Microtasks, promises and nextTick: animated scene — 2026-12-24
+
+The two queues drain beside the example program. It replaces the queue snapshots.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: I/O, event loop, container and diagnosis chapters” entry above.
+
+## Blocking the loop and V8's garbage collector: animated scene — 2026-12-24
+
+A delay monitor on an idle loop, a blocked loop, and beside a worker. The text said a timer was due at 110 ms; it is 100. Corrected.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: I/O, event loop, container and diagnosis chapters” entry above.
+
+## Signals, pipes and graceful shutdown: animated scene — 2026-12-24
+
+A signal is sent, blocked, delivered and handled.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: I/O, event loop, container and diagnosis chapters” entry above.
+
+## Namespaces: What a container sees: animated scene — 2026-12-24
+
+One process seen from two PID namespaces. The figure now always shows the numbers.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: I/O, event loop, container and diagnosis chapters” entry above.
+
+## cgroups: CPU quotas and throttling: animated scene — 2026-12-24
+
+A quota is spent and refilled, for one thread and for four. Text corrected: the group averages one CPU over the first period, not over the run.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: I/O, event loop, container and diagnosis chapters” entry above.
+
+## Memory limits and OOM kills: animated scene — 2026-12-24
+
+Page cache is dropped, the group is slowed, then killed. The figure shows the whole run.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: I/O, event loop, container and diagnosis chapters” entry above.
+
+## The USE method on one host: animated scene — 2026-12-24
+
+Averages are opened into intervals, then errors. Bars have one cube for each full 20%.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: I/O, event loop, container and diagnosis chapters” entry above.
+
+## Diagnosing a stuck process: animated scene — 2026-12-24
+
+Five silent threads are sorted by what they wait for.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: I/O, event loop, container and diagnosis chapters” entry above.
+
+## CPU profiles and flame graphs: animated scene — 2026-12-24
+
+Ten invented samples are merged into a graph by the tested model.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: I/O, event loop, container and diagnosis chapters” entry above.
+
+## Animated scenes: runtimes, JVM and Go chapters — 2026-12-24
+
+The checks for the ten lessons below, run once on all of them together before they were committed one by one:
+
+- `pnpm check`: 0 errors, 0 warnings. `pnpm lint` and `pnpm format:check`: pass.
+- `pnpm vitest run`: 232 files, 1,411 passed, 8 skipped.
+- `pnpm build`: 85 static pages validated.
+- `pnpm exec playwright test`: 454 passed in 2.9 minutes, desktop and mobile. The keyboard test steps through every scene.
+
+Not checked: a screen reader, and each commit on its own.
+
+## Concurrency models: Event loop, threads, M:N: animated scene — 2026-12-24
+
+Three requests on an event loop, a blocked loop, two threads and goroutines. The lesson’s own eight requests stay as the prediction afterwards.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: runtimes, JVM and Go chapters” entry above.
+
+## Garbage collection designs: animated scene — 2026-12-24
+
+Objects move from white to grey to black while the program moves a pointer, with and without the write barrier. It replaces the marking stepper.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: runtimes, JVM and Go chapters” entry above.
+
+## Bytecode, interpretation and JIT tiers: animated scenes — 2026-12-24
+
+Two scenes. One runs a turn of the loop in the recorded `javap` listing on an operand stack; its small interpreter is tested against `Hot.java`’s arithmetic. The other warms a method up through the tiers, with invented thresholds.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: runtimes, JVM and Go chapters” entry above.
+
+## Heap generations and the G1 collector: animated scene — 2026-12-24
+
+The example log replayed on a heap of regions. The log gives the totals and pauses; the split into eden, survivor and old regions is invented, and the scene says so.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: runtimes, JVM and Go chapters” entry above.
+
+## Low-latency collection with ZGC: animated scene — 2026-12-24
+
+Two collections of the example log on a time line, with their pauses.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: runtimes, JVM and Go chapters” entry above.
+
+## Platform threads, virtual threads and thread dumps: animated scene — 2026-12-24
+
+Four virtual threads on two carriers, unmounting and pinned. The scene replays the steps itself; its test compares finish and pinned times with the tested model.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: runtimes, JVM and Go chapters” entry above.
+
+## Goroutines and the G-M-P scheduler: animated scenes — 2026-12-24
+
+Two scenes: work stealing, which replaces the G-M-P stepper, and a P handed on during a system call. The second is a drawing of the rule, not a model or a measurement.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: runtimes, JVM and Go chapters” entry above.
+
+## Go's garbage collector, GOGC and GOMEMLIMIT: animated scene — 2026-12-24
+
+The heap grows to its target and is swept, for two GOGC values and a memory limit.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: runtimes, JVM and Go chapters” entry above.
+
+## Channels, the memory model and data races: animated scene — 2026-12-24
+
+Happens-before arrows for the memory model’s example and its swapped version.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: runtimes, JVM and Go chapters” entry above.
+
+## Choosing a runtime and sizing pools: animated scene — 2026-12-24
+
+One load, and the threads or processes each runtime needs, with a fast and a slow database.
+Computed from the lesson’s tested model, with a lab test that checks the scene against it. Every step was captured at 1,280 px in light, two at 390 px in dark, and reviewed. The checks are in the “Animated scenes: runtimes, JVM and Go chapters” entry above.
+
+## Subject report: scenes — 2026-12-24
+
+`pnpm subject:report` now treats an animated scene after a prediction as its gate, and no longer lists the shared player as a figure without a tested model when the lesson passes it one. Its unit tests cover the first; the checks are in the entry “Animated scenes: runtimes, JVM and Go chapters”.
+
+- Computer Architecture & Execution: 22 lessons, all with a scene (31 in all). Three prediction warnings remain; read by hand, none gives an answer away.
+- Operating Systems & Runtime Internals: 38 lessons, all with a scene (42 in all). No warnings.
+
+`pnpm shots` was not run; every scene was captured and reviewed with a separate script instead.
+
+## Animated scenes: Data Structures & Algorithms — 2026-12-25
+
+The checks for the six lessons below, run on all of them together before they were committed one by one:
+
+- `pnpm check`: 0 errors, 0 warnings. `pnpm lint` and `pnpm format:check`: pass.
+- `pnpm vitest run`: 238 files, 1,424 passed, 8 skipped.
+- `pnpm build`: 85 static pages validated.
+- `pnpm exec playwright test`: 466 passed in 3.1 minutes, desktop and mobile. A first run failed three tests on the arrays page, in both sizes: two expected a single island there, and the no-JavaScript test looked for the replaced step list. They now find the explorer’s own island and the scene’s step list.
+- `pnpm subject:report dsa`: no warnings.
+
+Not checked: a screen reader, and each commit on its own. `pnpm shots` was not run; every scene was captured with a separate script.
+
+## Arrays: Think in indices: animated scenes — 2026-12-25
+
+Two scenes: the insertion with growth and the removal, and doubling beside growing by one cell. The first replaces the written step list; the explorer and both figures stay.
+Computed from the lesson’s tested model, with a lab test that checks the scenes against it. Every step was captured at 1,280 px in light, two per scene at 390 px in dark, and reviewed. The checks are in the “Animated scenes: Data Structures & Algorithms” entry above.
+
+## Hash Maps: Find by meaning: animated scenes — 2026-12-25
+
+Two scenes: adding four words and looking two up, and doubling the table. They replace the bucket figures. Later the buckets were drawn apart, because long words on neighbours overlapped; both scenes were captured again.
+Computed from the lesson’s tested model, with a lab test that checks the scenes against it. Every step was captured at 1,280 px in light, two per scene at 390 px in dark, and reviewed. The checks are in the “Animated scenes: Data Structures & Algorithms” entry above.
+
+## Linked lists: Relink instead of shift: animated scenes — 2026-12-25
+
+Two scenes: inserting and removing by relinking, and unlinking a held node from a singly linked list and a ring. They replace the node and ring figures; the cost comparison stays.
+Computed from the lesson’s tested model, with a lab test that checks the scenes against it. Every step was captured at 1,280 px in light, two per scene at 390 px in dark, and reviewed. The checks are in the “Animated scenes: Data Structures & Algorithms” entry above.
+
+## Queues: Serve in arrival order: animated scenes — 2026-12-25
+
+Two scenes: once around the ring, and growing a wrapped ring the wrong way and the right way. They replace the ring figures; the shifting table stays.
+Computed from the lesson’s tested model, with a lab test that checks the scenes against it. Every step was captured at 1,280 px in light, two per scene at 390 px in dark, and reviewed. The checks are in the “Animated scenes: Data Structures & Algorithms” entry above.
+
+## Stacks: Work from the top: animated scenes — 2026-12-25
+
+Three scenes: pushes, a pop and growth; two shrink rules side by side; and the bracket checker on both strings. They replace the buffer and bracket figures; the table of copies stays.
+Computed from the lesson’s tested model, with a lab test that checks the scenes against it. Every step was captured at 1,280 px in light, two per scene at 390 px in dark, and reviewed. The checks are in the “Animated scenes: Data Structures & Algorithms” entry above.
+
+## Two pointers: Walk in from both ends: animated scenes — 2026-12-25
+
+Two scenes: the scan, also on unsorted values, and the pairs each move rules out. They replace the trace and the pair grid.
+Computed from the lesson’s tested model, with a lab test that checks the scenes against it. Every step was captured at 1,280 px in light, two per scene at 390 px in dark, and reviewed. The checks are in the “Animated scenes: Data Structures & Algorithms” entry above.
+
+## Animated scenes: trees and graphs in the player — 2026-12-25
+
+Scenes can now draw lines on a platform’s floor (`edges`, optionally with arrowheads) and place blocks in screen directions (`place`). Link arrowheads keep their size.
+
+The checks below ran on this change and the eight lessons after it together, before they were committed one by one:
+
+- `pnpm check`: 0 errors, 0 warnings, 1 hint (in `latency-and-bandwidth/server.mjs`). `pnpm lint` and `pnpm format:check`: pass.
+- `pnpm vitest run`: 263 files, 1,663 passed, 4 skipped. A type annotation and an unused import were then fixed; the DSA labs and the player’s tests were run again (300 passed), and the built site was byte-identical.
+- `pnpm build`: 94 static pages validated.
+- `pnpm exec playwright test`: 514 passed in 3.6 minutes, desktop and mobile.
+- `pnpm subject:report` for both subjects: no warnings.
+
+The merge of `main` before them (`b9bcc0b`) passed the same checks: 1,613 unit and lab tests with 4 skipped, 498 browser tests, 94 pages.
+
+Not checked: a screen reader, and each commit on its own. `pnpm shots` was not run; every scene was captured with a separate script.
+
+## Layers and encapsulation: animated scenes — 2026-12-25
+
+Two scenes: a request wrapped, carried across a router and unwrapped, and path MTU discovery through a tunnel. The second replaces the prose that described it; all figures stay. New recording `router.json` (`router.sh`, network namespaces in the cloud container): the same SYN on both sides of a router, 74 bytes each, differing only in the Ethernet addresses, TTL (64, then 63) and IP checksum. The 100-byte request and the 80-byte tunnel are stated assumptions.
+Computed from the lesson’s tested model and recordings, with a lab test that checks the scenes against it. Every step was captured at 1,280 px in light, two per scene at 390 px in dark, and reviewed. The checks are in the “Animated scenes: trees and graphs in the player” entry above.
+
+## Ethernet and switches: animated scenes — 2026-12-25
+
+Three scenes: a switch learning, a host that moves, and a broadcast storm. They replace both `SwitchTrace` tables; the other figures stay.
+Computed from the lesson’s tested model, with a lab test that checks the scenes against it. Every step was captured at 1,280 px in light, two per scene at 390 px in light, and reviewed. The checks are in the “Animated scenes: trees and graphs in the player” entry above.
+
+## Address resolution: animated scenes — 2026-12-25
+
+Two scenes: ARP with its cache, and broadcast beside a solicited-node group. The first replaces `CacheTrace`; the other figures stay. The four IPv6 hosts are made up, and the group scene assumes network cards that filter exactly.
+Computed from the lesson’s tested model, with a lab test that checks the scenes against it. Every step was captured at 1,280 px in light, two per scene at 390 px in dark, and reviewed. The checks are in the “Animated scenes: trees and graphs in the player” entry above.
+
+## Latency and bandwidth: animated scenes — 2026-12-25
+
+Two scenes: where a request’s 921.2 ms go, and a window filling a path. They replace the prose that listed the same steps; all figures stay.
+Computed from the lesson’s tested model, with a lab test that checks the scenes against it. Every step was captured at 1,280 px in light, two per scene at 390 px in light, and reviewed. The checks are in the “Animated scenes: trees and graphs in the player” entry above.
+
+## Binary trees: animated scenes — 2026-12-25
+
+Two scenes: one walk that records all three depth-first orders, and level order with a queue. They replace `TraversalOrders` and `LevelQueue`; the other figures stay.
+Computed from the lesson’s tested model, with a lab test that checks the scenes against it. Every step was captured at 1,280 px in light, two per scene at 390 px in dark, and reviewed. The checks are in the “Animated scenes: trees and graphs in the player” entry above.
+
+## Binary search trees: animated scenes — 2026-12-25
+
+Two scenes: a hit, a miss and an insertion on one path, and the same keys in two orders. They replace `BstSearch` and `BstShapes`; the other figures stay.
+Computed from the lesson’s tested model, with a lab test that checks the scenes against it. Every step was captured at 1,280 px in light, two per scene at 390 px in light, and reviewed. The checks are in the “Animated scenes: trees and graphs in the player” entry above.
+
+## Breadth-first search: animated scenes — 2026-12-25
+
+Three scenes: the search and the path back, two starting points, and marking too late. They replace `BfsTrace`; the other figures stay.
+Computed from the lesson’s tested model, with a lab test that checks the scenes against it. Every step was captured at 1,280 px in light, two per scene at 390 px in dark, and reviewed. The checks are in the “Animated scenes: trees and graphs in the player” entry above.
+
+## Depth-first search: animated scenes — 2026-12-25
+
+Two scenes: the full search with its stack and finish order, then reversed, and the edge that closes a cycle. They replace `DfsTrace`; the other figures stay.
+Computed from the lesson’s tested model, with a lab test that checks the scenes against it. Every step was captured at 1,280 px in light, two per scene at 390 px in light, and reviewed. The checks are in the “Animated scenes: trees and graphs in the player” entry above.
+
+## Merge of Networking Chapter 2 into the animated scenes branch — 2026-12-25
+
+`docs/VERIFICATION.md` was the only conflict; both sides' entries are kept.
+On the merged tree: `pnpm check` 0 errors, warnings or hints; `pnpm lint` and
+`pnpm format:check` pass; `pnpm vitest run` 269 files, 1,746 passed and 4
+skipped; `pnpm build` 97 pages validated; `pnpm exec playwright test` 526
+passed, desktop and mobile. Chapter 2's lessons have no scenes yet.
+
+## IP addressing: animated scenes — 2026-12-25
+
+Three scenes: the mask applied bit by bit, two hosts with different prefix lengths, and a /24 halved until 50 hosts no longer fit. They replace `LinkOrRouter`, two answers and part of the pitfall’s prose. The component file stays, unused, until the owner decides.
+Computed from the lesson’s tested model, with a lab test that checks the scenes. Every step was captured at 1,280 px and two per scene at 390 px, and reviewed.
+
+On the tree with all three Chapter 2 lessons: `pnpm check` 0 errors, warnings or hints; `pnpm lint` and `pnpm format:check` pass; `pnpm build` 97 pages validated; `pnpm exec playwright test` 532 passed, desktop and mobile; `pnpm vitest run` 272 files, 1,767 passed and 4 skipped; `pnpm subject:report computer-networking` no flags. Not run: `pnpm shots`, a screen reader.
+
+## Longest-prefix routing: animated scenes — 2026-12-25
+
+Four scenes: the longest match before and after the VPN, metric against prefix length, one packet hop by hop, and short TTLs with a loop. The tests hold the choices and the reports against the recording. They replace `RouteChoices`, `HopByHop` and `ProbeReports`, whose files stay, unused, until the owner decides.
+Computed from the lesson’s tested model, with a lab test that checks the scenes. Every step was captured at 1,280 px and two per scene at 390 px, and reviewed.
+
+The checks are in the “IP addressing: animated scenes” entry above.
+
+## Connection tracking: animated scenes — 2026-12-25
+
+Three scenes: six packets at the router, the recorded idle connection, and keepalives against the router’s timer. The tests check the idle scene against the recording. They replace `FlowStory` and `IdleUpdate`, whose files stay, unused, until the owner decides.
+Computed from the lesson’s tested model, with a lab test that checks the scenes. Every step was captured at 1,280 px and two per scene at 390 px, and reviewed.
+
+The checks are in the “IP addressing: animated scenes” entry above.
+
+## Merge Networking Chapters 3 and 4 into the animated scenes — 2026-12-27
+
+This brings in `main` and pull requests 46 and 51, so that the open pull
+requests merge in order without conflicts. Besides this file, four conflicted.
+The network registry keeps both sides' recordings. `explorer.css` keeps the TCP
+connection explorer's styles, without the steppers that scenes replaced.
+"Latency and bandwidth" and "NAT and stateful firewalls" keep their scenes and
+gain the links to the TCP lessons. The lessons of Chapters 3 and 4 have no
+scenes yet.
+
+Each step of `pnpm verify` was run: zero type errors in 1,091 files; formatting
+and lint passed; 104 pages built and validated; 562 browser tests passed; 1,915
+unit and lab tests passed and 17 were skipped, with the network tools unset.
+With them set, 44 of the native runner's 45 tests passed. The failures are the
+ones in the previous merge's entry, in the same files, and come from this
+machine. No recording was changed and no screenshots were reviewed.
+
+## Merge the secure connections chapter into the animated scenes — 2026-12-28
+
+This brings in `main` after pull requests 46 and 51, with the TLS handshake and
+certificate validation lessons. Only this file conflicted, and both sides'
+records are kept. Those two lessons have no scenes yet. The latency lesson's
+corrected sentence on resumed TLS sessions agrees with its scenes.
+
+Each step of `pnpm verify` was run: zero type errors in 1,114 files; formatting
+and lint passed; 106 pages built and validated; 570 browser tests passed; 1,957
+unit and lab tests passed and 18 were skipped, with the network tools unset.
+With them set, 44 of the native runner's 45 tests passed. The failures are the
+same as in the previous merge, in the same files, and come from this machine.
+No recording was changed and no screenshots were reviewed.
+
 ## share.c: wait for the joined thread to leave the count — 2026-12-27
 
 **Scope:** `threads/share.c` read `Threads` once, right after `pthread_join`,

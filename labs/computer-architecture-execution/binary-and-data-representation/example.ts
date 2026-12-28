@@ -87,3 +87,41 @@ export function representationExample(): string {
     `0x96 >> 2: logical 0x${shiftRightByte(0x96, 2, 'logical').toString(16)}, arithmetic 0x${shiftRightByte(0x96, 2, 'arithmetic').toString(16)}`,
   ].join('\n');
 }
+
+export interface AdderColumn {
+  /** Bit position, 0 at the right. */
+  position: number;
+  left: number;
+  right: number;
+  carryIn: number;
+  sum: number;
+  carryOut: number;
+}
+
+/** The same addition one column at a time, as a ripple-carry adder does it. */
+export function rippleAdd(
+  left: number,
+  right: number,
+  width: number,
+): AdderColumn[] {
+  checkPattern(left, width);
+  checkPattern(right, width);
+  const columns: AdderColumn[] = [];
+  let carryIn = 0;
+  for (let position = 0; position < width; position++) {
+    const a = (left >>> position) & 1;
+    const b = (right >>> position) & 1;
+    const total = a + b + carryIn;
+    const carryOut = total >>> 1;
+    columns.push({
+      position,
+      left: a,
+      right: b,
+      carryIn,
+      sum: total & 1,
+      carryOut,
+    });
+    carryIn = carryOut;
+  }
+  return columns;
+}

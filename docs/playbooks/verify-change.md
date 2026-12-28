@@ -22,6 +22,7 @@ ran; if one could not run, say which and why.
 | nft 1.1.6                            | The same script                                               | `ANVAYA_NFT=/tmp/anvaya-net/nft`                                          |
 | curl 8.18                            | The same script                                               | `ANVAYA_CURL=/tmp/anvaya-net/curl`                                        |
 | arping from iputils 20250605         | The same script                                               | `ANVAYA_ARPING=/tmp/anvaya-net/arping`                                    |
+| openssl 3.5.5                        | The same script                                               | `ANVAYA_OPENSSL=/tmp/anvaya-net/openssl`                                  |
 | An isolated preview port             | Any free port, so a stale preview is never tested             | `PLAYWRIGHT_PORT=4371`                                                    |
 
 The recorded toolchains come from Ubuntu 26.04 packages. On another Ubuntu
@@ -57,6 +58,7 @@ PLAYWRIGHT_PORT=4371 \
   ANVAYA_IPROUTE2=/tmp/anvaya-net/iproute2 ANVAYA_DIG=/tmp/anvaya-net/dig \
   ANVAYA_NFT=/tmp/anvaya-net/nft ANVAYA_CURL=/tmp/anvaya-net/curl \
   ANVAYA_ARPING=/tmp/anvaya-net/arping \
+  ANVAYA_OPENSSL=/tmp/anvaya-net/openssl \
   pnpm verify
 ```
 

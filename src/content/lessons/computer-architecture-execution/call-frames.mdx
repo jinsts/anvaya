@@ -59,10 +59,15 @@ sources:
     url: https://gitlab.com/x86-psABIs/x86-64-ABI/-/jobs/artifacts/master/raw/x86-64-ABI/abi.pdf?job=build
 ---
 
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { framesScene } from '../../../../labs/computer-architecture-execution/call-frames/scene';
 import RealFrames from '../../../components/diagrams/RealFrames.astro';
-import StackDepth from '../../../components/diagrams/StackDepth.astro';
 
 import model from '../../../../labs/computer-architecture-execution/call-frames/stackPointer.ts?raw';
+import scaleO0 from '../../../../labs/computer-architecture-execution/reading-assembly/scale-O0.txt?raw';
+import scaleO2 from '../../../../labs/computer-architecture-execution/reading-assembly/scale-O2.txt?raw';
+import sumO0 from '../../../../labs/computer-architecture-execution/reading-assembly/sum-O0.txt?raw';
+import sumO2 from '../../../../labs/computer-architecture-execution/reading-assembly/sum-O2.txt?raw';
 
 ## A crash report is a list of frames
 
@@ -125,14 +130,14 @@ before using it. And rsp must be a multiple of 16 immediately before every
 bytes onto an aligned stack, so rsp was 8 bytes past a multiple of 16. A call at
 depth d is therefore aligned when d − 8 is a multiple of 16.
 
-Predict before opening the trace: before its call, `scale_sum` at `-O0` runs
+Predict before you step: before its call, `scale_sum` at `-O0` runs
 `pushq %rbp`, `movq %rsp, %rbp` and `subq $16, %rsp`, and at `-O2` only
 `pushq %rbx`. What is the depth at each call, and is each call aligned?
 
-<details>
-<summary>Check after predicting: the depth at every stack instruction</summary>
+<ScenePlayer scene={framesScene({ scaleO0, scaleO2, sumO0, sumO2 })} />
 
-<StackDepth />
+<details>
+<summary>Check after predicting: both depths</summary>
 
 At `-O0` the push leaves depth 8 and the subtraction 24, and 24 − 8 = 16 is a
 multiple of 16, so the call is aligned. The 16 reserved bytes hold copies of

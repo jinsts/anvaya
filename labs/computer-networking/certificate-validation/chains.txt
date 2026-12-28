@@ -1,0 +1,61 @@
+# complete
+sent 0: shop.test
+sent 1: Issuing CA
+client: accepts the certificate
+# another name
+sent 0: shop.test
+sent 1: Issuing CA
+client: hostname mismatch at 0
+server reads: ssl/tls alert bad certificate
+# one label
+sent 0: shop.test
+sent 1: Issuing CA
+client: accepts the certificate
+# in august
+sent 0: shop.test
+sent 1: Issuing CA
+client: certificate has expired at 0
+server reads: ssl/tls alert certificate expired
+# other root
+sent 0: shop.test
+sent 1: Issuing CA
+client: unable to get local issuer certificate at 1
+server reads: tlsv1 alert unknown ca
+# missing
+sent 0: shop.test
+client: unable to get local issuer certificate at 0
+server reads: tlsv1 alert unknown ca
+# forged
+sent 0: bank.test
+sent 1: shop.test
+sent 2: Issuing CA
+client: invalid CA certificate at 1
+server reads: tlsv1 alert unknown ca
+# one too many
+sent 0: shop.test
+sent 1: plain.test
+sent 2: Issuing CA
+client: accepts the certificate
+# no names
+sent 0: plain.test
+sent 1: Issuing CA
+client: accepts the certificate
+# revoked, no list
+sent 0: shop.test
+sent 1: Issuing CA
+client: accepts the certificate
+# revoked, with the list
+sent 0: shop.test
+sent 1: Issuing CA
+client: certificate revoked at 0
+server reads: ssl/tls alert certificate revoked
+# no client certificate
+sent 0: shop.test
+sent 1: Issuing CA
+client: accepts the certificate
+server: peer did not return a certificate
+# client certificate
+sent 0: shop.test
+sent 1: Issuing CA
+client: accepts the certificate
+server: the client is billing-job

@@ -8,7 +8,7 @@ difficulty: foundation
 estimatedMinutes: 25
 learningObjectives:
   - Trace an inward two-pointer scan on a sorted array, naming which pointer moves after each sum and why
-  - Explain why each move rules out a whole row or column of pairs, so the scan computes at most n − 1 sums
+  - Explain why each move rules out every remaining pair of one value, so the scan computes at most n − 1 sums
   - Choose between two pointers, a hash map and brute force for a pair-sum question from the input's order and the space allowed
 prerequisites: [dsa/arrays, dsa/hash-maps]
 tags: [arrays, two-pointers, complexity]
@@ -65,8 +65,9 @@ sources:
     url: 'https://algs4.cs.princeton.edu/23quicksort/'
 ---
 
-import PairGrid from '../../../components/diagrams/PairGrid.astro';
-import PointerTrace from '../../../components/diagrams/PointerTrace.astro';
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/dsa/two-pointers/scene';
+import { scene as gridScene } from '../../../../labs/dsa/two-pointers/gridScene';
 import modelSource from '../../../../labs/dsa/two-pointers/model.ts?raw';
 import exampleSource from '../../../../labs/dsa/two-pointers/example.ts?raw';
 
@@ -95,57 +96,35 @@ last. Add the two values they point at and compare the sum with the target:
 Stop when the sum matches or when `i` meets `j`, because a value never pairs
 with itself.
 
-<PointerTrace stage="start" />
-
 **Predict:** for a target of 66, which pointer moves after the first sum, and
 how many sums does the scan compute before it stops? Which two readings does
 it report?
 
-<details>
-<summary>Check after predicting</summary>
-
-<PointerTrace stage="trace" />
-
-The first sum, 12 + 48 = 60, is too small, so `i` moves right. Then 24 + 48 =
-72 is too large, so `j` moves left. 24 + 36 = 60 is too small again, and
-30 + 36 = 66 matches. Four sums find the pair at indices 2 and 3.
-
-</details>
+<ScenePlayer scene={scene} />
 
 ## Why a move never skips the answer
 
-Lay out every pair `(i, j)` with `i < j` as a grid: rows are the left index,
-columns the right one. A brute-force search visits every cell. The scan visits
-only the cells on its path, yet it rules out the others too.
+A brute-force search sums every pair. The scan sums only a few, yet it rules out
+the others too.
 
 When `j` is on the largest value still in range, `values[i] + values[j]` is the
 largest sum `values[i]` can make with any remaining partner. If that is below
-the target, `values[i]` fits nothing that is left, so the whole of row `i` can
-go. Likewise, when `i` is on the smallest value still in range and the sum is
-too large, `values[j]` fits nothing that is left, and column `j` goes. Each
+the target, `values[i]` fits nothing that is left, so all of `values[i]`'s
+pairs can go. Likewise, when `i` is on the smallest value still in range and the sum is
+too large, `values[j]` fits nothing that is left, and all its
+pairs go. Each
 move therefore keeps this **invariant**: if a pair with the target sum exists,
 one lies between `i` and `j`.
 
-<PairGrid target="hit" />
+**Predict:** in the search for 66, how many pairs does the first sum rule out? And
+no two readings add up to 50: how many sums does the scan compute before it can
+say so?
 
-Sum 1 ruled out row 0 in one move: 12 is too small even with 48, so it is too
-small with everything. Sum 2 ruled out column 4 below row 0. Four sums decided
-all ten pairs.
+<ScenePlayer scene={gridScene} />
 
-**Predict:** no two readings add up to 50. How many sums does the scan compute
-before it can say so, and why can it never need more than n − 1 on n values?
-
-<details>
-<summary>Check after predicting</summary>
-
-<PairGrid target="miss" />
-
-Four: 12 + 48 = 60 (move `j`), 12 + 36 = 48 (move `i`), 24 + 36 = 60 (move
-`j`) and 24 + 30 = 54 (move `j`), and then `i` meets `j`. Every sum either
-finds the pair or moves one pointer inward, so the gap `j − i` shrinks by one
-per sum, from n − 1 to 0. On five values that is at most four sums.
-
-</details>
+Every sum either finds the pair or moves one pointer inward, so the gap `j − i`
+shrinks by one per sum, from n − 1 to 0. That is why n values never need more
+than n − 1 sums.
 
 ## What it costs, and what it assumes
 
@@ -232,8 +211,7 @@ differently.
 
 </details>
 
-The tests check this output exactly, both traces and both grids in the
-figures, that the scan finds a pair exactly when brute force does for every
+The tests check this output exactly, every sum and ruled-out pair in the scenes, that the scan finds a pair exactly when brute force does for every
 sorted array of up to six values from −3 to 3 and every target from −7 to 7,
 always within n − 1 sums, the four pitfall examples and the rounding miss
 above, the refusals, and the pair count of card 02 against counting every
@@ -295,7 +273,7 @@ fitted.
         'values[j] is the largest value left, so values[i] is too small to pair with anything that remains.',
       correct: true,
       explanation:
-        'The current sum is the best values[i] can do. If it falls short, the whole row for i is ruled out, so dropping i loses no pair.',
+        'The current sum is the best values[i] can do. If it falls short, every pair with values[i] is ruled out, so dropping i loses no pair.',
     },
     {
       label: 'Moving i right always increases the sum by the largest amount.',
@@ -315,7 +293,7 @@ fitted.
 
 - Start `i` at the first index and `j` at the last of a **sorted** array; a sum
   below the target moves `i` right, a sum above it moves `j` left.
-- Each move rules out a whole row or column of pairs, so the answer, if any,
+- Each move rules out every remaining pair of one value, so the answer, if any,
   always lies between `i` and `j`.
 - Every sum shrinks the gap by one: at most **n − 1 sums**, O(n) time and O(1)
   extra space.

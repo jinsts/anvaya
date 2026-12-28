@@ -62,6 +62,8 @@ sources:
     url: https://man7.org/linux/man-pages/man5/proc_loadavg.5.html
 ---
 
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/operating-systems-runtime-internals/stuck-processes/scene';
 import StuckThreads from '../../../components/diagrams/StuckThreads.astro';
 import StuckRecorded from '../../../components/diagrams/StuckRecorded.astro';
 
@@ -107,11 +109,13 @@ one thread spinning and three waiting.
 
 The [system-calls lesson](/learn/operating-systems-runtime-internals/system-calls/)
 named the calls; the [mutexes lesson](/learn/operating-systems-runtime-internals/mutexes/)
-showed a contended lock waiting in `futex`. Predict before opening: what is
+showed a contended lock waiting in `futex`. Predict before stepping: what is
 each of `serve`'s five threads doing?
 
+<ScenePlayer scene={scene} />
+
 <details>
-<summary>Check after predicting: the diagnoses</summary>
+<summary>Check after stepping: the diagnoses</summary>
 
 <StuckThreads diagnoses />
 

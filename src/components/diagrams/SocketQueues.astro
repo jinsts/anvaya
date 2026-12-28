@@ -1,0 +1,115 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import recorded from '../../../labs/computer-networking/tcp-flow-control/window.txt?raw';
+import {
+  STEPS,
+  queues,
+} from '../../../labs/computer-networking/tcp-flow-control/recording';
+// Where the written bytes are after each step, as ss reported them.
+interface Props {
+  /** First and last step to show, as in the recording. */
+  from: number;
+  to: number;
+  caption: string;
+}
+const { from, to, caption } = Astro.props;
+const rows = STEPS.map((step) => ({ step, ...queues(recorded, step) }))
+  .map((row, i, all) => ({
+    ...row,
+    done: all.slice(0, i + 1).reduce((sum, r) => sum + r.read, 0),
+  }))
+  .slice(from, to + 1);
+const n = (bytes: number) => bytes.toLocaleString('en');
+---
+
+<DiagramFrame caption={caption}>
+  <ol aria-label="Queues after each step">
+    {rows.map((row) => (
+      <li>
+        <p>{row.step[0]!.toUpperCase() + row.step.slice(1)}</p>
+        <div class="bar" aria-hidden="true">
+          <span class="sender" style={`flex-grow:${row.sender}`} />
+          <span class="receiver" style={`flex-grow:${row.receiver}`} />
+          <span class="done" style={`flex-grow:${row.done}`} />
+        </div>
+        <dl>
+          <div class="sender">
+            <dt>client Send-Q</dt>
+            <dd>{n(row.sender)}</dd>
+          </div>
+          <div class="receiver">
+            <dt>server Recv-Q</dt>
+            <dd>{n(row.receiver)}</dd>
+          </div>
+          <div class="done">
+            <dt>read</dt>
+            <dd>{n(row.done)}</dd>
+          </div>
+        </dl>
+      </li>
+    ))}
+  </ol>
+</DiagramFrame>
+<style>
+  ol,
+  dl,
+  p {
+    margin: 0;
+    padding: 0;
+  }
+  ol {
+    display: grid;
+    gap: var(--space-4);
+    list-style: none;
+    font-size: var(--text-sm);
+  }
+  li {
+    margin: 0;
+  }
+  p {
+    font-weight: 700;
+  }
+  .bar {
+    display: flex;
+    height: 1.25rem;
+    margin-block: var(--space-2);
+    border: 1px solid var(--border-strong);
+  }
+  .bar span {
+    flex-basis: 0;
+    background: var(--fill);
+  }
+  .sender {
+    --fill: var(--tone-amber);
+  }
+  .receiver {
+    --fill: var(--accent);
+  }
+  .done {
+    --fill: var(--subtle);
+  }
+  dl {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-4);
+  }
+  dl div {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  dl div::before {
+    content: '';
+    width: 0.75rem;
+    height: 0.75rem;
+    border: 1px solid var(--border-strong);
+    background: var(--fill);
+  }
+  dt {
+    color: var(--muted);
+  }
+  dd {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+  }
+</style>

@@ -6,6 +6,7 @@ import {
   IPV6_HEADER,
   TCP_HEADER,
   TCP_WITH_TIMESTAMPS,
+  TUNNEL_HEADERS,
   UDP_HEADER,
   maxPayload,
 } from '../../../labs/computer-networking/layers-and-encapsulation/model';
@@ -22,7 +23,7 @@ const rows = [
   ['IPv4 + UDP', ETHERNET_MTU, IPV4_HEADER, UDP_HEADER],
   [
     'IPv4 + TCP, inside an 80-byte tunnel',
-    ETHERNET_MTU - 80,
+    ETHERNET_MTU - TUNNEL_HEADERS,
     IPV4_HEADER,
     TCP_HEADER,
   ],

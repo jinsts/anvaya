@@ -21,6 +21,7 @@
 //   ANVAYA_NFT        nft 1.1.6 (nftables)
 //   ANVAYA_CURL       curl 8.18
 //   ANVAYA_ARPING     arping from iputils 20250605
+//   ANVAYA_OPENSSL    openssl 3.5
 //   ANVAYA_ENVIRONMENT  optional words describing the machine, recorded with
 //                     each measurement (for example "WSL2 on the owner's laptop")
 //
@@ -74,7 +75,7 @@ export type Tool =
  * `netem` is tc where the kernel can also delay, lose and reorder packets.
  */
 export type NetworkTool =
-  'tcpdump' | 'dig' | 'nft' | 'tc' | 'netem' | 'curl' | 'arping';
+  'tcpdump' | 'dig' | 'nft' | 'tc' | 'netem' | 'curl' | 'arping' | 'openssl';
 
 /**
  * A shell script run in a network namespace of its own (see NETNS_PRELUDE
@@ -353,6 +354,7 @@ const TOOLS: Tool[] = [
   'netem',
   'curl',
   'arping',
+  'openssl',
 ];
 const VARIABLE: Record<Tool, string> = {
   cc: 'ANVAYA_CC',
@@ -370,6 +372,7 @@ const VARIABLE: Record<Tool, string> = {
   netem: 'ANVAYA_IPROUTE2',
   curl: 'ANVAYA_CURL',
   arping: 'ANVAYA_ARPING',
+  openssl: 'ANVAYA_OPENSSL',
 };
 /** The command each network tool puts on a script's PATH. */
 const COMMAND: Record<NetworkTool, string> = {
@@ -380,6 +383,7 @@ const COMMAND: Record<NetworkTool, string> = {
   netem: 'tc',
   curl: 'curl',
   arping: 'arping',
+  openssl: 'openssl',
 };
 /**
  * The machine's own text and process utilities, which every network script
@@ -402,6 +406,7 @@ export const UTILITIES = [
   'sleep',
   'sort',
   'tail',
+  'taskset',
   'timeout',
   'tr',
   'true',
@@ -678,6 +683,19 @@ export function detectTools(
       } else if (tool === 'arping') {
         const version = attempt(path, ['-V'], env);
         if (version.status !== 0) throw new Error(`${path} -V failed`);
+        found[tool] = {
+          tool,
+          status: 'present',
+          path,
+          identity: { version: firstLine(version.stdout) },
+        };
+      } else if (tool === 'openssl') {
+        // One line names the program and the library it loaded.
+        const version = attempt(path, ['version'], env);
+        if (version.status !== 0)
+          throw new Error(
+            `${path} version failed: ${lastLine(version.stderr)}`,
+          );
         found[tool] = {
           tool,
           status: 'present',

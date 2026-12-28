@@ -86,10 +86,11 @@ sources:
     url: https://tc39.es/ecma262/multipage/numbers-and-dates.html#sec-math.fround
 ---
 
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/computer-architecture-execution/floating-point-representation/scene';
 import Float32Anatomy from '../../../components/diagrams/Float32Anatomy.astro';
 import FloatSpacing from '../../../components/diagrams/FloatSpacing.astro';
 import RoundingTies from '../../../components/diagrams/RoundingTies.astro';
-import SummationOrder from '../../../components/diagrams/SummationOrder.astro';
 import Float32Explorer from '../../../components/interactive/Float32Explorer';
 
 import source from '../../../../labs/computer-architecture-execution/floating-point-representation/example.ts?raw';
@@ -190,12 +191,11 @@ rounding from binary64 to binary32, and the tests check both cases in the figure
 
 ## Every addition rounds
 
-<SummationOrder />
+<ScenePlayer scene={scene} />
 
-Rounding happens after every operation, not once at the end. When a large total
-meets a small addend, the exact sum can fall between neighbors and round back to
-the total: the addend disappears. Adding the small values first lets them build
-up to something the large total can absorb.
+Rounding happens after every operation, not once at the end. A small addend can
+disappear into a large total; adding the small values first lets them build up
+to something the total can absorb.
 
 So floating-point addition is not associative. In binary64,
 `(0.1 + 0.2) + 0.3` gives `0.6000000000000001` while `0.1 + (0.2 + 0.3)` gives
@@ -210,7 +210,8 @@ To reduce summation error:
 - **Accumulate in a wider format**, for example sum binary32 data in binary64.
 - **Sum pairwise or small-first** when magnitudes differ widely.
 - **Use compensated summation.** Kahan's method carries each addition's rounding
-  error into the next one; in the figure it recovers the exact 16,777,220.
+  error into the next one; in the scene's large-first order it recovers the
+  exact 16,777,220.
 
 <details>
 <summary>Inspect the tested model and expected output</summary>

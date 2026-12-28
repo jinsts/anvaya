@@ -59,9 +59,11 @@ sources:
     url: https://man7.org/linux/man-pages/man3/pthread_rwlockattr_setkind_np.3.html
 ---
 
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { rwScene } from '../../../../labs/operating-systems-runtime-internals/semaphores/rwScene';
+import { scene } from '../../../../labs/operating-systems-runtime-internals/semaphores/scene';
 import RwPolicies from '../../../components/diagrams/RwPolicies.astro';
 import RwRecorded from '../../../components/diagrams/RwRecorded.astro';
-import SemPool from '../../../components/diagrams/SemPool.astro';
 
 import permitsSource from '../../../../labs/operating-systems-runtime-internals/semaphores/permits.c?raw';
 import model from '../../../../labs/operating-systems-runtime-internals/semaphores/semaphore.ts?raw';
@@ -94,7 +96,7 @@ semaphore**, a lock. With n it bounds how many threads use a resource at
 once, such as the connection pool. With 0 it makes one thread wait until
 another posts, an ordering OSTEP uses to make a parent wait for its child.
 
-<SemPool />
+<ScenePlayer scene={scene} />
 
 C blocks because A and B hold both permits. A's post goes straight to C, so
 the count stays at 0; B's post finds nobody waiting and raises it to 1.
@@ -113,8 +115,10 @@ policy makes the new reader wait behind the writer.
 Readers R1 and R2 hold the lock; writer W asks for it; then reader R3 arrives,
 and R1 and R2 release. Predict for each policy: does W get the lock before R3?
 
+<ScenePlayer scene={rwScene} />
+
 <details>
-<summary>Check after predicting: both policies, step by step</summary>
+<summary>Check after predicting: both policies, event by event</summary>
 
 <RwPolicies />
 

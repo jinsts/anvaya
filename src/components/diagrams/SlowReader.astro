@@ -1,0 +1,137 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  SLOW_READER,
+  stream,
+} from '../../../labs/computer-networking/tcp-flow-control/model';
+// Bytes held by the receiver over time, and the segments the sender could
+// send, from the lesson's tested model.
+const { wires, samples } = stream(SLOW_READER);
+const END = 700;
+const LEFT = 40;
+const RIGHT = 334;
+const TOP = 10;
+const BOTTOM = 130;
+const x = (ms: number) => LEFT + ((RIGHT - LEFT) * ms) / END;
+const y = (bytes: number) =>
+  BOTTOM - ((BOTTOM - TOP) * bytes) / SLOW_READER.buffer;
+const shown = samples.filter((s) => s.at <= END);
+const steps = shown
+  .map(
+    (s, i) =>
+      `${i ? `H${x(s.at).toFixed(1)}` : `M${x(0)} ${BOTTOM}`}V${y(s.held).toFixed(1)}`,
+  )
+  .join('');
+const sent = wires.filter((w) => w.kind === 'data');
+const full = samples.find((s) => s.window === 0)!.at;
+---
+
+<DiagramFrame
+  caption={`Computed with the tested model; times and sizes are illustrative. The buffer holds ${SLOW_READER.buffer.toLocaleString('en')} bytes, the link could deliver a segment every ${SLOW_READER.gap} ms, and the program reads one every ${SLOW_READER.reads[1]!.at - SLOW_READER.reads[0]!.at} ms. The buffer is first full after ${full} ms.`}
+>
+  <svg viewBox="0 0 340 196" role="img" aria-labelledby="slow-title slow-desc">
+    <title id="slow-title">A slow reader fills the receive buffer</title>
+    <desc id="slow-desc">
+      The bytes held climb from 0 to {SLOW_READER.buffer} in {full} ms and then
+      stay close to the top until the last of {sent.length} segments has
+      arrived. Segments leave at {sent.map((w) => w.sentAt).join(', ')} ms: at
+      the link's pace first, then at the program's.
+    </desc>
+    {[0, SLOW_READER.buffer / 2, SLOW_READER.buffer].map((bytes) => (
+      <>
+        <line x1={LEFT} x2={RIGHT} y1={y(bytes)} y2={y(bytes)} class="grid" />
+        <text x={LEFT - 5} y={y(bytes) + 4} class="tick">
+          {bytes.toLocaleString('en')}
+        </text>
+      </>
+    ))}
+    <rect
+      x={LEFT}
+      y={TOP}
+      width={RIGHT - LEFT}
+      height={BOTTOM - TOP}
+      class="window"
+    ></rect>
+    <path d={`${steps}H${x(END)}V${BOTTOM}Z`} class="held"></path>
+    {sent.map((w) => (
+      <line x1={x(w.sentAt)} x2={x(w.sentAt)} y1="142" y2="154" class="sent" />
+    ))}
+    <text x={LEFT - 5} y="152" class="tick">
+      sent
+    </text>
+    {[0, 200, 400, 600].map((ms) => (
+      <text x={x(ms)} y="172" class="time">
+        {ms}
+      </text>
+    ))}
+    <text x={(LEFT + RIGHT) / 2} y="190" class="time">
+      time in ms
+    </text>
+  </svg>
+  <ul class="key" aria-label="Key">
+    <li class="k-held">held for the program</li>
+    <li class="k-window">window</li>
+  </ul>
+</DiagramFrame>
+<style>
+  svg {
+    display: block;
+    width: 100%;
+    max-width: 28rem;
+    margin-inline: auto;
+  }
+  text {
+    fill: var(--text);
+    font-size: var(--text-xs);
+  }
+  .tick {
+    fill: var(--muted);
+    text-anchor: end;
+  }
+  .time {
+    fill: var(--muted);
+    text-anchor: middle;
+  }
+  .grid {
+    stroke: var(--border);
+  }
+  .held {
+    fill: var(--accent);
+  }
+  .sent {
+    stroke: var(--text);
+    stroke-width: 2;
+  }
+  .window {
+    fill: var(--subtle);
+  }
+  .key {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-2) var(--space-4);
+    margin: var(--space-3) 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--text-sm);
+  }
+  .key li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+  }
+  .key li::before {
+    content: '';
+    width: 1rem;
+    height: 1rem;
+    border: 1px solid var(--border-strong);
+    background: var(--fill);
+  }
+  .k-held {
+    --fill: var(--accent);
+  }
+  .k-window {
+    --fill: var(--subtle);
+  }
+</style>

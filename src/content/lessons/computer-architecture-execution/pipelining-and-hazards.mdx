@@ -63,6 +63,8 @@ sources:
     url: https://computationstructures.org/lectures/pbeta/pbeta.html
 ---
 
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/computer-architecture-execution/pipelining-and-hazards/scene';
 import PipelineTable from '../../../components/diagrams/PipelineTable.astro';
 import PipelineStepper from '../../../components/interactive/PipelineStepper';
 
@@ -88,6 +90,10 @@ decodes it and reads registers, **EX** computes in the ALU, **MEM** accesses dat
 memory and **WB** writes the result back to a register. Ideally a new instruction
 enters IF every cycle, so after the pipeline fills one instruction finishes per
 cycle: four instructions take 4 + 4 = 8 cycles instead of 4 × 5 = 20.
+
+<ScenePlayer scene={scene} />
+
+The next sections name what the last two runs show.
 
 Pipelining improves **throughput**, instructions finished per unit of time, and
 lets each stage, and so the clock cycle, be short. It does not shorten the

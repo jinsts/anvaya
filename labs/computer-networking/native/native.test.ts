@@ -9,6 +9,7 @@ const VARIABLES = {
   netns: 'ANVAYA_UNSHARE',
   iproute2: 'ANVAYA_IPROUTE2',
   tcpdump: 'ANVAYA_TCPDUMP',
+  openssl: 'ANVAYA_OPENSSL',
 } as const;
 const anyTool = Object.values(VARIABLES).some((name) => process.env[name]);
 

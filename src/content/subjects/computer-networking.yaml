@@ -73,10 +73,15 @@ overview:
   mechanisms:
     - Encapsulation in Ethernet frames, IP packets and TCP or UDP segments; MTU
       and fragmentation.
-    - Address resolution with ARP and IPv6 neighbour discovery, routing tables
-      with longest-prefix match, and NAT connection tracking.
+    - Learning switches and broadcast domains; address resolution with ARP and
+      IPv6 neighbour discovery.
+    - Latency, bandwidth and their product, the data in flight that fills a path.
+    - Prefixes and subnets, routing tables with longest-prefix match, and the
+      TTL; NAT and stateful filtering on tracked connections.
     - The TCP state machine, the three-way handshake, sequence numbers,
       retransmission, flow-control windows and congestion control.
+    - Message framing on a byte stream, the accept queue, and closing with a FIN
+      or a reset.
     - DNS resolution through recursive resolvers, caching and TTLs.
     - HTTP/2 stream multiplexing over one TCP connection, and HTTP/3 over QUIC,
       which avoids transport-level head-of-line blocking.
@@ -98,6 +103,9 @@ overview:
       `tcpdump`, and read its headers layer by layer.
     - Watch ARP resolve a neighbour across a virtual Ethernet pair, and its
       entry change state in `ip neigh`.
+    - Capture one connection on both sides of a NAT router, and match the
+      rewritten addresses and ports with the router's tracked connections.
+    - Drop the last segment of a transfer, and time how long its repeat takes.
     - Write a small TCP echo server and client with sockets, and watch their
       connection states with `ss`.
     - Resolve a name against a local authoritative server with `dig`, and

@@ -1,0 +1,120 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import recorded from '../../../labs/computer-networking/tls-handshake/handshakes.txt?raw';
+import {
+  onTheWay,
+  said,
+} from '../../../labs/computer-networking/tls-handshake/recording';
+// What a relay without keys saw of a TLS 1.2 and a TLS 1.3 connection.
+const views = [
+  { title: 'TLS 1.2', section: 'tls12' },
+  { title: 'TLS 1.3', section: 'full' },
+].map(({ title, section }) => ({
+  title,
+  records: onTheWay(recorded, section),
+  certificate: said(recorded, `${section}, on the way`, 'certificate'),
+  name: said(recorded, `${section}, on the way`, 'name asked for'),
+}));
+---
+
+<DiagramFrame caption="Recorded: every record that a relay between client and server passed on, for a first visit until the client had its tickets. The relay has no keys. Messages of the client are on the left, those of the server on the right.">
+  <div class="views">
+    {views.map((view) => (
+      <section aria-label={`${view.title}, seen on the way`}>
+        <h4>{view.title}</h4>
+        <ol>
+          {view.records.map((record) => (
+            <li
+              class:list={[
+                record.from,
+                { sealed: record.what === 'encrypted' },
+              ]}
+            >
+              <span class="hidden">{record.from}: </span>
+              {record.what}
+            </li>
+          ))}
+        </ol>
+        <dl>
+          <div>
+            <dt>the name shop.test</dt>
+            <dd>{view.name}</dd>
+          </div>
+          <div>
+            <dt>the certificate</dt>
+            <dd>{view.certificate}</dd>
+          </div>
+        </dl>
+      </section>
+    ))}
+  </div>
+</DiagramFrame>
+<style>
+  .views {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-8);
+    max-width: 38rem;
+    margin-inline: auto;
+    font-size: var(--text-sm);
+  }
+  h4 {
+    margin: 0 0 var(--space-2);
+    font-size: var(--text-base);
+    text-align: center;
+  }
+  section {
+    display: flex;
+    flex-direction: column;
+  }
+  ol {
+    flex: 1;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  ol li,
+  ol li + li {
+    width: 78%;
+    margin: 0 0 var(--space-1);
+    padding: 0 var(--space-2);
+    border: 1px dashed var(--text);
+    text-align: center;
+  }
+  ol li.server,
+  ol li + li.server {
+    margin-inline-start: 22%;
+  }
+  ol li.sealed,
+  ol li + li.sealed {
+    border: 1px solid var(--accent);
+    background: var(--accent-soft);
+    color: var(--muted);
+  }
+  dl {
+    margin: var(--space-2) 0 0;
+  }
+  dl div {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+  dd {
+    margin: 0;
+    font-weight: 700;
+  }
+  @media (max-width: 40rem) {
+    .views {
+      grid-template-columns: 1fr;
+      gap: var(--space-5);
+    }
+  }
+  .hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+</style>
