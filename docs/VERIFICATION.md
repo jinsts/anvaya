@@ -9507,3 +9507,11 @@ The 54 RFCs that the subject's pages and the source register link were looked up
 The answer on VLANs had two sentences where the standard asks for three to five (L2). It now also says how a packet gets from one to another.
 
 Same command as the previous entry, on a snapshot that adds only this change to it: zero type errors in 1,270 files; formatting and lint passed; 2,194 tests passed in 330 files with none skipped; 116 pages built and validated; 648 browser tests passed.
+
+## Times in the ARP practice card — 2026-12-28
+
+Practice card 01 of `address-resolution` used a cache entry 15 seconds before it was updated. The packets now leave at 20, 25 and 40 seconds. The answer in the disclosure is unchanged, and the test that checks it uses the new times. The lab's 22 tests pass.
+
+The answer on why a host adds the asker had two long sentences and now has three (L2).
+
+Same command as the previous entry, on a snapshot that adds only this change to it: zero type errors in 1,270 files; formatting and lint passed; 2,194 tests passed in 330 files with none skipped; 116 pages built and validated; 648 browser tests passed.

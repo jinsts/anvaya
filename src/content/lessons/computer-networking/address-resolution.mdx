@@ -31,7 +31,7 @@ interviewQuestions:
       It is about to receive a packet from the asker and will probably need to
       send something back, so adding the mapping now saves a request in the
       other direction. Other hosts that hear the broadcast only refresh an
-      entry they already have; adding every sender would fill their caches
+      entry they already have. Adding every sender would fill their caches
       with hosts they may never talk to.
   - prompt: A service IP address failed over to a standby server, and clients cannot reach it for a while. Why, and what fixes it?
     answer: >-
@@ -270,7 +270,7 @@ own address are refused. A separate Python implementation, written from RFC
   and refusals. Before running the tests, predict the frames and the final cache
   for host `192.168.1.10` with a timeout of 30 seconds, a cache holding
   `192.168.1.1` (updated at 0 s) and `192.168.1.20` (updated at 20 s), and
-  packets for `192.168.1.1` at 0 s, `192.168.1.20` at 5 s and `192.168.1.1` at
+  packets for `192.168.1.1` at 20 s, `192.168.1.20` at 25 s and `192.168.1.1` at
   40 s.
 </LabCard>
 
