@@ -224,7 +224,7 @@ the others have room. The option `tcp_migrate_req` can change that.
 
 The same care is needed for any restart. Whoever closes a listening socket
 also ends the connections waiting in its queue. The clean order is: keep new connections
-away first, for example at the load balancer, accept what is waiting, and then
+away first, for example at the [load balancer](/learn/computer-networking/health-and-draining/), accept what is waiting, and then
 close.
 
 <details>

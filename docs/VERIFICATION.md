@@ -9523,3 +9523,9 @@ The overview names what Chapter 7 teaches, and has an experiment on certificates
 Every experiment was compared with a recording in the labs.
 
 Same command as the previous entry, on a snapshot that adds only this change to it: zero type errors in 1,270 files; formatting and lint passed; 2,194 tests passed in 330 files with none skipped; 116 pages built and validated; 648 browser tests passed.
+
+## Links to the new networking pages — 2026-12-28
+
+No page of Chapters 1 to 5 linked a page of Chapters 6 to 8 (L13, W9). Six pages now do so where they already mention the subject: names and caches at the edge, pools, draining and safe methods. The page on layers also links the one on address resolution, as F3 of the Chapter 1 audit asked for. The build's link check covers all of them.
+
+Same command as the previous entry, on a snapshot that adds only this change to it: zero type errors in 1,270 files; formatting and lint passed; 2,194 tests passed in 330 files with none skipped; 116 pages built and validated; 648 browser tests passed.

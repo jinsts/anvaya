@@ -130,7 +130,8 @@ and the rest, the **payload**, is said to be **encapsulated**. The receiving
 side processes the headers in the opposite order, each layer removing its own
 before passing the body up. The three layers here:
 
-- The **Ethernet header**, 14 bytes: two 6-byte addresses and a 2-byte type.
+- The **Ethernet header**, 14 bytes: two 6-byte addresses and a 2-byte type. How a
+  host finds the destination's is the subject of [address resolution](/learn/computer-networking/address-resolution/).
   The adaptor also adds a 64-bit preamble before it and a 32-bit CRC after
   it, which a capture does not show.
 - The **IPv4 header**, 20 bytes when it carries no options (RFC 791): the

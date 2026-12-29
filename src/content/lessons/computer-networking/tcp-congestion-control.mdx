@@ -165,7 +165,7 @@ helps even if you ignore the handshakes.
 
 But an idle connection does not keep that advantage. By default Linux lets the
 window decay after a pause longer than the retransmission timeout
-(`tcp_slow_start_after_idle`). So a pooled connection that is used once a minute
+(`tcp_slow_start_after_idle`). So a [pooled connection](/learn/computer-networking/connection-pools/) that is used once a minute
 starts almost like a new one, although its handshake is saved.
 
 ## A real bottleneck

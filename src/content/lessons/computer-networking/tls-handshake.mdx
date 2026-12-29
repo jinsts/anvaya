@@ -281,8 +281,8 @@ Accepting each ticket once is easy for one server. Behind one name there are oft
 they would have to share the list of used tickets for every connection. So the decision
 belongs to the application as well:
 
-- A client may send only requests that are **safe** to repeat. HTTP forbids early data for unsafe
-  methods such as `POST`.
+- A client may send only requests that are **safe** to repeat. HTTP forbids early data for
+  [unsafe methods](/learn/computer-networking/http1/) such as `POST`.
 - A server that does not want to take the risk answers `425 Too Early`. The
   client then sends the request again after the handshake.
 - A TLS library must not turn on early data by itself. If nobody has asked for it,

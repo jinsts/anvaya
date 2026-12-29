@@ -126,7 +126,7 @@ Before a client can send its request over a new connection, HPBN counts:
   a returning client sends its request as early data (0-RTT).
 - **DNS**: this lesson's model charges one round trip of the same length to
   look up the name, an assumption: a nearby resolver or a cache often answers
-  faster.
+  faster. The [DNS lesson](/learn/computer-networking/dns-resolution/) shows when.
 
 Then the request takes half a round trip to reach the server, the server does
 its work, and the first byte takes half a round trip back. The shared native
@@ -215,7 +215,7 @@ takes 47 ms to send, still less than the 150 ms round trip, so every round
 already lasts a round trip. At the 20 ms round trip and 5 Mbps or less, the
 first round of 10 segments takes longer to send than a round trip, and there
 bandwidth does matter. HPBN's advice follows: reduce round trips and move data closer to
-users.
+users, for example into a [cache at the edge](/learn/computer-networking/http-caching/).
 
 </details>
 
