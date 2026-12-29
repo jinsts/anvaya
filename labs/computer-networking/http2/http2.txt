@@ -1,0 +1,30 @@
+# what both sides agree on
+ALPN: curl offers h2,http/1.1
+ALPN: server accepted h2
+using HTTP/2
+[HTTP/2] [1] OPENED stream for https://shop.test/photo1
+# three files at once with HTTP/1.1
+connections: 3
+# three files at once with HTTP/2
+connection 5, stream 1: /photo1
+connection 5, stream 3: /photo2
+connection 5, stream 5: /photo3
+# the frames of four answers
+3 HEADERS 28
+5 HEADERS 3
+7 HEADERS 3
+3 DATA 1200
+5 DATA 1200
+7 DATA 1200
+3 DATA 1200
+5 DATA 1200
+7 DATA 1200
+3 DATA 1200
+5 DATA 1200
+7 DATA 1200
+3 DATA 0 end
+5 DATA 0 end
+7 DATA 0 end
+1 HEADERS 3
+1 DATA 1200
+1 DATA 0 end

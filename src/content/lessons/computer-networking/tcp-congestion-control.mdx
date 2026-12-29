@@ -80,12 +80,11 @@ sources:
 ---
 
 import BottleneckRuns from '../../../components/diagrams/BottleneckRuns.astro';
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/computer-networking/tcp-congestion-control/scene';
 import WindowRecovery from '../../../components/diagrams/WindowRecovery.astro';
 import WindowRounds from '../../../components/diagrams/WindowRounds.astro';
-import {
-  AFTER_TIMEOUT,
-  STORY,
-} from '../../../../labs/computer-networking/tcp-congestion-control/model';
+import { AFTER_TIMEOUT } from '../../../../labs/computer-networking/tcp-congestion-control/model';
 import modelSource from '../../../../labs/computer-networking/tcp-congestion-control/model.ts?raw';
 import exampleSource from '../../../../labs/computer-networking/tcp-congestion-control/example.ts?raw';
 import scriptSource from '../../../../labs/computer-networking/tcp-congestion-control/bottleneck.sh?raw';
@@ -127,12 +126,9 @@ A second number decides between them, the **slow start threshold** or
 `ssthresh`. At first there is none, and slow start goes on until a segment is
 lost.
 
-<WindowRounds
-  events={STORY}
-  initial={10}
-  title="Growth and one loss"
-  caption="Computed with the tested Reno model: the window in each round trip, in segments. In round 4, one segment is lost and duplicate ACKs reveal it."
-/>
+**Predict** the next window before each step:
+
+<ScenePlayer scene={scene} />
 
 When duplicate ACKs reveal a loss, Reno sets the threshold to **half** of what
 was in flight and continues from there. It does not go back to the start, because
@@ -169,7 +165,7 @@ helps even if you ignore the handshakes.
 
 But an idle connection does not keep that advantage. By default Linux lets the
 window decay after a pause longer than the retransmission timeout
-(`tcp_slow_start_after_idle`). So a pooled connection that is used once a minute
+(`tcp_slow_start_after_idle`). So a [pooled connection](/learn/computer-networking/connection-pools/) that is used once a minute
 starts almost like a new one, although its handshake is saved.
 
 ## A real bottleneck
@@ -319,7 +315,7 @@ The tests check this output exactly. They compare the models with the recorded
 transfers: the window after a loss, and the time from one loss to the next,
 which agree to within 15 percent. They check that all transfers got the same
 throughput within 2 percent, that BBR's round trip stayed below a third of
-Reno's, and the recovery times on the long path. The model works in whole round
+Reno's, the recovery times on the long path, and the windows of the scene. The model works in whole round
 trips and leaves out delayed ACKs, the details of recovery, an early end of slow
 start, and other traffic. BBR is only recorded and not modelled.
 

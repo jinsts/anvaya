@@ -5,8 +5,7 @@
 //
 //   node labs/computer-networking/native/registry.ts
 //
-// with ANVAYA_UNSHARE, ANVAYA_IPROUTE2 and ANVAYA_TCPDUMP set (and ANVAYA_DIG
-// once a lesson uses dig); anything that needs a missing tool is skipped.
+// with the variables that README.md lists; anything that needs a missing tool is skipped.
 // Every script runs in a network namespace of its own and never touches the
 // host's interfaces or the internet.
 import { dirname, join, resolve } from 'node:path';
@@ -22,6 +21,7 @@ import {
   parseRouter,
   parseSegment,
 } from '../layers-and-encapsulation/syn-bytes.ts';
+import { parseTimed } from '../packet-captures/parse.ts';
 import { parseExchange } from '../socket-framing/recording.ts';
 import { parseBottleneck } from '../tcp-congestion-control/recording.ts';
 
@@ -207,6 +207,103 @@ export const ARTIFACTS: Artifact[] = [
     uses: ['openssl'],
     file: 'certificate-validation/chains.txt',
   },
+  // dns-resolution: referrals from the root down, a resolver's cache, a change
+  // that clients see late, and a question over UDP and TCP.
+  {
+    kind: 'netns',
+    script: 'dns-resolution/dns.sh',
+    files: [
+      'dns-resolution/authority.ts',
+      'dns-resolution/model.ts',
+      'dns-resolution/resolver.ts',
+      'dns-resolution/wire.ts',
+      'dns-resolution/zones.mjs',
+    ],
+    uses: ['dig', 'tcpdump'],
+    file: 'dns-resolution/dns.txt',
+  },
+  // http1: messages as bytes, connections that are kept, an order that curl
+  // sends twice, and a server that refuses early data.
+  {
+    kind: 'netns',
+    script: 'http1/http.sh',
+    files: ['http1/early.mjs', 'http1/raw.mjs', 'http1/server.mjs'],
+    uses: ['curl', 'openssl'],
+    file: 'http1/http.txt',
+  },
+  // http2: one connection for several requests, and the frames on it.
+  {
+    kind: 'netns',
+    script: 'http2/http2.sh',
+    files: ['http2/frames.mjs', 'http2/server.mjs'],
+    uses: ['curl', 'openssl'],
+    file: 'http2/http2.txt',
+  },
+  // load-balancing: a small balancer on layer 4 and 7 in front of three backends.
+  {
+    kind: 'netns',
+    script: 'load-balancing/balancer.sh',
+    files: ['load-balancing/backend.mjs', 'load-balancing/balancer.mjs'],
+    uses: ['curl'],
+    file: 'load-balancing/balancer.txt',
+  },
+  // health-and-draining: a deploy with and without draining.
+  {
+    kind: 'netns',
+    script: 'health-and-draining/deploy.sh',
+    files: [
+      'health-and-draining/backend.mjs',
+      'health-and-draining/balancer.mjs',
+    ],
+    uses: ['curl'],
+    file: 'health-and-draining/deploy.txt',
+  },
+  // connection-pools: a pool that keeps a connection longer than the server.
+  {
+    kind: 'netns',
+    script: 'connection-pools/pools.sh',
+    files: [
+      'connection-pools/idle.mjs',
+      'connection-pools/pool.mjs',
+      'socket-framing/model.ts',
+      'socket-framing/relay.ts',
+    ],
+    uses: ['nft', 'tcpdump'],
+    file: 'connection-pools/pools.txt',
+  },
+  // http-caching: a small cache between curl and an origin.
+  {
+    kind: 'netns',
+    script: 'http-caching/caching.sh',
+    files: ['http-caching/origin.mjs', 'http-caching/cache.mjs'],
+    uses: ['curl'],
+    file: 'http-caching/caching.txt',
+  },
+  // packet-captures: five connections in one capture, at both ends.
+  {
+    kind: 'netns',
+    script: 'packet-captures/capture.sh',
+    files: [
+      'packet-captures/network.sh',
+      'packet-captures/order.mjs',
+      'packet-captures/server.mjs',
+    ],
+    uses: ['curl', 'nft', 'openssl', 'tcpdump'],
+    file: 'packet-captures/capture.txt',
+  },
+  // network-diagnosis: five requests that fail for five reasons.
+  {
+    kind: 'netns',
+    script: 'network-diagnosis/failures.sh',
+    files: [
+      'network-diagnosis/keep.mjs',
+      'network-diagnosis/server.mjs',
+      'network-diagnosis/upload.mjs',
+      'packet-captures/network.sh',
+    ],
+    uses: ['curl', 'dig', 'nft', 'openssl', 'tcpdump'],
+    file: 'network-diagnosis/failures.txt',
+  },
 ];
 
 export const MEASUREMENTS: Measurement[] = [
@@ -280,6 +377,15 @@ export const MEASUREMENTS: Measurement[] = [
     file: 'socket-framing/exchange.json',
     args: { quick: ['1', '3'], full: ['3', '21'] },
     parse: (stdout: string) => parseExchange(stdout),
+  },
+  // packet-captures: one HTTPS request with its name lookup, packet by packet.
+  {
+    kind: 'netns',
+    script: 'packet-captures/request.sh',
+    files: ['packet-captures/network.sh', 'packet-captures/server.mjs'],
+    uses: ['curl', 'dig', 'openssl', 'tc', 'tcpdump'],
+    file: 'packet-captures/request.json',
+    parse: (stdout: string) => ({ packets: parseTimed(stdout) }),
   },
 ];
 

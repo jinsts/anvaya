@@ -1,0 +1,35 @@
+# ask 10.0.0.1 for shop.test
+test. 172800 IN NS ns.nic.test.
+ns.nic.test. 172800 IN A 10.0.0.2
+# ask 10.0.0.2 for shop.test
+shop.test. 3600 IN NS ns.shop.test.
+ns.shop.test. 3600 IN A 10.0.0.3
+# ask 10.0.0.3 for shop.test
+shop.test. 300 IN A 192.0.2.10
+# the resolver, asked twice for shop.test
+shop.test. 300 IN A 192.0.2.10
+asked: . test shop.test
+shop.test. less than 300 IN A 192.0.2.10
+asked: nobody
+# the address of api.shop.test changes
+api.shop.test. 5 IN A 192.0.2.20
+asked: shop.test
+right after the change: 192.0.2.20
+10.0.0.3 says: 192.0.2.99
+after its 5 seconds: 192.0.2.99
+asked: shop.test
+# a name that comes too late
+NXDOMAIN
+right after it was added: NXDOMAIN
+after the 5 seconds of the zone: 192.0.2.30
+# the packets of one question
+shop.test. 300 IN A 192.0.2.10
+IP 10.0.0.3.E1 > 10.0.0.3.53: A? shop.test. (27)
+IP 10.0.0.3.53 > 10.0.0.3.E1: *- 1/0/0 A 192.0.2.10 (52)
+# a question gets lost
+;; communications error to 10.0.0.3#53: timed out
+shop.test. 300 IN A 192.0.2.10
+# an answer that is too large
+addresses: 40
+pool.shop.test UDP
+pool.shop.test TCP

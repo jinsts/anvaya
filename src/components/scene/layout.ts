@@ -59,7 +59,8 @@ export function spots(frame: Frame): Map<string, Spot> {
 }
 
 /** Width of a line of label text, near enough to place things beside it. */
-export const textWidth = (text: string) => text.length * 8.6;
+export const textWidth = (text: string) =>
+  text.length * 8.6 + (text.match(/[A-Z]/g)?.length ?? 0) * 1.8;
 /** How far below a deck's front edge a tag sits, to clear the deck's label. */
 export function tagDrop(deck: Deck, tag: Tag): number {
   if (!deck.label) return 19;
@@ -120,7 +121,7 @@ export function viewBox(scene: Scene): string {
         include(x, y + DECK_HEIGHT / 2, 4, DECK_HEIGHT / 2 + 4);
       if (d.label) {
         const [x, y] = iso(x0, y1);
-        const run = d.label.length * 8.6 * COS;
+        const run = textWidth(d.label) * COS;
         include(
           x + run / 2,
           y + DECK_HEIGHT + 14 + run / 4,
@@ -133,7 +134,7 @@ export function viewBox(scene: Scene): string {
       const s = at.get(b.id)!;
       const [x, y] = iso(s.x, s.y, s.z);
       const long = b.label.length > 3;
-      const wide = Math.max(CUBE, b.label.length * 5 + 8);
+      const wide = Math.max(CUBE, textWidth(b.label) / 2 + 8);
       include(x, y - 24, wide, !long ? 34 : b.shape === 'pawn' ? 58 : 50);
     }
     for (const t of frame.tags ?? []) {
@@ -143,7 +144,7 @@ export function viewBox(scene: Scene): string {
         frame.decks.find((d) => d.id === t.deck)!,
         t,
       );
-      include(x, y + DECK_HEIGHT + drop + 11, t.label.length * 5 + 8, 14);
+      include(x, y + DECK_HEIGHT + drop + 11, textWidth(t.label) / 2 + 9, 14);
     }
   }
   const pad = 6;

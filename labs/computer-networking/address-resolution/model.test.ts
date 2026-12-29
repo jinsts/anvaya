@@ -179,8 +179,8 @@ describe('address resolution', () => {
       { ip: '192.168.1.10', mac: '02:00:00:00:01:10' },
       30,
       [
-        { at: 0, kind: 'send', to: '192.168.1.1' },
-        { at: 5, kind: 'send', to: '192.168.1.20' },
+        { at: 20, kind: 'send', to: '192.168.1.1' },
+        { at: 25, kind: 'send', to: '192.168.1.20' },
         { at: 40, kind: 'send', to: '192.168.1.1' },
       ],
       [

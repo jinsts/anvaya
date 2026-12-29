@@ -83,14 +83,14 @@ sources:
     url: 'https://man7.org/linux/man-pages/man8/ss.8.html'
 ---
 
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/computer-networking/tcp-connections/scene';
 import ConnectionExplorer from '../../../components/interactive/ConnectionExplorer';
 import TcpLadder from '../../../components/diagrams/TcpLadder.astro';
 import TcpStates from '../../../components/diagrams/TcpStates.astro';
 import {
   ABORT,
   BOTH_CLOSE,
-  LIFE,
-  LOST_ACK,
   OPEN,
 } from '../../../../labs/computer-networking/tcp-connections/model';
 import modelSource from '../../../../labs/computer-networking/tcp-connections/model.ts?raw';
@@ -164,24 +164,22 @@ follows one connection, so its LISTEN turns into SYN-RECEIVED.
 A **FIN** means "I have no more data to send". It says nothing about the other
 direction, so each end closes its own, and each FIN is acknowledged.
 
+The scene shows the close. It starts with the recording's last four packets and then loses one, which the recording does not. Answer this before you step through it.
+
 **Predict:** the client closes first, and the server's program waits a little
 before it closes too. During that pause, which direction can still carry data,
 and what is each end waiting for?
 
+<ScenePlayer scene={scene} />
+
 <details>
 <summary>Check after predicting</summary>
 
-<TcpLadder
-  events={LIFE}
-  skip={5}
-  title="Closing a connection"
-  caption="The client closes first. These are the last four of the seven recorded packets. In the pause before the server closed, ss listed FIN-WAIT-2 and CLOSE-WAIT."
-/>
-
-The server can still send. The client is in FIN-WAIT-2: its FIN is
-acknowledged, and it waits for the server's. The server is in CLOSE-WAIT and
-waits for its own program. After the last ACK the server has no record left, and the client is in TIME-WAIT. When `ss` looked, just after
-the close, its timer had 59 seconds left.
+The server can still send. The client waits for the server's FIN, and the server
+for its own program. In the recorded pause, `ss` listed exactly that: FIN-WAIT-2
+at the client and CLOSE-WAIT at the server. When it looked just after the close,
+the server had no record left, and the client's TIME-WAIT timer had 59 seconds
+to go.
 
 </details>
 
@@ -231,17 +229,10 @@ has sent a last ACK that nobody confirms, so each has to wait.
 ## What TIME-WAIT is for
 
 The end that closes first sends the last ACK, and it cannot know whether it
-arrives. This is what happens if it does not:
-
-<TcpLadder
-  events={LOST_ACK}
-  skip={8}
-  title="The last ACK is lost"
-  caption="The server's timer repeats the FIN, and the client, still in TIME-WAIT, acknowledges it again. Computed with the tested model."
-/>
-
-Without TIME-WAIT the repeated FIN would find no connection and be answered
-with a reset, so the server's program could see an error after a clean close.
+arrives. The scene above lost it: the server's timer repeated the FIN, and only
+because the client was still in TIME-WAIT did it get an ACK. Without TIME-WAIT
+the repeated FIN would find no connection and be answered with a reset, so the
+server's program could see an error after a clean close.
 
 The second reason is the operator who hears a voice from the last call. A new
 connection between the same two addresses and ports could receive a delayed
@@ -269,7 +260,7 @@ with old ones.
 
 What helps, in this order:
 
-- **Reuse connections**, with a pool or HTTP keep-alive. That also saves the
+- **Reuse connections**, with a [pool](/learn/computer-networking/connection-pools/) or HTTP keep-alive. That also saves the
   round trips of every handshake.
 - Give the client more to choose from: a wider port range, or more server
   addresses.
@@ -343,8 +334,8 @@ the states `ss` listed. They try every action in every situation of one
 connection, with up to two segments on their way to each end, and compare the
 changes they find with RFC 9293's Figure 5. They lose each of the seven segments
 in turn and check that the connection still ends in TIME-WAIT and CLOSED. The
-refusal, the abort, the lost SYN-ACK and the single local port are compared with
-the recording. The model carries no data, has no clock and trusts every RST,
+closing scene, the refusal, the abort, the lost SYN-ACK and the single local port
+are compared with the recording. The model carries no data, has no clock and trusts every RST,
 where a real TCP first checks its sequence number.
 
 ## Practice
@@ -355,12 +346,12 @@ where a real TCP first checks its sequence number.
 >
   Implement `solve(events)` in `starter.ts`, following
   `labs/computer-networking/tcp-connections/README.md`: return both states after
-  every event. The hidden cases include crossing FINs, a port without a
-  listener, aborts and a client that gives up while connecting. Before running
-  the tests, predict this one: on an open connection the client closes, the
-  server receives the FIN and then **aborts** instead of closing, and the client
-  receives everything on its way. Which states does it pass through, and does it
-  enter TIME-WAIT?
+  every event. The hidden cases include crossing FINs, a server that listens too
+  late or not at all, aborts and a client that gives up while connecting. Before
+  running the tests, predict this one: on an open connection the client closes,
+  the server receives the FIN and then **aborts** instead of closing, and the
+  client receives everything on its way. Which states does it pass through, and
+  does it enter TIME-WAIT?
 </LabCard>
 
 <details>

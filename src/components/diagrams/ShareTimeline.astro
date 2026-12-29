@@ -1,0 +1,128 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  CHECKS,
+  SETTINGS,
+  SHARES,
+} from '../../../labs/computer-networking/health-and-draining/example';
+import { solve } from '../../../labs/computer-networking/health-and-draining/model';
+// Health checks of one backend, and the share of the traffic that it gets.
+const LEFT = 50;
+const WIDTH = 208;
+const TOP = 62;
+const HEIGHT = 70;
+const END = CHECKS.at(-1)!.at;
+const x = (at: number) => LEFT + (at / END) * WIDTH;
+const y = (share: number) => TOP + HEIGHT - (share / 100) * HEIGHT;
+// The share between the checks: the same events, with a look every 100 ms.
+const looks = Array.from({ length: END / 100 + 1 }, (_, i) => i * 100);
+const merged = [
+  ...CHECKS,
+  ...looks
+    .filter((at) => !CHECKS.some((c) => c.at === at))
+    .map((at) => ({ at, look: true as const })),
+].sort((a, b) => a.at - b.at);
+const shares = solve(SETTINGS, merged);
+const line = merged
+  .map(({ at }, i) =>
+    i === 0 ? `M${x(at)} ${y(shares[i]!)}` : `H${x(at)}V${y(shares[i]!)}`,
+  )
+  .join('');
+const bad = CHECKS.flatMap((c) => ('check' in c && !c.check ? [c.at] : []));
+const out = CHECKS[SHARES.indexOf(0)]!.at;
+const back = CHECKS[SHARES.lastIndexOf(0)]!.at;
+const full =
+  merged[shares.lastIndexOf(shares.findLast((s) => s < 100)!) + 1]!.at;
+const told = `The checks from ${bad[0]! / 1000} to ${bad.at(-1)! / 1000} seconds fail. The share is 100 percent until ${out / 1000} seconds, then 0 until ${back / 1000} seconds, and grows to 100 percent at ${full / 1000} seconds.`;
+---
+
+<DiagramFrame caption="Computed with the tested model. The line is the share of its normal traffic. The backend hangs from 5 s to 15 s. A check comes every 2 s. Three failures in a row take it out, two good checks bring it back, and its share then grows for 8 s.">
+  <svg
+    viewBox={`0 0 270 ${TOP + HEIGHT + 22}`}
+    role="img"
+    aria-labelledby="share-title share-desc"
+  >
+    <title id="share-title">Checks of one backend, and its share of traffic</title>
+    <desc id="share-desc">{told}</desc>
+    <rect
+      x={x(5000)}
+      y={TOP - 34}
+      width={x(15000) - x(5000)}
+      height={HEIGHT + 34}
+      class="hangs"
+    ></rect>
+    <text x={x(10000)} y={TOP - 40} class="mid">
+      the backend hangs
+    </text>
+    <text x="0" y={TOP - 15}>
+      check
+    </text>
+    {CHECKS.map((c) => {
+      const ok = 'check' in c && c.check;
+      const r = 4;
+      const [cx, cy] = [x(c.at), TOP - 19];
+      return (
+        <path
+          d={
+            ok
+              ? `M${cx - r} ${cy}l3 ${r}l6 ${-2 * r}`
+              : `M${cx - r} ${cy - r}l${2 * r} ${2 * r}M${cx + r} ${cy - r}l${-2 * r} ${2 * r}`
+          }
+          class={ok ? 'ok' : 'bad'}
+        />
+      );
+    })}
+    <path d={`${line}V${y(0)}H${LEFT}Z`} class="area"></path>
+    <path d={line} class="line"></path>
+    {[0, 50, 100].map((share) => (
+      <text x={LEFT - 6} y={y(share) + 4} class="end">
+        {share} %
+      </text>
+    ))}
+    {[0, 5, 10, 15, 20, 25].map((s) => (
+      <text x={x(s * 1000)} y={TOP + HEIGHT + 16} class="mid">
+        {s}
+        {s === 25 ? ' s' : ''}
+      </text>
+    ))}
+  </svg>
+</DiagramFrame>
+<style>
+  svg {
+    display: block;
+    width: 100%;
+    max-width: 36rem;
+    margin-inline: auto;
+  }
+  text {
+    fill: var(--text);
+    font-size: var(--text-xs);
+  }
+  .mid {
+    text-anchor: middle;
+  }
+  .end {
+    text-anchor: end;
+  }
+  .hangs {
+    fill: var(--tone-rose-soft);
+  }
+  .area {
+    fill: var(--tone-blue-soft);
+  }
+  .line,
+  .ok,
+  .bad {
+    fill: none;
+    stroke-width: 2;
+  }
+  .line {
+    stroke: var(--tone-blue);
+  }
+  .ok {
+    stroke: var(--tone-teal);
+  }
+  .bad {
+    stroke: var(--tone-rose);
+  }
+</style>

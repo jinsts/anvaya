@@ -1,0 +1,184 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  CHANGED,
+  FIRST_ASKED,
+  TTLS,
+  failover,
+} from '../../../labs/computer-networking/dns-resolution/example';
+// How long three resolvers hand out an address that is no longer right.
+const LEFT = 30;
+const WIDTH = 246;
+const END = 520;
+const ROW = 20;
+const GROUP = 28;
+const x = (seconds: number) => LEFT + (seconds / END) * WIDTH;
+const groups = TTLS.map((ttl, g) => {
+  const top = 14 + g * (GROUP + FIRST_ASKED.length * ROW);
+  return {
+    ttl,
+    y: top + 14,
+    rows: FIRST_ASKED.map((first, i) => ({
+      name: 'ABC'[i]!,
+      y: top + GROUP + i * ROW,
+      ...failover(ttl, first, CHANGED),
+    })),
+  };
+});
+const height = 14 + groups.length * (GROUP + FIRST_ASKED.length * ROW);
+const told = groups
+  .map(
+    ({ ttl, rows }) =>
+      `With a TTL of ${ttl} seconds, ` +
+      rows
+        .map((r) => `resolver ${r.name} gives the old address until ${r.until}`)
+        .join(', '),
+  )
+  .join('. ');
+---
+
+<DiagramFrame
+  caption={`Computed with the tested resolver. The address changes at ${CHANGED} seconds. Clients ask A, B and C all the time, for the first time at ${FIRST_ASKED.join(', ')} seconds. The times are illustrative.`}
+>
+  <svg
+    viewBox={`0 0 290 ${height + 24}`}
+    role="img"
+    aria-labelledby="change-title change-desc"
+  >
+    <title id="change-title">
+      Three resolvers before and after an address changes
+    </title>
+    <desc id="change-desc">{told}.</desc>
+    {groups.map((group) => (
+      <>
+        <text x="0" y={group.y} class="group">
+          TTL {group.ttl} s
+        </text>
+        {group.rows.map((row) => (
+          <>
+            <text x="6" y={row.y + 11}>
+              {row.name}
+            </text>
+            <rect
+              x={x(row.from)}
+              y={row.y}
+              width={x(CHANGED) - x(row.from)}
+              height="14"
+              class="right"
+            />
+            <rect
+              x={x(CHANGED)}
+              y={row.y}
+              width={x(row.until) - x(CHANGED)}
+              height="14"
+              class="wrong"
+            />
+            <rect
+              x={x(row.until)}
+              y={row.y}
+              width={x(END) - x(row.until)}
+              height="14"
+              class="new"
+            />
+          </>
+        ))}
+      </>
+    ))}
+    <line x1={x(CHANGED)} x2={x(CHANGED)} y1="14" y2={height + 4} class="now" />
+    <text x={x(CHANGED)} y="9" class="mark">
+      the address changes
+    </text>
+    <line x1={x(0)} x2={x(END)} y1={height + 4} y2={height + 4} class="tick" />
+    {[0, 100, 200, 300, 400, 500].map((s) => (
+      <>
+        <line
+          x1={x(s)}
+          x2={x(s)}
+          y1={height + 4}
+          y2={height + 8}
+          class="tick"
+        />
+        <text x={x(s)} y={height + 20} class="axis">
+          {s === 500 ? '500 s' : s}
+        </text>
+      </>
+    ))}
+  </svg>
+  <ul aria-label="Key">
+    {[
+      ['right', 'old address, still right'],
+      ['wrong', 'old address, now wrong'],
+      ['new', 'new address'],
+    ].map(([kind, text]) => (
+      <li>
+        <svg viewBox="0 0 16 12" aria-hidden="true">
+          <rect x="1" y="1" width="14" height="10" class={kind} />
+        </svg>
+        {text}
+      </li>
+    ))}
+  </ul>
+</DiagramFrame>
+<style>
+  svg {
+    display: block;
+    width: 100%;
+    max-width: 28rem;
+    margin-inline: auto;
+  }
+  text {
+    fill: var(--text);
+    font-size: var(--text-xs);
+  }
+  .group {
+    font-weight: 700;
+  }
+  .axis,
+  .mark {
+    text-anchor: middle;
+  }
+  .axis {
+    fill: var(--muted);
+  }
+  rect {
+    stroke: var(--text);
+  }
+  .right {
+    fill: var(--surface);
+  }
+  .wrong {
+    fill: var(--tone-amber);
+  }
+  .new {
+    fill: var(--tone-teal-soft);
+  }
+  .now {
+    stroke: var(--text);
+    stroke-width: 2;
+    stroke-dasharray: 4 3;
+  }
+  .tick {
+    stroke: var(--border-strong);
+  }
+  ul {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-2) var(--space-4);
+    margin: var(--space-3) 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--text-sm);
+  }
+  ul li,
+  ul li + li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+  }
+  ul svg {
+    width: 1rem;
+    margin: 0;
+  }
+</style>

@@ -1,0 +1,40 @@
+# port 80
+IP 10.0.1.2.E1 > 10.0.0.2.80: Flags [S], seq 0, options [mss 1460], length 0
+IP 10.0.0.2.80 > 10.0.1.2.E1: Flags [S.], seq 0, ack 1, options [mss 1460], length 0
+IP 10.0.1.2.E1 > 10.0.0.2.80: Flags [.], ack 1, length 0
+IP 10.0.1.2.E1 > 10.0.0.2.80: Flags [P.], seq 1:80, ack 1, length 79: HTTP: GET /prices HTTP/1.1
+IP 10.0.0.2.80 > 10.0.1.2.E1: Flags [.], ack 80, length 0
+IP 10.0.0.2.80 > 10.0.1.2.E1: Flags [P.], seq 1:225, ack 80, length 224: HTTP: HTTP/1.1 200 OK
+IP 10.0.1.2.E1 > 10.0.0.2.80: Flags [.], ack 225, length 0
+IP 10.0.1.2.E1 > 10.0.0.2.80: Flags [F.], seq 80, ack 225, length 0
+IP 10.0.0.2.80 > 10.0.1.2.E1: Flags [F.], seq 225, ack 81, length 0
+IP 10.0.1.2.E1 > 10.0.0.2.80: Flags [.], ack 226, length 0
+# new connections
+IP 10.0.1.2.E1 > 10.0.0.2.80: Flags [S], seq 0
+IP 10.0.1.2.E2 > 10.0.0.2.443: Flags [S], seq 0
+IP 10.0.1.2.E3 > 10.0.0.2.81: Flags [S], seq 0
+IP 10.0.1.2.E4 > 10.0.0.2.9001: Flags [S], seq 0
+IP 10.0.1.2.E5 > 10.0.0.2.9002: Flags [S], seq 0
+# resets
+IP 10.0.0.2.81 > 10.0.1.2.E3: Flags [R.]
+# readable on port 80
+GET /prices
+shop.test
+# readable on port 443
+shop.test
+# an order is lost, at the client
+10.0.1.2.E4 > 10.0.0.2.9001: Flags [P.], seq 1:101, ack 1, length 100
+10.0.1.2.E4 > 10.0.0.2.9001: Flags [P.], seq 1:101, ack 1, length 100
+10.0.0.2.9001 > 10.0.1.2.E4: Flags [.], ack 101, length 0
+# an order is lost, at the server
+10.0.1.2.E4 > 10.0.0.2.9001: Flags [P.], seq 1:101, ack 1, length 100
+10.0.0.2.9001 > 10.0.1.2.E4: Flags [.], ack 101, length 0
+# an answer is lost, at the client
+10.0.1.2.E5 > 10.0.0.2.9002: Flags [P.], seq 1:101, ack 1, length 100
+10.0.1.2.E5 > 10.0.0.2.9002: Flags [P.], seq 1:101, ack 1, length 100
+10.0.0.2.9002 > 10.0.1.2.E5: Flags [.], ack 101, length 0
+# an answer is lost, at the server
+10.0.1.2.E5 > 10.0.0.2.9002: Flags [P.], seq 1:101, ack 1, length 100
+10.0.0.2.9002 > 10.0.1.2.E5: Flags [.], ack 101, length 0
+10.0.1.2.E5 > 10.0.0.2.9002: Flags [P.], seq 1:101, ack 1, length 100
+10.0.0.2.9002 > 10.0.1.2.E5: Flags [.], ack 101, length 0

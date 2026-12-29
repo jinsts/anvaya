@@ -19,7 +19,22 @@ const open = [
 export function contracts(solve: Solve): void {
   const after = (events: Event[], count: number) => solve(events).slice(-count);
   it('unseen case 1', () => {
-    expect(solve(open)).toEqual([
+    // The server starts too late: the first try is refused, the second works.
+    expect(
+      solve([
+        c('connect'),
+        s('receive'),
+        s('listen'),
+        c('receive'),
+        c('connect'),
+        s('receive'),
+        c('receive'),
+        s('receive'),
+      ]),
+    ).toEqual([
+      ['SYN-SENT', 'CLOSED'],
+      ['SYN-SENT', 'CLOSED'],
+      ['SYN-SENT', 'LISTEN'],
       ['CLOSED', 'LISTEN'],
       ['SYN-SENT', 'LISTEN'],
       ['SYN-SENT', 'SYN-RECEIVED'],
@@ -76,8 +91,18 @@ export function contracts(solve: Solve): void {
       ['TIME-WAIT', 'TIME-WAIT'],
     ]));
   it('unseen case 4', () =>
-    // No listener: the SYN is answered with a reset.
-    expect(solve([c('connect'), s('receive'), c('receive')])).toEqual([
+    // The listener closes while the SYN is on its way.
+    expect(
+      solve([
+        s('listen'),
+        c('connect'),
+        s('close'),
+        s('receive'),
+        c('receive'),
+      ]),
+    ).toEqual([
+      ['CLOSED', 'LISTEN'],
+      ['SYN-SENT', 'LISTEN'],
       ['SYN-SENT', 'CLOSED'],
       ['SYN-SENT', 'CLOSED'],
       ['CLOSED', 'CLOSED'],

@@ -257,27 +257,27 @@ sections:
     title: Naming and the web
     subject: computer-networking
     # dns-resolution, http1, http2, quic-http3
-    planned:
-      - 'DNS: Recursive resolution, caching and TTLs'
-      - 'HTTP semantics and HTTP/1.1: Requests on a connection'
-      - 'HTTP/2: Streams and multiplexing'
-      - 'QUIC and HTTP/3: Streams without transport head-of-line blocking'
+    lessons:
+      - computer-networking/dns-resolution
+      - computer-networking/http1
+      - computer-networking/http2
+      - computer-networking/quic-http3
   - id: net-proxies
     title: Proxies, edge and connection performance
     subject: computer-networking
     # load-balancing, health-and-draining, connection-pools, http-caching
-    planned:
-      - 'Reverse proxies: L4 and L7 load balancing'
-      - 'Health checks and draining: Taking a backend out gently'
-      - 'Connection pools and timeouts: Keep-alive mismatches'
-      - 'HTTP caching and CDNs: Freshness at the edge'
+    lessons:
+      - computer-networking/load-balancing
+      - computer-networking/health-and-draining
+      - computer-networking/connection-pools
+      - computer-networking/http-caching
   - id: net-troubleshooting
     title: Troubleshooting
     subject: computer-networking
     # packet-captures, network-diagnosis
-    planned:
-      - Reading a packet capture
-      - Diagnosing timeouts, resets and slow requests
+    lessons:
+      - computer-networking/packet-captures
+      - computer-networking/network-diagnosis
   - id: databases-storage-systems
     title: Databases & Storage Systems
     subject: databases-storage-systems

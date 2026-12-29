@@ -77,6 +77,8 @@ sources:
 
 import CallLadder from '../../../components/diagrams/CallLadder.astro';
 import TwoLimits from '../../../components/diagrams/TwoLimits.astro';
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/computer-networking/socket-timeouts/scene';
 import modelSource from '../../../../labs/computer-networking/socket-timeouts/model.ts?raw';
 import exampleSource from '../../../../labs/computer-networking/socket-timeouts/example.ts?raw';
 import deadlineSource from '../../../../labs/computer-networking/socket-timeouts/deadline.ts?raw';
@@ -167,12 +169,9 @@ does not handle it. In C, `MSG_NOSIGNAL` turns it off for one call.
 
 Back to the upload. The server reads the beginning, sees that the file is too large,
 answers and closes. The rest of the request is still arriving. Here are the calls,
-with the sizes made small:
+with the sizes made small, and then a better way to close:
 
-<CallLadder
-  script="unread data"
-  caption="Recorded on Linux. The server closes without having read the request, and its kernel sends a RST instead of a FIN."
-/>
+<ScenePlayer scene={scene} />
 
 `close` with **unread data** in the receive buffer sends a **RST**, to tell the other end
 that data was lost. The same happens if more data arrives after the `close`. A small

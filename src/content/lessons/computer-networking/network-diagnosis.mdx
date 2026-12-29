@@ -1,0 +1,291 @@
+---
+title: 'Diagnosing timeouts, resets and slow requests'
+shortTitle: 'Network diagnosis'
+summary: 'Take five failures that all look like "the shop does not work", and find for each the phase, the component and the mechanism.'
+subject: computer-networking
+path: engineering-fundamentals
+difficulty: advanced
+estimatedMinutes: 30
+learningObjectives:
+  - Find the phase in which a request got stuck, before you look for a cause
+  - Name the component and the mechanism behind a timeout, a reset and a slow transfer
+  - Say which one observation would confirm your diagnosis, and which would refute it
+prerequisites:
+  - computer-networking/packet-captures
+  - computer-networking/connection-pools
+  - computer-networking/certificate-validation
+  - computer-networking/dns-resolution
+  - computer-networking/tcp-congestion-control
+tags: [networking, debugging]
+skills: []
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: Users say that the site is slow. What do you do first?
+    answer: >-
+      I make the question smaller: slow for whom, since when, and for which address? Then I measure one slow request and split it into its phases: name, connection, TLS, server and transfer. `curl` can print these times, or I read them from a capture. The
+      largest part beyond its round trips decides where I go on. Until then I do not touch any setting.
+    followUps:
+      - Your own request is fast, and only some users complain. How do you go on?
+  - prompt: Your service logs "connection reset by peer" a few times an hour. How do you find the cause?
+    answer: >-
+      First I look for a pattern: is it always the first request after a pause, always the same backend, or always during a deploy? A pause points to an idle limit, in the server or in a firewall between us. A deploy points to missing draining. Then I
+      capture at both ends, because the reset may come from a device on the way that uses the server's address. The fix follows from the owner of the limit: close idle connections earlier than everybody else.
+  - prompt: What is the difference between "connection refused" and "connection timed out"?
+    answer: >-
+      Refused means that a machine answered with a reset, so the address is right and the way works, but nobody listens on that port. Timed out means that nothing came back at all. The packets were dropped by a firewall or a wrong route, or the
+      machine is down. The first is quick and clear. The second costs a long wait, and says nothing about the program.
+    followUps:
+      - Why do firewalls often drop packets instead of refusing them?
+  - prompt: A file transfer is ten times slower than the line. How do you find what limits it?
+    answer: >-
+      I look at the sender with `ss -ti`. If its timer backs off and segments are repeated, packets are lost. If the receiver's window holds it back, the program over there reads too slowly. If neither is the case and all that `cwnd` allows is in flight, the congestion window is the limit, and I compare
+      it with bandwidth times round trip. And if none of the three holds it back, the sender's own program is slow, for example its disk.
+  - prompt: You think that you have found the cause. How do you make sure?
+    answer: >-
+      I say what else I would have to see if I am right, and look for that. If a firewall forgets idle connections, then the capture at the server must not contain the reset, and requests after a short pause must work. Then I change one thing and
+      measure again. If the failure goes away without a change that explains it, I have not found the cause.
+sources:
+  - label: 'pcap-filter(7) — Packet filter syntax'
+    url: 'https://man7.org/linux/man-pages/man7/pcap-filter.7.html'
+  - label: 'ss(8) — Timers, windows and round trips of a socket'
+    url: 'https://man7.org/linux/man-pages/man8/ss.8.html'
+  - label: 'RFC 9293, section 3.8.6 — Managing the window, and probing a closed one'
+    url: 'https://www.rfc-editor.org/rfc/rfc9293.html#section-3.8.6'
+  - label: 'RFC 9499, section 3 — NXDOMAIN and other answers'
+    url: 'https://www.rfc-editor.org/rfc/rfc9499.html#section-3'
+---
+
+import DiagnosisTree from '../../../components/diagrams/DiagnosisTree.astro';
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/computer-networking/network-diagnosis/scene';
+import { lines } from '../../../../labs/computer-networking/network-diagnosis/recording';
+import { named } from '../../../../labs/computer-networking/packet-captures/recording';
+import modelSource from '../../../../labs/computer-networking/network-diagnosis/model.ts?raw';
+import exampleSource from '../../../../labs/computer-networking/network-diagnosis/example.ts?raw';
+import failuresSource from '../../../../labs/computer-networking/network-diagnosis/failures.sh?raw';
+import recorded from '../../../../labs/computer-networking/network-diagnosis/failures.txt?raw';
+
+## The shop does not work
+
+Five messages arrive on one morning, and all of them say the same: "The shop does not work." Somebody restarts the server. For one of the five, that helps.
+
+In this subject, every mechanism came with a comparison, and every comparison stopped somewhere. That is where failures live. A taxi drives off while you are getting in. A sign at the till goes up, and nobody has seen it yet. The question for a house number is quick, but the house
+is empty.
+
+There is no new mechanism on this page. It is about finding the right one of those that you know. If you want to read real packets for it, do the page on [captures](/learn/computer-networking/packet-captures/) first.
+
+## Where, before why
+
+A request passes through five phases, always in the same order: **name**, **connection**, **TLS**, the **server's work**, and the **transfer**. Each one starts only when the one before is done.
+
+So the first question is not "why?", but "**how far did it get?**" That rules out most causes at once. If no connection was ever opened, the program on the server cannot be to blame. If the client did not accept the certificate, the network has already done its work.
+
+Here are the five failures. **Predict** at each question before you go on.
+
+<ScenePlayer scene={scene} />
+
+## The questions in their order
+
+Together, they make a path. As long as the answer is yes, you go down. At the first no, you look at **what** you saw instead:
+
+<DiagnosisTree />
+
+If every answer is yes, but the request took too long, take the times of the phases. Connecting, TLS and the first byte each need about one [round trip](/learn/computer-networking/latency-and-bandwidth/). Subtract that. The phase with the largest rest is the one to look at.
+
+**Predict:** a round trip takes 80 ms. The name took 30 ms, connecting 80, TLS 95, the first byte 140, and the transfer 130. Where do you look?
+
+<details>
+<summary>Check after predicting</summary>
+
+At the **transfer**. The first byte took longest, but 80 of its 140 ms are the way there and back, so the server worked for 60. The transfer needs no round trip of its own, so all of its 130 ms count.
+
+</details>
+
+### Silence and refusal
+
+Two failures look alike to users, but tell you different things:
+
+- A **refusal** is an answer. "Connection refused" says that a machine is there, and that nobody listens on this port.
+- **Silence** says only that nothing came back. The machine may be off, a firewall may drop the packets, or the way back may be broken.
+
+After silence, the next step is always the same: look from another place. In our second failure, there was no trace of the connection at the server. So it was lost before.
+
+### Pitfall: the message names the messenger
+
+The third failure says "SSL", so people call the team for certificates. That is right by chance. The same message comes if somebody has the wrong address in the settings and reaches a different server, which shows its own, quite valid [certificate](/learn/computer-networking/certificate-validation/).
+
+An error message tells you **who noticed** the problem, and seldom who caused it.
+
+## Who sent the reset?
+
+In the fourth failure, the second request came after a pause of 2.5 seconds. We wrote "client" and "server" for the addresses:
+
+<CodeExample
+  title="At the client"
+  language="text"
+  code={named(lines(recorded, '4'))}
+/>
+
+The reset has the server's address. But look at the capture on the server's side of the firewall:
+
+<CodeExample
+  title="At the server"
+  language="text"
+  code={named(lines(recorded, '4, at the server'))}
+/>
+
+Neither the second request nor a reset. The firewall in between had [forgotten the connection](/learn/computer-networking/connection-tracking/) after one second of silence. When a packet for it came, the firewall refused it in the server's name.
+
+With one capture, you would have searched the server's log for hours. A server that closes idle connections itself gives the client the same error. That was the race on the page about [pools](/learn/computer-networking/connection-pools/). The remedy is the same too: whoever sends first must have the
+shortest limit.
+
+## What holds a sender back
+
+The fifth failure has no message at all. An upload simply stands still. A TCP sender that has data can be held back by three things, and you know them from three pages. `ss -tino` on the **sending** machine shows which one it is:
+
+<div
+  class="table-scroll"
+  tabIndex={0}
+  role="region"
+  aria-label="Three limits of a sender"
+>
+
+| It waits for                                                                        | In `ss`                                 | What to do                                 |
+| ----------------------------------------------------------------------------------- | --------------------------------------- | ------------------------------------------ |
+| its [timer](/learn/computer-networking/tcp-reliability/), because a segment is lost | the timer `on`, and a growing `backoff` | look for losses on the way                 |
+| the receiver's [window](/learn/computer-networking/tcp-flow-control/)               | the timer `persist`                     | look at the program that should read       |
+| its [congestion window](/learn/computer-networking/tcp-congestion-control/)         | a small `cwnd`                          | compare it with bandwidth times round trip |
+
+</div>
+
+Ours was the second. `ss` also counts for how long the receiver held us back, as `rwnd_limited`:
+
+<CodeExample
+  title="At the client, while the upload stands still"
+  language="text"
+  code={lines(recorded, '5')}
+/>
+
+And on the other side lay the bytes that nobody had read. If none of the three applies, the sender has nothing to send, and its own program is slow.
+
+### Pitfall: more of the wrong thing
+
+A larger buffer at the receiver would have let this upload run a little longer, and then stop again. More bandwidth would have changed nothing. A remedy helps only against its own limit, so find the limit first.
+
+## Say what would prove you wrong
+
+A diagnosis is a guess until you have tested it. For each one, there is an observation that would refute it:
+
+- **"The name is wrong."** Then the right name must work. It did: `dig` answered with the address.
+- **"A firewall drops the packets."** Then the server must not see them.
+- **"The certificate is for another name."** Then its list must not contain ours. It contained only `shop.test`.
+- **"Something on the way sent the reset."** Then the server must not have sent it.
+- **"The program does not read."** Then bytes must be waiting at the server.
+
+We looked at each of these in our recording. It takes a minute, and saves the restart that helps only by chance.
+
+<details>
+<summary>Inspect the recording and the script that made it</summary>
+
+`failures.sh` builds a client, a router and a server in three network namespaces of one Linux machine, and causes the five failures. The firewall's limit of one second is far shorter than usual, so that the script does not take hours. Many remember a silent
+connection for minutes or longer.
+
+<CodeExample title="failures.sh" language="bash" code={failuresSource} />
+
+<CodeExample title="Recorded output" language="text" code={recorded} />
+
+</details>
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample title="From what was seen to a mechanism" code={modelSource} />
+
+<CodeExample
+  title="The five failures, and a slow request"
+  code={exampleSource}
+  verified
+  output={
+    'name failed: no such name (zone)\nconnect failed: packets dropped (path)\ntls failed: wrong name in the certificate (certificate)\nserver failed: idle limit (middlebox)\ntransfer failed: receiver does not read (receiver)\ntransfer slow: little bandwidth (path)'
+  }
+/>
+
+</details>
+
+The tests check this output exactly. They also read the recorded failures by program, and check that the model comes to the same five results. The model
+knows only one cause at a time. Real failures sometimes have two, and then the first one hides the second.
+
+## Practice
+
+<LabCard
+  title="01 / From evidence to mechanism"
+  command="pnpm lab computer-networking/network-diagnosis"
+>
+  Implement `solve(evidence)` in `starter.ts`, following
+  `labs/computer-networking/network-diagnosis/README.md`: return the phase, the
+  component and the mechanism. The hidden cases include all five failures with
+  other details, and requests that are only slow. Before running the tests,
+  predict: the lookup of the name takes 60 ms, and the first byte of the answer
+  comes 130 ms after the request. A round trip is 90 ms. Which phase is the
+  slowest?
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+The lookup. The answer needed 130 ms, but 90 of them are the way there and back, so the server worked for only 40 ms.
+
+</details>
+
+<LabCard title="02 / Every morning at nine">
+  On paper: the first order of each morning fails with "connection reset". The
+  second one works, and so does everything until the evening. The shop calls the
+  payment service through a firewall, on connections that it keeps open. Which
+  phase, component and mechanism? Which two observations would confirm it? And
+  what do you change?
+</LabCard>
+
+<details>
+<summary>Check after deciding</summary>
+
+The phase is the server's work, since the connection was already open. After a night of silence, somebody has dropped it: the firewall or the payment service.
+
+A capture at the shop shows the request and the reset, without a SYN before it. A capture at the payment service shows whether the reset came from there. And a request after a short pause must work, while one after a long pause fails.
+
+Let the shop close idle connections before anybody else does. If it repeats the request instead, the payment needs a key that protects it from being made twice.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="diagnosis-first-step"
+  question="A partner cannot reach your service: 'connection timed out'. Your program's log shows no error, and other customers are fine. What do you do first?"
+  options={[
+    {
+      label: 'Restart the program, because it does not answer',
+      explanation:
+        'Other customers get answers. And a program that hangs would still let connections open, because the kernel does that.',
+    },
+    {
+      label: 'Look with a capture whether the partner’s SYN arrives',
+      correct: true,
+      explanation:
+        'This one observation divides the possible causes in half: before your machine, or on it and on the way back.',
+    },
+    {
+      label: 'Raise the time limit in the partner’s client',
+      explanation:
+        'A handshake needs one round trip. If nothing came back in many seconds, more waiting rarely helps.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- Ask how far a request got before you ask why it failed.
+- A refusal is an answer. Silence means that you have to look from another place.
+- A reset can carry the server's address and still come from a firewall.
+- A sender waits for its timer, for the receiver, or for its congestion window. `ss` shows which.
+- Name the observation that would prove you wrong, and make it.

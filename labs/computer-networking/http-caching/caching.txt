@@ -1,0 +1,40 @@
+# prices, which may be used for 2 s
+prices, version 1
+  shop-cache; fwd=uri-miss
+prices, version 1
+  shop-cache; hit
+after 2.2 s:
+prices, version 1
+  shop-cache; fwd=stale; fwd-status=304
+prices, version 1
+  shop-cache; hit
+# the prices change at the origin
+changed
+prices, version 1
+  shop-cache; hit
+after 2.2 s:
+prices, version 2
+  shop-cache; fwd=stale
+# a change that passes through the cache
+changed
+  shop-cache; fwd=method
+prices, version 3
+  shop-cache; fwd=uri-miss
+# a cart, which must not be stored
+your cart
+  shop-cache; fwd=uri-miss
+your cart
+  shop-cache; fwd=uri-miss
+# a page that depends on the language
+page in en
+  shop-cache; fwd=uri-miss
+page in de
+  shop-cache; fwd=vary-miss
+page in en
+  shop-cache; hit
+# asking the origin with an ETag
+HTTP/1.1 304 Not Modified
+Cache-Control: max-age=2
+ETag: "v3"
+Connection: keep-alive
+Keep-Alive: timeout=5

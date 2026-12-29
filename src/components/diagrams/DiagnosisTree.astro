@@ -1,0 +1,161 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import { FAILURES } from '../../../labs/computer-networking/network-diagnosis/example';
+import {
+  solve,
+  WHERE,
+  type Mechanism,
+  type PhaseName,
+} from '../../../labs/computer-networking/network-diagnosis/model';
+// The questions in their order, what a "no" can mean, and where the five
+// recorded failures leave the path. Components come from the tested model.
+const steps: { phase: PhaseName; asks: string; no: [string, Mechanism][] }[] = [
+  {
+    phase: 'name',
+    asks: 'Is there an address?',
+    no: [
+      ['NXDOMAIN', 'no such name'],
+      ['no answer', 'no answer about the name'],
+    ],
+  },
+  {
+    phase: 'connect',
+    asks: 'Does a SYN-ACK come?',
+    no: [
+      ['silence', 'packets dropped'],
+      ['a reset', 'nobody listens'],
+    ],
+  },
+  {
+    phase: 'tls',
+    asks: 'Does the client accept the certificate?',
+    no: [
+      ['another name', 'wrong name in the certificate'],
+      ['a date', 'certificate out of date'],
+      ['the issuer', 'unknown issuer'],
+    ],
+  },
+  {
+    phase: 'server',
+    asks: 'Does an answer begin?',
+    no: [
+      ['only an ACK', 'program is slow'],
+      ['a reset after a long silence', 'idle limit'],
+      ['a reset at work', 'program closed'],
+    ],
+  },
+  {
+    phase: 'transfer',
+    asks: 'Do all bytes arrive?',
+    no: [
+      ['segments repeated', 'packets lost'],
+      ['window closed', 'receiver does not read'],
+      ['steady, but slow', 'little bandwidth'],
+    ],
+  },
+];
+const found = FAILURES.map((f) => solve(f.evidence));
+const failure = (phase: PhaseName, mechanism: Mechanism) =>
+  found.findIndex((d) => d.phase === phase && d.mechanism === mechanism) + 1;
+---
+
+<DiagramFrame caption="Start at the top, and go down as long as the answer is yes. The numbers are our five failures. The components come from the tested model.">
+  <ol class="tree">
+    {steps.map(({ phase, asks, no }) => (
+      <li>
+        <p>{asks}</p>
+        <ul aria-label="If not">
+          {no.map(([seen, mechanism]) => {
+            const number = failure(phase, mechanism);
+            return (
+              <li class:list={[number > 0 && 'ours']}>
+                <span>
+                  {seen}: <strong>{mechanism}</strong>
+                </span>
+                <span class="where">
+                  {WHERE[mechanism]}
+                  {number > 0 && (
+                    <b>
+                      <span class="sr-only">, failure </span>
+                      {number}
+                    </b>
+                  )}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      </li>
+    ))}
+  </ol>
+</DiagramFrame>
+<style>
+  .tree {
+    max-width: 38rem;
+    margin: 0 auto;
+    padding: 0;
+    list-style: none;
+    font-size: var(--text-sm);
+  }
+  .tree > li {
+    position: relative;
+    margin: 0;
+    padding: 0 0 var(--space-4) var(--space-5);
+    border-left: 2px solid var(--text);
+  }
+  .tree > li:last-child {
+    padding-bottom: 0;
+  }
+  .tree > li::before {
+    content: '';
+    position: absolute;
+    top: 0.35em;
+    left: -0.45rem;
+    width: 0.8rem;
+    height: 0.8rem;
+    border: 2px solid var(--text);
+    border-radius: 50%;
+    background: var(--tone-teal-soft);
+  }
+  p {
+    margin: 0;
+    font-weight: 700;
+  }
+  ul {
+    display: grid;
+    gap: var(--space-1);
+    margin: var(--space-2) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  ul li,
+  ul li + li {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-3);
+    margin: 0;
+    padding: var(--space-1) var(--space-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+  }
+  .ours {
+    border-color: var(--text);
+    background: var(--tone-amber-soft);
+  }
+  .where {
+    flex: none;
+    color: var(--muted);
+  }
+  .ours .where {
+    color: var(--text);
+  }
+  b {
+    display: inline-block;
+    width: 1.6em;
+    line-height: 1.45em;
+    margin-left: var(--space-2);
+    border: 1px solid var(--text);
+    border-radius: 50%;
+    text-align: center;
+  }
+</style>

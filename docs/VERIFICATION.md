@@ -9202,6 +9202,344 @@ type errors in 1,114 files; formatting and lint passed; 1,975 tests passed in
 291 files with none skipped; 106 pages built and validated; 570 browser tests
 passed. No recording was changed.
 
+## Scene labels: room for capitals — 2026-12-28
+
+`textWidth` in `src/components/scene/layout.ts` now counts capitals as wider
+than small letters. Labels such as `SYN-ACK` had run over the edge of their
+pill. It only sets the size of pills and of the picture around them.
+
+Each step of `pnpm verify` was run with the toolchain environment, including
+Docker and the network tools, on a snapshot with only this change: zero type
+errors in 1,114 files; formatting and lint passed; 1,975 tests passed in 291
+files with none skipped; 106 pages built and validated; 570 browser tests
+passed. An earlier run on the same day had three failures in the Java lessons:
+the JDK that had been unpacked for it was incomplete (`lib/jvm.cfg`). From then
+on, `ANVAYA_JAVA_HOME` points at this machine's own OpenJDK 21.0.13.1.
+
+## Scene for TCP connections — 2026-12-28
+
+`tcp-connections` got an animated scene. It replaces two static ladders, the
+life of a connection and the lost final acknowledgement, and the prose that
+only described them.
+
+The scene takes its segments and states from the lesson's tested model, and
+`scene.test.ts` checks that. The scene is now the first interactive element on the page.
+The keyboard test of the lesson's explorer waited for the first one, so two of
+572 browser tests failed in the first run. The test now waits for the element that holds
+the explorer; what it checks is unchanged.
+
+Each step of `pnpm verify` was run with the toolchain environment, including
+Docker and the network tools, on a snapshot with only this change: zero type
+errors in 1,116 files; formatting and lint passed; 1,979 tests passed in 292
+files with none skipped; 106 pages built and validated; 572 browser tests
+passed.
+
+The scene was captured at 390 and 1280 px in both themes: every step at 390 px in
+the light theme, and at least one in each other combination. Labels that ran over their
+pills led to the change in the entry above. These captures came from a small
+Playwright script instead of `pnpm shots`, because a scene has many states.
+
+## Scene for TCP reliability — 2026-12-28
+
+`tcp-reliability` got an animated scene of two lost segments, one with later
+segments behind it and one without. It replaces the static ladder
+(`LossLadder.astro`, removed; no other page used it) and the prose around it.
+
+The scene's segments, acknowledgements and times come from the lesson's tested
+model, and `scene.test.ts` checks them.
+
+Each step of `pnpm verify` was run with the toolchain environment, including
+Docker and the network tools, on a snapshot that adds only this change to the entry
+above: zero type errors in 1,117 files; formatting and lint passed; 1,982 tests
+passed in 293 files with none skipped; 106 pages built and validated; 574
+browser tests passed.
+
+The scene was captured at 390 and 1280 px in both themes: every step at 390 px in
+the light theme, and at least one in each other combination.
+
+## Scene for TCP flow control — 2026-12-28
+
+`tcp-flow-control` got an animated scene of a receive buffer that fills, of small
+reads that do not open the window again, and of a large read that does. It replaces the static
+buffer figure (`ReceiveBuffer.astro`, removed; no other page used it) and the
+prose around it.
+
+The scene's windows and buffer contents come from the lesson's tested model, and
+`scene.test.ts` checks them.
+
+Same command as the previous entry, on a snapshot that adds only this change to
+it: zero type errors in 1,118 files; formatting and lint passed; 1,984 tests
+passed in 294 files with none skipped; 106 pages built and validated; 576
+browser tests passed.
+
+The scene was captured at 390 and 1280 px in both themes: every step at 390 px in
+the light theme, and at least one in each other combination.
+
+## Scene for TCP congestion control — 2026-12-28
+
+`tcp-congestion-control` got an animated scene of a window that doubles in slow start, grows
+by one segment per round trip after that, and is cut after a loss. It replaces the prose
+that told the same steps. An unused constant left the lab's model.
+
+The scene's windows come from the lesson's tested model, and `scene.test.ts`
+checks them.
+
+Same command as the previous entry, on a snapshot that adds only this change to
+it: zero type errors in 1,120 files; formatting and lint passed; 1,986 tests
+passed in 295 files with none skipped; 106 pages built and validated; 578
+browser tests passed.
+
+The scene was captured at 390 and 1280 px in both themes: every step at 390 px in
+the light theme, and at least one in each other combination.
+
+## More time for the browser tests in CI — 2026-12-28
+
+The CI job on this branch was cancelled when it reached its limit of 15 minutes. No test had
+failed: the browser tests visit every lesson, and on main the job already needed 13.5
+minutes. The limit in `quality.yml` is now 30 minutes. Splitting the browser tests
+over several jobs would be an alternative.
+
+Same command as the previous entry, on a snapshot that adds only this change to
+it: zero type errors in 1,120 files; formatting and lint passed; 1,986 tests
+passed in 295 files with none skipped; 106 pages built and validated; 578
+browser tests passed.
+
+## Scene for message framing — 2026-12-28
+
+`socket-framing` got an animated scene of three messages that arrive in three reads with other borders. It replaces the figure `FrameSteps`, which showed the same reads and was used only here.
+
+`scene.test.ts` checks the scene's values, which come from the lesson's tested model.
+
+Same command as the previous entry, on a snapshot that adds only this change to it: zero type errors in 1,121 files; formatting and lint passed; 1,988 tests passed in 296 files with none skipped; 106 pages built and validated; 580 browser tests passed.
+
+The scene was captured at 390 and 1280 px in both themes: every step at 390 px in the light theme, and at least one in each other combination.
+
+## Scene for the accept queue — 2026-12-28
+
+`socket-backlog` got an animated scene of five clients, a program that pauses and a queue with three places. It replaces the figure `PauseTimeline`, which showed the same pause and was used only here.
+
+`scene.test.ts` checks the scene's values, which come from the lesson's tested model.
+
+Same command as the previous entry, on a snapshot that adds only this change to it: zero type errors in 1,122 files; formatting and lint passed; 1,992 tests passed in 297 files with none skipped; 106 pages built and validated; 582 browser tests passed.
+
+The scene was captured at 390 and 1280 px in both themes: every step at 390 px in the light theme, and at least one in each other combination.
+
+## Scene for refusing an upload — 2026-12-28
+
+`socket-timeouts` got an animated scene of a server that refuses an upload, first by closing at once and then in stages. It replaces the ladder of calls for the first case.
+
+`scene.test.ts` checks the scene's values, which come from the lesson's tested model.
+
+Same command as the previous entry, on a snapshot that adds only this change to it: zero type errors in 1,124 files; formatting and lint passed; 1,996 tests passed in 298 files with none skipped; 106 pages built and validated; 584 browser tests passed.
+
+The scene was captured at 390 and 1280 px in both themes: every step at 390 px in the light theme, and at least one in each other combination.
+
+## Scene for the TLS handshake — 2026-12-28
+
+`tls-handshake` got an animated scene of a first visit: what is readable on the wire, and what the client knows after each message. It replaces the ladder of the full handshake.
+
+`scene.test.ts` checks the scene's values, which come from the lesson's tested model.
+
+Same command as the previous entry, on a snapshot that adds only this change to it: zero type errors in 1,126 files; formatting and lint passed; 2,000 tests passed in 299 files with none skipped; 106 pages built and validated; 586 browser tests passed.
+
+The scene was captured at 390 and 1280 px in both themes: every step at 390 px in the light theme, and at least one in each other combination.
+
+## Scene for certificate validation — 2026-12-28
+
+`certificate-validation` got an animated scene of a client that builds a path from the shop's certificate to a root, and of the same client without the intermediate. It replaces the figure of the complete chain.
+
+`scene.test.ts` checks the scene's values, which come from the lesson's tested model.
+
+Same command as the previous entry, on a snapshot that adds only this change to it: zero type errors in 1,128 files; formatting and lint passed; 2,003 tests passed in 300 files with none skipped; 106 pages built and validated; 588 browser tests passed.
+
+The scene was captured at 390 and 1280 px in both themes: every step at 390 px in the light theme, and at least one in each other combination.
+
+## Lesson draft: dns-resolution — 2026-12-28
+
+The first lesson of Chapter 6: referrals from the root to the zone, caching by TTL, negative answers, and UDP's essentials. The chapter's title was added to the list in `catalog.spec.ts`.
+
+`dns.txt` records `dig` against three authoritative servers and a resolver of our own in network namespaces. It is compared on every native check, and was the same in 24 of 24 repeats beside busy loops.
+
+The lab's 21 tests cover the model, the messages and the recording. The model agrees with a second implementation in Python on 20,000 random sets of zones and queries. `pnpm lab` fails 8 of 8 cases before an attempt.
+
+RFC 768, 1034, 1035, 2308, 6891, 7766 and 8767, the textbook section and the Java page were opened. For the owner: the sentence on resolvers that keep answers longer than allowed rests on RFC 8767 and general experience.
+
+Same command as the previous entry, on a snapshot that adds only this change to it: zero type errors in 1,143 files; formatting and lint passed; 2,025 tests passed in 303 files with none skipped; 107 pages built and validated; 594 browser tests passed. The checked tree also held the lesson's review, committed on its own after it with only the commit's hash filled in.
+
+Every figure and every scene step was captured at 390 px in the light theme, and figures and several steps at 1280 px and in the dark theme, with Playwright scripts of our own instead of `pnpm shots`. A keyboard and screen-reader pass on a real device was not done.
+
+## Lesson draft: http1 — 2026-12-28
+
+Message borders, methods and their promises, keep-alive, and the order of answers. The page also records a server that answers `425 Too Early` and the client's second request, finding F3 of the Chapter 5 audit.
+
+`http.txt` is compared on every native check. After two races in the lab's own programs were fixed, it was the same in 120 of 120 repeats beside busy loops. The waterfalls are computed, and say so.
+
+The lab's 22 tests cover the parser, the timing and the recording. The parser was compared with Node's own on 40,000 random byte streams. They differ only where the comparison expects it: the lesson's parser refuses a second Host and an empty line before a request, has no fixed list of methods, and reads a whole head before it refuses one. `pnpm lab` fails 8 of 8 cases before an attempt.
+
+RFC 8470, 9110 and 9112, the MDN page and the chapter of _High Performance Browser Networking_ were opened. For the owner: the advice to wait longer before each retry has no source here.
+
+Same command as the previous entry, on a snapshot that adds only this change to it: zero type errors in 1,158 files; formatting and lint passed; 2,048 tests passed in 306 files with none skipped; 108 pages built and validated; 600 browser tests passed. The checked tree also held the lesson's review, committed on its own after it with only the commit's hash filled in.
+
+Every figure and every scene step was captured at 390 px in the light theme, and figures and several steps at 1280 px and in the dark theme, with Playwright scripts of our own instead of `pnpm shots`. A keyboard and screen-reader pass on a real device was not done.
+
+## Lesson draft: http2 — 2026-12-28
+
+Frames and streams, header compression by tables, and head-of-line blocking that moves from HTTP into TCP.
+
+`http2.txt` is compared on every native check. A `date` field that changed it was removed, and it was then the same in 90 of 90 repeats beside busy loops.
+
+The lab's 19 tests send the recorded frames through the model. It agrees with Node's own HTTP/2 client on 12,000 random sequences, about 4,300 of them distinct. Node drops some late frames silently, which the comparison allows for. `pnpm lab` fails 8 of 8 cases before an attempt.
+
+RFC 9113 and 7541, the chapter of _High Performance Browser Networking_ and the MDN page were opened. The effect of loss is computed and not measured, because the kernel here has no netem.
+
+Same command as the previous entry, on a snapshot that adds only this change to it: zero type errors in 1,172 files; formatting and lint passed; 2,067 tests passed in 309 files with none skipped; 109 pages built and validated; 606 browser tests passed. The checked tree also held the lesson's review, committed on its own after it with only the commit's hash filled in.
+
+Every figure and every scene step was captured at 390 px in the light theme, and figures and several steps at 1280 px and in the dark theme, with Playwright scripts of our own instead of `pnpm shots`. A keyboard and screen-reader pass on a real device was not done.
+
+## Lesson draft: quic-http3 — 2026-12-28
+
+Streams without a common order, setup in one round trip, and connection IDs. As the owner had decided, nothing was recorded: the tools here do not speak QUIC, and the page says so.
+
+The lab's 16 tests cover the receiver, the comparison with TCP and the change of address. The receiver agrees with a second implementation in Python on 38,544 distinct random cases. `pnpm lab` fails 8 of 8 cases before an attempt.
+
+RFC 9000, 9001, 9002, 9114, 9204 and 9308 and the MDN page were opened; none has been replaced.
+
+Same command as the previous entry, on a snapshot that adds only this change to it: zero type errors in 1,185 files; formatting and lint passed; 2,083 tests passed in 312 files with none skipped; 110 pages built and validated; 612 browser tests passed. The checked tree also held the lesson's review and the audit of Chapter 6, committed on their own after it with only the commit's hash filled in.
+
+Every figure and every scene step was captured at 390 px in the light theme, and figures and several steps at 1280 px and in the dark theme, with Playwright scripts of our own instead of `pnpm shots`. A keyboard and screen-reader pass on a real device was not done.
+
+## Lesson draft: load-balancing — 2026-12-28
+
+The first lesson of Chapter 7: layers 4 and 7, three ways to choose, and what the backend still learns about the client. The chapter's title was added to the list in `catalog.spec.ts`.
+
+The balancer is a small Node.js program in the lab. `balancer.txt` is compared on every native check, and was the same in 75 of 75 repeats beside busy loops.
+
+The lab's 17 tests compare every recorded choice with the model. The model agrees with a second implementation in Python on 38,721 distinct random cases. One hidden case had a wrong expected value at first; working it by hand showed that the model was right. `pnpm lab` fails 8 of 8 cases before an attempt.
+
+RFC 9110 and 7239, the System Design Primer and the chapter of _A Systems Approach_ were opened. For the owner: what products add to requests rests on experience.
+
+Same command as the previous entry, on a snapshot that adds only this change to it: zero type errors in 1,198 files; formatting and lint passed; 2,100 tests passed in 315 files with none skipped; 111 pages built and validated; 618 browser tests passed. The checked tree also held the lesson's review, committed on its own after it with only the commit's hash filled in.
+
+Every figure and every scene step was captured at 390 px in the light theme, and figures and several steps at 1280 px and in the dark theme, with Playwright scripts of our own instead of `pnpm shots`. A keyboard and screen-reader pass on a real device was not done.
+
+## Lesson draft: health-and-draining — 2026-12-28
+
+Checks with an interval and a threshold, their cost in failed requests, and the order of a clean shutdown.
+
+`deploy.txt` records a deploy that stops at once and one that drains. It is compared on every native check, and was the same in 36 of 36 repeats beside busy loops. The script asks for each check itself, so it has no clock.
+
+The lab's 17 tests check what each deploy lost and kept. The model agrees with a second implementation in Python on 39,460 distinct random cases. `pnpm lab` fails 8 of 8 cases before an attempt.
+
+RFC 9110, 9112 and 9113 and the Node.js page were opened. The behaviour of products is described from experience, for the owner to judge.
+
+Same command as the previous entry, on a snapshot that adds only this change to it: zero type errors in 1,212 files; formatting and lint passed; 2,117 tests passed in 318 files with none skipped; 112 pages built and validated; 624 browser tests passed. The checked tree also held the lesson's review, committed on its own after it with only the commit's hash filled in.
+
+Every figure and every scene step was captured at 390 px in the light theme, and figures and several steps at 1280 px and in the dark theme, with Playwright scripts of our own instead of `pnpm shots`. A keyboard and screen-reader pass on a real device was not done.
+
+## Lesson draft: connection-pools — 2026-12-28
+
+Reuse, the size of a pool, and two idle limits that do not fit together. `relay` from the page on framing returns here, as the outline planned.
+
+`pools.txt` records the race with a capture of the reset. A firewall rule drops the FIN, so that the race happens every time. It is compared on every native check, and was the same in 36 of 36 repeats beside busy loops.
+
+The lab's 19 tests compare every recorded result with the model. The model agrees with a second implementation in Python, which moves packets step by step, on 39,921 distinct random cases. `pnpm lab` fails 8 of 8 cases before an attempt.
+
+RFC 9110 and 9112, the MDN guide and the Node.js page were opened. For the owner: usual limits of products are not cited.
+
+Same command as the previous entry, on a snapshot that adds only this change to it: zero type errors in 1,226 files; formatting and lint passed; 2,136 tests passed in 321 files with none skipped; 113 pages built and validated; 630 browser tests passed. The checked tree also held the lesson's review, committed on its own after it with only the commit's hash filled in.
+
+Every figure and every scene step was captured at 390 px in the light theme, and figures and several steps at 1280 px and in the dark theme, with Playwright scripts of our own instead of `pnpm shots`. A keyboard and screen-reader pass on a real device was not done.
+
+## Lesson draft: http-caching — 2026-12-28
+
+Freshness, validation, keys and `Vary`, and caches in a row.
+
+The cache is a small Node.js program in the lab. `caching.txt` is compared on every native check, and was the same in 30 of 30 repeats beside busy loops. A first recording showed that the cache answered a POST from its store, which was fixed.
+
+The lab's 17 tests compare the recorded hits, 304s and new versions with the model. The model agrees with a second implementation in Python on 39,811 distinct random cases. `pnpm lab` fails 8 of 8 cases before an attempt.
+
+RFC 9111 and 9211, the MDN guide and the page on CDNs were opened. No real browser or CDN was tried.
+
+Same command as the previous entry, on a snapshot that adds only this change to it: zero type errors in 1,240 files; formatting and lint passed; 2,153 tests passed in 324 files with none skipped; 114 pages built and validated; 636 browser tests passed. The checked tree also held the lesson's review and the audit of Chapter 7, committed on their own after it with only the commit's hash filled in.
+
+Every figure and every scene step was captured at 390 px in the light theme, and figures and several steps at 1280 px and in the dark theme, with Playwright scripts of our own instead of `pnpm shots`. A keyboard and screen-reader pass on a real device was not done.
+
+## Lesson draft: packet-captures — 2026-12-28
+
+The first lesson of Chapter 8: filters, one connection line by line, two captures of one moment, and the phases of an HTTPS request. The chapter's title was added to the list in `catalog.spec.ts`.
+
+`capture.txt` is compared on every native check. In a first version it differed in 8 of 30 repeats, because the reset at the end of the HTTPS request does not always come. The filter now leaves that request out, and 36 of 36 repeats were the same. `request.json` is a timed measurement on a machine with other work; the tests assert only wide limits.
+
+The lab's 21 tests read the recorded text. The model agrees with a second implementation in Python on 36,424 random captures from two runs. `pnpm lab` fails 8 of 8 cases before an attempt.
+
+pcap-filter(7), tcpdump(1) and two sections of the Wireshark guide were opened.
+
+Same command as the previous entry, on a snapshot that adds only this change to it: zero type errors in 1,256 files; formatting and lint passed; 2,174 tests passed in 327 files with none skipped; 115 pages built and validated; 642 browser tests passed. The checked tree also held the lesson's review, committed on its own after it with only the commit's hash filled in.
+
+Every figure and every scene step was captured at 390 px in the light theme, and figures and several steps at 1280 px and in the dark theme, with Playwright scripts of our own instead of `pnpm shots`. A keyboard and screen-reader pass on a real device was not done.
+
+## Lesson draft: network-diagnosis — 2026-12-28
+
+The capstone of the subject: a wrong name, dropped packets, a wrong certificate, an idle limit on a firewall, and a receiver that does not read. It also puts a sender's three limits side by side, as the outline planned.
+
+`failures.txt` is compared on every native check, and was the same in 24 of 24 repeats beside busy loops, and again in 9 of 9. The network's script now waits for as many listeners as a recording needs; the recording of the page before was checked again and is unchanged. In a first try the idle limit did not fail, because Node's keep-alive probe met the firewall first; the probe is now later than the pause.
+
+The lab's 20 tests give the recorded failures to the model. The model agrees with a second implementation in Python, which reads the README's table as data, on 17,143 and 17,061 distinct random cases from two runs. `pnpm lab` fails 8 of 8 cases before an attempt. The report raises L3, because the approved outline gives this page no analogy.
+
+pcap-filter(7), ss(8), RFC 9293 and RFC 9499, which replaces RFC 8499, were opened. For the owner: how long firewalls usually remember a silent connection rests on experience.
+
+Same command as the previous entry, on a snapshot that adds only this change to it: zero type errors in 1,270 files; formatting and lint passed; 2,194 tests passed in 330 files with none skipped; 116 pages built and validated; 648 browser tests passed. The checked tree also held the lesson's review and the audit of Chapter 8, committed on their own after it with only the commit's hash filled in.
+
+Every figure and every scene step was captured at 390 px in the light theme, and figures and several steps at 1280 px and in the dark theme, with Playwright scripts of our own instead of `pnpm shots`. Review changed the marks and the table of the page: a long table cell broke words on phones, and long capture lines were cut off. A keyboard and screen-reader pass on a real device was not done.
+
+## New hidden cases for TCP connections — 2026-12-28
+
+The audit of the subject compared the inputs of all hidden cases with every exported value of each lab. In `tcp-connections`, cases 1 and 4 were the page's own handshake and refusal (P5). They were replaced. The prompt before the scene now stands directly before it (L6), which removes the report's flag.
+
+The model gave the expected states, and each step was then checked by hand against the README's rules. The lab's 25 tests pass, and `pnpm lab` fails 8 of 8 cases before an attempt.
+
+Same command as the previous entry, on a snapshot that adds only this change to it: zero type errors in 1,270 files; formatting and lint passed; 2,194 tests passed in 330 files with none skipped; 116 pages built and validated; 648 browser tests passed.
+
+## Current RFC for MAC address bits — 2026-12-28
+
+The 54 RFCs that the subject's pages and the source register link were looked up in the RFC Editor's index. One had been replaced: RFC 7042, by RFC 9542. Section 2.1.1 of the new one was opened, and the switching page cites it. The meaning of the bit is the same.
+
+The answer on VLANs had two sentences where the standard asks for three to five (L2). It now also says how a packet gets from one to another.
+
+Same command as the previous entry, on a snapshot that adds only this change to it: zero type errors in 1,270 files; formatting and lint passed; 2,194 tests passed in 330 files with none skipped; 116 pages built and validated; 648 browser tests passed.
+
+## Times in the ARP practice card — 2026-12-28
+
+Practice card 01 of `address-resolution` used a cache entry 15 seconds before it was updated. The packets now leave at 20, 25 and 40 seconds. The answer in the disclosure is unchanged, and the test that checks it uses the new times. The lab's 22 tests pass.
+
+The answer on why a host adds the asker had two long sentences and now has three (L2).
+
+Same command as the previous entry, on a snapshot that adds only this change to it: zero type errors in 1,270 files; formatting and lint passed; 2,194 tests passed in 330 files with none skipped; 116 pages built and validated; 648 browser tests passed.
+
+## Networking overview — 2026-12-28
+
+The overview names what Chapter 7 teaches, and has an experiment on certificates (F4 of the Chapter 5 audit). Two promises that no lesson keeps, security groups and service meshes, were reworded.
+
+Every experiment was compared with a recording in the labs.
+
+Same command as the previous entry, on a snapshot that adds only this change to it: zero type errors in 1,270 files; formatting and lint passed; 2,194 tests passed in 330 files with none skipped; 116 pages built and validated; 648 browser tests passed.
+
+## Links to the new networking pages — 2026-12-28
+
+No page of Chapters 1 to 5 linked a page of Chapters 6 to 8 (L13, W9). Six pages now do so where they already mention the subject: names and caches at the edge, pools, draining and safe methods. The page on layers also links the one on address resolution, as F3 of the Chapter 1 audit asked for. The build's link check covers all of them.
+
+Same command as the previous entry, on a snapshot that adds only this change to it: zero type errors in 1,270 files; formatting and lint passed; 2,194 tests passed in 330 files with none skipped; 116 pages built and validated; 648 browser tests passed.
+
+## Audit of Computer Networking — 2026-12-28
+
+All 26 pages, their labs, the overview and the open points of the eight chapter audits were scored together. Chapters 1 to 5 were read again in full. `pnpm lab` failed 8 of 8 cases on each of the 26 starters. The inputs of all 208 hidden cases were compared with every exported value of their labs, and the 54 linked RFCs with the RFC Editor's index.
+
+The audit found four P2s, which the entries before this one fix, and lists seven P3s. The subject's own tests, with all native tools, were 628 in 79 files, none skipped.
+
+Same command as the previous entry, on a snapshot that adds only this change to it, apart from the hash of the audited commit in its header: zero type errors in 1,270 files; formatting and lint passed; 2,194 tests passed in 330 files with none skipped; 116 pages built and validated; 648 browser tests passed.
+
+Not checked: a keyboard and screen-reader pass on a real device, and the recordings on another machine.
+
 ## Dependency refresh and pnpm 12 — 2026-12-29
 
 The owner asked for every package at its latest stable release. pnpm moves from
@@ -9239,3 +9577,11 @@ Four pages were compared with `main` at 1280 px in both themes, first screen
 only: same heights, fonts and icon counts. Three were identical or differed by
 one color level; the practice page differed in a few hundred color values. The
 workflow has not run on GitHub.
+
+## Merge of the dependency refresh into the networking branch — 2026-12-29
+
+`main` had moved to pnpm 12.31.0 and newer packages. Only this file conflicted, and both sides' entries were kept. The ten new networking lab READMEs now name pnpm 12.31.0 as well. No lesson, model or recording changed.
+
+Checks on the merged tree, with the toolchain environment, Docker and the network tools, each step of `pnpm verify` run separately: zero type errors in 1,270 files; formatting and lint passed; 116 pages built and validated; 648 browser tests passed. The first test run had one failure in 2,194, because the machine had restarted and Docker was not running. With Docker running, the whole suite was run again: 2,194 tests passed in 330 files with none skipped. That includes the computer-networking and operating-systems recordings, which the entry above could not verify.
+
+The browser tests used the Chromium that was already installed here (build 1243) and not the build that Playwright 1.66.1 pins; CI installs the pinned one.

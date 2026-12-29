@@ -1,0 +1,167 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  CHANGES,
+  PRICES,
+  REQUESTS,
+  RESULTS,
+} from '../../../labs/computer-networking/http-caching/example';
+import { lifetime } from '../../../labs/computer-networking/http-caching/model';
+// Which version the origin has, which one the cache holds, and what each request gets.
+const LEFT = 62;
+const WIDTH = 190;
+const END = 220;
+const x = (at: number) => LEFT + (at / END) * WIDTH;
+const fresh = lifetime(PRICES, true)!;
+const starts = [0, ...CHANGES];
+const origin = starts.map((from, i) => ({
+  from,
+  to: starts[i + 1] ?? END,
+  version: i + 1,
+}));
+const cache = RESULTS.flatMap((r, i) => {
+  const { at } = REQUESTS[i]!;
+  return r.result === 'hit'
+    ? []
+    : [{ from: at, to: Math.min(END, at + fresh), version: r.version }];
+});
+const told = RESULTS.map(
+  (r, i) => `At ${REQUESTS[i]!.at} seconds: ${r.result}, version ${r.version}`,
+).join('. ');
+const old = (i: number) =>
+  RESULTS[i]!.version <
+  1 + CHANGES.filter((change) => change <= REQUESTS[i]!.at).length;
+---
+
+<DiagramFrame
+  caption={`Computed with the tested model. An answer is fresh for ${fresh} s, and the prices change at ${CHANGES[0]} s. In the gaps, the cache still holds its copy, but has to ask before it uses it.`}
+>
+  <svg
+    viewBox="0 0 270 142"
+    role="img"
+    aria-labelledby="freshness-title freshness-desc"
+  >
+    <title id="freshness-title">Two versions of a price list, and what a cache makes of them</title>
+    <desc id="freshness-desc">{told}.</desc>
+    <text x="0" y="17">
+      origin
+    </text>
+    <text x="0" y="51">
+      fresh in
+    </text>
+    <text x="0" y="64">
+      cache
+    </text>
+    {[
+      { bars: origin, y: 2 },
+      { bars: cache, y: 42 },
+    ].map(({ bars, y }) =>
+      bars.map((bar) => (
+        <>
+          <rect
+            x={x(bar.from)}
+            y={y}
+            width={x(bar.to) - x(bar.from)}
+            height="22"
+            class:list={[bar.version > 1 && 'new']}
+          />
+          <text x={(x(bar.from) + x(bar.to)) / 2} y={y + 15} class="mid">
+            v{bar.version}
+          </text>
+        </>
+      )),
+    )}
+    <text x="0" y="105">
+      answer
+    </text>
+    {RESULTS.map((r, i) => (
+      <>
+        <path d={`M${x(REQUESTS[i]!.at)} 89V70m-3 5l3 -5l3 5`} class="arrow" />
+        <text
+          x={x(REQUESTS[i]!.at)}
+          y="105"
+          class:list={['mid', old(i) && 'old']}
+        >
+          {r.result}
+        </text>
+      </>
+    ))}
+    {REQUESTS.map(({ at }) => (
+      <text x={x(at)} y="130" class="mid axis">
+        {at}
+      </text>
+    ))}
+    <text x="266" y="130" class="end axis">
+      s
+    </text>
+  </svg>
+  <ul aria-label="Key">
+    <li>
+      <b>200</b> sent in full
+    </li>
+    <li>
+      <b>304</b> still the same
+    </li>
+    <li>
+      <b>hit</b> nobody asked
+    </li>
+    <li>
+      <b class="old">hit</b> an old version
+    </li>
+  </ul>
+</DiagramFrame>
+<style>
+  svg {
+    display: block;
+    width: 100%;
+    max-width: 36rem;
+    margin-inline: auto;
+  }
+  text {
+    fill: var(--text);
+    font-size: var(--text-xs);
+  }
+  .mid {
+    text-anchor: middle;
+  }
+  .end {
+    text-anchor: end;
+  }
+  .axis {
+    fill: var(--muted);
+  }
+  rect {
+    fill: var(--tone-amber-soft);
+    stroke: var(--text);
+  }
+  .new {
+    fill: var(--tone-teal-soft);
+  }
+  .arrow {
+    fill: none;
+    stroke: var(--text);
+  }
+  text.old {
+    fill: var(--tone-rose);
+    font-weight: 700;
+    text-decoration: underline;
+  }
+  b.old {
+    color: var(--tone-rose);
+    text-decoration: underline;
+  }
+  ul {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-1) var(--space-4);
+    margin: var(--space-3) 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--text-sm);
+  }
+  ul li,
+  ul li + li {
+    margin: 0;
+  }
+</style>

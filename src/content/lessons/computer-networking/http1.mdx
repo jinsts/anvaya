@@ -1,0 +1,370 @@
+---
+title: 'HTTP semantics and HTTP/1.1: Requests on a connection'
+shortTitle: 'HTTP/1.1'
+summary: 'Read an HTTP request as the bytes it is, see how requests share a connection and wait for each other, and decide which of them may be sent a second time.'
+subject: computer-networking
+path: engineering-fundamentals
+difficulty: intermediate
+estimatedMinutes: 30
+learningObjectives:
+  - Read a raw HTTP/1.1 exchange and say where each message ends
+  - Explain what a kept connection saves, and why one slow answer holds up everything behind it
+  - Decide from the method and the status whether a client may send a request again
+prerequisites:
+  - computer-networking/socket-framing
+  - computer-networking/latency-and-bandwidth
+tags: [networking]
+skills: []
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: What does idempotent mean, and which HTTP methods are?
+    answer: >-
+      A request is idempotent if doing it twice has the same intended effect as doing it once. PUT and DELETE are, and so are the safe methods such as
+      GET, which are not meant to change anything. POST is not. It matters when a connection breaks before the answer: the client cannot know
+      whether the server did the work. An idempotent request can simply be sent again. That holds only if the server
+      keeps the promise, so a GET that deletes something is a bug.
+    followUps:
+      - Is DELETE still idempotent if the second one answers 404?
+  - prompt: How do you make a payment safe to retry, although it is a POST?
+    answer: >-
+      The client creates a random key for the payment and sends it with every attempt. The server stores the key together with the
+      result, in the same transaction as the payment. If the key comes again, the server returns the stored result and does
+      nothing else. The client must keep the key for all attempts of one payment, and use a new one for the next. The server also
+      has to handle two attempts that arrive at the same time, for example with a unique constraint on the key.
+    followUps:
+      - How long would you keep the keys?
+  - prompt: What does keep-alive save, and what does it cost?
+    answer: >-
+      Without it, every request pays for a TCP handshake, and with HTTPS also for a TLS handshake. A new connection also starts
+      with a small congestion window. A kept connection has all that behind it. The price is an open socket on both sides, with
+      memory and a file descriptor, even while nothing happens. So servers close idle connections after some time, and a client must
+      be ready for that to happen just when it sends a request.
+  - prompt: Why did browsers open six connections to one server?
+    answer: >-
+      In HTTP/1.1, a connection carries one answer at a time, in the order of the requests. One slow or large answer holds up all
+      behind it. Pipelining does not solve this, because the answers still have to come in order. With several connections, only one of
+      them is blocked. But each costs a handshake and starts with its own small congestion window. HTTP/2 replaces them by one connection with
+      many streams.
+    followUps:
+      - What would go wrong with sixty connections?
+  - prompt: Your client gets 400, 500 or 503, or no answer at all. Which of these do you retry?
+    answer: >-
+      Not a 400: the request itself is wrong and will be wrong again. A 503 says that the server cannot handle it at the moment, so I
+      retry after a pause, and after the time in Retry-After if there is one. A 500 or a missing answer leaves open whether the
+      work was done. So I retry only if the request is idempotent or carries a key. In all cases I limit the number of attempts and wait longer each
+      time, with some randomness, so that the clients do not all come back at once.
+  - prompt: What is request smuggling?
+    answer: >-
+      A proxy and the server behind it disagree about where a request ends, for example because it has both Content-Length and
+      Transfer-Encoding. Then the end of an attacker's request is read by the server as the beginning of the next one, which may belong to another user on the same
+      connection. The defence is to refuse every request whose length is ambiguous, in the proxy and in the server, and not
+      to parse HTTP with code of your own.
+sources:
+  - label: 'RFC 9110, section 9.2 — Safe and idempotent methods'
+    url: 'https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2'
+  - label: 'RFC 9110, section 15 — Status codes'
+    url: 'https://www.rfc-editor.org/rfc/rfc9110.html#section-15'
+  - label: 'RFC 9112, section 6.3 — Where a message body ends'
+    url: 'https://www.rfc-editor.org/rfc/rfc9112.html#section-6.3'
+  - label: 'RFC 9112, section 9.3 — Persistent connections, retries and pipelining'
+    url: 'https://www.rfc-editor.org/rfc/rfc9112.html#section-9.3'
+  - label: 'RFC 9112, section 11.2 — Request smuggling'
+    url: 'https://www.rfc-editor.org/rfc/rfc9112.html#section-11.2'
+  - label: 'RFC 8470, section 5.2 — 425 Too Early'
+    url: 'https://www.rfc-editor.org/rfc/rfc8470.html#section-5.2'
+  - label: 'MDN — Connection management in HTTP/1.x'
+    url: 'https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Connection_management_in_HTTP_1.x'
+  - label: 'High Performance Browser Networking — HTTP/1.x, with the limit of six connections'
+    url: 'https://hpbn.co/http1x/'
+---
+
+import RequestWaterfall from '../../../components/diagrams/RequestWaterfall.astro';
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/computer-networking/http1/scene';
+import { section } from '../../../../labs/computer-networking/http1/recording';
+import modelSource from '../../../../labs/computer-networking/http1/model.ts?raw';
+import timingSource from '../../../../labs/computer-networking/http1/timing.ts?raw';
+import exampleSource from '../../../../labs/computer-networking/http1/example.ts?raw';
+import scriptSource from '../../../../labs/computer-networking/http1/http.sh?raw';
+import serverSource from '../../../../labs/computer-networking/http1/server.mjs?raw';
+import earlySource from '../../../../labs/computer-networking/http1/early.mjs?raw';
+import recorded from '../../../../labs/computer-networking/http1/http.txt?raw';
+
+export const part = (name) => section(recorded, name).join('\n');
+
+## Four photos wait for a list of offers
+
+The start page of a shop needs a logo, a list of offers and four photos. The photos are small and the server
+has them at hand. The offers take it a while. In the browser, the logo appears at once, then nothing for a moment, and then
+the offers and all the photos together. Why do the photos wait for something they have nothing to do
+with?
+
+Think of a shop with a single checkout. If the first customer has a problem with a coupon, everybody behind waits, even with just
+one item in the basket. You can open more checkouts, but each needs a cashier. The analogy stops at handing over
+several baskets at once: HTTP/1.1 does allow a client to do that. It just does not help, as we will see.
+
+## A request is a piece of text
+
+HTTP messages travel over a [TCP connection](/learn/computer-networking/tcp-connections/). In version 1.1 they are
+text that you can read. This is what `curl` sent (`>`) and received (`<`) for a file:
+
+<CodeExample
+  title="One request and its answer, recorded with curl"
+  language="text"
+  code={part('one request')}
+/>
+
+The first line of the request has the **method**, which says what to do, and the **target**. The first line of the answer has the
+**status**. Its first digit says who has to act next: `2` it worked, `3` look elsewhere, `4` the
+request is wrong, `5` the server failed.
+
+Then come **header fields**, each with a name and a value. Upper and lower case do not matter in the names. `Host` is required, because many sites can
+share one address. An empty line ends the fields, and after it comes the body.
+
+Each request says all that the server needs to know. HTTP itself does not remember the last one. If a site knows who you are, it
+is because your browser sends a cookie each time.
+
+## Where does the body end?
+
+TCP delivers bytes, not [messages](/learn/computer-networking/socket-framing/). If the connection stays open, the receiver must know
+where one message ends and the next one begins. HTTP/1.1 has two ways to say it:
+
+- `Content-Length: 5` gives the number of bytes.
+- `Transfer-Encoding: chunked` is for a server that does not know the length yet. It sends pieces, each with its size in
+  front, and a piece of size 0 at the end.
+
+<CodeExample
+  title="An answer in chunks: 5 bytes, 2 bytes, end"
+  language="text"
+  code={part('a body in chunks')}
+/>
+
+`\r\n` is the end of a line, two bytes. The sizes are hexadecimal. A request with neither of the two fields has no body.
+
+**Predict:** a client sends `item=saucer`, which has 11 bytes, but writes `Content-Length: 9`. Right after it, on the same connection,
+comes `GET /cart HTTP/1.1`. What does the server read?
+
+<details>
+<summary>Check after predicting</summary>
+
+It takes 9 bytes as the body, `item=sauc`. The next message then begins with `erGET /cart HTTP/1.1`. The server refuses an unknown method
+`erGET`, and the error seems to belong to the innocent second request.
+
+</details>
+
+### Pitfall: two answers to the same question
+
+What if a request has **both** fields? If a proxy goes by one and the server behind it by the other, they see different
+messages in the same bytes. An attacker can use this to put the beginning of a request in front of
+somebody else's. This is called **request smuggling**. So a server should refuse such a request, and Node.js does:
+`HTTP/1.1 400 Bad Request`. Leave the parsing of HTTP to a well-tested library.
+
+## One connection, one answer at a time
+
+In HTTP/1.1, a connection stays open after an answer, unless one side says `Connection: close`. We asked for three files with one `curl` command,
+and then with three. The server numbered its connections:
+
+<CodeExample
+  title="One command for three files, then three commands"
+  language="text"
+  code={`${part('one command for three files')}\n\n${part('three commands')}`}
+/>
+
+A kept connection saves the handshake. For our start page that is a round trip for each file:
+
+<RequestWaterfall loads={['fresh', 'one']} id="lanes" />
+
+But the photos still wait for the offers. The connection is busy until an answer is complete. This is called
+**head-of-line blocking**: the first one in the queue holds up all others.
+
+**Predict:** the browser opens six connections at the same time instead. When is the last file there?
+
+<details>
+<summary>Check after predicting</summary>
+
+<RequestWaterfall loads={['six']} id="six" />
+
+After 280 ms: a handshake, a round trip and the 200 ms for the offers. Nobody waits for anybody else. Browsers do exactly
+that, with up to six connections for each host. But each one costs a handshake and memory on both sides, and starts with a
+[small congestion window](/learn/computer-networking/tcp-congestion-control/).
+
+</details>
+
+A client may also send the next request before the answer to the last one has come. This is **pipelining**. The answers
+must still come in the order of the requests. We sent a request for `/slow` and one for `/fast` in one go. The server had `/fast` ready first,
+and had to hold it back until `/slow` was done. So pipelining saves
+round trips, but not the wait, and browsers do not use it.
+
+## May I send it again?
+
+A connection can break at any time. Then the client has sent a request and gets no answer.
+
+**Predict** at each question: what does the client know, and what does the shop have in its books?
+
+<ScenePlayer scene={scene} />
+
+HTTP sorts its methods by two promises. A **safe** method is not meant to change anything. With an **idempotent** one, doing it
+twice has the same effect as doing it once:
+
+<div
+  class="table-scroll"
+  tabIndex={0}
+  role="region"
+  aria-label="Safe and idempotent methods"
+>
+
+| Method        | To          | Safe | Idempotent |
+| ------------- | ----------- | ---- | ---------- |
+| `GET`, `HEAD` | read        | yes  | yes        |
+| `PUT`         | store there | no   | yes        |
+| `DELETE`      | remove      | no   | yes        |
+| `POST`        | do or add   | no   | **no**     |
+
+</div>
+
+Your server has to keep these promises. Browsers, proxies and libraries rely on them. If a `GET` deletes something, a
+harmless prefetch becomes an accident.
+
+For a `POST` that must not happen twice, such as a payment, let the client send a random **idempotency
+key** with it. The server remembers the key and the result, and answers a repetition from its memory.
+
+### Pitfall: your library may already do it
+
+We sent `curl` a request on a kept connection. The server stored the order and then broke the connection without an answer:
+
+<CodeExample
+  title="One curl command, two orders"
+  language="text"
+  code={part('one command to POST an order')}
+/>
+
+Nobody asked for the second attempt. `curl` assumes that a kept connection which breaks at once was already
+closed when the request left. Mostly that is true. The standard names this behaviour, and calls it risky. So look up what your
+HTTP client does by itself, and do not rely on "we never retry".
+
+## "Too early"
+
+On the [TLS page](/learn/computer-networking/tls-handshake/) an attacker could record a request in **early data** and
+send it again. The server cannot tell the two apart. But it knows that a request came early, and it can refuse to
+act on it: `425 Too Early`. The client then repeats the request after the handshake, when a recording is of no use any more.
+
+In our recording, the server accepted the early data as far as TLS is concerned, and answered an order in it with 425. The same order, sent
+without early data, got a 200. `curl` 8.18 did not repeat it by itself. A shop can accept a `GET` early and refuse the
+rest.
+
+<details>
+<summary>Inspect the recording and the programs that made it</summary>
+
+`http.sh` runs `curl` 8.18 against a small shop in Node.js 24, both on one Linux machine. The server that knows about early data is
+OpenSSL's `s_server`, for which `early.mjs` writes the HTTP answers. `curl` sends early data only if it is told to. `raw.mjs`, in the lab folder,
+sends prepared bytes.
+
+<CodeExample title="http.sh" language="bash" code={scriptSource} />
+
+<CodeExample title="server.mjs" language="js" code={serverSource} />
+
+<CodeExample title="early.mjs" language="js" code={earlySource} />
+
+<CodeExample title="Recorded output" language="text" code={recorded} />
+
+</details>
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample title="Finding requests in a stream of bytes" code={modelSource} />
+
+<CodeExample
+  title="Loading a page, and a shop with orders"
+  code={timingSource}
+/>
+
+<CodeExample
+  title="Three requests and the start of a fourth"
+  code={exampleSource}
+  verified
+  output={
+    'GET /logo.png ""\nPOST /orders "item=teapot"\nPUT /stock "cups=12"\nleft over: "GET /repo"'
+  }
+/>
+
+</details>
+
+The tests check this output exactly. They also read the recorded request with the parser, and compare the recorded orders with
+the shop of the scene. The times of the page come from a model that knows only round trips and the server's work. On a real path, large files
+also share the bandwidth.
+
+## Practice
+
+<LabCard
+  title="01 / Find the requests"
+  command="pnpm lab computer-networking/http1"
+>
+  Implement `solve(bytes)` in `starter.ts`, following
+  `labs/computer-networking/http1/README.md`: return all complete requests and
+  the bytes that are left over. The hidden cases include chunks, a body that
+  looks like a request, and messages that must be refused. Before running the
+  tests, predict: the bytes end after the last chunk's `0\r\n`. Is that request
+  complete?
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+No. After the last chunk there may be more fields, and an empty line ends the message. Without that line, the parser cannot know
+whether something is still to come. If it returned the request now, the missing `\r\n` would later stand in front of the next one.
+
+</details>
+
+<LabCard title="02 / Design an address">
+  On paper: a client may cancel an order, and add a voucher of 5 euros to it.
+  Choose a method and an address for both, so that a client may send either of
+  them again after a lost answer. Then say what the second attempt should
+  answer.
+</LabCard>
+
+<details>
+<summary>Check after deciding</summary>
+
+To cancel: `DELETE /orders/7`, or `PUT /orders/7/status` with the value `cancelled`. Twice is like once. The second `DELETE` may answer
+`204` or `404`: the order is gone, and that is what the client wanted.
+
+For the voucher, `POST /orders/7/vouchers` would add 5 euros each time. Give the voucher a name instead: `PUT /orders/7/vouchers/SPRING`. The second
+attempt finds it there and changes nothing. Or keep the `POST` and send an idempotency key.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="http1-lost-answer"
+  question="A service sends POST /transfers. After two seconds the connection breaks, and no answer has come. What should it do?"
+  options={[
+    {
+      label: 'Send it again: without an answer, nothing was done',
+      explanation:
+        'The connection may have broken after the work was done. Then the money moves twice.',
+    },
+    {
+      label:
+        'Find out first, or send it again with the same idempotency key, if the server supports that',
+      correct: true,
+      explanation:
+        'Without an answer, both are possible. With a key, the server recognizes the repetition. Without one, the service has to ask whether the transfer exists.',
+    },
+    {
+      label: 'Report to the user that the transfer has failed',
+      explanation:
+        'It may well have succeeded. Then the user starts it once more, by hand.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- An HTTP/1.1 message is a line, header fields, an empty line and a body. `Content-Length` or chunks say where the body ends.
+- If two readers can disagree about the length, the request must be refused.
+- A kept connection saves handshakes. But it carries one answer at a time, so a slow one holds up all behind it.
+- After a lost answer, the client cannot know what happened. It may repeat `GET`, `PUT` and `DELETE`, but not a plain `POST`.
+- Some clients repeat a `POST` on their own. A key that the server remembers makes that harmless.

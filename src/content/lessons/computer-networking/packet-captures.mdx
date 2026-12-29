@@ -1,0 +1,336 @@
+---
+title: 'Reading a packet capture'
+shortTitle: 'Packet captures'
+summary: 'Record exactly the packets that you need, read one connection line by line, and see from the pauses who made whom wait.'
+subject: computer-networking
+path: engineering-fundamentals
+difficulty: intermediate
+estimatedMinutes: 25
+learningObjectives:
+  - Find the handshake, the data and the end of one connection in a capture
+  - Say from the pauses which part of a request took the time
+  - Tell a lost packet from a lost answer, and an alarming reset from a harmless one
+prerequisites:
+  - computer-networking/tcp-connections
+  - computer-networking/tcp-reliability
+  - computer-networking/tls-handshake
+tags: [networking, debugging]
+skills: []
+status: draft
+drafter: agent
+interviewQuestions:
+  - prompt: A service is slow, and the team suspects the network. How do you use a capture to find out?
+    answer: >-
+      I capture the traffic of one slow request at the client, filtered by the address and port of the service. The time from SYN to SYN-ACK is about one round trip, so it shows the network without the program. The time from the last byte of the request
+      to the first byte of the answer, minus one round trip, is what the server needed. If segments are repeated, the network does lose packets. With these numbers, we no longer have to guess.
+    followUps:
+      - The connection was opened an hour ago. Where do you get the round trip from?
+  - prompt: What can you still see if the traffic is encrypted with TLS?
+    answer: >-
+      Everything below TLS: addresses, ports, sizes, times, retransmissions and resets. In the handshake, the client normally sends the server's name in the clear. The path, the header fields and the content are hidden. For most
+      questions about speed and failures, that is enough. For the content, I would look into the program's log, or let a test client write down its keys.
+  - prompt: Where do you capture if there is a load balancer between client and server?
+    answer: >-
+      On both sides of it, because these are two different connections with different ports and numbers. If I have only one try, I start where the problem is reported. A packet that leaves one place and does not reach the next was lost between them. To match the two sides, I need something that passes through, such
+      as a request ID, and clocks that agree.
+    followUps:
+      - The clocks of the two machines differ by two seconds. How do you line up the captures?
+  - prompt: You see a reset in a capture. What do you look at next?
+    answer: >-
+      Who sent it, and what came before it. A reset right after a SYN means that nobody listens on this port. One after a long silence points to an idle limit that somebody forgot. One after all data has arrived and both sides are done is
+      often harmless. If the address of a machine is on the reset, but its own capture does not show it, something on the way has made it up.
+  - prompt: What do you have to consider before you capture in production?
+    answer: >-
+      A capture contains what users send, so I need permission, a narrow filter, and a plan to delete the file. I limit the number of packets or the size of the file, so that the disk does not fill up. If
+      only headers matter, I cut off the packets after them. And I note the time and the place, or nobody can match the file with the logs later.
+sources:
+  - label: 'pcap-filter(7) — Packet filter syntax'
+    url: 'https://man7.org/linux/man-pages/man7/pcap-filter.7.html'
+  - label: 'tcpdump(1) — Options and output format'
+    url: 'https://man7.org/linux/man-pages/man1/tcpdump.1.html'
+  - label: "Wireshark User's Guide, section 7.2 — Following protocol streams"
+    url: 'https://www.wireshark.org/docs/wsug_html_chunked/ChAdvFollowStreamSection.html'
+  - label: "Wireshark User's Guide, section 7.5 — TCP analysis"
+    url: 'https://www.wireshark.org/docs/wsug_html_chunked/ChAdvTCPAnalysis.html'
+---
+
+import RequestPhases from '../../../components/diagrams/RequestPhases.astro';
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/computer-networking/packet-captures/scene';
+import {
+  lines,
+  named,
+} from '../../../../labs/computer-networking/packet-captures/recording';
+import modelSource from '../../../../labs/computer-networking/packet-captures/model.ts?raw';
+import exampleSource from '../../../../labs/computer-networking/packet-captures/example.ts?raw';
+import captureSource from '../../../../labs/computer-networking/packet-captures/capture.sh?raw';
+import requestSource from '../../../../labs/computer-networking/packet-captures/request.sh?raw';
+import recorded from '../../../../labs/computer-networking/packet-captures/capture.txt?raw';
+
+## Two teams, and nobody was it
+
+An order takes too long. The team of the shop says that the network is slow. The network team says that the shop is slow. Both have logs that prove it.
+
+A capture ends such an argument. It is like the flight recorder of an airplane: it does not know why something was done, but it knows what happened, and when. The analogy stops at the voices in the
+cockpit: with [TLS](/learn/computer-networking/tls-handshake/), you see that something was said, but not what.
+
+You have seen many recorded packets in this subject. This page is about making and reading them yourself.
+
+## Record little
+
+`tcpdump` shows the packets at one network card. On a busy machine there are thousands every second, so you give it a **filter**. It is made of simple parts:
+
+- `port 443`, `host 10.0.0.2`, `net 10.0.0.0/8` say **where**.
+- `src` and `dst` in front of them pick one direction.
+- `and`, `or` and `not` combine them.
+
+A filter can also look at the flags. This one lets only the first packet of each new connection pass:
+
+```text
+tcp[tcpflags] & (tcp-syn|tcp-ack) == tcp-syn
+```
+
+We ran five requests on one client, and then asked for that:
+
+<CodeExample
+  title="Who opened a connection, and to where?"
+  language="text"
+  code={lines(recorded, 'new connections')}
+/>
+
+For real work, write the packets to a file with `-w` and read it later with `-r`. Then you can filter again and again without losing anything. Other programs, such as Wireshark, read the same file.
+
+### Pitfall: a filter that is too narrow
+
+What you did not record is gone. If you capture only `port 443`, you will not see that the lookup of the name took two seconds. It is better to filter by the other machine when you record, and
+by port when you read.
+
+## Read one connection
+
+The letters in brackets are the [flags](/learn/computer-networking/tcp-connections/) of the packet:
+
+<div class="table-scroll" tabIndex={0} role="region" aria-label="Flags in tcpdump">
+
+| tcpdump | Meaning                                   |
+| ------- | ----------------------------------------- |
+| `[S]`   | SYN: a connection is wanted               |
+| `[S.]`  | SYN-ACK: accepted. The dot stands for ACK |
+| `[.]`   | only an ACK                               |
+| `[P.]`  | data that should be handed on at once     |
+| `[F.]`  | FIN: I have nothing more to send          |
+| `[R]`   | reset: this connection does not exist     |
+
+</div>
+
+`seq 1:80` means that the packet carries the bytes from 1 up to, but not including, 80. `ack 80` means: "I have everything before 80."
+
+Here is a whole request over HTTP, without encryption. We wrote "client" and "server" for the addresses, and left out the lengths:
+
+<CodeExample
+  title="Ten packets at the client"
+  language="text"
+  code={named(lines(recorded, 'port 80'))}
+/>
+
+**Predict:** which lines are the handshake, the data and the end? And in front of which line did the client wait for the server's program?
+
+<details>
+<summary>Check after predicting</summary>
+
+Lines 1 to 3 are the handshake. Line 4 is the request, and line 6 the answer. Lines 8 to 10 are the end, and the client begins it.
+
+The client waited in front of **line 6**, not of line 5. Line 5 is an ACK. It comes from the server's kernel and says that the bytes have arrived. It does not say that the program has read them.
+
+</details>
+
+In a real capture, several connections are mixed. Look at one at a time: filter by the client's port, which is different for each connection. In Wireshark this is called
+"Follow stream".
+
+## Look at the pauses
+
+Now an HTTPS request, with a time for every packet. The program needed 120 ms for its answer of 100,000 bytes, and the way back was limited to 10 Mbit/s. **Predict** in which order the phases come, and which two are the longest.
+
+<details>
+<summary>Check after predicting the phases</summary>
+
+<RequestPhases />
+
+The server's program and the transfer take the most. Connecting took less than a tenth of a millisecond, because here both ends are on the same machine.
+
+</details>
+
+You can read this from the packets, although the content is encrypted:
+
+- **Name:** from the question on port 53 to its answer.
+- **Connect:** from the SYN to the SYN-ACK. This is one [round trip](/learn/computer-networking/latency-and-bandwidth/), and no program is involved. It is the best measure of the way itself.
+- **TLS:** from there to the client's last packet before the long pause. That is where the request is.
+- **Server:** the pause, until the first part of the answer comes.
+- **Transfer:** from the first to the last part of the answer.
+
+So the question for each pause is: **who ended it?** That is the side that everybody was waiting for. If the server ended it, look there. If the client did, for example with the same bytes once more, it had waited for an answer in vain.
+
+### Pitfall: an ACK is not an answer
+
+In this capture, an ACK came 43 ms after the request, in the middle of the pause. Only the server's kernel spoke, because it did not want to wait any longer for data that it could send along. Leave
+pure ACKs out when you look for pauses.
+
+## What one capture cannot tell
+
+A segment that is sent twice is easy to see: the same `seq` comes again. Wireshark marks it as a retransmission. But why did it happen? **Predict** at each question.
+
+<ScenePlayer scene={scene} />
+
+We recorded both cases, with a router that drops one packet. At the client, the lines are the same. At the server, they are not:
+
+<CodeExample
+  title="At the server: first an order was lost, then an answer"
+  language="text"
+  code={`${named(lines(recorded, 'an order is lost, at the server'))}\n\n${named(lines(recorded, 'an answer is lost, at the server'))}`}
+/>
+
+So capture at **both** ends if you can. A packet that is in one list and not in the other was lost between these two places.
+
+## Two kinds of resets
+
+One of our five requests went to port 81, where nobody listens. A filter for resets finds it at once:
+
+<CodeExample
+  title="tcp[tcpflags] & tcp-rst != 0"
+  language="text"
+  code={lines(recorded, 'resets')}
+/>
+
+But not every reset is a failure. In most of our runs, there was another one, at the very end of the HTTPS request. `curl` had its answer and closed. Then the server's last encrypted word arrived, a
+polite "goodbye" of TLS. There was no longer anybody to read it, so the client's kernel answered with a reset. Nothing was lost.
+
+Look at what came **before** a reset. If all data had arrived, it is usually harmless.
+
+## What others can read
+
+We searched the packets of the same request for text that a person can read. Without encryption:
+
+<CodeExample
+  title="Port 80"
+  language="text"
+  code={lines(recorded, 'readable on port 80')}
+/>
+
+And with TLS:
+
+<CodeExample
+  title="Port 443"
+  language="text"
+  code={lines(recorded, 'readable on port 443')}
+/>
+
+The path is gone. The name is still there, because the client sends it in its first message, so that the server can choose the right [certificate](/learn/computer-networking/certificate-validation/).
+
+### Pitfall: the file is full of secrets
+
+Inside a data center, the way from the balancer to the program is often not encrypted. A capture there contains passwords, cookies and addresses of customers. Record only what you need, and delete it afterwards.
+
+<details>
+<summary>Inspect the recordings and the scripts that made them</summary>
+
+`capture.sh` runs a client, a router and a server in three network namespaces of one Linux machine, with `tcpdump` 4.99.6 at both ends. `request.sh` records the request with its
+times. The recorded lines leave out the times, the random first numbers and most TCP options, and call the client's ports E1, E2 and so on.
+
+<CodeExample title="capture.sh" language="bash" code={captureSource} />
+
+<CodeExample title="request.sh" language="bash" code={requestSource} />
+
+<CodeExample title="Recorded output" language="text" code={recorded} />
+
+</details>
+
+<details>
+<summary>Inspect the tested model and expected output</summary>
+
+<CodeExample
+  title="What a capture says about its connections"
+  code={modelSource}
+/>
+
+<CodeExample
+  title="The recorded HTTPS request"
+  code={exampleSource}
+  verified
+  output={
+    'connected after 0.08 ms\n1786 bytes sent, 102796 received, 0 packets repeated\nlongest pause 123 ms, ended by the server\nclosed'
+  }
+/>
+
+</details>
+
+The tests check this output exactly, and that the recorded lines at both ends show what the scene says. The model reads `tcpdump`'s own output of these recordings. It does not
+know that numbers start again at 0 after four gigabytes.
+
+## Practice
+
+<LabCard
+  title="01 / Read captures by program"
+  command="pnpm lab computer-networking/packet-captures"
+>
+  Implement `solve(packets)` in `starter.ts`, following
+  `labs/computer-networking/packet-captures/README.md`: return for every
+  connection how it opened and ended, what was repeated, and its longest pause.
+  The hidden cases include two connections at once, a reset and a capture that
+  began too late. Before running the tests, predict: a segment arrives with a
+  smaller number than the one before it. Is it always a repeated one?
+</LabCard>
+
+<details>
+<summary>Check after attempting</summary>
+
+No. It may fill a hole: the first copy was lost before it came to the place of the capture, or two packets changed their order on the way. It is a repeated one only if the
+capture already has all its bytes.
+
+</details>
+
+<LabCard title="02 / No connection">
+  On paper: a client cannot connect. Its capture shows three SYNs, after 0, 1
+  and 3 seconds, and nothing else. The capture at the server shows the same
+  three SYNs, and a SYN-ACK after each of them. Is the server working? Where do
+  you look next, and what would you see if a firewall at the client's side
+  dropped the SYNs?
+</LabCard>
+
+<details>
+<summary>Check after deciding</summary>
+
+The server works. Its answers are lost on the way back, so look there: a firewall that knows only one direction, or a wrong route back. If the SYNs were dropped on the client's side of the way, the capture at the server would be empty.
+
+</details>
+
+## Check your reasoning
+
+<ConceptCheck
+  id="capture-pause"
+  question="A capture at the client: SYN at 0 ms, SYN-ACK at 30 ms, request at 31 ms, an ACK at 62 ms, the first data at 480 ms. Who took the time?"
+  options={[
+    {
+      label: 'The network, because the answer needed 449 ms',
+      explanation:
+        'The handshake shows that a round trip takes 30 ms. The rest of the time was not spent on the way.',
+    },
+    {
+      label: 'The program on the server, with about 420 ms',
+      correct: true,
+      explanation:
+        'The request and the answer need one round trip of 30 ms together. The rest passed on the server, and the ACK shows that the request had arrived.',
+    },
+    {
+      label: 'The server’s kernel, which sent its ACK too late',
+      explanation:
+        'The ACK came after one round trip, so it was sent at once. And nobody waits for an ACK here.',
+    },
+  ]}
+/>
+
+## Two-minute recap
+
+- Filter by the other machine when you record, and more narrowly when you read the file.
+- SYN to SYN-ACK is one round trip, without any program. The pause after the request is the server's work.
+- Ask of each pause who ended it, and ignore pure ACKs.
+- One capture shows that something was sent again. Only a second one shows what was lost.
+- TLS hides the content, but not the name, the sizes and the times.

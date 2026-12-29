@@ -1,0 +1,29 @@
+# 1
+status: NXDOMAIN
+# 1, the right name
+10.0.0.2
+# 2
+curl: (28) Connection timed out after 2 s
+IP 10.0.1.2.E1 > 10.0.0.2.8443: Flags [S], seq 0
+IP 10.0.1.2.E1 > 10.0.0.2.8443: Flags [S], seq 0
+# 2, at the server
+0
+# 3
+curl: (60) SSL: no alternative certificate subject name matches target hostname 'pay.test'
+# 3, the names in the certificate
+DNS:shop.test
+# 4
+answer 200
+error ECONNRESET
+IP 10.0.1.2.E2 > 10.0.0.2.80: Flags [P.], length 64
+IP 10.0.0.2.80 > 10.0.1.2.E2: Flags [P.], length 106
+IP 10.0.1.2.E2 > 10.0.0.2.80: Flags [P.], length 64
+IP 10.0.0.2.80 > 10.0.1.2.E2: Flags [R], length 0
+# 4, at the server
+IP 10.0.1.2.E2 > 10.0.0.2.80: Flags [P.], length 64
+IP 10.0.0.2.80 > 10.0.1.2.E2: Flags [P.], length 106
+# 5
+timer persist
+waits for the receiver: more than 90 % of the time
+# 5, at the server
+more than 10,000 bytes that nobody has read

@@ -193,12 +193,7 @@ export function sawtooth(algorithm: LossBased, link: Link) {
   return { most, least, ms };
 }
 
-/** The lesson's connection: four rounds, a loss, more rounds, a timeout. */
-export const STORY: RoundEvent[] = [
-  ...Array<RoundEvent>(3).fill('acked'),
-  'loss',
-  ...Array<RoundEvent>(8).fill('acked'),
-];
+/** The lesson's timeout, after two rounds of slow start. */
 export const AFTER_TIMEOUT: RoundEvent[] = [
   'acked',
   'acked',

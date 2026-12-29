@@ -69,6 +69,8 @@ sources:
 
 import CertificateVisits from '../../../components/diagrams/CertificateVisits.astro';
 import ChainCheck from '../../../components/diagrams/ChainCheck.astro';
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/computer-networking/certificate-validation/scene';
 import modelSource from '../../../../labs/computer-networking/certificate-validation/model.ts?raw';
 import exampleSource from '../../../../labs/computer-networking/certificate-validation/example.ts?raw';
 import scriptSource from '../../../../labs/computer-networking/certificate-validation/chains.sh?raw';
@@ -100,12 +102,10 @@ the operating system, the browser or the language runtime. They belong to certif
 or trust anchors. A root rarely signs servers directly. It signs an
 **intermediate**, and the intermediate signs the servers, so that the root's key can stay locked away.
 
-So the client needs a path from the server's certificate to one of its roots:
+So the client needs a path from the server's certificate to one of its roots, and then a few checks.
+**Predict** before each step: where does the next certificate come from?
 
-<ChainCheck
-  of="complete"
-  caption="Computed with the tested model. The server sends the first two certificates; the client has the last one already. The names and dates are invented."
-/>
+<ScenePlayer scene={scene} />
 
 The server's certificate has to come first. The root need not be sent at all: the client must have it
 already, because a root that the server brings along proves nothing. Anyone can make a certificate that is

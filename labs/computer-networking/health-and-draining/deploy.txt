@@ -1,0 +1,28 @@
+# without draining
+a is told to stop
+a ended with status 143
+request 1: b 200
+request 2: no answer 502
+request 3: b 200
+request 4: no answer 502
+check 1: no answer, 200 200
+check 2: no answer (out), 200 200
+request 5: b 200
+request 6: b 200
+request 7: b 200
+request 8: b 200
+report from before: no answer 502
+# with draining
+a is told to stop
+request 1: b 200
+request 2: a 200
+request 3: b 200
+request 4: a 200
+check 1: 503, 200 200
+check 2: 503 (out), 200 200
+request 5: b 200
+request 6: b 200
+request 7: b 200
+request 8: b 200
+report from before: a 200
+a ended with status 0

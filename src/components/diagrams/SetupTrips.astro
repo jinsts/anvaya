@@ -1,0 +1,85 @@
+---
+import DiagramFrame from '../learning/DiagramFrame.astro';
+import {
+  SETUPS,
+  firstByte,
+} from '../../../labs/computer-networking/quic-http3/path';
+// Round trips until the first byte of an answer.
+const TRIP = 78;
+const ROW = 46;
+const rows = SETUPS.map((setup, i) => {
+  const steps = [...setup.before, { what: 'request', trips: 1 }];
+  let at = 0;
+  return {
+    name: setup.name,
+    total: firstByte(setup),
+    y: i * ROW,
+    steps: steps.map((step) => {
+      const from = at;
+      at += step.trips;
+      return { ...step, from };
+    }),
+  };
+});
+const told = rows
+  .map((r) => `${r.name}: ${r.steps.map((s) => s.what).join(', ')}.`)
+  .join(' ');
+---
+
+<DiagramFrame caption="Counted with the tested model. One box is one round trip to the server. Looking up the name, the server's work and lost packets are left out. The last row needs an earlier visit to the same server.">
+  <svg
+    viewBox={`0 0 250 ${rows.length * ROW}`}
+    role="img"
+    aria-labelledby="trips-title trips-desc"
+  >
+    <title id="trips-title">Round trips until the first byte</title>
+    <desc id="trips-desc">{told}</desc>
+    {rows.map((row) => (
+      <>
+        <text x="4" y={row.y + 12} class="name">
+          {row.name}:{' '}
+          {row.total === 1 ? '1 round trip' : `${row.total} round trips`}
+        </text>
+        {row.steps.map((step) => (
+          <>
+            <rect
+              x={4 + step.from * TRIP}
+              y={row.y + 18}
+              width={TRIP}
+              height="20"
+              class:list={[step.what === 'request' && 'request']}
+            />
+            <text x={4 + (step.from + 0.5) * TRIP} y={row.y + 32} class="what">
+              {step.what}
+            </text>
+          </>
+        ))}
+      </>
+    ))}
+  </svg>
+</DiagramFrame>
+<style>
+  svg {
+    display: block;
+    width: 100%;
+    max-width: 30rem;
+    margin-inline: auto;
+  }
+  text {
+    fill: var(--text);
+    font-size: var(--text-xs);
+  }
+  .name {
+    font-weight: 700;
+  }
+  .what {
+    text-anchor: middle;
+  }
+  rect {
+    fill: var(--tone-amber-soft);
+    stroke: var(--text);
+  }
+  .request {
+    fill: var(--tone-teal-soft);
+  }
+</style>

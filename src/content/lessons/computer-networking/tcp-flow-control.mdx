@@ -76,7 +76,8 @@ sources:
 ---
 
 import SocketQueues from '../../../components/diagrams/SocketQueues.astro';
-import ReceiveBuffer from '../../../components/diagrams/ReceiveBuffer.astro';
+import ScenePlayer from '../../../components/scene/ScenePlayer.astro';
+import { scene } from '../../../../labs/computer-networking/tcp-flow-control/scene';
 import SlowReader from '../../../components/diagrams/SlowReader.astro';
 import {
   shiftFor,
@@ -114,29 +115,17 @@ until the program reads it. Every segment the receiver sends back has a
 **window** field: how many bytes, counted from its acknowledgement number, it is
 ready to accept. The sender may not go past that point.
 
-Here is a buffer of 4,000 bytes with segments of 1,000:
+Here is a buffer of 4,000 bytes with segments of 1,000. **Predict** at each step:
+how much may the sender still send?
 
-<ReceiveBuffer
-  buffer={4000}
-  segment={1000}
-  events={[
-    { receive: 1000 },
-    { receive: 1000 },
-    { receive: 1000 },
-    { receive: 1000 },
-    { read: 600 },
-    { read: 600 },
-    { receive: 1000 },
-  ]}
-  caption="Computed with the tested model of RFC 9293's rules for the receiver."
-/>
+<ScenePlayer scene={scene} />
 
 Two rules are at work:
 
 1. **The window is a promise.** It shrinks by what arrives, and never by more.
    Acknowledgement number plus window, the **right edge**, does not move back.
    So data that is already on its way always finds room.
-2. **It opens in worthwhile steps.** After the first read, 600 bytes are free,
+2. **It opens in worthwhile steps.** After the first read, 500 bytes are free,
    but the window stays at 0. The receiver waits until it can offer another
    full segment, or half the buffer if that is less. Otherwise a program that
    reads in tiny pieces would make the sender send tiny segments, each with 40
@@ -305,7 +294,7 @@ functions come from the shared runner.
 />
 
 <CodeExample
-  title="The buffer of the first figure, and a last read"
+  title="The same buffer, with uneven reads"
   code={exampleSource}
   verified
   output={
@@ -320,6 +309,7 @@ edge never moves back, that the queues and the bytes read add up to 80,000 at
 every step, that the small read opens nothing, and that the lost update is
 repaired by a probe. In the model they try every order of six receives and reads
 and check both rules. The slow reader's sender must end at the program's pace.
+The scene shows the model's windows.
 The model loses at most one window update, ignores congestion control and
 delayed ACKs, and counts only the bytes of data.
 
