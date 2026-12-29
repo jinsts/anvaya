@@ -37,4 +37,4 @@ would go wrong if it did not.
 The recorded packets, socket states and errors (`lifecycle.txt`) come from
 `lifecycle.sh`, run in network namespaces by
 `labs/computer-networking/native/registry.ts`; see its README for the tools.
-Use Node 24.23.0 and pnpm 9.15.9 after `pnpm install --frozen-lockfile`.
+Use Node 24.23.0 and pnpm 12.31.0 after `pnpm install --frozen-lockfile`.

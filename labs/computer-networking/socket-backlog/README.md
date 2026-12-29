@@ -34,4 +34,4 @@ program has never seen it.
 `backlog.txt` is recorded by `backlog.sh` in network namespaces, with the `relay`
 service of `socket-framing`, and `bind.txt` is the output of `bind.c`. Both are made
 by `labs/computer-networking/native/registry.ts`; see its README for the tools. Use
-Node 24.23.0 and pnpm 9.15.9 after `pnpm install --frozen-lockfile`.
+Node 24.23.0 and pnpm 12.31.0 after `pnpm install --frozen-lockfile`.

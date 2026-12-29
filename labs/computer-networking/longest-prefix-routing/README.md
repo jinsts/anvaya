@@ -30,5 +30,5 @@ table once by prefix length and taking the first match gives the same answer.
 
 The recorded table, choices and probes (`routes.txt`) come from `routes.sh`,
 run in network namespaces by `labs/computer-networking/native/registry.ts`;
-see its README for the tools. Use Node 24.23.0 and pnpm 9.15.9 after
+see its README for the tools. Use Node 24.23.0 and pnpm 12.31.0 after
 `pnpm install --frozen-lockfile`.

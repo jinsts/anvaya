@@ -28,5 +28,5 @@ sums, and why it can return a different pair from the one a brute-force
 search finds first.
 
 The model assumes integers whose sums are exact and unit-cost addition and
-comparison. Use Node 24.23.0 and pnpm 9.15.9 after
+comparison. Use Node 24.23.0 and pnpm 12.31.0 after
 `pnpm install --frozen-lockfile`; no accounts or downloads are needed.

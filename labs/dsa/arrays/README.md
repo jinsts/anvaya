@@ -25,5 +25,5 @@ appending to a full buffer copies values without shifting any.
 
 The model is a textbook dense array of unit-cost cells with doubling growth. It
 does not describe how a JavaScript engine stores an `Array`. Use Node 24.23.0
-and pnpm 9.15.9 after `pnpm install --frozen-lockfile`; no accounts or
+and pnpm 12.31.0 after `pnpm install --frozen-lockfile`; no accounts or
 downloads are needed.

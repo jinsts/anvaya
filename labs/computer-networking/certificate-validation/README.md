@@ -45,4 +45,4 @@ Before opening the reference, explain why the name of an issuer is not enough.
 `chains.txt` is recorded by `chains.sh` in a network namespace, with OpenSSL on
 both sides. It is made by `labs/computer-networking/native/registry.ts`; see its
 README for the tools. The certificates and keys are made by the script and are not
-kept. Use Node 24.23.0 and pnpm 9.15.9 after `pnpm install --frozen-lockfile`.
+kept. Use Node 24.23.0 and pnpm 12.31.0 after `pnpm install --frozen-lockfile`.

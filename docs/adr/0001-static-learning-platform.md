@@ -15,6 +15,10 @@ Update 2026-12-03: the pin moved to Node 24.23.0, the newest 24 LTS release,
 with pnpm still 9.15.9 (the newest 9.x). Astro 7.4.14 declares the same engine
 range. Moving to Node 26 or pnpm 12 needs its own decision.
 
+Update 2026-12-29: the owner asked for every package at its latest stable
+release, so the pin moved to pnpm 12.31.0. Node stays on 24.23.0; moving to
+Node 26 still needs its own decision.
+
 References consulted: [Astro installation](https://docs.astro.build/en/install-and-setup/),
 [React integration](https://docs.astro.build/en/guides/integrations-guide/react/),
 [Node releases](https://nodejs.org/en/about/previous-releases).

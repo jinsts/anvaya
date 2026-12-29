@@ -30,5 +30,5 @@ the hops do, why the sentinel lets position 0 use the same steps as any other,
 and which of the two writes of an insertion must come first.
 
 The model counts unit-cost link hops and writes. It does not describe how a
-JavaScript engine lays out objects. Use Node 24.23.0 and pnpm 9.15.9 after
+JavaScript engine lays out objects. Use Node 24.23.0 and pnpm 12.31.0 after
 `pnpm install --frozen-lockfile`; no accounts or downloads are needed.

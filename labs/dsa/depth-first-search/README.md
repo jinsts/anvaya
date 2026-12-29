@@ -31,5 +31,5 @@ it can reach, why that makes the reversed finish order respect every edge,
 and why an edge to a black vertex is not a cycle but an edge to a grey one is.
 Then make your version survive a path of 100,000 vertices without recursion.
 
-Use Node 24.23.0 and pnpm 9.15.9 after `pnpm install --frozen-lockfile`; no
+Use Node 24.23.0 and pnpm 12.31.0 after `pnpm install --frozen-lockfile`; no
 accounts or downloads are needed.

@@ -41,4 +41,4 @@ has closed still succeeds.
 `closing.sh` in a network namespace, with the `relay` service of
 `socket-framing`. Both are made by
 `labs/computer-networking/native/registry.ts`; see its README for the tools. Use
-Node 24.23.0 and pnpm 9.15.9 after `pnpm install --frozen-lockfile`.
+Node 24.23.0 and pnpm 12.31.0 after `pnpm install --frozen-lockfile`.
