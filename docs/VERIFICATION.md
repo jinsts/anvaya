@@ -9529,3 +9529,13 @@ Same command as the previous entry, on a snapshot that adds only this change to 
 No page of Chapters 1 to 5 linked a page of Chapters 6 to 8 (L13, W9). Six pages now do so where they already mention the subject: names and caches at the edge, pools, draining and safe methods. The page on layers also links the one on address resolution, as F3 of the Chapter 1 audit asked for. The build's link check covers all of them.
 
 Same command as the previous entry, on a snapshot that adds only this change to it: zero type errors in 1,270 files; formatting and lint passed; 2,194 tests passed in 330 files with none skipped; 116 pages built and validated; 648 browser tests passed.
+
+## Audit of Computer Networking — 2026-12-28
+
+All 26 pages, their labs, the overview and the open points of the eight chapter audits were scored together. Chapters 1 to 5 were read again in full. `pnpm lab` failed 8 of 8 cases on each of the 26 starters. The inputs of all 208 hidden cases were compared with every exported value of their labs, and the 54 linked RFCs with the RFC Editor's index.
+
+The audit found four P2s, which the entries before this one fix, and lists seven P3s. The subject's own tests, with all native tools, were 628 in 79 files, none skipped.
+
+Same command as the previous entry, on a snapshot that adds only this change to it, apart from the hash of the audited commit in its header: zero type errors in 1,270 files; formatting and lint passed; 2,194 tests passed in 330 files with none skipped; 116 pages built and validated; 648 browser tests passed.
+
+Not checked: a keyboard and screen-reader pass on a real device, and the recordings on another machine.
