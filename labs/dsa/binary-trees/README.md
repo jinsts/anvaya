@@ -29,5 +29,5 @@ belongs to, why a `null` entry must not be given children, and how deep your
 traversal's recursion goes on a tree shaped like a list.
 
 The model counts node visits and call frames. It does not describe how a
-JavaScript engine sizes its call stack. Use Node 24.23.0 and pnpm 9.15.9 after
+JavaScript engine sizes its call stack. Use Node 24.23.0 and pnpm 12.31.0 after
 `pnpm install --frozen-lockfile`; no accounts or downloads are needed.

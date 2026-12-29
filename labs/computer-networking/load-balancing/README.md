@@ -45,4 +45,4 @@ worse than round robin.
 
 `balancer.txt` is recorded by `balancer.sh` in a network namespace: `curl` 8.18 sends
 requests through `balancer.mjs`, a small balancer in Node.js that works on layer 4 or 7. It is made by `labs/computer-networking/native/registry.ts`; see its README for the
-tools. Use Node 24.23.0 and pnpm 9.15.9 after `pnpm install --frozen-lockfile`.
+tools. Use Node 24.23.0 and pnpm 12.31.0 after `pnpm install --frozen-lockfile`.

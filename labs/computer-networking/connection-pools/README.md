@@ -54,4 +54,4 @@ reference, work out on paper how long the time is in which a request can meet a 
 with one connection. A rule of `nft` holds back the server's FIN, so that the
 rare case happens every time. It is made by
 `labs/computer-networking/native/registry.ts`; see its README for the tools. Use
-Node 24.23.0 and pnpm 9.15.9 after `pnpm install --frozen-lockfile`.
+Node 24.23.0 and pnpm 12.31.0 after `pnpm install --frozen-lockfile`.

@@ -28,5 +28,5 @@ bucket.
 
 The model is a textbook chained hash table with unit-cost hashing and
 comparison. It does not describe how a JavaScript engine implements `Map`. Use
-Node 24.23.0 and pnpm 9.15.9 after `pnpm install --frozen-lockfile`; no
+Node 24.23.0 and pnpm 12.31.0 after `pnpm install --frozen-lockfile`; no
 accounts or downloads are needed.

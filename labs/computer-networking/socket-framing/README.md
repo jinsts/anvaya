@@ -29,4 +29,4 @@ labs of this chapter use it too. The recorded writes, segments and reads
 (`cuts.txt`) come from `cuts.sh`, and the times of `exchange.json` from
 `exchange.sh`, both run in network namespaces by
 `labs/computer-networking/native/registry.ts`; see its README for the tools. Use
-Node 24.23.0 and pnpm 9.15.9 after `pnpm install --frozen-lockfile`.
+Node 24.23.0 and pnpm 12.31.0 after `pnpm install --frozen-lockfile`.

@@ -46,4 +46,4 @@ frame after `end` is an error.
 `http2.txt` is recorded by `http2.sh` in a network namespace, with curl 8.18 and
 Node.js. It is made by `labs/computer-networking/native/registry.ts`; see its README for
 the tools. `lanes.ts` has the small models for the figures and the scene. Use Node
-24.23.0 and pnpm 9.15.9 after `pnpm install --frozen-lockfile`.
+24.23.0 and pnpm 12.31.0 after `pnpm install --frozen-lockfile`.

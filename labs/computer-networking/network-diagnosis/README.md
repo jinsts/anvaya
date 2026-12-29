@@ -53,4 +53,4 @@ reference, name a failure from your own work, and say which line of the table it
 `failures.txt` is recorded by `failures.sh` in three network namespaces with `dig`, `curl`, `tcpdump`,
 `nft`, `openssl` and `ss`. It is made by
 `labs/computer-networking/native/registry.ts`; see its README for the tools. Use
-Node 24.23.0 and pnpm 9.15.9 after `pnpm install --frozen-lockfile`.
+Node 24.23.0 and pnpm 12.31.0 after `pnpm install --frozen-lockfile`.

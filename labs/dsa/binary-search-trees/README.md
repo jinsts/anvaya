@@ -28,5 +28,5 @@ many keys as the depth at which insertion would place the missing key, and why
 the same keys in a different order can give a different height.
 
 The model counts key comparisons and does not rebalance. Use Node 24.23.0 and
-pnpm 9.15.9 after `pnpm install --frozen-lockfile`; no accounts or downloads
+pnpm 12.31.0 after `pnpm install --frozen-lockfile`; no accounts or downloads
 are needed.

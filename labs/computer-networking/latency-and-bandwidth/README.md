@@ -39,5 +39,5 @@ of 10.
 
 The recorded connection (`rounds.txt`) comes from `rounds.sh`, run in network
 namespaces by `labs/computer-networking/native/registry.ts`; see its README
-for the tools. Use Node 24.23.0 and pnpm 9.15.9 after
+for the tools. Use Node 24.23.0 and pnpm 12.31.0 after
 `pnpm install --frozen-lockfile`.

@@ -51,4 +51,4 @@ the client then relies on.
 OpenSSL on both sides and `tap.mjs` between them. It is made by
 `labs/computer-networking/native/registry.ts`; see its README for the tools. The
 certificates are made by the script and are not kept. Use Node 24.23.0 and pnpm
-9.15.9 after `pnpm install --frozen-lockfile`.
+12.31.0 after `pnpm install --frozen-lockfile`.

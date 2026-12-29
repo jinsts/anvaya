@@ -29,4 +29,4 @@ checks the reference against the same hidden contracts (`practice.test.ts`).
 Before opening the reference, explain why JavaScript's 32-bit `&` alone gives
 a negative network number for `200.1.2.3`, and what fixes it.
 
-Use Node 24.23.0 and pnpm 9.15.9 after `pnpm install --frozen-lockfile`.
+Use Node 24.23.0 and pnpm 12.31.0 after `pnpm install --frozen-lockfile`.

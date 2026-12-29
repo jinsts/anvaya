@@ -30,5 +30,5 @@ what arrived, even if the receiver would like its memory back.
 
 The recorded queues and windows (`window.txt`) come from `window.sh`, run in
 network namespaces by `labs/computer-networking/native/registry.ts`; see its
-README for the tools. Use Node 24.23.0 and pnpm 9.15.9 after
+README for the tools. Use Node 24.23.0 and pnpm 12.31.0 after
 `pnpm install --frozen-lockfile`.

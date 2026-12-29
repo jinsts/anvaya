@@ -46,4 +46,4 @@ reference, write down in which cases a client can get an old version.
 `caching.txt` is recorded by `caching.sh` in a network namespace: `curl` 8.18 asks
 `cache.mjs`, a small cache in Node.js, in front of `origin.mjs`. It is made by
 `labs/computer-networking/native/registry.ts`; see its README for the tools. Use
-Node 24.23.0 and pnpm 9.15.9 after `pnpm install --frozen-lockfile`.
+Node 24.23.0 and pnpm 12.31.0 after `pnpm install --frozen-lockfile`.

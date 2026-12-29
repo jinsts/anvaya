@@ -32,4 +32,4 @@ The recorded capture (`capture.txt`), SYN bytes (`syn-bytes.json`) and the same
 SYN on both sides of a router (`router.json`) come from `capture.sh`,
 `syn-bytes.sh` and `router.sh`, run in network namespaces by
 `labs/computer-networking/native/registry.ts`; see its README for the tools.
-Use Node 24.23.0 and pnpm 9.15.9 after `pnpm install --frozen-lockfile`.
+Use Node 24.23.0 and pnpm 12.31.0 after `pnpm install --frozen-lockfile`.

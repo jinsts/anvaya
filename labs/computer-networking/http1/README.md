@@ -51,4 +51,4 @@ different lengths.
 `http.txt` is recorded by `http.sh` in a network namespace, with curl 8.18, Node.js
 and OpenSSL 3.5.5. It is made by `labs/computer-networking/native/registry.ts`; see
 its README for the tools. `timing.ts` has the two small models for the figures.
-Use Node 24.23.0 and pnpm 9.15.9 after `pnpm install --frozen-lockfile`.
+Use Node 24.23.0 and pnpm 12.31.0 after `pnpm install --frozen-lockfile`.

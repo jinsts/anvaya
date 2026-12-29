@@ -39,4 +39,4 @@ reference, write down what your summary would look like if half of the packets w
 `capture.txt` is recorded by `capture.sh` with `tcpdump`, `curl`, `nft` and a server in Node.js, in three network
 namespaces. `request.json` holds the packets of one HTTPS request with their times, from `request.sh`. Both are made by
 `labs/computer-networking/native/registry.ts`; see its README for the tools. Use
-Node 24.23.0 and pnpm 9.15.9 after `pnpm install --frozen-lockfile`.
+Node 24.23.0 and pnpm 12.31.0 after `pnpm install --frozen-lockfile`.

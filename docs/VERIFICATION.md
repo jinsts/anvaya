@@ -9539,3 +9539,49 @@ The audit found four P2s, which the entries before this one fix, and lists seven
 Same command as the previous entry, on a snapshot that adds only this change to it, apart from the hash of the audited commit in its header: zero type errors in 1,270 files; formatting and lint passed; 2,194 tests passed in 330 files with none skipped; 116 pages built and validated; 648 browser tests passed.
 
 Not checked: a keyboard and screen-reader pass on a real device, and the recordings on another machine.
+
+## Dependency refresh and pnpm 12 — 2026-12-29
+
+The owner asked for every package at its latest stable release. pnpm moves from
+9.15.9 to 12.31.0 ([ADR 0001](adr/0001-static-learning-platform.md)); the README
+and lab READMEs name the new version. The lockfile stays at version 9.0 and gains
+pnpm's own entries. The pinned `pnpm/action-setup` 6.1.1 states support for
+pnpm 12, so the workflow is unchanged.
+
+Upgrades: Astro 7.5.3, `@astrojs/mdx` 8.2.1, `@astrojs/react` 7.1.11,
+`@lucide/astro` 1.96.0, Playwright 1.66.1, ESLint 10.17.0, `typescript-eslint`
+8.77.0, Prettier 3.10.3, jsdom 31.3.0, globals 17.15.1, `@emnapi/runtime` 1.11.3,
+`@testing-library/user-event` 14.6.15, `@types/react` 19.3.4, `@types/node`
+24.19.5, and one major: both Fontsource fonts 6.0.1. No source change was needed.
+
+Held back:
+
+- TypeScript stays on 6.0.3. With 7.1.2 in a separate copy, `astro check` and
+  `typescript-eslint` both stopped, saying they do not support it.
+- `@types/node` stays on 24 to match the runtime.
+- Astro 7.5.4 and `typescript-eslint` 8.79.0 were less than a day old. pnpm 12
+  does not pick releases that new by default.
+
+Checks on Node 24.23.0, each step of `pnpm verify` run separately: zero type
+errors in 1,114 files; formatting and lint passed; 106 pages built and validated;
+570 browser tests passed. `pnpm test` with the toolchain environment did not
+pass: 1,962 tests passed, 2 failed and 11 were skipped, and 3 of 291 files
+failed. One failure was strace missing a shared library; with the library it
+passed. The other three remain and fail the same way on unchanged `main` on this
+machine: the computer-networking native lab, the operating-systems native lab
+(which stops at `go build -race`), and the runner's masquerading-router test
+(`/proc/net/nf_conntrack: Permission denied`). The recordings those two labs
+check were therefore not verified.
+
+Four pages were compared with `main` at 1280 px in both themes, first screen
+only: same heights, fonts and icon counts. Three were identical or differed by
+one color level; the practice page differed in a few hundred color values. The
+workflow has not run on GitHub.
+
+## Merge of the dependency refresh into the networking branch — 2026-12-29
+
+`main` had moved to pnpm 12.31.0 and newer packages. Only this file conflicted, and both sides' entries were kept. The ten new networking lab READMEs now name pnpm 12.31.0 as well. No lesson, model or recording changed.
+
+Checks on the merged tree, with the toolchain environment, Docker and the network tools, each step of `pnpm verify` run separately: zero type errors in 1,270 files; formatting and lint passed; 116 pages built and validated; 648 browser tests passed. The first test run had one failure in 2,194, because the machine had restarted and Docker was not running. With Docker running, the whole suite was run again: 2,194 tests passed in 330 files with none skipped. That includes the computer-networking and operating-systems recordings, which the entry above could not verify.
+
+The browser tests used the Chromium that was already installed here (build 1243) and not the build that Playwright 1.66.1 pins; CI installs the pinned one.

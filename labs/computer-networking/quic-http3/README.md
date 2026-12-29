@@ -41,5 +41,5 @@ the reference, put all text on one stream and compare: that is what TCP does.
 
 There is no recording for this page, because the tools here do not speak QUIC.
 `path.ts` finds connections and counts round trips, and `lanes.ts` compares HTTP/2
-and HTTP/3 with the numbers of the page before. Use Node 24.23.0 and pnpm 9.15.9 after
+and HTTP/3 with the numbers of the page before. Use Node 24.23.0 and pnpm 12.31.0 after
 `pnpm install --frozen-lockfile`.

@@ -45,4 +45,4 @@ variables have to be reset when the backend comes back.
 SIGTERM while `curl` 8.18 sends requests through `balancer.mjs`, once without
 draining and once with it. It is made by
 `labs/computer-networking/native/registry.ts`; see its README for the tools. Use
-Node 24.23.0 and pnpm 9.15.9 after `pnpm install --frozen-lockfile`.
+Node 24.23.0 and pnpm 12.31.0 after `pnpm install --frozen-lockfile`.
