@@ -87,14 +87,16 @@ overview:
       which avoids transport-level head-of-line blocking.
     - The TLS 1.3 handshake, certificate chain validation and session
       resumption.
-    - Layer 4 and layer 7 load balancing, connection pooling, keep-alive and
-      idle timeouts.
+    - Layer 4 and layer 7 load balancing, health checks and draining,
+      connection pooling, keep-alive and idle timeouts.
+    - HTTP caches between client and origin, with freshness, validation and
+      cache keys.
   applications:
     - Setting client timeouts, retries and connection pool sizes that match
       server and proxy behaviour.
     - Explaining latency as round trips for DNS, TCP and TLS before the first
       byte arrives.
-    - Designing network boundaries with subnets, security groups and firewalls.
+    - Designing network boundaries with subnets, routes and stateful firewalls.
     - Configuring reverse proxies, gateways and load balancers for health
       checks and graceful draining.
     - Troubleshooting certificate, DNS and connectivity failures.
@@ -108,10 +110,12 @@ overview:
     - Drop the last segment of a transfer, and time how long its repeat takes.
     - Write a small TCP echo server and client with sockets, and watch their
       connection states with `ss`.
+    - Serve a certificate without its intermediate, read the client's error with
+      `openssl`, and send the full chain to fix it.
     - Resolve a name against a local authoritative server with `dig`, and
       watch a cached answer's TTL count down.
-    - Fetch the same resource over HTTP/1.1 and HTTP/2 with `curl`, and compare
-      connections and timing.
+    - Fetch three files at once over HTTP/1.1 and HTTP/2 with `curl`, and compare the
+      number of connections.
     - Put a reverse proxy in front of a service, then reproduce and explain a
       keep-alive and idle-timeout mismatch.
     - Capture one HTTPS request and identify its DNS, TCP and TLS phases.
@@ -124,7 +128,7 @@ overview:
       architecture, not an afterthought.
     - Protocol choice among HTTP/1.1, HTTP/2 and HTTP/3 over QUIC affects
       multiplexing, head-of-line blocking and what proxies must support.
-    - Edge components such as CDNs, gateways and service meshes move
+    - Edge components such as CDNs, reverse proxies and gateways move
       responsibilities out of application code.
   competencies:
     - Describe in detail what happens when a browser requests an HTTPS URL.

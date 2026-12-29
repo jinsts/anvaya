@@ -9515,3 +9515,11 @@ Practice card 01 of `address-resolution` used a cache entry 15 seconds before it
 The answer on why a host adds the asker had two long sentences and now has three (L2).
 
 Same command as the previous entry, on a snapshot that adds only this change to it: zero type errors in 1,270 files; formatting and lint passed; 2,194 tests passed in 330 files with none skipped; 116 pages built and validated; 648 browser tests passed.
+
+## Networking overview — 2026-12-28
+
+The overview names what Chapter 7 teaches, and has an experiment on certificates (F4 of the Chapter 5 audit). Two promises that no lesson keeps, security groups and service meshes, were reworded.
+
+Every experiment was compared with a recording in the labs.
+
+Same command as the previous entry, on a snapshot that adds only this change to it: zero type errors in 1,270 files; formatting and lint passed; 2,194 tests passed in 330 files with none skipped; 116 pages built and validated; 648 browser tests passed.
