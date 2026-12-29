@@ -26,5 +26,5 @@ needs a longer timeout than a steady one with the same average.
 
 The recorded segments, ACKs and timeouts (`loss.txt`) come from `loss.sh`, run in
 network namespaces by `labs/computer-networking/native/registry.ts`; see its
-README for the tools. Use Node 24.23.0 and pnpm 9.15.9 after
+README for the tools. Use Node 24.23.0 and pnpm 12.31.0 after
 `pnpm install --frozen-lockfile`.

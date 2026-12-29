@@ -34,4 +34,4 @@ use one port for two hosts at the same time, and when it cannot.
 The recorded packets, tracked connections and timeouts (`nat.txt`) come from
 `nat.sh`, run in network namespaces by
 `labs/computer-networking/native/registry.ts`; see its README for the tools.
-Use Node 24.23.0 and pnpm 9.15.9 after `pnpm install --frozen-lockfile`.
+Use Node 24.23.0 and pnpm 12.31.0 after `pnpm install --frozen-lockfile`.

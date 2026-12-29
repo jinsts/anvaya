@@ -9201,3 +9201,41 @@ with the toolchain environment, including Docker and the network tools: zero
 type errors in 1,114 files; formatting and lint passed; 1,975 tests passed in
 291 files with none skipped; 106 pages built and validated; 570 browser tests
 passed. No recording was changed.
+
+## Dependency refresh and pnpm 12 — 2026-12-29
+
+The owner asked for every package at its latest stable release. pnpm moves from
+9.15.9 to 12.31.0 ([ADR 0001](adr/0001-static-learning-platform.md)); the README
+and lab READMEs name the new version. The lockfile stays at version 9.0 and gains
+pnpm's own entries. The pinned `pnpm/action-setup` 6.1.1 states support for
+pnpm 12, so the workflow is unchanged.
+
+Upgrades: Astro 7.5.3, `@astrojs/mdx` 8.2.1, `@astrojs/react` 7.1.11,
+`@lucide/astro` 1.96.0, Playwright 1.66.1, ESLint 10.17.0, `typescript-eslint`
+8.77.0, Prettier 3.10.3, jsdom 31.3.0, globals 17.15.1, `@emnapi/runtime` 1.11.3,
+`@testing-library/user-event` 14.6.15, `@types/react` 19.3.4, `@types/node`
+24.19.5, and one major: both Fontsource fonts 6.0.1. No source change was needed.
+
+Held back:
+
+- TypeScript stays on 6.0.3. With 7.1.2 in a separate copy, `astro check` and
+  `typescript-eslint` both stopped, saying they do not support it.
+- `@types/node` stays on 24 to match the runtime.
+- Astro 7.5.4 and `typescript-eslint` 8.79.0 were less than a day old. pnpm 12
+  does not pick releases that new by default.
+
+Checks on Node 24.23.0, each step of `pnpm verify` run separately: zero type
+errors in 1,114 files; formatting and lint passed; 106 pages built and validated;
+570 browser tests passed. `pnpm test` with the toolchain environment did not
+pass: 1,962 tests passed, 2 failed and 11 were skipped, and 3 of 291 files
+failed. One failure was strace missing a shared library; with the library it
+passed. The other three remain and fail the same way on unchanged `main` on this
+machine: the computer-networking native lab, the operating-systems native lab
+(which stops at `go build -race`), and the runner's masquerading-router test
+(`/proc/net/nf_conntrack: Permission denied`). The recordings those two labs
+check were therefore not verified.
+
+Four pages were compared with `main` at 1280 px in both themes, first screen
+only: same heights, fonts and icon counts. Three were identical or differed by
+one color level; the practice page differed in a few hundred color values. The
+workflow has not run on GitHub.

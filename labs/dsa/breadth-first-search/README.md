@@ -31,5 +31,5 @@ the parents but not the distances, and what goes wrong if you mark vertices
 only when you dequeue them.
 
 The model counts queue operations and adjacency-list entries; it does not
-weigh edges. Use Node 24.23.0 and pnpm 9.15.9 after
+weigh edges. Use Node 24.23.0 and pnpm 12.31.0 after
 `pnpm install --frozen-lockfile`; no accounts or downloads are needed.

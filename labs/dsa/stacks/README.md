@@ -28,5 +28,5 @@ a resize makes equal the size of the stack, not the capacity.
 
 The model is a textbook resizing array with unit-cost writes. It does not
 describe how a JavaScript engine stores arrays. Use Node 24.23.0 and pnpm
-9.15.9 after `pnpm install --frozen-lockfile`; no accounts or downloads are
+12.31.0 after `pnpm install --frozen-lockfile`; no accounts or downloads are
 needed.
