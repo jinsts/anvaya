@@ -9499,3 +9499,11 @@ The audit of the subject compared the inputs of all hidden cases with every expo
 The model gave the expected states, and each step was then checked by hand against the README's rules. The lab's 25 tests pass, and `pnpm lab` fails 8 of 8 cases before an attempt.
 
 Same command as the previous entry, on a snapshot that adds only this change to it: zero type errors in 1,270 files; formatting and lint passed; 2,194 tests passed in 330 files with none skipped; 116 pages built and validated; 648 browser tests passed.
+
+## Current RFC for MAC address bits — 2026-12-28
+
+The 54 RFCs that the subject's pages and the source register link were looked up in the RFC Editor's index. One had been replaced: RFC 7042, by RFC 9542. Section 2.1.1 of the new one was opened, and the switching page cites it. The meaning of the bit is the same.
+
+The answer on VLANs had two sentences where the standard asks for three to five (L2). It now also says how a packet gets from one to another.
+
+Same command as the previous entry, on a snapshot that adds only this change to it: zero type errors in 1,270 files; formatting and lint passed; 2,194 tests passed in 330 files with none skipped; 116 pages built and validated; 648 browser tests passed.

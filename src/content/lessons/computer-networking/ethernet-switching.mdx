@@ -56,14 +56,15 @@ interviewQuestions:
       It splits one physical set of switches into several separate broadcast
       domains. A switch delivers each frame, broadcasts included, only to
       ports in the same VLAN, so a broadcast in one does not reach hosts in
-      another.
+      another. To get from one to the other, a packet needs a router, as
+      between two separate switches.
 sources:
   - label: 'Computer Networks: A Systems Approach, section 3.2 — Switched Ethernet: learning bridges, spanning tree, broadcast and VLANs'
     url: 'https://book.systemsapproach.org/internetworking/ethernet.html'
   - label: 'Computer Networks: A Systems Approach, section 2.6 — Multi-Access Networks: Ethernet addresses, broadcast and multicast'
     url: 'https://book.systemsapproach.org/direct/ethernet.html'
-  - label: 'RFC 7042 — IANA Considerations and IETF Protocol and Documentation Usage for IEEE 802 Parameters: the Group and Local bits'
-    url: 'https://www.rfc-editor.org/rfc/rfc7042'
+  - label: 'RFC 9542, section 2.1.1 — Special first octet bits of a MAC address (replaces RFC 7042)'
+    url: 'https://www.rfc-editor.org/rfc/rfc9542.html#section-2.1.1'
   - label: 'ip-link(8) — bridge ageing_time and stp_state'
     url: 'https://man7.org/linux/man-pages/man8/ip-link.8.html'
   - label: 'bridge(8) — per-port learning and flood flags'
@@ -110,7 +111,7 @@ looks up the destination:
 
 - A **broadcast** address (all 48 bits 1) or **multicast** address goes out
   of every port except the arrival port. Both are **group** addresses: RFC
-  7042 names the lowest bit of the first byte the Group bit, so `ff:…`,
+  9542 calls the lowest bit of the first byte the group bit, so `ff:…`,
   `01:…` and `33:…` are group addresses, and `02:00:00:00:00:01` is not.
 - A destination in the table goes out of its port, or nowhere if that is
   the arrival port: the frame has already reached its destination's side.
